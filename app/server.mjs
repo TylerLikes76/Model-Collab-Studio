@@ -1,0 +1,3112 @@
+#!/usr/bin/env node
+/**
+ * Model Collab Studio — Local zero-dependency multi-AI chat & projects web app server.
+ * Drives your local `claude`, `codex`, and `agy` CLIs on your existing subscriptions.
+ * Defaults: Gemini = Orchestrator (Neon) [upgradable to Carbon], Claude = Fable 5.2, ChatGPT = GPT-6.2 Astra.
+ * Saves all projects and chats in app/chats.json (viewable, movable, and deletable).
+ */
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import os from "node:os";
+import crypto from "node:crypto";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, "..");
+const CLOUD_MODE = process.env.CLOUD_MODE === "1" || process.env.CLOUD_MODE === "true";
+const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
+const UPLOADS_DIR = process.env.DATA_DIR ? path.join(DATA_DIR, "uploads") : path.join(ROOT_DIR, "uploads");
+const STORE_PATH = path.join(DATA_DIR, "chats.json");
+const GUEST_CHATS_DIR = path.join(DATA_DIR, "guest_chats");
+const SETTINGS_PATH = path.join(DATA_DIR, "settings.json");
+const USERS_PATH = path.join(DATA_DIR, "users.json");
+const INDEX_HTML_PATH = path.join(__dirname, "index.html");
+const PORT = Number(process.env.PORT || 3847);
+const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
+const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
+  ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
+  : 25;
+const APP_VERSION = "4.2";
+
+const EXTRA_PATHS = [
+  path.join(os.homedir(), ".local", "bin"),
+  "/opt/homebrew/bin",
+  "/usr/local/bin",
+  path.join(os.homedir(), ".claude", "local"),
+  path.join(os.homedir(), ".antigravity", "bin"),
+];
+const MERGED_PATH = [...EXTRA_PATHS, process.env.PATH || ""].filter(Boolean).join(":");
+const CLI_ENV = { ...process.env, PATH: MERGED_PATH };
+
+for (const dir of [DATA_DIR, UPLOADS_DIR, GUEST_CHATS_DIR]) {
+  if (!fs.existsSync(dir)) {
+    fs.mkdirSync(dir, { recursive: true });
+  }
+}
+
+function loadOrCreateSessionSecret() {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  const secretFile = path.join(DATA_DIR, ".session_secret");
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, "utf8").trim();
+      if (existing.length >= 16) return existing;
+    }
+    const generated = crypto.randomBytes(32).toString("hex");
+    fs.writeFileSync(secretFile, generated, { encoding: "utf8", mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString("hex");
+  }
+}
+const SESSION_SECRET = loadOrCreateSessionSecret();
+
+const SUBMODELS = {
+  gemini: {
+    "orchestrator-neon": { cliArg: "Orchestrator (Neon)", openrouterId: "google/gemini-2.5-pro", label: "Neon" },
+    "orchestrator-carbon": { cliArg: "Orchestrator (Carbon)", openrouterId: "google/gemini-2.5-pro", label: "Carbon" },
+    "orchestrator-argon": { cliArg: "Orchestrator (Argon)", openrouterId: "google/gemini-2.5-pro", label: "Argon" },
+    "gemini-4-neon": { cliArg: "gemini-4-neon", openrouterId: "google/gemini-2.5-pro", label: "Gemini 4 Neon" },
+    "gemini-4-carbon": { cliArg: "gemini-4-carbon", openrouterId: "google/gemini-2.5-pro", label: "Gemini 4 Carbon" },
+    "gemini-4-hydrogen": { cliArg: "gemini-4-hydrogen", openrouterId: "google/gemini-2.5-flash", label: "Gemini 4 Hydrogen" },
+  },
+  claude: {
+    "fable-5-2": { cliArg: "claude-fable-5-2", openrouterId: "anthropic/claude-opus-4", label: "Fable 5.2" },
+    "opus-5-5": { cliArg: "claude-opus-5-5", openrouterId: "anthropic/claude-opus-4", label: "Opus 5.5" },
+    "sonnet-5-5": { cliArg: "claude-sonnet-5-5", openrouterId: "anthropic/claude-sonnet-4", label: "Sonnet 5.5" },
+    "haiku-5-5": { cliArg: "claude-haiku-5-5", openrouterId: "anthropic/claude-3.5-haiku", label: "Haiku 5.5" },
+  },
+  codex: {
+    "gpt-6.3-astra": { cliArg: "gpt-6.3-astra", openrouterId: "openai/gpt-5", label: "GPT-6.3 Astra" },
+    "gpt-6.2-astra": { cliArg: "gpt-6.2-astra", openrouterId: "openai/gpt-5", label: "GPT-6.2 Astra" },
+    "gpt-6.2-sol": { cliArg: "gpt-6.2-sol", openrouterId: "openai/gpt-5", label: "GPT-6.2 Sol" },
+    "gpt-6.1-terra": { cliArg: "gpt-6.1-terra", openrouterId: "openai/gpt-5", label: "GPT-6.1 Terra" },
+    "gpt-5.4-mini": { cliArg: "gpt-5.4-mini", openrouterId: "openai/gpt-4.1-mini", label: "GPT-5.4 Mini" },
+  },
+  mistral: {
+    "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
+  },
+  deepseek: {
+    "v4-pro": { cliArg: "deepseek-v4-pro", openrouterId: "deepseek/deepseek-v4-pro", label: "V4 Pro" },
+    "v4-flash": { cliArg: "deepseek-flash", openrouterId: "deepseek/deepseek-v4.1-flash", label: "V4.1 Flash" },
+  },
+  grok: {
+    "grok-4.7": { cliArg: "grok-4.7", openrouterId: "x-ai/grok-4.7", label: "Grok 4.7" },
+    "grok-4.3": { cliArg: "grok-4.3", openrouterId: "x-ai/grok-4.3", label: "Grok 4.3" },
+  },
+  perplexity: {
+    "sonar": { cliArg: "sonar", openrouterId: "perplexity/sonar", label: "Sonar" },
+    "sonar-pro-search": { cliArg: "sonar-pro-search", openrouterId: "perplexity/sonar-pro-search", label: "Sonar Pro Search" },
+  },
+  kimi: {
+    "k3.1-pro": { cliArg: "kimi-k3.1-pro", openrouterId: "moonshotai/kimi-k3.1-pro", label: "K3.1 Pro" },
+    "k3": { cliArg: "kimi-k3", openrouterId: "moonshotai/kimi-k3", label: "K3" },
+  },
+  ergo: {
+    "ergo-1.0": { cliArg: "ergo-1.0", openrouterId: "amazon/ergo-1.0", label: "Ergo 1.0" },
+  },
+};
+
+const DEFAULT_SUBMODELS = {
+  gemini: "orchestrator-carbon",
+  claude: "fable-5-2",
+  codex: "gpt-6.3-astra",
+  mistral: "large-4",
+  deepseek: "v4-pro",
+  grok: "grok-4.7",
+  perplexity: "sonar",
+  kimi: "k3.1-pro",
+  ergo: "ergo-1.0",
+};
+
+function loadSettings() {
+  const envOR = (process.env.OPENROUTER_API_KEY || "").trim();
+  const envDS = (process.env.DEEPSEEK_API_KEY || "").trim();
+  const envGK = (process.env.GROK_API_KEY || "").trim();
+  const defaults = {
+    openrouterApiKey: envOR,
+    mistralEnabled: false,
+    deepseekApiKey: envDS,
+    deepseekEnabled: false,
+    grokApiKey: envGK,
+    grokEnabled: false,
+    perplexityEnabled: false,
+    kimiEnabled: false,
+    ergoEnabled: false,
+  };
+  try {
+    if (!fs.existsSync(SETTINGS_PATH)) return defaults;
+    const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8"));
+    return {
+      openrouterApiKey: (typeof parsed.openrouterApiKey === "string" && parsed.openrouterApiKey.trim()) || envOR,
+      mistralEnabled: Boolean(parsed.mistralEnabled),
+      deepseekApiKey: (typeof parsed.deepseekApiKey === "string" && parsed.deepseekApiKey.trim()) || envDS,
+      deepseekEnabled: Boolean(parsed.deepseekEnabled),
+      grokApiKey: (typeof parsed.grokApiKey === "string" && parsed.grokApiKey.trim()) || envGK,
+      grokEnabled: Boolean(parsed.grokEnabled),
+      perplexityEnabled: Boolean(parsed.perplexityEnabled),
+      kimiEnabled: Boolean(parsed.kimiEnabled),
+      ergoEnabled: Boolean(parsed.ergoEnabled),
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+function saveSettings(settings) {
+  fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2), { encoding: "utf8", mode: 0o600 });
+}
+
+function resolveSubmodel(provider, requestedKey) {
+  const table = SUBMODELS[provider];
+  const key = table && table[requestedKey] ? requestedKey : DEFAULT_SUBMODELS[provider];
+  return { key, ...table[key] };
+}
+
+function getTodayKey() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(String(password), salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+function verifyPassword(password, stored) {
+  if (!stored || !stored.includes(":")) return false;
+  const [salt, keyHex] = stored.split(":");
+  if (!salt || !keyHex) return false;
+  try {
+    const derived = crypto.scryptSync(String(password), salt, 64);
+    const expected = Buffer.from(keyHex, "hex");
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
+
+function parseCookies(req) {
+  const header = String(req.headers.cookie || "");
+  const out = {};
+  for (const part of header.split(";")) {
+    const idx = part.indexOf("=");
+    if (idx < 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (k) out[k] = decodeURIComponent(v);
+  }
+  return out;
+}
+
+function createSessionToken(payload) {
+  const data = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url");
+  const sig = crypto.createHmac("sha256", SESSION_SECRET).update(data).digest("base64url");
+  return `${data}.${sig}`;
+}
+
+function verifySessionToken(token) {
+  if (!token || typeof token !== "string" || !token.includes(".")) return null;
+  const [data, sig] = token.split(".");
+  if (!data || !sig) return null;
+  const expected = crypto.createHmac("sha256", SESSION_SECRET).update(data).digest("base64url");
+  try {
+    const a = Buffer.from(sig);
+    const b = Buffer.from(expected);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+    const parsed = JSON.parse(Buffer.from(data, "base64url").toString("utf8"));
+    if (parsed.exp && Date.now() > parsed.exp) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function makeSessionCookie(req, token, clear = false) {
+  const isHttps = String(req.headers["x-forwarded-proto"] || "").includes("https");
+  const parts = [
+    `mc_session=${clear ? "" : encodeURIComponent(token)}`,
+    "HttpOnly",
+    "Path=/",
+    "SameSite=Lax",
+    clear ? "Max-Age=0" : "Max-Age=2592000",
+  ];
+  if (isHttps) parts.push("Secure");
+  return parts.join("; ");
+}
+
+function loadUsers() {
+  const empty = { host: null, guests: [] };
+  try {
+    if (!fs.existsSync(USERS_PATH)) return empty;
+    const parsed = JSON.parse(fs.readFileSync(USERS_PATH, "utf8"));
+    return {
+      host: parsed && typeof parsed.host === "object" ? parsed.host : null,
+      guests: Array.isArray(parsed?.guests) ? parsed.guests : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function saveUsers(users) {
+  fs.writeFileSync(USERS_PATH, JSON.stringify(users, null, 2), { encoding: "utf8", mode: 0o600 });
+}
+
+function ensureGuestUsageShape(guest) {
+  if (!guest.usage || typeof guest.usage !== "object") guest.usage = {};
+  for (const key of ["hostApi", "guestApi"]) {
+    if (!guest.usage[key] || typeof guest.usage[key] !== "object") {
+      guest.usage[key] = { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, modelCounts: {}, daily: {} };
+    }
+    if (!guest.usage[key].daily || typeof guest.usage[key].daily !== "object") {
+      guest.usage[key].daily = {};
+    }
+    if (!guest.usage[key].modelCounts || typeof guest.usage[key].modelCounts !== "object") {
+      guest.usage[key].modelCounts = {};
+    }
+  }
+  return guest.usage;
+}
+
+function getGuestTodayStats(guest) {
+  const u = ensureGuestUsageShape(guest);
+  const today = getTodayKey();
+  const hDay = u.hostApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0 };
+  const gDay = u.guestApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0 };
+  const combinedModelCounts = {};
+  for (const src of [u.hostApi.modelCounts, u.guestApi.modelCounts]) {
+    for (const [m, cnt] of Object.entries(src || {})) {
+      combinedModelCounts[m] = (combinedModelCounts[m] || 0) + Number(cnt || 0);
+    }
+  }
+  return {
+    today,
+    hostApiTodayPrompts: Number(hDay.prompts || 0),
+    hostApiTodayModels: Number(hDay.models || 0),
+    hostApiTodayElapsedMs: Number(hDay.elapsedMs || 0),
+    hostApiTotalPrompts: Number(u.hostApi.totalPrompts || 0),
+    hostApiTotalModels: Number(u.hostApi.totalModels || 0),
+    hostApiTotalElapsedMs: Number(u.hostApi.totalElapsedMs || 0),
+    hostApiModelCounts: u.hostApi.modelCounts || {},
+    guestApiTodayPrompts: Number(gDay.prompts || 0),
+    guestApiTodayModels: Number(gDay.models || 0),
+    guestApiTodayElapsedMs: Number(gDay.elapsedMs || 0),
+    guestApiTotalPrompts: Number(u.guestApi.totalPrompts || 0),
+    guestApiTotalModels: Number(u.guestApi.totalModels || 0),
+    guestApiTotalElapsedMs: Number(u.guestApi.totalElapsedMs || 0),
+    guestApiModelCounts: u.guestApi.modelCounts || {},
+    modelCounts: combinedModelCounts,
+  };
+}
+
+function recordGuestUsage(guestId, billingSource, modelKeys = [], elapsedMs = 0) {
+  const users = loadUsers();
+  const guest = users.guests.find((g) => g.id === guestId);
+  if (!guest) return;
+  const u = ensureGuestUsageShape(guest);
+  const bucket = billingSource === "guest" ? u.guestApi : u.hostApi;
+  const today = getTodayKey();
+  if (!bucket.daily[today]) bucket.daily[today] = { prompts: 0, models: 0, elapsedMs: 0 };
+  const keys = Array.isArray(modelKeys) ? modelKeys.filter(Boolean) : [];
+  const modelCount = Math.max(1, keys.length);
+  const ms = Math.max(0, Number(elapsedMs) || 0);
+  bucket.daily[today].prompts += 1;
+  bucket.daily[today].models += modelCount;
+  bucket.daily[today].elapsedMs = Number(bucket.daily[today].elapsedMs || 0) + ms;
+  bucket.totalPrompts = Number(bucket.totalPrompts || 0) + 1;
+  bucket.totalModels = Number(bucket.totalModels || 0) + modelCount;
+  bucket.totalElapsedMs = Number(bucket.totalElapsedMs || 0) + ms;
+  for (const mk of keys) {
+    bucket.modelCounts[mk] = (bucket.modelCounts[mk] || 0) + 1;
+  }
+  guest.lastActiveAt = new Date().toISOString();
+  saveUsers(users);
+}
+
+function getStorePathForUser(user) {
+  if (user && user.role === "guest" && user.id) {
+    const safeId = String(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    return path.join(GUEST_CHATS_DIR, `${safeId}.json`);
+  }
+  return STORE_PATH;
+}
+
+function getGuestChatCount(guestId) {
+  try {
+    const p = getStorePathForUser({ role: "guest", id: guestId });
+    if (!fs.existsSync(p)) return 0;
+    const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+    return Array.isArray(parsed?.chats) ? parsed.chats.length : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function summarizeGuestForHost(g) {
+  const stats = getGuestTodayStats(g);
+  return {
+    id: g.id,
+    email: g.email,
+    name: g.name || g.email.split("@")[0],
+    role: "guest",
+    status: g.passwordHash ? "active" : "invited",
+    apiMode: g.apiMode === "guest" ? "guest" : "host",
+    hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
+    hostApiDailyLimit: Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
+    grantHostWorkAccess: Boolean(g.grantHostWorkAccess),
+    chatCount: getGuestChatCount(g.id),
+    invitedAt: g.invitedAt || null,
+    lastActiveAt: g.lastActiveAt || null,
+    usage: stats,
+  };
+}
+
+function summarizeUserSelf(user) {
+  if (!user) return null;
+  if (user.role === "host") {
+    return {
+      id: "host",
+      email: user.email || HOST_EMAIL || "local@host",
+      name: user.name || "Host",
+      role: "host",
+      local: Boolean(user.local),
+    };
+  }
+  const stats = getGuestTodayStats(user);
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name || user.email.split("@")[0],
+    role: "guest",
+    apiMode: user.apiMode === "guest" ? "guest" : "host",
+    hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
+    grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
+    hostApiDailyLimit: Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
+    usage: stats,
+  };
+}
+
+function getRequestUser(req) {
+  if (!CLOUD_MODE) {
+    return { id: "host", role: "host", name: "Host", email: HOST_EMAIL || "local@host", local: true };
+  }
+  const cookies = parseCookies(req);
+  const payload = verifySessionToken(cookies.mc_session);
+  if (!payload || !payload.role) return null;
+  const users = loadUsers();
+  if (payload.role === "host") {
+    if (!users.host || !users.host.passwordHash) return null;
+    if (payload.email && users.host.email !== payload.email) return null;
+    return { ...users.host, role: "host", id: "host" };
+  }
+  if (payload.role === "guest" && payload.id) {
+    const g = users.guests.find((x) => x.id === payload.id);
+    if (!g || !g.passwordHash) return null;
+    return { ...g, role: "guest" };
+  }
+  return null;
+}
+
+function resolveAuthRunContext(user) {
+  if (!user || user.role === "host") {
+    return {
+      ok: true,
+      role: "host",
+      useOpenRouterForPrimary: CLOUD_MODE,
+      allowDirectDeepSeekGrok: true,
+      openrouterApiKeyOverride: "",
+      billingSource: "host",
+    };
+  }
+  const users = loadUsers();
+  const freshGuest = users.guests.find((g) => g.id === user.id) || user;
+  const apiMode = freshGuest.apiMode === "guest" ? "guest" : "host";
+  if (apiMode === "guest") {
+    if (!freshGuest.guestOpenrouterApiKey) {
+      return {
+        ok: false,
+        status: 400,
+        error: "You are in Guest API mode, but haven't added your OpenRouter API key yet. Add your key in the sidebar or switch back to Host API.",
+      };
+    }
+    return {
+      ok: true,
+      role: "guest",
+      guestId: freshGuest.id,
+      useOpenRouterForPrimary: true,
+      allowDirectDeepSeekGrok: false,
+      openrouterApiKeyOverride: freshGuest.guestOpenrouterApiKey,
+      billingSource: "guest",
+    };
+  }
+  const limit = Number.isFinite(Number(freshGuest.hostApiDailyLimit))
+    ? Number(freshGuest.hostApiDailyLimit)
+    : DEFAULT_HOST_API_DAILY_LIMIT;
+  const stats = getGuestTodayStats(freshGuest);
+  if (limit === 0) {
+    return {
+      ok: false,
+      status: 403,
+      error: "Host API usage is disabled for your account. Switch to Guest API in the sidebar and paste your own OpenRouter API key to continue.",
+    };
+  }
+  if (limit > 0 && stats.hostApiTodayPrompts >= limit) {
+    return {
+      ok: false,
+      status: 429,
+      error: `You've reached your daily Host API limit (${stats.hostApiTodayPrompts}/${limit} prompts today). Switch to Guest API with your own OpenRouter key or try again tomorrow.`,
+    };
+  }
+  return {
+    ok: true,
+    role: "guest",
+    guestId: freshGuest.id,
+    useOpenRouterForPrimary: true,
+    allowDirectDeepSeekGrok: false,
+    openrouterApiKeyOverride: "",
+    billingSource: "host",
+  };
+}
+
+function loadStore(user = null) {
+  const storePath = getStorePathForUser(user);
+  try {
+    if (!fs.existsSync(storePath)) return { projects: [], chats: [] };
+    const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
+    if (Array.isArray(parsed)) {
+      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })) };
+    }
+    return {
+      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+      chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => ({ projectId: null, ...c })) : [],
+    };
+  } catch {
+    return { projects: [], chats: [] };
+  }
+}
+
+function saveStore(store, user = null) {
+  const storePath = getStorePathForUser(user);
+  fs.writeFileSync(storePath, JSON.stringify(store, null, 2), "utf8");
+}
+
+function summarizeChats(chats) {
+  return chats
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      projectId: c.projectId || null,
+      archived: Boolean(c.archived),
+      updatedAt: c.updatedAt,
+      createdAt: c.createdAt,
+      messageCount: (c.messages || []).length,
+    }))
+    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  res.end(JSON.stringify(data));
+}
+
+function readBody(req, maxBytes = 15 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Request payload too large (max 15 MB)."));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => {
+      try {
+        const raw = Buffer.concat(chunks).toString("utf8");
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch {
+        reject(new Error("Invalid JSON body."));
+      }
+    });
+    req.on("error", reject);
+  });
+}
+
+function checkCli(cmd) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, ["--version"], {
+      env: CLI_ENV,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let out = "";
+    const timer = setTimeout(() => {
+      child.kill("SIGTERM");
+      resolve({ available: false, version: "" });
+    }, 5000);
+    child.stdout.on("data", (d) => (out += d.toString()));
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve({ available: false, version: "" });
+    });
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({
+        available: code === 0,
+        version: out.trim().split("\n")[0] || "",
+      });
+    });
+  });
+}
+
+async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 240, apiKeyOverride = "") {
+  const sub = resolveSubmodel(providerKey, submodelChoice);
+  const label = `${displayName} · ${sub.label}`;
+  const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
+  const started = Date.now();
+  if (!openrouterApiKey) {
+    return {
+      ok: false,
+      model: providerKey,
+      submodel: sub.label,
+      label,
+      elapsedMs: 0,
+      text: `${displayName} needs an OpenRouter API key. Add your OpenRouter API key in the sidebar to enable it.`,
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${openrouterApiKey}`,
+        "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
+        "X-Title": "Model Collab Studio",
+      },
+      body: JSON.stringify({
+        model: sub.openrouterId || sub.cliArg,
+        messages: [{ role: "user", content: prompt }],
+        stream: false,
+      }),
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {}
+    if (!res.ok) {
+      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+      return {
+        ok: false,
+        model: providerKey,
+        submodel: sub.label,
+        label,
+        elapsedMs: Date.now() - started,
+        text: `${label} returned an error (${res.status}): ${msg}`,
+      };
+    }
+    let content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
+    const annotations = data?.choices?.[0]?.message?.annotations;
+    const citations = data?.citations;
+    if (Array.isArray(annotations) && annotations.length) {
+      const links = annotations
+        .map((a) => a?.url_citation)
+        .filter((u) => u && u.url)
+        .slice(0, 8)
+        .map((u) => `- [${u.title || u.url}](${u.url})`);
+      if (links.length) content += `\n\n**Sources:**\n${links.join("\n")}`;
+    } else if (Array.isArray(citations) && citations.length) {
+      const links = citations.slice(0, 8).map((u) => `- ${u}`);
+      content += `\n\n**Sources:**\n${links.join("\n")}`;
+    }
+    return {
+      ok: true,
+      model: providerKey,
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: content,
+    };
+  } catch (err) {
+    const isAbort = err && err.name === "AbortError";
+    return {
+      ok: false,
+      model: providerKey,
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: isAbort
+        ? `${label} timed out after ${timeoutSeconds}s.`
+        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 240) {
+  const { deepseekApiKey, openrouterApiKey } = loadSettings();
+  if (!deepseekApiKey && openrouterApiKey) {
+    return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+  }
+  const sub = resolveSubmodel("deepseek", submodelChoice);
+  const label = `DeepSeek · ${sub.label}`;
+  const started = Date.now();
+  if (!deepseekApiKey) {
+    return {
+      ok: false,
+      model: "deepseek",
+      submodel: sub.label,
+      label,
+      elapsedMs: 0,
+      text: "DeepSeek API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to DeepSeek.",
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  try {
+    const res = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${deepseekApiKey}`,
+      },
+      body: JSON.stringify({
+        model: sub.cliArg,
+        messages: [{ role: "user", content: prompt }],
+        thinking: { type: "enabled" },
+        stream: false,
+      }),
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {}
+    if (!res.ok) {
+      if (openrouterApiKey) {
+        return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+      }
+      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+      return {
+        ok: false,
+        model: "deepseek",
+        submodel: sub.label,
+        label,
+        elapsedMs: Date.now() - started,
+        text: `${label} returned an error (${res.status}): ${msg}`,
+      };
+    }
+    const content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
+    return {
+      ok: true,
+      model: "deepseek",
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: content,
+    };
+  } catch (err) {
+    if (openrouterApiKey) {
+      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+    }
+    const isAbort = err && err.name === "AbortError";
+    return {
+      ok: false,
+      model: "deepseek",
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: isAbort
+        ? `${label} timed out after ${timeoutSeconds}s.`
+        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
+  const { grokApiKey, openrouterApiKey } = loadSettings();
+  if (!grokApiKey && openrouterApiKey) {
+    return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+  }
+  const sub = resolveSubmodel("grok", submodelChoice);
+  const label = `Grok · ${sub.label}`;
+  const started = Date.now();
+  if (!grokApiKey) {
+    return {
+      ok: false,
+      model: "grok",
+      submodel: sub.label,
+      label,
+      elapsedMs: 0,
+      text: "Grok API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to Grok.",
+    };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  try {
+    const res = await fetch("https://api.x.ai/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${grokApiKey}`,
+      },
+      body: JSON.stringify({
+        model: sub.cliArg,
+        messages: [{ role: "user", content: prompt }],
+        stream: false,
+      }),
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    let data = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {}
+    if (!res.ok) {
+      if (openrouterApiKey) {
+        return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+      }
+      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+      return {
+        ok: false,
+        model: "grok",
+        submodel: sub.label,
+        label,
+        elapsedMs: Date.now() - started,
+        text: `${label} returned an error (${res.status}): ${msg}`,
+      };
+    }
+    const content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
+    return {
+      ok: true,
+      model: "grok",
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: content,
+    };
+  } catch (err) {
+    if (openrouterApiKey) {
+      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+    }
+    const isAbort = err && err.name === "AbortError";
+    return {
+      ok: false,
+      model: "grok",
+      submodel: sub.label,
+      label,
+      elapsedMs: Date.now() - started,
+      text: isAbort
+        ? `${label} timed out after ${timeoutSeconds}s.`
+        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null) {
+  const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
+  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride);
+  const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
+  const displayNames = {
+    gemini: "Gemini",
+    claude: "Claude",
+    codex: "ChatGPT",
+    mistral: "Mistral",
+    deepseek: "DeepSeek",
+    grok: "Grok",
+    perplexity: "Perplexity",
+    kimi: "Kimi",
+    ergo: "Amazon Ergo",
+  };
+  if (modelKey === "mistral" || modelKey === "perplexity" || modelKey === "kimi" || modelKey === "ergo") {
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+  }
+  if (modelKey === "deepseek") {
+    if (!allowDirectDSG || apiKeyOverride) {
+      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    }
+    return runDeepSeek(prompt, submodelChoice, timeoutSeconds);
+  }
+  if (modelKey === "grok") {
+    if (!allowDirectDSG || apiKeyOverride) {
+      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    }
+    return runGrok(prompt, submodelChoice, timeoutSeconds);
+  }
+  if (useORPrimary && (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex")) {
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+  }
+  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds);
+  if (
+    !res.ok &&
+    modelKey === "codex" &&
+    submodelChoice === "gpt-6.3-astra" &&
+    /not supported|metadata for `gpt-6\.3-astra` not found/i.test(res.text || "")
+  ) {
+    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds);
+    return {
+      ...fallback,
+      label: "ChatGPT · GPT-6.2 Astra (6.3 not yet enabled in CLI)",
+    };
+  }
+  return res;
+}
+
+function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 240) {
+  const sub = resolveSubmodel(modelKey, submodelChoice);
+  const map = {
+    claude: {
+      cmd: "claude",
+      args: ["--model", sub.cliArg, "-p", prompt],
+      label: `Claude · ${sub.label}`,
+    },
+    codex: {
+      cmd: "codex",
+      args: ["exec", "-m", sub.cliArg, prompt],
+      label: `ChatGPT · ${sub.label}`,
+    },
+    gemini: {
+      cmd: "agy",
+      args: ["--model", sub.cliArg, "-p", prompt],
+      label: `Gemini · ${sub.label}`,
+    },
+  };
+  const cfg = map[modelKey];
+  if (!cfg) {
+    return Promise.resolve({ ok: false, model: modelKey, text: `Unknown model: ${modelKey}` });
+  }
+
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const child = spawn(cfg.cmd, cfg.args, {
+      cwd: ROOT_DIR,
+      env: CLI_ENV,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+
+    const timer = setTimeout(() => {
+      timedOut = true;
+      child.kill("SIGTERM");
+    }, timeoutSeconds * 1000);
+
+    child.stdout.on("data", (d) => (stdout += d.toString()));
+    child.stderr.on("data", (d) => (stderr += d.toString()));
+
+    child.on("error", (err) => {
+      clearTimeout(timer);
+      resolve({
+        ok: false,
+        model: modelKey,
+        submodel: sub.label,
+        label: cfg.label,
+        elapsedMs: Date.now() - started,
+        text: `Could not launch ${cfg.label} (${cfg.cmd}): ${err.message}`,
+      });
+    });
+
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      const out = stdout.trim();
+      const err = stderr.trim();
+      if (timedOut) {
+        resolve({
+          ok: false,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          elapsedMs: Date.now() - started,
+          text: `${cfg.label} timed out after ${timeoutSeconds}s.\n${out || err}`,
+        });
+        return;
+      }
+      if (code === 0) {
+        resolve({
+          ok: true,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          elapsedMs: Date.now() - started,
+          text: out || err || "(No text returned)",
+        });
+      } else {
+        resolve({
+          ok: false,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          elapsedMs: Date.now() - started,
+          text: `${cfg.label} returned an error (exit ${code}):\n${err || out || "Unknown error"}`,
+        });
+      }
+    });
+  });
+}
+
+function getUploadsDirForUser(user) {
+  if (user && user.role === "guest" && user.id) {
+    const safeId = String(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
+    const dir = path.join(UPLOADS_DIR, `guest_${safeId}`);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    return { dir, relPrefix: `uploads/guest_${safeId}` };
+  }
+  return { dir: UPLOADS_DIR, relPrefix: "uploads" };
+}
+
+function listWorkspaceFiles(user = null) {
+  const files = [];
+  if (user && user.role === "guest") {
+    const { dir, relPrefix } = getUploadsDirForUser(user);
+    if (!fs.existsSync(dir)) return [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.isDirectory()) continue;
+      const stat = fs.statSync(path.join(dir, entry.name));
+      files.push({ name: `${relPrefix}/${entry.name}`, size: stat.size, modified: stat.mtime.toISOString() });
+    }
+    files.sort((a, b) => b.modified.localeCompare(a.modified));
+    return files;
+  }
+  if (CLOUD_MODE) {
+    if (!fs.existsSync(UPLOADS_DIR)) return [];
+    for (const entry of fs.readdirSync(UPLOADS_DIR, { withFileTypes: true })) {
+      if (entry.name.startsWith(".") || entry.isDirectory()) continue;
+      const stat = fs.statSync(path.join(UPLOADS_DIR, entry.name));
+      files.push({ name: `uploads/${entry.name}`, size: stat.size, modified: stat.mtime.toISOString() });
+    }
+    files.sort((a, b) => b.modified.localeCompare(a.modified));
+    return files;
+  }
+  const ignore = new Set([
+    ".git",
+    ".claude",
+    ".agents",
+    ".gitignore",
+    ".DS_Store",
+    "app",
+    "mcp-bridge.mjs",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "HANDOFF.md",
+    "USER_GUIDE.txt",
+    "DEPLOY_GUIDE.txt",
+    "Dockerfile",
+    "package.json",
+    "render.yaml",
+    "Model Collab Icon.png",
+    "Model Collab.app",
+    "Start Model Collab.command",
+    "Start with Gemini.command",
+    "Open Model Collab App.command",
+  ]);
+  const walk = (dir, prefix = "") => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ignore.has(entry.name) && !prefix) continue;
+      if (entry.name.startsWith(".")) continue;
+      if (prefix === "uploads" && entry.isDirectory() && entry.name.startsWith("guest_")) continue;
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(full, rel);
+      } else {
+        const stat = fs.statSync(full);
+        files.push({ name: rel, size: stat.size, modified: stat.mtime.toISOString() });
+      }
+    }
+  };
+  walk(ROOT_DIR);
+  files.sort((a, b) => b.modified.localeCompare(a.modified));
+  return files;
+}
+
+function readAttachedText(relPaths, user = null) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0) return "";
+  const parts = [];
+  const guestScope = user && user.role === "guest" ? getUploadsDirForUser(user) : null;
+  for (const rel of relPaths.slice(0, 5)) {
+    let safe;
+    if (guestScope) {
+      const base = path.basename(String(rel || ""));
+      safe = path.resolve(guestScope.dir, base);
+      if (!safe.startsWith(guestScope.dir) || !fs.existsSync(safe)) continue;
+    } else if (CLOUD_MODE) {
+      const base = path.basename(String(rel || ""));
+      safe = path.resolve(UPLOADS_DIR, base);
+      if (!safe.startsWith(UPLOADS_DIR) || !fs.existsSync(safe)) continue;
+    } else {
+      safe = path.resolve(ROOT_DIR, rel);
+      if (!safe.startsWith(ROOT_DIR) || !fs.existsSync(safe)) continue;
+    }
+    try {
+      const buf = fs.readFileSync(safe);
+      const sample = buf.subarray(0, 1024);
+      const isBinary = sample.includes(0);
+      if (isBinary) {
+        parts.push(`[Attached file in workspace: ${rel} — binary file]`);
+      } else {
+        const text = buf.toString("utf8").slice(0, 24000);
+        parts.push(`--- FILE: ${rel} ---\n${text}\n--- END FILE ---`);
+      }
+    } catch {
+      // ignore unreadable file
+    }
+  }
+  return parts.join("\n\n");
+}
+
+function formatHistory(messages) {
+  if (!Array.isArray(messages) || messages.length === 0) return "";
+  const recent = messages.slice(-6);
+  const lines = recent.map((m) => {
+    const who = m.role === "user" ? "User" : `Assistant (${m.directorLabel || "Team"})`;
+    return `${who}: ${(m.text || "").slice(0, 1800)}`;
+  });
+  return `Previous conversation context:\n${lines.join("\n\n")}\n\n`;
+}
+
+function depthInstruction(depth) {
+  if (depth === "brief") {
+    return "\n\nLENGTH REQUIREMENT — BRIEF: Give the briefest possible answer that is still complete, accurate, and directly useful. Eliminate all filler, throat-clearing, and repetition.";
+  }
+  if (depth === "exhaustive") {
+    return "\n\nLENGTH REQUIREMENT — EXHAUSTIVE: Maximize depth, thoroughness, and length without any concern for brevity. Explain your reasoning to the fullest possible extent. Unpack every key concept, distinction, historical or philosophical context, primary argument, counterargument, objection, reply, nuance, and implication in full detail. Trace the complete chain of reasoning step by step, and do not summarize, compress, or abbreviate where a full explanation adds rigor or insight.";
+  }
+  return "";
+}
+
+function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
+  const { includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo } = teamFlags || {};
+  const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
+  const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
+  const lengthNote = depthInstruction(depth);
+  const isExhaustive = depth === "exhaustive";
+
+  const directorName = director === "gemini" ? "Gemini" : "Claude";
+  const corePeers = director === "gemini" ? ["claude", "codex"] : ["codex", "gemini"];
+  if (includeMistral) corePeers.push("mistral");
+
+  const secondaryKeys = [];
+  if (includeDeepSeek) secondaryKeys.push("deepseek");
+  if (includeGrok) secondaryKeys.push("grok");
+  if (includePerplexity) secondaryKeys.push("perplexity");
+  if (includeKimi) secondaryKeys.push("kimi");
+  if (includeErgo) secondaryKeys.push("ergo");
+  const peers = [...corePeers, ...secondaryKeys];
+
+  const primaryLabel = includeMistral
+    ? "the Primary Models (Gemini, Claude, ChatGPT, and Mistral)"
+    : "the Primary Models (Gemini, Claude, and ChatGPT)";
+  const otherPrimaryCount = includeMistral ? "other three" : "other two";
+  const hasSecondary = secondaryKeys.length > 0;
+  const secNameMap = { deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+  const secondaryNames = secondaryKeys.map((k) => secNameMap[k]);
+  const secondarySet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
+
+  const formatPanelBlock = (results) => {
+    const coreResults = results.filter((r) => !secondarySet.has(r.model));
+    const secResults = results.filter((r) => secondarySet.has(r.model));
+    let block = coreResults.map((r) => `=== PRIMARY MODEL: ${r.label} ===\n${r.text}`).join("\n\n");
+    if (secResults.length) {
+      const roleTags = {
+        deepseek: "Non-Western Perspective Specialist",
+        grok: "Contrarian & Social Media Specialist",
+        perplexity: "Live Web Fact-Check & Citation Scout",
+        kimi: "Long-Manuscript & Coding Specialist",
+        ergo: "Systems Engineering & Deep Reasoning Specialist",
+      };
+      block +=
+        "\n\n--- SECONDARY MODELS (SPECIALIST APPENDIX) ---\n\n" +
+        secResults
+          .map((r) => `=== SECONDARY APPENDIX: ${r.label} (${roleTags[r.model] || "Specialist"}) ===\n${r.text}`)
+          .join("\n\n");
+    }
+    return block;
+  };
+
+  const secondaryRule = hasSecondary
+    ? `\n\nSECONDARY MODELS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants—DeepSeek for its non-Western perspective, Grok for its frank/contrarian takes and social media dimension, Perplexity for live web fact-checking and citations, Kimi for long-text structural synthesis or coding depth, and Amazon Ergo for rigorous systems engineering, app-building, and structured reasoning. ONLY include or mention a Secondary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a Secondary Model's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any Secondary Model appendix altogether if none of them made a real contribution.`
+    : "";
+
+  const directorVoiceRule = `\n\nIMPORTANT DIRECTOR ROLE: You are ${directorName}, acting as BOTH an independent thinker and the Director of ${primaryLabel}. Do NOT act as a faceless neutral moderator who only summarizes the ${otherPrimaryCount} primary AIs. Structure your reply so that:\n1. First, ${primaryLabel} do the heavy lifting: deliver the substantive synthesis and consensus points shared across them.\n2. Then, in a clearly labeled section (e.g., "Where Each Primary AI Stands"), explicitly give ${directorName}'s OWN particular read, original emphasis, or independent argument alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle—so the user can clearly see ${directorName}'s own voice as well as the others.${secondaryRule}`;
+
+  const secNoteStyle = isExhaustive
+    ? "Be thorough where your special lens genuinely adds insight, and concise if it only partially applies"
+    : "Keep it sharp, focused, and concise (around 150-300 words)";
+
+  const secondaryPrompts = {
+    deepseek: `You are being consulted as a secondary specialist appendix for ONE specific strength: your non-Western perspective (Chinese, East Asian, South Asian, or broader non-Western philosophical, historical, cultural, literary, or geopolitical framing and assumptions that Western models often take for granted). Do NOT duplicate a generic summary—focus strictly on what a non-Western lens reveals, reframes, or challenges here. If the topic genuinely has little non-Western dimension, say so honestly in 2-3 sentences rather than forcing one. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    grok: `You are being consulted as a secondary specialist appendix for TWO specific strengths: (1) frank, unfiltered, contrarian takes that challenge polite consensus or hidden sacred cows, and (2) insight into the social media / online public-discourse dimension of the matter (how this plays out on X/social media, viral narratives, cultural undercurrents, or audience/reputational dynamics, wherever applicable). Do NOT write a generic summary—deliver only the sharpest contrarian pushback and any genuinely relevant social media angle (skip the social media angle if it doesn't apply here). ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    perplexity: `You are being consulted as a secondary specialist appendix as a live web-grounded fact-checker and bibliography/citation scout. Verify key historical dates, primary texts, editions, attributions, or recent scholarship relevant to the user's question, and supply concrete verifiable sources/URLs. Flag any common myths or easy-to-hallucinate details. Keep it tight, factual, and source-backed:${lengthNote}\n\n${fullTask}`,
+    kimi: `You are being consulted as a secondary specialist appendix for deep long-document structural synthesis and technical/app-building rigor. Focus strictly on subtle structural patterns, cross-textual connections, or architectural/coding insights that other models might miss. If the topic doesn't call for long-text synthesis or technical depth, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    ergo: `You are being consulted as a secondary specialist appendix for rigorous systems engineering, app-building architecture, and structured logical verification. Focus strictly on concrete technical edge cases, implementation architecture, or formal logical gaps. If the topic is purely literary, historical, or non-technical, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+  };
+
+  if (mode === "debate") {
+    const style = isExhaustive ? "Develop every argument thoroughly and at full length" : "Be crisp and direct";
+    return {
+      peers,
+      peerPrompts: {
+        codex: `You are part of the Primary AI debate team. Argue the strongest counterpoints, hidden risks, logic gaps, and practical edge cases on the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        claude: `You are part of the Primary AI debate team. Offer a sharp, nuanced perspective highlighting editorial, philosophical, strategic, or human trade-offs on the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        gemini: `You are part of the Primary AI debate team. Offer alternative framing, structural options, and overlooked creative angles on the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        mistral: `You are part of the Primary AI debate team, bringing a strong Continental European historical, philosophical, literary, and multilingual perspective. Offer your sharpest argument and nuances on the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        ...secondaryPrompts,
+      },
+      synthPrompt: (results) =>
+        `You are ${directorName} (Director) synthesizing a Debate led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a clear synthesis with:\n1. Consensus points where the Primary Models agree\n2. Where each Primary AI stands—explicitly giving ${directorName}'s own particular position alongside the ${otherPrimaryCount} primary AIs' distinct arguments and disagreements\n3. Your recommended verdict and what would change your mind${hasSecondary ? "\n4. Optional Secondary Model Notes—include ONLY any secondary model that made a genuinely valuable, non-redundant contribution (omit completely if none did)" : ""}${directorVoiceRule}${lengthNote}`,
+    };
+  }
+
+  if (mode === "review") {
+    const style = isExhaustive ? "Give an exhaustive, deeply reasoned analysis with full explanations and examples" : "Give concise, specific bullet points";
+    return {
+      peers,
+      peerPrompts: {
+        codex: `Review the following for logic gaps, factual or internal inconsistencies, weak arguments, and edge cases. ${style}:${lengthNote}\n\n${fullTask}`,
+        claude: `Review the following for prose quality, voice, pacing, and editorial polish. ${style}:${lengthNote}\n\n${fullTask}`,
+        gemini: `Review the following for overall structure, clarity, flow, and missed opportunities. ${style}:${lengthNote}\n\n${fullTask}`,
+        mistral: `Review the following with a European literary and philosophical sensibility—checking conceptual precision, historical/cultural nuance, and prose resonance. ${style}:${lengthNote}\n\n${fullTask}`,
+        ...secondaryPrompts,
+      },
+      synthPrompt: (results) =>
+        `You are ${directorName} (Director) combining a Review led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nCombine the Primary Models' perspectives into ONE prioritized revision list from highest impact to lowest, then clearly note where each Primary AI—explicitly including ${directorName}'s own editorial read—diverged or pushed harder.${directorVoiceRule}${lengthNote}`,
+    };
+  }
+
+  if (mode === "brainstorm") {
+    const style = isExhaustive ? "Develop each idea in rich, thorough detail" : "Keep each to 1-2 sentences";
+    return {
+      peers,
+      peerPrompts: {
+        codex: `Generate 5 sharp, practical, or unconventional ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        claude: `Generate 5 witty, resonant, or finely crafted ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        gemini: `Generate 5 imaginative, structural, or lateral-thinking ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        mistral: `Generate 5 original, culturally rich, or European-inflected ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
+        ...secondaryPrompts,
+      },
+      synthPrompt: (results) =>
+        `You are ${directorName} (Director) synthesizing a Brainstorm led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nSynthesize the best shared themes from the Primary Models, explicitly highlight ${directorName}'s own original ideas alongside the ${otherPrimaryCount} primary AIs' standouts, and pick the Top 3 overall with why each works.${directorVoiceRule}${lengthNote}`,
+    };
+  }
+
+  const contribStyle = isExhaustive
+    ? "Provide an exhaustive, deeply reasoned, full-length contribution"
+    : depth === "brief"
+    ? "Provide the briefest complete contribution"
+    : "Provide a clear, insightful contribution";
+
+  return {
+    peers,
+    peerPrompts: {
+      codex: `${contribStyle} focused on logic, precision, and accuracy for:${lengthNote}\n\n${fullTask}`,
+      claude: `${contribStyle} focused on nuance, clarity, and philosophical/editorial depth for:${lengthNote}\n\n${fullTask}`,
+      gemini: `${contribStyle} focused on structure, big-picture framing, and creative angles for:${lengthNote}\n\n${fullTask}`,
+      mistral: `${contribStyle} bringing a Continental European historical, philosophical, literary, and multilingual sensibility for:${lengthNote}\n\n${fullTask}`,
+      ...secondaryPrompts,
+    },
+    synthPrompt: (results) =>
+      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as secondary specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis and consensus across the Primary Models, and then explicitly gives ${directorName}'s own particular take alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle.${directorVoiceRule}${lengthNote}`,
+  };
+}
+
+function getNetworkAddresses() {
+  const ifaces = os.networkInterfaces();
+  const ips = [];
+  for (const [name, list] of Object.entries(ifaces)) {
+    for (const info of list || []) {
+      if (info.family === "IPv4" && !info.internal) {
+        ips.push({ iface: name, ip: info.address });
+      }
+    }
+  }
+  return ips;
+}
+
+let activeRuns = 0;
+let pendingRestart = false;
+const cancelledChats = new Set();
+
+function isNetworkError(text) {
+  const str = String(text || "");
+  // An HTTP status error from the provider proves the internet connection is live.
+  if (/returned an error \(\d{3}\):/i.test(str)) return false;
+  return /ENOTFOUND|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|fetch failed|getaddrinfo|could not resolve host|socket hang up|network error|connection error|unable to connect|ERR_INTERNET_DISCONNECTED/i.test(
+    str
+  );
+}
+
+function saveChatPending(chatId, updater, user = null) {
+  const s = loadStore(user);
+  const c = s.chats.find((x) => x.id === chatId);
+  if (!c) return null;
+  updater(c);
+  c.updatedAt = new Date().toISOString();
+  saveStore(s, user);
+  return { store: s, chat: c };
+}
+
+async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = null) {
+  const runAuthCtx = authCtx || resolveAuthRunContext(user);
+  if (!runAuthCtx.ok) {
+    sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error });
+    return;
+  }
+
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+  });
+
+  const emit = (event, data) => {
+    if (res.writableEnded || res.destroyed) return;
+    try {
+      res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    } catch {}
+  };
+
+  cancelledChats.delete(chatId);
+  const runStartedAt = Date.now();
+  activeRuns += 1;
+  try {
+    const initialStore = loadStore(user);
+    const chat = initialStore.chats.find((c) => c.id === chatId);
+    if (!chat || !chat.pendingRun) {
+      emit("done", { chatId, error: "No pending run found." });
+      if (!res.writableEnded) res.end();
+      return;
+    }
+
+    const run = chat.pendingRun;
+    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo } = run;
+    const timeoutSec = depth === "exhaustive" ? 480 : 240;
+
+    const prettyProviderName = (p) => {
+      const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+      const sub = resolveSubmodel(p, submodels[p]);
+      return `${names[p] || p} · ${sub.label}`;
+    };
+
+    saveChatPending(chatId, (c) => {
+      if (c.pendingRun) {
+        c.pendingRun.status = "running";
+        c.pendingRun.pauseReason = "";
+      }
+    }, user);
+
+    emit("chat_meta", {
+      chatId: chat.id,
+      title: chat.title,
+      projectId: chat.projectId,
+      projects: initialStore.projects,
+      chats: summarizeChats(initialStore.chats),
+    });
+
+    const historyContext = formatHistory(chat.messages.slice(0, -1));
+    const fileContext = readAttachedText(files || [], user);
+    let modelsUsedKeys = [];
+
+    let assistantMsg;
+    if (scope !== "all3") {
+      const singleLabel = prettyProviderName(scope);
+      emit("plan", {
+        chatId: chat.id,
+        mode,
+        depth,
+        scope,
+        fileCount: (files || []).length,
+        director: { key: scope, label: singleLabel, role: "solo" },
+        models: [],
+      });
+      emit("status", { step: `Asking ${singleLabel}...` });
+      const fullPrompt = `${historyContext}Current user message:\n${prompt}${
+        fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
+      }${depthInstruction(depth)}`;
+      modelsUsedKeys = [scope];
+      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx);
+
+      if (!result.ok && isNetworkError(result.text)) {
+        const reason = `Connection lost while asking ${singleLabel}. Reconnect Wi-Fi to continue where we left off.`;
+        const updated = saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.status = "paused";
+            c.pendingRun.pauseReason = reason;
+          }
+        }, user);
+        emit("paused", {
+          chatId,
+          reason,
+          savedLabels: [],
+          pendingRun: updated?.chat?.pendingRun || null,
+        });
+        if (!res.writableEnded) res.end();
+        return;
+      }
+
+      const soloElapsed = Date.now() - runStartedAt;
+      assistantMsg = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        mode,
+        depth,
+        scope,
+        director: scope,
+        directorLabel: singleLabel,
+        billingSource: runAuthCtx.billingSource,
+        text: result.text,
+        ok: result.ok,
+        panelists: [],
+        taskHistory: {
+          mode,
+          depth,
+          fileCount: (files || []).length,
+          totalElapsedMs: soloElapsed,
+          director: { key: scope, label: singleLabel, role: "solo", phase: "done", elapsedMs: result.elapsedMs || soloElapsed },
+          models: [],
+        },
+        timestamp: new Date().toISOString(),
+      };
+    } else {
+      const plan = buildPrompts(mode, prompt, fileContext, historyContext, director, depth, {
+        includeMistral: Boolean(includeMistral),
+        includeDeepSeek: Boolean(includeDeepSeek),
+        includeGrok: Boolean(includeGrok),
+        includePerplexity: Boolean(includePerplexity),
+        includeKimi: Boolean(includeKimi),
+        includeErgo: Boolean(includeErgo),
+      });
+      const completedMap = { ...(run.completedPeers || {}) };
+      const dirSubInit = resolveSubmodel(director, submodels[director]);
+      const directorLabelInit =
+        director === "gemini"
+          ? `Gemini · ${dirSubInit.label} (Director)`
+          : `Claude · ${dirSubInit.label} (Director)`;
+      const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
+      emit("plan", {
+        chatId: chat.id,
+        mode,
+        depth,
+        scope: "all3",
+        fileCount: (files || []).length,
+        director: { key: director, label: directorLabelInit, role: "director" },
+        models: plan.peers.map((pKey) => ({
+          key: pKey,
+          label: prettyProviderName(pKey),
+          role: secSet.has(pKey) ? "secondary" : "primary",
+          status: completedMap[pKey] && completedMap[pKey].ok ? "done" : "waiting",
+          elapsedMs: completedMap[pKey]?.elapsedMs || 0,
+        })),
+      });
+
+      const alreadySavedLabels = Object.values(completedMap).map((r) => r.label);
+      const missingPeers = plan.peers.filter((p) => !completedMap[p]);
+
+      if (missingPeers.length > 0) {
+        const missingNames = missingPeers.map(prettyProviderName).join(", ");
+        const savedNote = alreadySavedLabels.length
+          ? `Keeping saved research from ${alreadySavedLabels.join(" & ")}; consulting ${missingNames}...`
+          : `Consulting ${missingNames} in parallel...`;
+        emit("status", { step: savedNote });
+
+        const newResults = await Promise.all(
+          missingPeers.map(async (peerKey) => {
+            const r = await runModel(peerKey, plan.peerPrompts[peerKey], submodels[peerKey], timeoutSec, runAuthCtx);
+            if (cancelledChats.has(chatId)) return { peerKey, result: r };
+            if (r.ok) {
+              completedMap[peerKey] = r;
+              saveChatPending(chatId, (c) => {
+                if (c.pendingRun) {
+                  c.pendingRun.completedPeers = { ...(c.pendingRun.completedPeers || {}), [peerKey]: r };
+                }
+              }, user);
+              emit("peer", r);
+            } else if (!isNetworkError(r.text)) {
+              emit("peer", r);
+            }
+            return { peerKey, result: r };
+          })
+        );
+
+        if (cancelledChats.has(chatId)) {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+
+        const netFailed = newResults.filter(({ result }) => !result.ok && isNetworkError(result.text));
+        const primaryNetFailed = netFailed.filter(({ peerKey }) => !secSet.has(peerKey));
+        const anySucceeded = Object.values(completedMap).some((r) => r && r.ok);
+        const shouldPause = primaryNetFailed.length > 0 || (netFailed.length === newResults.length && !anySucceeded);
+        if (shouldPause) {
+          const savedLabels = Object.values(completedMap).map((r) => r.label);
+          const savedPrefix = savedLabels.length ? `Saved research from ${savedLabels.join(" and ")}. ` : "";
+          const reason = `${savedPrefix}Connection lost—reconnect Wi-Fi to finish where we left off.`;
+          const updated = saveChatPending(chatId, (c) => {
+            if (c.pendingRun) {
+              c.pendingRun.completedPeers = completedMap;
+              c.pendingRun.status = "paused";
+              c.pendingRun.pauseReason = reason;
+            }
+          }, user);
+          emit("paused", {
+            chatId,
+            reason,
+            savedLabels,
+            pendingRun: updated?.chat?.pendingRun || null,
+          });
+          if (!res.writableEnded) res.end();
+          return;
+        }
+        // Secondary-only hiccups while internet is online: report error in Task history and continue synthesis
+        for (const { result } of netFailed) {
+          emit("peer", result);
+        }
+
+        for (const { peerKey, result } of newResults) {
+          if (!completedMap[peerKey]) completedMap[peerKey] = result;
+        }
+      } else if (alreadySavedLabels.length > 0) {
+        emit("status", { step: `Using saved research from ${alreadySavedLabels.join(" and ")}...` });
+      }
+
+      const peerResults = plan.peers.map((k) => completedMap[k]).filter(Boolean);
+      const dirSub = resolveSubmodel(director, submodels[director]);
+      const directorLabel =
+        director === "gemini"
+          ? `Gemini · ${dirSub.label} (Director)`
+          : `Claude · ${dirSub.label} (Director)`;
+      const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length;
+      const primaryTeamWord = includeMistral ? "Primary 4" : "Primary 3";
+      const synthNote = secCount
+        ? `${directorLabel} is synthesizing the ${primaryTeamWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
+        : `${directorLabel} is synthesizing the ${primaryTeamWord}...`;
+      emit("synth_start", { directorLabel, step: synthNote });
+      emit("status", { step: synthNote });
+
+      const finalResult = await runModel(director, plan.synthPrompt(peerResults), submodels[director], timeoutSec, runAuthCtx);
+      modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
+      if (!finalResult.ok && isNetworkError(finalResult.text)) {
+        const savedLabels = Object.values(completedMap)
+          .filter((r) => r && r.ok)
+          .map((r) => r.label);
+        const savedPrefix = savedLabels.length ? `Saved research from ${savedLabels.join(" and ")}. ` : "";
+        const reason = `${savedPrefix}Connection lost while ${directorLabel} was synthesizing—reconnect Wi-Fi to finish.`;
+        const updated = saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.completedPeers = completedMap;
+            c.pendingRun.status = "paused";
+            c.pendingRun.pauseReason = reason;
+          }
+        }, user);
+        emit("paused", {
+          chatId,
+          reason,
+          savedLabels,
+          pendingRun: updated?.chat?.pendingRun || null,
+        });
+        if (!res.writableEnded) res.end();
+        return;
+      }
+
+      const teamElapsed = Date.now() - runStartedAt;
+      assistantMsg = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        mode,
+        depth,
+        scope: "all3",
+        director,
+        directorLabel,
+        billingSource: runAuthCtx.billingSource,
+        text: finalResult.text,
+        ok: finalResult.ok,
+        panelists: peerResults,
+        taskHistory: {
+          mode,
+          depth,
+          fileCount: (files || []).length,
+          totalElapsedMs: teamElapsed,
+          director: { key: director, label: directorLabel, role: "director", phase: "done", elapsedMs: teamElapsed },
+          models: peerResults.map((r) => ({
+            key: r.model,
+            label: r.label,
+            role: secSet.has(r.model) ? "secondary" : "primary",
+            status: r.ok === false ? "error" : "done",
+            elapsedMs: r.elapsedMs || 0,
+          })),
+        },
+        timestamp: new Date().toISOString(),
+      };
+    }
+
+    if (cancelledChats.has(chatId)) {
+      if (!res.writableEnded) res.end();
+      return;
+    }
+
+    if (runAuthCtx.role === "guest" && runAuthCtx.guestId) {
+      recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt);
+    }
+
+    const latestStore = loadStore(user);
+    const targetChat = latestStore.chats.find((c) => c.id === chatId);
+    if (targetChat) {
+      targetChat.messages.push(assistantMsg);
+      delete targetChat.pendingRun;
+      targetChat.updatedAt = assistantMsg.timestamp;
+      saveStore(latestStore, user);
+    }
+
+    let updatedGuestSelf = null;
+    if (runAuthCtx.role === "guest" && runAuthCtx.guestId) {
+      const freshUsers = loadUsers();
+      const g = freshUsers.guests.find((x) => x.id === runAuthCtx.guestId);
+      if (g) updatedGuestSelf = summarizeUserSelf({ ...g, role: "guest" });
+    }
+
+    emit("done", {
+      chatId,
+      projectId: targetChat ? targetChat.projectId : chat.projectId,
+      message: assistantMsg,
+      totalElapsedMs: Date.now() - runStartedAt,
+      projects: latestStore.projects,
+      chats: summarizeChats(latestStore.chats),
+      user: updatedGuestSelf,
+    });
+    if (!res.writableEnded) res.end();
+  } finally {
+    activeRuns = Math.max(0, activeRuns - 1);
+    if (pendingRestart && activeRuns === 0) {
+      setTimeout(performRestart, 300);
+    }
+  }
+}
+
+function escapeHtmlServer(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function renderInlineServer(text) {
+  let s = escapeHtmlServer(text);
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, code) => {
+    codes.push(`<code>${code}</code>`);
+    return `%%CODE${codes.length - 1}%%`;
+  });
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
+  s = s.replace(/\*\*\*(.+?)\*\*\*/g, "<strong><em>$1</em></strong>");
+  s = s.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/(^|[\s(\[—–-])\*([^\s*](?:[^*]*?[^\s*])?)\*(?=[\s).,;:!?\]—–-]|$)/g, "$1<em>$2</em>");
+  s = s.replace(/%%CODE(\d+)%%/g, (_, i) => codes[Number(i)]);
+  return s;
+}
+
+function renderMarkdownServer(raw) {
+  const text = String(raw || "").replace(/\r\n/g, "\n");
+  const codeBlocks = [];
+  const protectedText = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+    codeBlocks.push(`<pre><code>${escapeHtmlServer(code.replace(/\n$/, ""))}</code></pre>`);
+    return `\n%%BLOCK${codeBlocks.length - 1}%%\n`;
+  });
+  const lines = protectedText.split("\n");
+  const out = [];
+  let i = 0;
+  const isTableRow = (line) => /^\s*\|.+\|\s*$/.test(line);
+  const isTableSep = (line) => /^\s*\|[\s:|-]+\|\s*$/.test(line);
+  const splitCells = (line) =>
+    line.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) { i++; continue; }
+    const blockMatch = trimmed.match(/^%%BLOCK(\d+)%%$/);
+    if (blockMatch) { out.push(codeBlocks[Number(blockMatch[1])]); i++; continue; }
+    if (/^([-*_])\1{2,}$/.test(trimmed)) { out.push("<hr />"); i++; continue; }
+    const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (headingMatch) {
+      const level = Math.min(3, headingMatch[1].length);
+      out.push(`<h${level}>${renderInlineServer(headingMatch[2])}</h${level}>`);
+      i++;
+      continue;
+    }
+    if (isTableRow(line) && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const headers = splitCells(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && isTableRow(lines[i])) { rows.push(splitCells(lines[i])); i++; }
+      const thead = `<thead><tr>${headers.map((h) => `<th>${renderInlineServer(h)}</th>`).join("")}</tr></thead>`;
+      const tbody = `<tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${renderInlineServer(c)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+      out.push(`<table>${thead}${tbody}</table>`);
+      continue;
+    }
+    if (/^>\s?/.test(trimmed)) {
+      const qLines = [];
+      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+        qLines.push(lines[i].trim().replace(/^>\s?/, ""));
+        i++;
+      }
+      out.push(`<blockquote>${qLines.map(renderInlineServer).join("<br />")}</blockquote>`);
+      continue;
+    }
+    if (/^\s*[-*+]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+        const m = lines[i].match(/^(\s*)[-*+]\s+(.*)$/);
+        const indent = m[1].length;
+        const content = renderInlineServer(m[2]);
+        if (indent >= 2 && items.length > 0) items[items.length - 1].sub.push(content);
+        else items.push({ text: content, sub: [] });
+        i++;
+      }
+      const html = items.map((it) =>
+        it.sub.length ? `<li>${it.text}<ul>${it.sub.map((s) => `<li>${s}</li>`).join("")}</ul></li>` : `<li>${it.text}</li>`
+      ).join("");
+      out.push(`<ul>${html}</ul>`);
+      continue;
+    }
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        const m = lines[i].match(/^\s*\d+\.\s+(.*)$/);
+        items.push(`<li>${renderInlineServer(m[1])}</li>`);
+        i++;
+      }
+      out.push(`<ol>${items.join("")}</ol>`);
+      continue;
+    }
+    const para = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() &&
+      !/^(#{1,4})\s+/.test(lines[i].trim()) &&
+      !/^([-*_])\1{2,}$/.test(lines[i].trim()) &&
+      !/^\s*[-*+]\s+/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i]) &&
+      !/^>\s?/.test(lines[i].trim()) &&
+      !(isTableRow(lines[i]) && i + 1 < lines.length && isTableSep(lines[i + 1])) &&
+      !/^%%BLOCK\d+%%$/.test(lines[i].trim())
+    ) {
+      para.push(lines[i].trim());
+      i++;
+    }
+    if (para.length) out.push(`<p>${para.map(renderInlineServer).join("<br />")}</p>`);
+  }
+  return out.join("\n");
+}
+
+function slugifyFilename(str) {
+  const cleaned = String(str || "Response")
+    .replace(/[^a-zA-Z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return `Model-Collab-${cleaned || "Response"}.pdf`;
+}
+
+function buildPdfHtml(chat, msg, userMsg, includePanelists) {
+  const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
+  const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const modeLabel = msg.mode ? msg.mode.toUpperCase() : "ASK";
+  const depthLabel = msg.depth && msg.depth !== "auto" ? ` · ${msg.depth.toUpperCase()}` : "";
+  const promptBlock = userMsg && userMsg.text
+    ? `<div class="prompt-box"><div class="prompt-label">Prompt</div><div class="prompt-text">${escapeHtmlServer(userMsg.text).replace(/\n/g, "<br />")}</div></div>`
+    : "";
+  let panelistsBlock = "";
+  if (includePanelists && Array.isArray(msg.panelists) && msg.panelists.length) {
+    const items = msg.panelists.map((p) =>
+      `<section class="panelist"><h3>${escapeHtmlServer(p.label || "Model")}</h3><div class="prose">${renderMarkdownServer(p.text || "")}</div></section>`
+    ).join("");
+    panelistsBlock = `<div class="panelists-wrap"><div class="section-divider">Individual Model Replies</div>${items}</div>`;
+  }
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>${escapeHtmlServer(chat.title || "Model Collab Studio")}</title>
+<style>
+  @page { size: letter; margin: 0.72in 0.75in; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: #1c1b18;
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size: 11pt;
+    line-height: 1.62;
+    background: #ffffff;
+  }
+  .doc-header {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    border-bottom: 1.5px solid #e2ded5;
+    padding-bottom: 12px;
+    margin-bottom: 18px;
+  }
+  .kicker {
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #5f748e;
+    margin-bottom: 4px;
+  }
+  .doc-title {
+    margin: 0 0 6px;
+    font-size: 17pt;
+    line-height: 1.25;
+    color: #111;
+    font-weight: 700;
+  }
+  .doc-meta {
+    font-size: 9.5pt;
+    color: #656159;
+  }
+  .prompt-box {
+    background: #f7f6f2;
+    border-left: 3px solid #5f748e;
+    border-radius: 0 6px 6px 0;
+    padding: 10px 14px;
+    margin-bottom: 18px;
+  }
+  .prompt-label {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 8.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #5f748e;
+    margin-bottom: 4px;
+  }
+  .prompt-text {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 10pt;
+    line-height: 1.5;
+    color: #2c2a26;
+  }
+  .prose > *:first-child { margin-top: 0; }
+  .prose p { margin: 0 0 10px; }
+  .prose h1, .prose h2, .prose h3 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    color: #111;
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+  .prose h1 { font-size: 14.5pt; margin: 18px 0 8px; }
+  .prose h2 { font-size: 12.5pt; margin: 16px 0 6px; }
+  .prose h3 { font-size: 11pt; margin: 13px 0 5px; }
+  .prose ul, .prose ol { margin: 0 0 10px; padding-left: 22px; }
+  .prose li { margin-bottom: 4px; }
+  .prose blockquote {
+    margin: 10px 0;
+    padding: 6px 12px;
+    border-left: 2.5px solid #cbd5e1;
+    color: #4f4b44;
+    background: #faf9f6;
+  }
+  .prose code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 9.2pt;
+    background: #f1efe9;
+    padding: 1px 4px;
+    border-radius: 4px;
+  }
+  .prose pre {
+    background: #f4f3ef;
+    border: 1px solid #e2ded5;
+    padding: 10px 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-size: 8.8pt;
+    line-height: 1.45;
+    page-break-inside: avoid;
+  }
+  .prose pre code { background: transparent; padding: 0; }
+  .prose table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0;
+    font-size: 9.5pt;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  .prose th, .prose td {
+    border: 1px solid #d9d5cc;
+    padding: 6px 8px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .prose th { background: #f5f3ed; font-weight: 700; }
+  .prose a { color: #1d4ed8; text-decoration: underline; }
+  .prose hr { border: none; border-top: 1px solid #e2ded5; margin: 14px 0; }
+  .panelists-wrap { margin-top: 24px; padding-top: 14px; border-top: 1.5px solid #e2ded5; }
+  .section-divider {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 9.5pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #5f748e;
+    margin-bottom: 12px;
+  }
+  .panelist { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid #ece8df; }
+  .panelist:last-child { border-bottom: none; }
+  .panelist h3 {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 11.5pt;
+    margin: 0 0 8px;
+    color: #1c1b18;
+  }
+</style>
+</head>
+<body>
+  <header class="doc-header">
+    <div class="kicker">Model Collab Studio · ${escapeHtmlServer(dateStr)}</div>
+    <h1 class="doc-title">${escapeHtmlServer(chat.title || "Model Collab Response")}</h1>
+    <div class="doc-meta">${escapeHtmlServer(msg.directorLabel || "AI Team")} · ${escapeHtmlServer(modeLabel + depthLabel)}</div>
+  </header>
+  ${promptBlock}
+  <article class="prose">${renderMarkdownServer(msg.text || "")}</article>
+  ${panelistsBlock}
+</body>
+</html>`;
+}
+
+function buildFallbackPdfBuffer(title, subtitle, markdownText) {
+  const sanitize = (s) =>
+    String(s || "")
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .replace(/[\u2013\u2014]/g, "-")
+      .replace(/\u2026/g, "...")
+      .replace(/\u2022/g, "-")
+      .replace(/[^\x20-\x7E\n]/g, " ");
+  const escPdf = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+
+  // Parse inline markdown into styled runs: { text, font: "F1"|"F2"|"F3" }
+  const parseInlineRuns = (rawLine, baseFont = "F1") => {
+    const clean = sanitize(rawLine)
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1 ($2)")
+      .replace(/`([^`]+)`/g, "$1");
+    const runs = [];
+    const re = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\s][^*]*?\*)/g;
+    let last = 0;
+    let m;
+    while ((m = re.exec(clean)) !== null) {
+      if (m.index > last) runs.push({ text: clean.slice(last, m.index), font: baseFont });
+      const tok = m[0];
+      if (tok.startsWith("***") && tok.endsWith("***")) {
+        runs.push({ text: tok.slice(3, -3), font: "F2" });
+      } else if (tok.startsWith("**") && tok.endsWith("**")) {
+        runs.push({ text: tok.slice(2, -2), font: "F2" });
+      } else if (tok.startsWith("*") && tok.endsWith("*")) {
+        runs.push({ text: tok.slice(1, -1), font: "F3" });
+      } else {
+        runs.push({ text: tok, font: baseFont });
+      }
+      last = m.index + tok.length;
+    }
+    if (last < clean.length) runs.push({ text: clean.slice(last), font: baseFont });
+    return runs.length ? runs : [{ text: "", font: baseFont }];
+  };
+
+  // Word-wrap styled runs to maxChars per line
+  const wrapRuns = (runs, maxChars) => {
+    const tokens = [];
+    for (const r of runs) {
+      const parts = r.text.split(/(\s+)/);
+      for (const p of parts) {
+        if (p) tokens.push({ text: p, font: r.font });
+      }
+    }
+    const lines = [];
+    let cur = [];
+    let curLen = 0;
+    for (const tok of tokens) {
+      const isSpace = /^\s+$/.test(tok.text);
+      if (isSpace && curLen === 0) continue;
+      if (!isSpace && curLen > 0 && curLen + tok.text.length > maxChars) {
+        while (cur.length && /^\s+$/.test(cur[cur.length - 1].text)) cur.pop();
+        if (cur.length) lines.push(cur);
+        cur = [tok];
+        curLen = tok.text.length;
+      } else {
+        cur.push(tok);
+        curLen += tok.text.length;
+      }
+    }
+    while (cur.length && /^\s+$/.test(cur[cur.length - 1].text)) cur.pop();
+    if (cur.length) lines.push(cur);
+    return lines.length ? lines : [[{ text: "", font: "F1" }]];
+  };
+
+  const allLines = [
+    { runs: [{ text: sanitize(title), font: "F2" }], size: 16, x: 54, gapBefore: 0, gapAfter: 4 },
+    { runs: [{ text: sanitize(subtitle), font: "F3" }], size: 9.5, x: 54, gapBefore: 0, gapAfter: 8 },
+    { rule: true, x: 54, gapBefore: 2, gapAfter: 10 },
+  ];
+
+  const rawLines = String(markdownText || "").replace(/\r\n/g, "\n").split("\n");
+  let inCode = false;
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith("```")) {
+      inCode = !inCode;
+      continue;
+    }
+    if (inCode) {
+      for (const wrapped of wrapRuns([{ text: sanitize(line), font: "F1" }], 84)) {
+        allLines.push({ runs: wrapped, size: 9.5, x: 64, gapBefore: 0, gapAfter: 2 });
+      }
+      continue;
+    }
+    if (!trimmed) {
+      allLines.push({ blank: true, size: 7 });
+      continue;
+    }
+    if (/^([-*_])\1{2,}$/.test(trimmed)) {
+      allLines.push({ rule: true, x: 54, gapBefore: 4, gapAfter: 8 });
+      continue;
+    }
+    if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) {
+      continue; // skip markdown table divider line
+    }
+    if (/^\s*\|.+\|\s*$/.test(line)) {
+      const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      const joined = cells.join("   |   ");
+      for (const wrapped of wrapRuns(parseInlineRuns(joined, "F1"), 86)) {
+        allLines.push({ runs: wrapped, size: 9.5, x: 54, gapBefore: 0, gapAfter: 3 });
+      }
+      continue;
+    }
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      const lvl = hMatch[1].length;
+      const size = lvl === 1 ? 14 : lvl === 2 ? 12.5 : 11;
+      const maxC = lvl === 1 ? 64 : lvl === 2 ? 72 : 80;
+      const wrapped = wrapRuns(parseInlineRuns(hMatch[2], "F2"), maxC);
+      wrapped.forEach((w, idx) => {
+        allLines.push({ runs: w, size, x: 54, gapBefore: idx === 0 ? 8 : 0, gapAfter: idx === wrapped.length - 1 ? 4 : 2 });
+      });
+      continue;
+    }
+    const qMatch = trimmed.match(/^>\s?(.*)$/);
+    if (qMatch) {
+      const wrapped = wrapRuns(parseInlineRuns(qMatch[1], "F3"), 78);
+      wrapped.forEach((w) => allLines.push({ runs: w, size: 10.5, x: 70, gapBefore: 0, gapAfter: 3 }));
+      continue;
+    }
+    const bMatch = line.match(/^(\s*)[-*+]\s+(.*)$/);
+    if (bMatch) {
+      const indent = bMatch[1].length >= 2 ? 82 : 68;
+      const wrapped = wrapRuns(parseInlineRuns(bMatch[2], "F1"), indent > 70 ? 74 : 80);
+      wrapped.forEach((w, idx) => {
+        const prefix = idx === 0 ? [{ text: "- ", font: "F2" }] : [];
+        allLines.push({ runs: [...prefix, ...w], size: 10.5, x: idx === 0 ? indent - 10 : indent, gapBefore: 0, gapAfter: 3 });
+      });
+      continue;
+    }
+    const nMatch = line.match(/^(\s*)(\d+\.)\s+(.*)$/);
+    if (nMatch) {
+      const wrapped = wrapRuns(parseInlineRuns(nMatch[3], "F1"), 78);
+      wrapped.forEach((w, idx) => {
+        const prefix = idx === 0 ? [{ text: `${nMatch[2]} `, font: "F2" }] : [];
+        allLines.push({ runs: [...prefix, ...w], size: 10.5, x: idx === 0 ? 58 : 72, gapBefore: 0, gapAfter: 3 });
+      });
+      continue;
+    }
+    const wrapped = wrapRuns(parseInlineRuns(trimmed, "F1"), 86);
+    wrapped.forEach((w) => allLines.push({ runs: w, size: 10.5, x: 54, gapBefore: 0, gapAfter: 3.5 }));
+  }
+
+  const pages = [];
+  let y = 744;
+  let curPage = [];
+  for (const item of allLines) {
+    if (item.blank) {
+      y -= item.size;
+      continue;
+    }
+    const needed = (item.gapBefore || 0) + (item.rule ? 6 : item.size + (item.gapAfter || 3));
+    if (y - needed < 54) {
+      pages.push(curPage);
+      curPage = [];
+      y = 744;
+    }
+    y -= item.gapBefore || 0;
+    if (item.rule) {
+      curPage.push({ rule: true, y: y - 2 });
+      y -= 4 + (item.gapAfter || 6);
+    } else {
+      curPage.push({ runs: item.runs, size: item.size, x: item.x || 54, y });
+      y -= item.size + (item.gapAfter || 3.5);
+    }
+  }
+  if (curPage.length) pages.push(curPage);
+  if (!pages.length) pages.push([{ runs: [{ text: "(Empty response)", font: "F1" }], size: 11, x: 54, y: 744 }]);
+
+  const objects = [];
+  const addObj = (body) => { objects.push(body); return objects.length; };
+  const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
+  const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const fontItalId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>");
+  const pageIds = [];
+  const pagesPlaceholderId = addObj("");
+  for (const pLines of pages) {
+    const cmds = [];
+    for (const l of pLines) {
+      if (l.rule) {
+        cmds.push(`0.82 0.80 0.76 RG 0.75 w 54 ${l.y.toFixed(1)} m 558 ${l.y.toFixed(1)} l S 0 0 0 RG`);
+        continue;
+      }
+      const runCmds = l.runs
+        .map((r) => `/${r.font} ${l.size} Tf (${escPdf(r.text)}) Tj`)
+        .join(" ");
+      cmds.push(`BT ${l.x} ${l.y.toFixed(1)} Td ${runCmds} ET`);
+    }
+    const stream = cmds.join("\n");
+    const contentId = addObj(`<< /Length ${Buffer.byteLength(stream, "utf8")} >>\nstream\n${stream}\nendstream`);
+    const pageId = addObj(
+      `<< /Type /Page /Parent ${pagesPlaceholderId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontRegId} 0 R /F2 ${fontBoldId} 0 R /F3 ${fontItalId} 0 R >> >> /Contents ${contentId} 0 R >>`
+    );
+    pageIds.push(pageId);
+  }
+  objects[pagesPlaceholderId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
+  const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesPlaceholderId} 0 R >>`);
+
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let idx = 0; idx < objects.length; idx++) {
+    offsets.push(Buffer.byteLength(pdf, "utf8"));
+    pdf += `${idx + 1} 0 obj\n${objects[idx]}\nendobj\n`;
+  }
+  const xrefPos = Buffer.byteLength(pdf, "utf8");
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let idx = 1; idx <= objects.length; idx++) {
+    pdf += `${String(offsets[idx]).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, "utf8");
+}
+
+function findChromeBinary() {
+  const candidates = [
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  ];
+  for (const p of candidates) {
+    try {
+      if (fs.existsSync(p)) return p;
+    } catch {}
+  }
+  return null;
+}
+
+function generatePdfBuffer(chat, msg, userMsg, includePanelists) {
+  const html = buildPdfHtml(chat, msg, userMsg, includePanelists);
+  const stamp = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const tmpHtml = path.join(os.tmpdir(), `mc-export-${stamp}.html`);
+  const tmpPdf = path.join(os.tmpdir(), `mc-export-${stamp}.pdf`);
+  const tmpRtf = path.join(os.tmpdir(), `mc-export-${stamp}.rtf`);
+  try {
+    fs.writeFileSync(tmpHtml, html, "utf8");
+    const chrome = findChromeBinary();
+    if (chrome) {
+      const r = spawnSync(
+        chrome,
+        [
+          "--headless=new",
+          "--disable-gpu",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--no-pdf-header-footer",
+          `--print-to-pdf=${tmpPdf}`,
+          `file://${tmpHtml}`,
+        ],
+        { timeout: 20000, stdio: "ignore" }
+      );
+      if (r.status === 0 && fs.existsSync(tmpPdf)) {
+        const buf = fs.readFileSync(tmpPdf);
+        if (buf.length > 100 && buf.subarray(0, 5).toString("ascii") === "%PDF-") return buf;
+      }
+    }
+    const rtfRes = spawnSync("/usr/bin/textutil", ["-convert", "rtf", "-output", tmpRtf, tmpHtml], {
+      timeout: 12000,
+      stdio: "ignore",
+    });
+    if (rtfRes.status === 0 && fs.existsSync(tmpRtf)) {
+      const cf = spawnSync("/usr/sbin/cupsfilter", [tmpRtf], { timeout: 12000, maxBuffer: 25 * 1024 * 1024 });
+      if (cf.status === 0 && cf.stdout && cf.stdout.length > 100 && cf.stdout.subarray(0, 5).toString("ascii") === "%PDF-") {
+        return cf.stdout;
+      }
+    }
+  } catch {
+    // Fall through to pure Node.js PDF fallback
+  } finally {
+    for (const f of [tmpHtml, tmpPdf, tmpRtf]) {
+      try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
+    }
+  }
+  const plainParts = [];
+  if (userMsg && userMsg.text) plainParts.push(`Prompt: ${userMsg.text}\n`);
+  plainParts.push(msg.text || "");
+  if (includePanelists && Array.isArray(msg.panelists)) {
+    for (const p of msg.panelists) {
+      plainParts.push(`\n--- ${p.label || "Model"} ---\n${p.text || ""}`);
+    }
+  }
+  return buildFallbackPdfBuffer(
+    chat.title || "Model Collab Response",
+    `${msg.directorLabel || "AI Team"} · Model Collab Studio`,
+    plainParts.join("\n")
+  );
+}
+
+function findMessageForExport(chatId, msgId, msgIndex, user = null) {
+  const store = loadStore(user);
+  const chat = store.chats.find((c) => c.id === chatId);
+  if (!chat || !Array.isArray(chat.messages)) return null;
+  let idx = -1;
+  if (msgId) idx = chat.messages.findIndex((m) => m.id === msgId);
+  if (idx < 0 && Number.isInteger(msgIndex) && msgIndex >= 0 && msgIndex < chat.messages.length) {
+    idx = msgIndex;
+  }
+  if (idx < 0) {
+    for (let j = chat.messages.length - 1; j >= 0; j--) {
+      if (chat.messages[j] && chat.messages[j].role === "assistant") { idx = j; break; }
+    }
+  }
+  if (idx < 0) return null;
+  const msg = chat.messages[idx];
+  if (!msg || msg.role !== "assistant") return null;
+  let userMsg = null;
+  for (let j = idx - 1; j >= 0; j--) {
+    if (chat.messages[j].role === "user") { userMsg = chat.messages[j]; break; }
+  }
+  return { chat, msg, userMsg };
+}
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+  try {
+    if (req.method === "GET" && url.pathname === "/") {
+      const html = fs.readFileSync(INDEX_HTML_PATH, "utf8");
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(html);
+      return;
+    }
+
+    if (req.method === "GET" && (url.pathname === "/apple-touch-icon.png" || url.pathname === "/icon.png")) {
+      const iconPath = path.join(__dirname, "icon.png");
+      if (fs.existsSync(iconPath)) {
+        res.writeHead(200, { "Content-Type": "image/png", "Cache-Control": "public, max-age=3600" });
+        res.end(fs.readFileSync(iconPath));
+        return;
+      }
+    }
+
+    if (req.method === "GET" && url.pathname === "/icon.svg") {
+      const svgPath = path.join(__dirname, "icon.svg");
+      if (fs.existsSync(svgPath)) {
+        res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=3600" });
+        res.end(fs.readFileSync(svgPath));
+        return;
+      }
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/health") {
+      sendJson(res, 200, { ok: true, version: APP_VERSION, cloudMode: CLOUD_MODE });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/build") {
+      const htmlMtime = fs.existsSync(INDEX_HTML_PATH) ? Math.floor(fs.statSync(INDEX_HTML_PATH).mtimeMs) : 0;
+      const srvMtime = fs.existsSync(__filename) ? Math.floor(fs.statSync(__filename).mtimeMs) : 0;
+      sendJson(res, 200, { version: APP_VERSION, build: `${APP_VERSION}-${htmlMtime}-${srvMtime}` });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/auth/me") {
+      const reqUser = getRequestUser(req);
+      const users = loadUsers();
+      sendJson(res, 200, {
+        cloudMode: CLOUD_MODE,
+        authenticated: Boolean(reqUser),
+        hostSetupNeeded: CLOUD_MODE && !(users.host && users.host.passwordHash),
+        hostEmailConfigured: Boolean(HOST_EMAIL),
+        user: summarizeUserSelf(reqUser),
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/auth/register") {
+      const body = await readBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const name = String(body.name || "").trim().slice(0, 80);
+      const password = String(body.password || "");
+      if (!email || !email.includes("@")) {
+        sendJson(res, 400, { error: "Please enter a valid email address." });
+        return;
+      }
+      if (password.length < 6) {
+        sendJson(res, 400, { error: "Password must be at least 6 characters." });
+        return;
+      }
+      const users = loadUsers();
+      const hostNeedsSetup = !(users.host && users.host.passwordHash);
+      if (hostNeedsSetup && (!HOST_EMAIL || email === HOST_EMAIL)) {
+        users.host = {
+          id: "host",
+          email,
+          name: name || "Host",
+          role: "host",
+          passwordHash: hashPassword(password),
+          createdAt: new Date().toISOString(),
+        };
+        saveUsers(users);
+        const token = createSessionToken({ role: "host", id: "host", email, exp: Date.now() + 30 * 86400 * 1000 });
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Set-Cookie": makeSessionCookie(req, token),
+        });
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...users.host, role: "host" }) }));
+        return;
+      }
+
+      const guest = users.guests.find((g) => g.email.toLowerCase() === email);
+      if (!guest) {
+        sendJson(res, 403, { error: "This circle is invite-only. Ask the Host to invite your email address first." });
+        return;
+      }
+      if (guest.passwordHash) {
+        sendJson(res, 409, { error: "This account is already set up. Please sign in instead." });
+        return;
+      }
+      guest.passwordHash = hashPassword(password);
+      if (name) guest.name = name;
+      guest.lastActiveAt = new Date().toISOString();
+      saveUsers(users);
+      const token = createSessionToken({ role: "guest", id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Set-Cookie": makeSessionCookie(req, token),
+      });
+      res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) }));
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/auth/login") {
+      const body = await readBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const users = loadUsers();
+      if (users.host && users.host.email.toLowerCase() === email && verifyPassword(password, users.host.passwordHash)) {
+        const token = createSessionToken({ role: "host", id: "host", email: users.host.email, exp: Date.now() + 30 * 86400 * 1000 });
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Set-Cookie": makeSessionCookie(req, token),
+        });
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...users.host, role: "host" }) }));
+        return;
+      }
+      const guest = users.guests.find((g) => g.email.toLowerCase() === email);
+      if (guest && !guest.passwordHash) {
+        sendJson(res, 403, { error: "You've been invited! Switch to Create Account to set your password." });
+        return;
+      }
+      if (guest && verifyPassword(password, guest.passwordHash)) {
+        guest.lastActiveAt = new Date().toISOString();
+        saveUsers(users);
+        const token = createSessionToken({ role: "guest", id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
+        res.writeHead(200, {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Set-Cookie": makeSessionCookie(req, token),
+        });
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) }));
+        return;
+      }
+      sendJson(res, 401, { error: "Incorrect email or password." });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/auth/logout") {
+      res.writeHead(200, {
+        "Content-Type": "application/json; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Set-Cookie": makeSessionCookie(req, "", true),
+      });
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+
+    const reqUser = getRequestUser(req);
+    if (CLOUD_MODE && url.pathname.startsWith("/api/") && !reqUser) {
+      sendJson(res, 401, { error: "Please sign in to continue.", authRequired: true });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/guest/api") {
+      if (!reqUser || reqUser.role !== "guest") {
+        sendJson(res, 403, { error: "Guest account required." });
+        return;
+      }
+      const body = await readBody(req);
+      const users = loadUsers();
+      const guest = users.guests.find((g) => g.id === reqUser.id);
+      if (!guest) {
+        sendJson(res, 404, { error: "Guest account not found." });
+        return;
+      }
+      if (typeof body.apiKey === "string") {
+        guest.guestOpenrouterApiKey = body.apiKey.trim();
+        if (guest.guestOpenrouterApiKey && !body.apiMode) {
+          guest.apiMode = "guest";
+        }
+        if (!guest.guestOpenrouterApiKey && guest.apiMode === "guest") {
+          guest.apiMode = "host";
+        }
+      }
+      if (body.apiMode === "host" || body.apiMode === "guest") {
+        if (body.apiMode === "guest" && !guest.guestOpenrouterApiKey) {
+          sendJson(res, 400, { error: "Please paste your OpenRouter API key before switching to Guest API." });
+          return;
+        }
+        guest.apiMode = body.apiMode;
+      }
+      if (typeof body.grantHostWorkAccess === "boolean") {
+        guest.grantHostWorkAccess = body.grantHostWorkAccess;
+      }
+      saveUsers(users);
+      sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) });
+      return;
+    }
+
+    if (url.pathname.startsWith("/api/host/")) {
+      if (!reqUser || reqUser.role !== "host") {
+        sendJson(res, 403, { error: "Host access required." });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/host/guests") {
+        const users = loadUsers();
+        sendJson(res, 200, {
+          ok: true,
+          cloudMode: CLOUD_MODE,
+          defaultDailyLimit: DEFAULT_HOST_API_DAILY_LIMIT,
+          guests: users.guests.map(summarizeGuestForHost),
+        });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/host/guests") {
+        const body = await readBody(req);
+        const email = String(body.email || "").trim().toLowerCase();
+        const name = String(body.name || "").trim().slice(0, 80);
+        const limitRaw = body.hostApiDailyLimit;
+        const limit = Number.isFinite(Number(limitRaw)) ? Math.max(-1, Math.floor(Number(limitRaw))) : DEFAULT_HOST_API_DAILY_LIMIT;
+        if (!email || !email.includes("@")) {
+          sendJson(res, 400, { error: "Please enter a valid guest email address." });
+          return;
+        }
+        const users = loadUsers();
+        if (users.host && users.host.email.toLowerCase() === email) {
+          sendJson(res, 400, { error: "That email belongs to the Host account." });
+          return;
+        }
+        if (users.guests.some((g) => g.email.toLowerCase() === email)) {
+          sendJson(res, 409, { error: "That email is already invited." });
+          return;
+        }
+        const guest = {
+          id: crypto.randomUUID(),
+          email,
+          name: name || email.split("@")[0],
+          role: "guest",
+          passwordHash: "",
+          apiMode: "host",
+          guestOpenrouterApiKey: "",
+          hostApiDailyLimit: limit,
+          grantHostWorkAccess: false,
+          usage: {
+            hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+            guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+          },
+          invitedAt: new Date().toISOString(),
+          lastActiveAt: null,
+        };
+        users.guests.unshift(guest);
+        saveUsers(users);
+        sendJson(res, 200, {
+          ok: true,
+          guest: summarizeGuestForHost(guest),
+          guests: users.guests.map(summarizeGuestForHost),
+        });
+        return;
+      }
+      const workMatch = url.pathname.match(/^\/api\/host\/guests\/([^/]+)\/work$/);
+      if (req.method === "GET" && workMatch) {
+        const guestId = decodeURIComponent(workMatch[1]);
+        const users = loadUsers();
+        const guest = users.guests.find((g) => g.id === guestId);
+        if (!guest) {
+          sendJson(res, 404, { error: "Guest not found." });
+          return;
+        }
+        if (!guest.grantHostWorkAccess) {
+          sendJson(res, 403, { error: "This guest has not granted Host access to their work." });
+          return;
+        }
+        const guestStore = loadStore({ role: "guest", id: guest.id });
+        sendJson(res, 200, {
+          ok: true,
+          guest: summarizeGuestForHost(guest),
+          projects: guestStore.projects,
+          chats: guestStore.chats,
+        });
+        return;
+      }
+      const guestMatch = url.pathname.match(/^\/api\/host\/guests\/([^/]+)$/);
+      if (guestMatch) {
+        const guestId = decodeURIComponent(guestMatch[1]);
+        const users = loadUsers();
+        const idx = users.guests.findIndex((g) => g.id === guestId);
+        if (idx < 0) {
+          sendJson(res, 404, { error: "Guest not found." });
+          return;
+        }
+        if (req.method === "PATCH") {
+          const body = await readBody(req);
+          const guest = users.guests[idx];
+          if (typeof body.name === "string" && body.name.trim()) {
+            guest.name = body.name.trim().slice(0, 80);
+          }
+          if ("hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))) {
+            guest.hostApiDailyLimit = Math.max(-1, Math.floor(Number(body.hostApiDailyLimit)));
+          }
+          saveUsers(users);
+          sendJson(res, 200, {
+            ok: true,
+            guest: summarizeGuestForHost(guest),
+            guests: users.guests.map(summarizeGuestForHost),
+          });
+          return;
+        }
+        if (req.method === "DELETE") {
+          users.guests.splice(idx, 1);
+          saveUsers(users);
+          sendJson(res, 200, {
+            ok: true,
+            guests: users.guests.map(summarizeGuestForHost),
+          });
+          return;
+        }
+      }
+      sendJson(res, 404, { error: "Not found" });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/status") {
+      const settings = loadSettings();
+      const isGuest = reqUser && reqUser.role === "guest";
+      const effectiveOR = isGuest
+        ? Boolean(reqUser.apiMode === "guest" ? reqUser.guestOpenrouterApiKey : settings.openrouterApiKey)
+        : Boolean(settings.openrouterApiKey);
+      let gemini, claude, codex;
+      if (CLOUD_MODE || isGuest) {
+        gemini = { available: effectiveOR, version: "OpenRouter" };
+        claude = { available: effectiveOR, version: "OpenRouter" };
+        codex = { available: effectiveOR, version: "OpenRouter" };
+      } else {
+        [gemini, claude, codex] = await Promise.all([
+          checkCli("agy"),
+          checkCli("claude"),
+          checkCli("codex"),
+        ]);
+      }
+      const hasOR = effectiveOR;
+      const hasDS = isGuest ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
+      const hasGK = isGuest ? hasOR : Boolean(settings.grokApiKey || hasOR);
+      const apiStatus = {
+        openrouter: { available: hasOR },
+        mistral: { available: hasOR, enabled: Boolean((isGuest ? hasOR : settings.mistralEnabled) && hasOR) },
+        deepseek: { available: hasDS, enabled: Boolean((isGuest ? false : settings.deepseekEnabled) && hasDS), directKey: Boolean(!isGuest && settings.deepseekApiKey) },
+        grok: { available: hasGK, enabled: Boolean((isGuest ? false : settings.grokEnabled) && hasGK), directKey: Boolean(!isGuest && settings.grokApiKey) },
+        perplexity: { available: hasOR, enabled: Boolean((isGuest ? false : settings.perplexityEnabled) && hasOR) },
+        kimi: { available: hasOR, enabled: Boolean((isGuest ? false : settings.kimiEnabled) && hasOR) },
+        ergo: { available: hasOR, enabled: Boolean((isGuest ? false : settings.ergoEnabled) && hasOR) },
+      };
+      const store = loadStore(reqUser);
+      sendJson(res, 200, {
+        version: APP_VERSION,
+        cloudMode: CLOUD_MODE,
+        user: summarizeUserSelf(reqUser),
+        openrouter: apiStatus.openrouter,
+        clis: {
+          gemini,
+          claude,
+          codex,
+          mistral: apiStatus.mistral,
+          deepseek: apiStatus.deepseek,
+          grok: apiStatus.grok,
+          perplexity: apiStatus.perplexity,
+          kimi: apiStatus.kimi,
+          ergo: apiStatus.ergo,
+        },
+        defaults: DEFAULT_SUBMODELS,
+        files: listWorkspaceFiles(reqUser),
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+        addresses: CLOUD_MODE ? [] : getNetworkAddresses(),
+        port: PORT,
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname.startsWith("/api/settings/")) {
+      if (reqUser && reqUser.role !== "host") {
+        sendJson(res, 403, { error: "Only the Host can change server API keys." });
+        return;
+      }
+      const provider = url.pathname.slice("/api/settings/".length);
+      const body = await readBody(req);
+      const settings = loadSettings();
+
+      if (provider === "openrouter") {
+        if (typeof body.apiKey === "string") {
+          const hadKey = Boolean(settings.openrouterApiKey);
+          settings.openrouterApiKey = body.apiKey.trim();
+          if (settings.openrouterApiKey && !hadKey) {
+            settings.mistralEnabled = true;
+          }
+          if (!settings.openrouterApiKey) {
+            settings.mistralEnabled = false;
+            settings.perplexityEnabled = false;
+            settings.kimiEnabled = false;
+            settings.ergoEnabled = false;
+            if (!settings.deepseekApiKey) settings.deepseekEnabled = false;
+            if (!settings.grokApiKey) settings.grokEnabled = false;
+          }
+        }
+      } else if (provider === "deepseek") {
+        if (typeof body.apiKey === "string") {
+          settings.deepseekApiKey = body.apiKey.trim();
+          if (settings.deepseekApiKey && !("enabled" in body)) settings.deepseekEnabled = true;
+          if (!settings.deepseekApiKey && !settings.openrouterApiKey) settings.deepseekEnabled = false;
+        }
+        if (typeof body.enabled === "boolean") {
+          settings.deepseekEnabled = body.enabled && Boolean(settings.deepseekApiKey || settings.openrouterApiKey);
+        }
+      } else if (provider === "grok") {
+        if (typeof body.apiKey === "string") {
+          settings.grokApiKey = body.apiKey.trim();
+          if (settings.grokApiKey && !("enabled" in body)) settings.grokEnabled = true;
+          if (!settings.grokApiKey && !settings.openrouterApiKey) settings.grokEnabled = false;
+        }
+        if (typeof body.enabled === "boolean") {
+          settings.grokEnabled = body.enabled && Boolean(settings.grokApiKey || settings.openrouterApiKey);
+        }
+      } else if (provider === "mistral" || provider === "perplexity" || provider === "kimi" || provider === "ergo") {
+        if (typeof body.enabled === "boolean") {
+          settings[`${provider}Enabled`] = body.enabled && Boolean(settings.openrouterApiKey);
+        }
+      } else {
+        sendJson(res, 404, { error: "Unknown provider" });
+        return;
+      }
+
+      saveSettings(settings);
+      const hasOR = Boolean(settings.openrouterApiKey);
+      const hasDS = Boolean(settings.deepseekApiKey || hasOR);
+      const hasGK = Boolean(settings.grokApiKey || hasOR);
+      sendJson(res, 200, {
+        ok: true,
+        openrouter: { available: hasOR },
+        mistral: { available: hasOR, enabled: Boolean(settings.mistralEnabled && hasOR) },
+        deepseek: { available: hasDS, enabled: Boolean(settings.deepseekEnabled && hasDS), directKey: Boolean(settings.deepseekApiKey) },
+        grok: { available: hasGK, enabled: Boolean(settings.grokEnabled && hasGK), directKey: Boolean(settings.grokApiKey) },
+        perplexity: { available: hasOR, enabled: Boolean(settings.perplexityEnabled && hasOR) },
+        kimi: { available: hasOR, enabled: Boolean(settings.kimiEnabled && hasOR) },
+        ergo: { available: hasOR, enabled: Boolean(settings.ergoEnabled && hasOR) },
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/projects") {
+      const body = await readBody(req);
+      const name = String(body.name || "").trim();
+      if (!name) {
+        sendJson(res, 400, { error: "Project name is required." });
+        return;
+      }
+      const store = loadStore(reqUser);
+      const project = {
+        id: crypto.randomUUID(),
+        name: name.slice(0, 80),
+        createdAt: new Date().toISOString(),
+      };
+      store.projects.unshift(project);
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        project,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "PATCH" && url.pathname.startsWith("/api/projects/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/projects/".length));
+      const body = await readBody(req);
+      const store = loadStore(reqUser);
+      const project = store.projects.find((p) => p.id === id);
+      if (!project) {
+        sendJson(res, 404, { error: "Project not found" });
+        return;
+      }
+      if (typeof body.archived === "boolean") {
+        project.archived = body.archived;
+      }
+      if (typeof body.name === "string" && body.name.trim()) {
+        project.name = body.name.trim().slice(0, 80);
+      }
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        project,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/projects/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/projects/".length));
+      const store = loadStore(reqUser);
+      store.projects = store.projects.filter((p) => p.id !== id);
+      store.chats = store.chats.map((c) => (c.projectId === id ? { ...c, projectId: null } : c));
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/chats") {
+      const store = loadStore(reqUser);
+      sendJson(res, 200, { projects: store.projects, chats: summarizeChats(store.chats) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/api/chats/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === id);
+      if (!chat) {
+        sendJson(res, 404, { error: "Chat not found" });
+        return;
+      }
+      sendJson(res, 200, { chat });
+      return;
+    }
+
+    if (req.method === "PATCH" && url.pathname.startsWith("/api/chats/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
+      const body = await readBody(req);
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === id);
+      if (!chat) {
+        sendJson(res, 404, { error: "Chat not found" });
+        return;
+      }
+      if ("projectId" in body) {
+        const pid = body.projectId ? String(body.projectId) : null;
+        chat.projectId = pid && store.projects.some((p) => p.id === pid) ? pid : null;
+      }
+      if (typeof body.title === "string" && body.title.trim()) {
+        chat.title = body.title.trim().slice(0, 80);
+      }
+      if (typeof body.archived === "boolean") {
+        chat.archived = body.archived;
+      }
+      chat.updatedAt = new Date().toISOString();
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        chat,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/chats/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
+      const store = loadStore(reqUser);
+      store.chats = store.chats.filter((c) => c.id !== id);
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/upload") {
+      const body = await readBody(req);
+      const rawName = String(body.filename || "uploaded.txt");
+      const safeName = path.basename(rawName).replace(/[^a-zA-Z0-9._ -]/g, "_");
+      const base64 = String(body.contentBase64 || "");
+      const buf = Buffer.from(base64, "base64");
+      const { dir, relPrefix } = getUploadsDirForUser(reqUser);
+      const dest = path.join(dir, safeName);
+      fs.writeFileSync(dest, buf);
+      sendJson(res, 200, {
+        ok: true,
+        file: `${relPrefix}/${safeName}`,
+        files: listWorkspaceFiles(reqUser),
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/run") {
+      const authCtx = resolveAuthRunContext(reqUser);
+      if (!authCtx.ok) {
+        sendJson(res, authCtx.status || 403, { error: authCtx.error });
+        return;
+      }
+      const body = await readBody(req);
+      const mode = String(body.mode || "ask");
+      const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
+      const director = body.director === "claude" ? "claude" : "gemini";
+      const scope = String(body.scope || "all3");
+      const prompt = String(body.prompt || "").trim();
+      const attachedFiles = Array.isArray(body.files) ? body.files : [];
+      const settings = loadSettings();
+      const isGuest = reqUser && reqUser.role === "guest";
+      const hasOR = Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
+      const includeMistral = Boolean(
+        hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+      );
+      const includeDeepSeek = Boolean(
+        (hasOR || (!isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+      );
+      const includeGrok = Boolean(
+        (hasOR || (!isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+      );
+      const includePerplexity = Boolean(
+        hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+      );
+      const includeKimi = Boolean(
+        hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+      );
+      const includeErgo = Boolean(
+        hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+      );
+      const submodels = {
+        gemini: resolveSubmodel("gemini", body.submodels?.gemini).key,
+        claude: resolveSubmodel("claude", body.submodels?.claude).key,
+        codex: resolveSubmodel("codex", body.submodels?.codex).key,
+        mistral: resolveSubmodel("mistral", body.submodels?.mistral).key,
+        deepseek: resolveSubmodel("deepseek", body.submodels?.deepseek).key,
+        grok: resolveSubmodel("grok", body.submodels?.grok).key,
+        perplexity: resolveSubmodel("perplexity", body.submodels?.perplexity).key,
+        kimi: resolveSubmodel("kimi", body.submodels?.kimi).key,
+        ergo: resolveSubmodel("ergo", body.submodels?.ergo).key,
+      };
+      let chatId = typeof body.chatId === "string" && body.chatId.trim() ? body.chatId.trim() : "";
+      const requestedProjectId =
+        typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : null;
+
+      if (!prompt) {
+        sendJson(res, 400, { error: "Please enter a message." });
+        return;
+      }
+
+      const store = loadStore(reqUser);
+      let chat = chatId ? store.chats.find((c) => c.id === chatId) : null;
+      const nowIso = new Date().toISOString();
+
+      if (!chat) {
+        chatId = crypto.randomUUID();
+        const title = prompt.replace(/\s+/g, " ").slice(0, 52) + (prompt.length > 52 ? "…" : "");
+        const validProjectId =
+          requestedProjectId && store.projects.some((p) => p.id === requestedProjectId)
+            ? requestedProjectId
+            : null;
+        chat = {
+          id: chatId,
+          title,
+          projectId: validProjectId,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+          messages: [],
+        };
+        store.chats.unshift(chat);
+      }
+
+      chat.messages.push({
+        id: crypto.randomUUID(),
+        role: "user",
+        text: prompt,
+        mode,
+        files: attachedFiles,
+        timestamp: nowIso,
+      });
+      chat.pendingRun = {
+        mode,
+        depth,
+        director,
+        scope,
+        includeMistral,
+        includeDeepSeek,
+        includeGrok,
+        includePerplexity,
+        includeKimi,
+        includeErgo,
+        submodels,
+        prompt,
+        files: attachedFiles,
+        completedPeers: {},
+        status: "running",
+        pauseReason: "",
+      };
+      chat.updatedAt = nowIso;
+      saveStore(store, reqUser);
+
+      await executeRunWithCheckpoints(chat.id, res, reqUser, authCtx);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/resume") {
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === chatId);
+      if (!chat || !chat.pendingRun) {
+        sendJson(res, 404, { error: "No paused question found to resume." });
+        return;
+      }
+      await executeRunWithCheckpoints(chat.id, res, reqUser);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/restart") {
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === chatId);
+      if (!chat || !chat.pendingRun) {
+        sendJson(res, 404, { error: "No paused question found to restart." });
+        return;
+      }
+      chat.pendingRun.completedPeers = {};
+      chat.pendingRun.status = "running";
+      chat.pendingRun.pauseReason = "";
+      chat.updatedAt = new Date().toISOString();
+      saveStore(store, reqUser);
+      await executeRunWithCheckpoints(chat.id, res, reqUser);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/cancel") {
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      if (chatId) cancelledChats.add(chatId);
+      const store = loadStore(reqUser);
+      const idx = store.chats.findIndex((c) => c.id === chatId);
+      if (idx < 0) {
+        sendJson(res, 404, { error: "Chat not found." });
+        return;
+      }
+      const chat = store.chats[idx];
+      const hadPending = Boolean(chat.pendingRun);
+      delete chat.pendingRun;
+      if (hadPending && Array.isArray(chat.messages) && chat.messages.length > 0 && chat.messages[chat.messages.length - 1].role === "user") {
+        chat.messages.pop();
+      }
+      let chatDeleted = false;
+      if (!chat.messages || chat.messages.length === 0) {
+        store.chats.splice(idx, 1);
+        chatDeleted = true;
+      } else {
+        chat.updatedAt = new Date().toISOString();
+      }
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        chatDeleted,
+        chat: chatDeleted ? null : chat,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/pdf") {
+      const chatId = String(url.searchParams.get("chatId") || "").trim();
+      const msgId = String(url.searchParams.get("msgId") || "").trim();
+      const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
+      const includePanelists = url.searchParams.get("panelists") === "1";
+      const download = url.searchParams.get("download") === "1";
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
+      if (!found) {
+        sendJson(res, 404, { error: "Response not found." });
+        return;
+      }
+      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const filename = slugifyFilename(found.chat.title);
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
+        "Content-Length": pdfBuf.length,
+        "Cache-Control": "no-store",
+      });
+      res.end(pdfBuf);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/share-mac") {
+      const remote = req.socket?.remoteAddress || "";
+      const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+      if (!isLoopback) {
+        sendJson(res, 403, { error: "Local Mac share helper is only available on this Mac." });
+        return;
+      }
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const msgId = String(body.msgId || "").trim();
+      const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
+      const includePanelists = Boolean(body.includePanelists);
+      const target = String(body.target || "mail");
+      const found = findMessageForExport(chatId, msgId, msgIndex);
+      if (!found) {
+        sendJson(res, 404, { error: "Response not found." });
+        return;
+      }
+      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const filename = slugifyFilename(found.chat.title);
+      const outPath = path.join(os.tmpdir(), filename);
+      fs.writeFileSync(outPath, pdfBuf);
+      if (target === "mail") {
+        spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        sendJson(res, 200, { ok: true, target: "mail", filename });
+        return;
+      }
+      if (target === "messages") {
+        const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
+        spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        sendJson(res, 200, { ok: true, target: "messages", filename });
+        return;
+      }
+      sendJson(res, 400, { error: "Unsupported share target." });
+      return;
+    }
+
+    sendJson(res, 404, { error: "Not found" });
+  } catch (err) {
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
+    } else {
+      res.end();
+    }
+  }
+});
+
+let listenRetries = 0;
+server.on("error", (err) => {
+  if (err && err.code === "EADDRINUSE" && listenRetries < 20) {
+    listenRetries += 1;
+    setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
+    return;
+  }
+  console.error("Server error:", err);
+  process.exit(1);
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`\n  Model Collab Studio v${APP_VERSION} is running (auto-update enabled)!`);
+  console.log(`  Defaults: Gemini = Carbon | Claude = Fable 5.2 | ChatGPT = GPT-6.3 Astra`);
+  console.log(`  On this Mac:  http://localhost:${PORT}`);
+  const addrs = getNetworkAddresses();
+  for (const a of addrs) {
+    const tag = a.ip.startsWith("100.") ? " (Tailscale — use on your phone!)" : " (Local Wi-Fi)";
+    console.log(`  Network URL:  http://${a.ip}:${PORT}${tag}`);
+  }
+  console.log(`\n  Engine will automatically reload itself whenever updated.\n`);
+});
+
+// Automatically restart silently in the background whenever server.mjs is updated
+let restarting = false;
+let restartTimer = null;
+
+function performRestart() {
+  if (restarting) return;
+  const check = spawnSync(process.execPath, ["--check", __filename], { stdio: "ignore" });
+  if (check.status !== 0) return;
+  restarting = true;
+  pendingRestart = false;
+  fs.unwatchFile(__filename);
+  let spawned = false;
+  const launchNext = () => {
+    if (spawned) return;
+    spawned = true;
+    const child = spawn(process.execPath, [__filename], {
+      cwd: ROOT_DIR,
+      env: process.env,
+      detached: true,
+      stdio: "ignore",
+    });
+    child.unref();
+    process.exit(0);
+  };
+  try {
+    server.closeAllConnections?.();
+  } catch {}
+  server.close(launchNext);
+  setTimeout(launchNext, 600);
+}
+
+fs.watchFile(__filename, { interval: 1000 }, (curr, prev) => {
+  if (restarting || curr.mtimeMs === prev.mtimeMs) return;
+  clearTimeout(restartTimer);
+  restartTimer = setTimeout(() => {
+    if (activeRuns > 0) {
+      pendingRestart = true;
+      return;
+    }
+    performRestart();
+  }, 400);
+});

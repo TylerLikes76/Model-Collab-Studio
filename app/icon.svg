@@ -1,1 +1,70 @@
-<svg></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="46%" r="65%">
+      <stop offset="0%" stop-color="#1b2434"/>
+      <stop offset="100%" stop-color="#0d121c"/>
+    </radialGradient>
+    <linearGradient id="gBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4da3ff"/>
+      <stop offset="100%" stop-color="#1d63e6"/>
+    </linearGradient>
+    <linearGradient id="gCoral" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ff8357"/>
+      <stop offset="100%" stop-color="#d94e2a"/>
+    </linearGradient>
+    <linearGradient id="gTeal" x1="100%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#2ee5a8"/>
+      <stop offset="100%" stop-color="#0d9c6e"/>
+    </linearGradient>
+    <radialGradient id="sparkGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9db" stop-opacity="1"/>
+      <stop offset="45%" stop-color="#ffe58f" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#ffe58f" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Full-bleed midnight slate icon background -->
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- Three interlocking roundtable rings -->
+  <g fill="none" stroke-width="46" stroke-linecap="round">
+    <circle cx="512" cy="368" r="196" stroke="url(#gBlue)" opacity="0.92"/>
+    <circle cx="386" cy="586" r="196" stroke="url(#gCoral)" opacity="0.92"/>
+    <circle cx="638" cy="586" r="196" stroke="url(#gTeal)" opacity="0.92"/>
+  </g>
+
+  <!-- Subtle dark separators where rings weave -->
+  <g fill="none" stroke="#111723" stroke-width="10" opacity="0.55">
+    <circle cx="512" cy="368" r="172"/>
+    <circle cx="386" cy="586" r="172"/>
+    <circle cx="638" cy="586" r="172"/>
+  </g>
+
+  <!-- Top fountain-pen nib (Gemini Blue, pointing down to center) -->
+  <g transform="translate(512,512) rotate(0)">
+    <rect x="-44" y="-332" width="88" height="32" rx="8" fill="url(#gBlue)"/>
+    <path d="M -38 -292 L 38 -292 L 66 -180 L 0 -54 L -66 -180 Z" fill="url(#gBlue)" stroke="#0d121c" stroke-width="8" stroke-linejoin="round"/>
+    <line x1="0" y1="-150" x2="0" y2="-56" stroke="#0d121c" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="0" cy="-164" r="16" fill="#0d121c"/>
+  </g>
+
+  <!-- Bottom-left fountain-pen nib (Claude Coral, pointing up-right to center) -->
+  <g transform="translate(512,512) rotate(240)">
+    <rect x="-44" y="-332" width="88" height="32" rx="8" fill="url(#gCoral)"/>
+    <path d="M -38 -292 L 38 -292 L 66 -180 L 0 -54 L -66 -180 Z" fill="url(#gCoral)" stroke="#0d121c" stroke-width="8" stroke-linejoin="round"/>
+    <line x1="0" y1="-150" x2="0" y2="-56" stroke="#0d121c" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="0" cy="-164" r="16" fill="#0d121c"/>
+  </g>
+
+  <!-- Bottom-right fountain-pen nib (ChatGPT Emerald, pointing up-left to center) -->
+  <g transform="translate(512,512) rotate(120)">
+    <rect x="-44" y="-332" width="88" height="32" rx="8" fill="url(#gTeal)"/>
+    <path d="M -38 -292 L 38 -292 L 66 -180 L 0 -54 L -66 -180 Z" fill="url(#gTeal)" stroke="#0d121c" stroke-width="8" stroke-linejoin="round"/>
+    <line x1="0" y1="-150" x2="0" y2="-56" stroke="#0d121c" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="0" cy="-164" r="16" fill="#0d121c"/>
+  </g>
+
+  <!-- Central luminous spark where all three minds meet -->
+  <circle cx="512" cy="512" r="96" fill="url(#sparkGlow)"/>
+  <path d="M 512 454 Q 518 506 570 512 Q 518 518 512 570 Q 506 518 454 512 Q 506 506 512 454 Z" fill="#fffdf2"/>
+</svg>
