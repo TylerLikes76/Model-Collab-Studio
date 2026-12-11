@@ -1,0 +1,35 @@
+Model Collab Studio — Quick Cloud Deploy Guide (Single Codebase)
+==================================================================
+
+Your Mac app and your hosted web app run from the EXACT SAME files
+(app/server.mjs and app/index.html). Whenever we modify your Mac app,
+pushing to your private GitHub repo updates your hosted website too.
+
+1. Push to a Private GitHub Repository
+   - Create a new PRIVATE repo on github.com (e.g. model-collab-studio).
+   - Your .gitignore already blocks settings.json, chats.json, users.json,
+     and uploads/ so your API keys and personal chats are NEVER uploaded.
+
+2. Connect to Render (render.com) or Railway (railway.app)
+   - On Render: New -> Blueprint -> pick your private GitHub repo.
+     (render.yaml automatically configures Node, CLOUD_MODE=1, and a
+     persistent /data disk so user accounts and chats are saved permanently.)
+   - Set these Environment Variables in Render:
+       HOST_EMAIL        = your email address (makes you the Host)
+       OPENROUTER_API_KEY = your OpenRouter API key (covers all models)
+       DEEPSEEK_API_KEY  = (optional) your direct DeepSeek key for Host mode
+       GROK_API_KEY      = (optional) your direct Grok key for Host mode
+
+3. Connect Your Custom Domain
+   - In Render -> Settings -> Custom Domains -> add your domain name
+     and copy the DNS record into your domain registrar (Porkbun,
+     Cloudflare, or Namecheap).
+
+4. Sign In as Host & Invite Guests
+   - Visit your domain, click "Create Account" using your HOST_EMAIL,
+     and choose a password.
+   - Click the "Host" button in the top right to:
+       * Invite Guests by email
+       * View each Guest's Host API and Guest API usage
+       * Set per-Guest daily limits on Host API usage
+       * View a Guest's work (or check "Hide work" to keep it private)

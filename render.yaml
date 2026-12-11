@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: model-collab-studio
+    runtime: node
+    plan: starter
+    buildCommand: ""
+    startCommand: node app/server.mjs
+    healthCheckPath: /api/health
+    disk:
+      name: model-collab-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: CLOUD_MODE
+        value: "1"
+      - key: DATA_DIR
+        value: /data
+      - key: HOST_EMAIL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: DEEPSEEK_API_KEY
+        sync: false
+      - key: GROK_API_KEY
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DEFAULT_HOST_API_DAILY_LIMIT
+        value: "25"

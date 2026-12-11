@@ -1,0 +1,139 @@
+====================================================================
+MODEL COLLAB — PLAIN-ENGLISH USER'S GUIDE
+====================================================================
+
+Welcome to your three-AI workspace. This folder lets Claude, ChatGPT
+(Codex), and Gemini (Antigravity) work together on your Mac using the
+subscriptions you already pay for—no extra API bills, no copy-pasting
+between browser tabs, and no coding required.
+
+
+--------------------------------------------------------------------
+1. HOW TO START A SESSION (THE 2-SECOND WAY)
+--------------------------------------------------------------------
+Open the "Model Collab" folder on your Desktop and double-click
+whichever AI you want to chair the meeting:
+
+  - Start with Gemini.command    -> Gemini (Antigravity) runs the
+                                    room and calls Claude & ChatGPT.
+  - Start Model Collab.command   -> Claude runs the room and calls
+                                    ChatGPT & Gemini (includes /debate,
+                                    /review, and /brainstorm).
+
+Wait a moment for the prompt to appear, then start typing in plain
+English. You never need to type setup commands again.
+
+
+--------------------------------------------------------------------
+2. WHO DOES WHAT IN THE ROOM
+--------------------------------------------------------------------
+Whichever launcher you double-click is the Director of the meeting
+and calls the other two behind the scenes:
+- GEMINI / ANTIGRAVITY: Structural & creative partner, broad synthesis,
+  and alternative framing.
+- CLAUDE: Editorial polish, nuanced reasoning, and crisp synthesis.
+- CHATGPT / CODEX: Logic checks, fact/consistency reviews, and
+  spotting edge cases or counterarguments.
+
+Note: In Claude's launcher, auto-approval is already enabled for this
+folder. In Gemini's launcher, choose "Yes, and always allow" the
+first time it calls ask_claude or ask_codex.
+
+
+--------------------------------------------------------------------
+3. YOUR THREE ONE-WORD SHORTCUTS
+--------------------------------------------------------------------
+Type any of these right at Claude's prompt, followed by your topic
+or filename:
+
+  /debate <topic or decision>
+    Has all three AIs argue different sides, shows where they agree
+    and disagree, and gives you a recommended verdict.
+    Example:
+      /debate Should I split Chapter 4 into two shorter chapters?
+
+  /review <filename or pasted text>
+    Has Codex check logic/consistency and Antigravity check structure,
+    tone, and clarity, then merges everything into one prioritized
+    revision list.
+    Example:
+      /review draft-intro.txt
+
+  /brainstorm <idea or problem>
+    Pulls diverse ideas from all three AIs, removes duplicates, groups
+    them by theme, and highlights the top 3 standouts.
+    Example:
+      /brainstorm Back-cover blurb hooks for a satirical mystery novel
+
+
+--------------------------------------------------------------------
+4. JUST TALKING IN PLAIN ENGLISH
+--------------------------------------------------------------------
+You don't have to use slash commands. You can drop any file into the
+Model Collab folder and ask normally, such as:
+
+  - "Read manuscript-notes.txt, ask Codex and Antigravity what's
+     missing, and show me where the three of you disagree."
+  - "Ask Codex to outline a plan for this project, then have
+     Antigravity critique it, and write the final version to plan.txt."
+  - "Check HANDOFF.md and pick up where we left off yesterday."
+
+
+--------------------------------------------------------------------
+5. HANDY COMMANDS INSIDE THE WINDOW
+--------------------------------------------------------------------
+  /clear     Start a fresh conversation (clears chat clutter)
+  /model     Switch which Claude model you're using
+  /exit      Close Claude cleanly when you're done
+
+  Tip for pasting text:
+    If Cmd + V ever doesn't paste inside Terminal, use
+    Edit -> Paste from the top macOS menu bar instead.
+
+  Emergency escape (if the screen fills with "~" lines):
+    You accidentally opened the built-in text viewer (Vim).
+    Just press Esc, type :q! and press Return to pop right back.
+
+
+--------------------------------------------------------------------
+6. WHAT'S INSIDE THIS FOLDER (AND WHAT NOT TO TOUCH)
+--------------------------------------------------------------------
+Files you CAN edit or read anytime:
+  - Start Model Collab.command   Your double-click launcher.
+  - USER_GUIDE.txt               This guide.
+  - HANDOFF.md                   A running log of what the AIs did and
+                                 decided. Open it anytime to review
+                                 past sessions.
+  - AGENTS.md                    Shared ground rules all three AIs
+                                 follow. Edit this if you want to
+                                 change their default roles or style.
+
+Files to LEAVE ALONE (the behind-the-scenes wiring):
+  - CLAUDE.md                    Tells Claude how to call the other two.
+  - mcp-bridge.mjs               The local bridge connecting Claude to
+                                 Codex and Antigravity.
+  - .claude/ (hidden folder)     Stores your auto-approval rules and
+                                 /debate, /review, /brainstorm commands.
+  - .git/ and .gitignore         Tracks file history safely.
+
+
+--------------------------------------------------------------------
+7. QUICK TROUBLESHOOTING
+--------------------------------------------------------------------
+If one of the AIs says "not logged in" or "session expired":
+  Logins occasionally expire after a few weeks. To refresh one:
+  1. Open Terminal (Cmd + Space -> type Terminal -> Return).
+  2. Type the name of the one that expired:
+       claude   (for Claude)
+       codex    (for ChatGPT)
+       agy      (for Gemini / Antigravity)
+  3. Sign in through the browser window that opens (if it shows a
+     long code, paste it into Terminal and press Return).
+  4. Type /exit, then double-click Start Model Collab.command again.
+
+If Claude says it can't reach Codex or Antigravity:
+  1. Open Terminal and run:  claude mcp list
+  2. Look for:  model-collab ... Connected
+  3. Make sure you haven't renamed or moved the "Model Collab" folder
+     off your Desktop (the bridge points to its current location).
+====================================================================

@@ -1,0 +1,13 @@
+{
+  "name": "model-collab-studio",
+  "version": "4.2.0",
+  "private": true,
+  "description": "Model Collab Studio — Unified Local (Host) & Cloud (Host + Invite-Only Guest) Multi-AI Studio",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node app/server.mjs"
+  }
+}

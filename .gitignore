@@ -1,0 +1,12 @@
+.DS_Store
+.env
+.env.local
+*.log
+node_modules/
+app/settings.json
+app/chats.json
+app/users.json
+app/guest_chats/
+app/.session_secret
+app/data/
+uploads/
