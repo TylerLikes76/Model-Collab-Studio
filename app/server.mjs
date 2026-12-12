@@ -611,7 +611,7 @@ function summarizeGuestForHost(g) {
     email: g.email,
     name: g.name || g.email.split("@")[0],
     role: getGuestRole(g),
-    status: g.passwordHash ? "active" : "invited",
+    status: g.passwordHash ? "active" : (g.inviteEmailSentAt ? "invited" : "pending_email"),
     apiMode: sub ? "guest" : (g.apiMode === "guest" ? "guest" : "host"),
     hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
@@ -622,6 +622,7 @@ function summarizeGuestForHost(g) {
     invitedByEmail: g.invitedByEmail || "",
     chatCount: getGuestChatCount(g.id),
     invitedAt: g.invitedAt || null,
+    inviteEmailSentAt: g.inviteEmailSentAt || null,
     lastActiveAt: g.lastActiveAt || null,
     usage: stats,
   };
@@ -3237,7 +3238,27 @@ function slugifyFilename(str) {
   return `Model-Collab-${cleaned || "Response"}.pdf`;
 }
 
+function getFullPrintTitle(chat, userMsg = null) {
+  const raw = String((chat && chat.title) || "").trim();
+  if (!raw) return "Model Collab Response";
+  if (/(?:…|\.\.\.)\s*$/.test(raw)) {
+    const prefix = raw.replace(/(?:…|\.\.\.)\s*$/, "").trim();
+    const candidates = [];
+    if (userMsg && userMsg.text) candidates.push(userMsg.text);
+    const firstUser = Array.isArray(chat && chat.messages)
+      ? chat.messages.find((m) => m && m.role === "user" && m.text)
+      : null;
+    if (firstUser && firstUser.text) candidates.push(firstUser.text);
+    for (const cand of candidates) {
+      const norm = String(cand).replace(/\s+/g, " ").trim();
+      if (prefix && norm.startsWith(prefix)) return norm;
+    }
+  }
+  return raw;
+}
+
 function buildPdfHtml(chat, msg, userMsg, includePanelists) {
+  const fullTitle = getFullPrintTitle(chat, userMsg);
   const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
   const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
   const modeLabel = msg.mode ? msg.mode.toUpperCase() : "ASK";
@@ -3256,7 +3277,7 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>${escapeHtmlServer(chat.title || "Model Collab Studio")}</title>
+<title>${escapeHtmlServer(fullTitle || "Model Collab Studio")}</title>
 <style>
   @page { size: letter; margin: 0.72in 0.75in; }
   * { box-sizing: border-box; }
@@ -3285,9 +3306,12 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
   .doc-title {
     margin: 0 0 6px;
     font-size: 17pt;
-    line-height: 1.25;
+    line-height: 1.3;
     color: #111;
     font-weight: 700;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .doc-meta {
     font-size: 9.5pt;
@@ -3314,6 +3338,9 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     font-size: 10pt;
     line-height: 1.5;
     color: #2c2a26;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .prose > *:first-child { margin-top: 0; }
   .prose p { margin: 0 0 10px; }
@@ -3392,7 +3419,7 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
 <body>
   <header class="doc-header">
     <div class="kicker">Model Collab Studio · ${escapeHtmlServer(dateStr)}</div>
-    <h1 class="doc-title">${escapeHtmlServer(chat.title || "Model Collab Response")}</h1>
+    <h1 class="doc-title">${escapeHtmlServer(fullTitle)}</h1>
     <div class="doc-meta">${escapeHtmlServer(msg.directorLabel || "AI Team")} · ${escapeHtmlServer(modeLabel + depthLabel)}</div>
   </header>
   ${promptBlock}
@@ -3475,11 +3502,16 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
     return lines.length ? lines : [[{ text: "", font: "F1" }]];
   };
 
-  const allLines = [
-    { runs: [{ text: sanitize(title), font: "F2" }], size: 16, x: 54, gapBefore: 0, gapAfter: 4 },
-    { runs: [{ text: sanitize(subtitle), font: "F3" }], size: 9.5, x: 54, gapBefore: 0, gapAfter: 8 },
-    { rule: true, x: 54, gapBefore: 2, gapAfter: 10 },
-  ];
+  const allLines = [];
+  const wrappedTitle = wrapRuns(parseInlineRuns(title, "F2"), 52);
+  wrappedTitle.forEach((w, idx) => {
+    allLines.push({ runs: w, size: 16, x: 54, gapBefore: 0, gapAfter: idx === wrappedTitle.length - 1 ? 4 : 2 });
+  });
+  const wrappedSub = wrapRuns([{ text: sanitize(subtitle), font: "F3" }], 84);
+  wrappedSub.forEach((w, idx) => {
+    allLines.push({ runs: w, size: 9.5, x: 54, gapBefore: 0, gapAfter: idx === wrappedSub.length - 1 ? 8 : 2 });
+  });
+  allLines.push({ rule: true, x: 54, gapBefore: 2, gapAfter: 10 });
 
   const rawLines = String(markdownText || "").replace(/\r\n/g, "\n").split("\n");
   let inCode = false;
@@ -3694,7 +3726,7 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists) {
     }
   }
   return buildFallbackPdfBuffer(
-    chat.title || "Model Collab Response",
+    getFullPrintTitle(chat, userMsg),
     `${msg.directorLabel || "AI Team"} · Model Collab Studio`,
     plainParts.join("\n")
   );
@@ -4023,6 +4055,7 @@ const server = http.createServer(async (req, res) => {
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
           },
           invitedAt: new Date().toISOString(),
+          inviteEmailSentAt: null,
           lastActiveAt: null,
         };
         users.guests.unshift(subguest);
@@ -4034,6 +4067,25 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const subMatch = url.pathname.match(/^\/api\/guest\/subguests\/([^/]+)$/);
+      if (req.method === "PATCH" && subMatch) {
+        const subId = decodeURIComponent(subMatch[1]);
+        const body = await readBody(req);
+        const users = loadUsers();
+        const subguest = users.guests.find((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        if (!subguest) {
+          sendJson(res, 404, { error: "Sub-Guest not found." });
+          return;
+        }
+        if (body.markInviteEmailSent === true) {
+          subguest.inviteEmailSentAt = new Date().toISOString();
+        }
+        saveUsers(users);
+        const list = users.guests
+          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
+          .map(summarizeGuestForHost);
+        sendJson(res, 200, { ok: true, subguest: summarizeGuestForHost(subguest), subguests: list });
+        return;
+      }
       if (req.method === "DELETE" && subMatch) {
         const subId = decodeURIComponent(subMatch[1]);
         const users = loadUsers();
@@ -4231,6 +4283,7 @@ const server = http.createServer(async (req, res) => {
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
           },
           invitedAt: new Date().toISOString(),
+          inviteEmailSentAt: null,
           lastActiveAt: null,
         };
         users.guests.unshift(guest);
@@ -4300,6 +4353,9 @@ const server = http.createServer(async (req, res) => {
           }
           if (body.resetPassword === true) {
             guest.passwordHash = "";
+          }
+          if (body.markInviteEmailSent === true) {
+            guest.inviteEmailSentAt = new Date().toISOString();
           }
           saveUsers(users);
           sendJson(res, 200, {
