@@ -2177,6 +2177,155 @@
       margin-top: 2px;
       word-break: break-all;
     }
+    /* Host Control Panel sharp layout, brand header, side menu & dimmed geometric background */
+    #hostModal .overlay-head.host-head {
+      position: relative;
+      z-index: 3;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: max(13px, calc(env(safe-area-inset-top) + 10px)) max(18px, env(safe-area-inset-right)) 13px max(20px, env(safe-area-inset-left));
+      box-shadow: 0 1px 0 rgba(20, 20, 20, 0.03);
+    }
+    .host-brand-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+    .host-head-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    .host-brand-title strong {
+      font-family: var(--font-brand);
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.028em;
+      line-height: 1.15;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .host-body {
+      position: relative;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 22px 20px max(32px, env(safe-area-inset-bottom));
+      background-color: var(--bg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.7' opacity='0.078'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-position: center;
+    }
+    .host-geo-bg {
+      position: fixed;
+      left: 50%;
+      top: 54%;
+      transform: translate(-50%, -50%);
+      width: min(860px, 94vw);
+      height: min(860px, 94vw);
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      opacity: 0.248;
+    }
+    .host-geo-bg .empty-geo-bg {
+      position: static;
+      transform: none;
+      width: 100%;
+      height: 100%;
+      opacity: 1;
+    }
+    .host-layout {
+      position: relative;
+      z-index: 1;
+      max-width: 1000px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 224px minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .host-nav {
+      position: sticky;
+      top: 0;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      box-shadow: 0 2px 12px rgba(20, 20, 20, 0.05);
+    }
+    .host-nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .host-nav-btn svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .host-nav-btn:hover {
+      background: var(--muted-bg);
+      color: var(--text);
+    }
+    .host-nav-btn.active {
+      background: var(--text);
+      color: var(--surface);
+      border-color: var(--text);
+    }
+    .host-stage {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .host-pane { display: none; flex-direction: column; gap: 14px; }
+    .host-pane.active { display: flex; }
+    #hostModal .host-invite-card,
+    #hostModal .host-guest-card {
+      background: var(--card);
+      box-shadow: 0 2px 14px rgba(20, 20, 20, 0.05);
+    }
+    @media (max-width: 820px) {
+      .host-body { padding: 14px 12px max(28px, env(safe-area-inset-bottom)); }
+      .host-layout { grid-template-columns: 1fr; gap: 14px; }
+      .host-nav {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+        scrollbar-width: none;
+        padding: 6px;
+      }
+      .host-nav::-webkit-scrollbar { display: none; }
+      .host-nav-btn { width: auto; white-space: nowrap; padding: 7px 12px; }
+      .host-brand-title strong { font-size: 18px; }
+      .host-head-logo { width: 26px; height: 26px; }
+    }
     .host-guest-msg {
       background: #faf9f6;
       border: 1px solid #ece8df;
@@ -2990,86 +3139,118 @@
   </div>
 
   <div class="overlay-modal" id="hostModal">
-    <div class="overlay-head">
-      <div class="overlay-title">Host Control Panel — Guests &amp; Usage</div>
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
+        <strong>Host Control Panel</strong>
+      </div>
       <div class="overlay-head-actions">
         <button type="button" class="overlay-close-btn" id="hostCloseBtn" aria-label="Close Host Panel" title="Close Host Panel">✕</button>
       </div>
     </div>
-    <div class="archive-body">
-      <div class="archive-inner">
-        <div class="host-invite-card" id="hostBalanceCard" style="margin-bottom:16px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
-            <div class="host-invite-title" style="margin:0;">OpenRouter API Balance (Host &amp; Guests)</div>
-            <button type="button" class="archive-tab-btn" id="refreshHostBalanceBtn" style="height:28px; padding:0 10px; font-size:12px;">Refresh</button>
-          </div>
-          <div id="hostBalanceBody" class="host-muted" style="font-size:13px;">Checking OpenRouter balance…</div>
-          <div id="hostGuestSpendBreakdown" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:none;"></div>
+    <div class="host-body">
+      <div class="host-geo-bg" id="hostGeoBg" aria-hidden="true"></div>
+      <div class="host-layout">
+        <nav class="host-nav" id="hostNav" aria-label="Host Control Panel sections">
+          <button type="button" class="host-nav-btn active" data-host-section="usage">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+            <span>API Usage</span>
+          </button>
+          <button type="button" class="host-nav-btn" data-host-section="guests">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span>Guests &amp; Invites</span>
+          </button>
+          <button type="button" class="host-nav-btn" data-host-section="models">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+            <span>Model Updates</span>
+          </button>
+          <button type="button" class="host-nav-btn" data-host-section="desktop">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            <span>Desktop Mode</span>
+          </button>
+        </nav>
+        <div class="host-stage">
+          <section class="host-pane active" data-host-pane="usage">
+            <div class="host-invite-card" id="hostBalanceCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+                <div class="host-invite-title" style="margin:0;">OpenRouter API Balance (Host &amp; Guests)</div>
+                <button type="button" class="archive-tab-btn" id="refreshHostBalanceBtn" style="height:28px; padding:0 10px; font-size:12px;">Refresh</button>
+              </div>
+              <div id="hostBalanceBody" class="host-muted" style="font-size:13px;">Checking OpenRouter balance…</div>
+              <div id="hostGuestSpendBreakdown" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:none;"></div>
+            </div>
+          </section>
+          <section class="host-pane" data-host-pane="guests">
+            <form class="host-invite-card" id="hostInviteForm">
+              <div class="host-invite-title">Invite a Guest</div>
+              <div class="host-invite-sub">Guests can sign in with their invited email, choose Host API (within your daily limit) or their own Guest OpenRouter API, and keep their chats private unless they check &ldquo;Grant Host access to all work.&rdquo;</div>
+              <div class="host-invite-row">
+                <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" required />
+                <input type="text" id="inviteNameInput" class="auth-input" placeholder="Name (optional)" />
+                <input type="number" id="inviteLimitInput" class="auth-input host-limit-num" value="25" min="-1" max="10000" title="Daily Host API prompt limit (-1 = unlimited, 0 = Guest API only)" />
+                <button type="submit" class="send-btn" style="padding:9px 15px;">Invite</button>
+              </div>
+              <textarea id="inviteMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — shown to your guest when they sign in…"></textarea>
+              <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Daily Host API limit: set a number (e.g. 25), <strong>0</strong> for Guest API only, or <strong>-1</strong> for unlimited.</div>
+            </form>
+            <div class="archive-section-title">Invited Guests &amp; Metrics</div>
+            <div id="hostGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+          </section>
+          <section class="host-pane" data-host-pane="models">
+            <div class="host-invite-card" id="hostModelUpdatesCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+                <div class="host-invite-title" style="margin:0;">Newer AI Models Available</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="archive-tab-btn hidden" id="adoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
+                  <button type="button" class="archive-tab-btn" id="refreshModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Check Now</button>
+                </div>
+              </div>
+              <div class="host-invite-sub" style="margin-bottom:10px;">Checks all 9 AI companies in your lineup. When you agree to a newer model, it becomes the new default for that provider across the app (unless a user manually chooses another).</div>
+              <div id="hostModelUpdatesBody" class="host-muted" style="font-size:13px;">Checking for newer models…</div>
+            </div>
+          </section>
+          <section class="host-pane" data-host-pane="desktop">
+            <div class="host-invite-card" id="hostDesktopCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="host-invite-title" style="margin:0;">Run on Desktop or Laptop (Use Your Own AI Subscriptions)</div>
+                <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Mode (OpenRouter API)</span>
+              </div>
+              <div class="host-invite-sub">Run Model Collab Studio directly on your Mac, Windows, or Linux computer so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using this cloud site while you run locally at zero API cost.</div>
+              <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
+                <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
+                <button type="button" class="host-os-tab" data-os="windows">Windows</button>
+                <button type="button" class="host-os-tab" data-os="linux">Linux</button>
+              </div>
+              <div class="host-desktop-actions">
+                <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
+                <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local App (port 3847)</button>
+              </div>
+              <div class="host-desktop-steps">
+                <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
+                <ol id="hostDesktopStepsList"></ol>
+                <pre class="host-desktop-cmd" id="hostDesktopCmdPreview"></pre>
+              </div>
+              <div class="host-sub-grid">
+                <div class="host-sub-item">
+                  <div class="host-sub-name">Claude (Pro / Max)</div>
+                  <div class="host-sub-desc">Sign in once with Claude Code CLI to bill usage to your Anthropic subscription.</div>
+                  <code class="host-sub-code">@anthropic-ai/claude-code</code>
+                </div>
+                <div class="host-sub-item">
+                  <div class="host-sub-name">ChatGPT (Plus / Pro)</div>
+                  <div class="host-sub-desc">Sign in once with OpenAI Codex CLI to bill usage to your ChatGPT subscription.</div>
+                  <code class="host-sub-code">@openai/codex</code>
+                </div>
+                <div class="host-sub-item">
+                  <div class="host-sub-name">Gemini (Google AI)</div>
+                  <div class="host-sub-desc">Sign in once with your Google CLI (<code>agy</code>) to use your Google AI subscription.</div>
+                  <code class="host-sub-code">agy</code>
+                </div>
+              </div>
+              <div class="host-muted" style="font-size:11.5px; margin-top:2px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models (Mistral, DeepSeek, Grok, Perplexity, Kimi, Amazon) remain optional via OpenRouter.</div>
+            </div>
+          </section>
         </div>
-        <div class="host-invite-card" id="hostDesktopCard" style="margin-bottom:16px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-            <div class="host-invite-title" style="margin:0;">Run on Desktop or Laptop (Use Your Own AI Subscriptions)</div>
-            <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Mode (OpenRouter API)</span>
-          </div>
-          <div class="host-invite-sub">Run Model Collab Studio directly on your Mac, Windows, or Linux computer so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using this cloud site while you run locally at zero API cost.</div>
-          <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
-            <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
-            <button type="button" class="host-os-tab" data-os="windows">Windows</button>
-            <button type="button" class="host-os-tab" data-os="linux">Linux</button>
-          </div>
-          <div class="host-desktop-actions">
-            <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
-            <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local App (port 3847)</button>
-          </div>
-          <div class="host-desktop-steps">
-            <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
-            <ol id="hostDesktopStepsList"></ol>
-            <pre class="host-desktop-cmd" id="hostDesktopCmdPreview"></pre>
-          </div>
-          <div class="host-sub-grid">
-            <div class="host-sub-item">
-              <div class="host-sub-name">Claude (Pro / Max)</div>
-              <div class="host-sub-desc">Sign in once with Claude Code CLI to bill usage to your Anthropic subscription.</div>
-              <code class="host-sub-code">@anthropic-ai/claude-code</code>
-            </div>
-            <div class="host-sub-item">
-              <div class="host-sub-name">ChatGPT (Plus / Pro)</div>
-              <div class="host-sub-desc">Sign in once with OpenAI Codex CLI to bill usage to your ChatGPT subscription.</div>
-              <code class="host-sub-code">@openai/codex</code>
-            </div>
-            <div class="host-sub-item">
-              <div class="host-sub-name">Gemini (Google AI)</div>
-              <div class="host-sub-desc">Sign in once with your Google CLI (<code>agy</code>) to use your Google AI subscription.</div>
-              <code class="host-sub-code">agy</code>
-            </div>
-          </div>
-          <div class="host-muted" style="font-size:11.5px; margin-top:2px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models (Mistral, DeepSeek, Grok, Perplexity, Kimi, Amazon) remain optional via OpenRouter.</div>
-        </div>
-        <div class="host-invite-card" id="hostModelUpdatesCard" style="margin-bottom:16px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-            <div class="host-invite-title" style="margin:0;">Newer AI Models Available</div>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="archive-tab-btn hidden" id="adoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
-              <button type="button" class="archive-tab-btn" id="refreshModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Check Now</button>
-            </div>
-          </div>
-          <div class="host-invite-sub" style="margin-bottom:10px;">Checks all 9 AI companies in your lineup. When you agree to a newer model, it becomes the new default for that provider across the app (unless a user manually chooses another).</div>
-          <div id="hostModelUpdatesBody" class="host-muted" style="font-size:13px;">Checking for newer models…</div>
-        </div>
-        <form class="host-invite-card" id="hostInviteForm">
-          <div class="host-invite-title">Invite a Guest</div>
-          <div class="host-invite-sub">Guests can sign in with their invited email, choose Host API (within your daily limit) or their own Guest OpenRouter API, and keep their chats private unless they check &ldquo;Grant Host access to all work.&rdquo;</div>
-          <div class="host-invite-row">
-            <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" required />
-            <input type="text" id="inviteNameInput" class="auth-input" placeholder="Name (optional)" />
-            <input type="number" id="inviteLimitInput" class="auth-input host-limit-num" value="25" min="-1" max="10000" title="Daily Host API prompt limit (-1 = unlimited, 0 = Guest API only)" />
-            <button type="submit" class="send-btn" style="padding:9px 15px;">Invite</button>
-          </div>
-          <textarea id="inviteMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — shown to your guest when they sign in…"></textarea>
-            <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Daily Host API limit: set a number (e.g. 25), <strong>0</strong> for Guest API only, or <strong>-1</strong> for unlimited.</div>
-        </form>
-        <div class="archive-section-title">Invited Guests &amp; Metrics</div>
-        <div id="hostGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
       </div>
     </div>
   </div>
@@ -8106,11 +8287,7 @@
     const reviewModelUpdatesBtnEl = document.getElementById("reviewModelUpdatesBtn");
     if (reviewModelUpdatesBtnEl) {
       reviewModelUpdatesBtnEl.onclick = () => {
-        openHostModal();
-        setTimeout(() => {
-          const card = document.getElementById("hostModelUpdatesCard");
-          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
-        }, 80);
+        openHostModal("models");
       };
     }
     const dismissBannerLaterBtnEl = document.getElementById("dismissBannerLaterBtn");
@@ -8205,9 +8382,29 @@
       };
     }
 
-    function openHostModal() {
+    function setHostSection(section = "usage") {
+      const target = section || "usage";
+      document.querySelectorAll("#hostNav .host-nav-btn").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.hostSection === target);
+      });
+      document.querySelectorAll("#hostModal .host-pane").forEach((pane) => {
+        pane.classList.toggle("active", pane.dataset.hostPane === target);
+      });
+      const body = document.querySelector("#hostModal .host-body");
+      if (body) body.scrollTop = 0;
+    }
+    document.querySelectorAll("#hostNav .host-nav-btn").forEach((btn) => {
+      btn.onclick = () => setHostSection(btn.dataset.hostSection || "usage");
+    });
+
+    function openHostModal(initialSection = "usage") {
       closeRowMenu();
       closeAllShareMenus();
+      const geoEl = document.getElementById("hostGeoBg");
+      if (geoEl && typeof buildMozartGeometrySvg === "function") {
+        geoEl.innerHTML = buildMozartGeometrySvg();
+      }
+      setHostSection(initialSection || "usage");
       document.getElementById("hostModal").classList.add("open");
       document.getElementById("hostTabBtn").classList.add("active");
       updateHostDesktopPanel();
