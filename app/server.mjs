@@ -5905,7 +5905,7 @@ const server = http.createServer(async (req, res) => {
       const remote = req.socket?.remoteAddress || "";
       const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
       if (!isLoopback) {
-        sendJson(res, 403, { error: "Local Mac share helper is only available on this Mac." });
+        sendJson(res, 403, { error: "Local share helper is only available in the Local Version." });
         return;
       }
       const body = await readBody(req);
@@ -5943,7 +5943,7 @@ const server = http.createServer(async (req, res) => {
       const remote = req.socket?.remoteAddress || "";
       const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
       if (!isLoopback) {
-        sendJson(res, 403, { error: "Local Mac share helper is only available on this Mac." });
+        sendJson(res, 403, { error: "Local share helper is only available in the Local Version." });
         return;
       }
       const body = await readBody(req);

@@ -3512,7 +3512,7 @@
           </button>
           <button type="button" class="host-nav-btn" data-host-section="desktop">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-            <span>Desktop Mode</span>
+            <span>Local Version</span>
           </button>
           <button type="button" class="host-nav-btn" data-host-section="options">
             <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
@@ -3571,10 +3571,10 @@
           <section class="host-pane" data-host-pane="desktop">
             <div class="host-invite-card" id="hostDesktopCard">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div class="host-invite-title" style="margin:0;">Run on Desktop or Laptop (Use Your Own AI Subscriptions)</div>
-                <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Mode (OpenRouter API)</span>
+                <div class="host-invite-title" style="margin:0;">Local Version (Use Your Own AI Subscriptions)</div>
+                <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Version (OpenRouter API)</span>
               </div>
-              <div class="host-invite-sub">Run Model Collab Studio directly on your Mac, Windows, or Linux computer so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using this cloud site while you run locally at zero API cost.</div>
+              <div class="host-invite-sub">Run the Local Version of Model Collab Studio directly on your Mac, Windows, or Linux computer (laptop or desktop) so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using the Cloud Version while you run locally at zero API cost.</div>
               <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
                 <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
                 <button type="button" class="host-os-tab" data-os="windows">Windows</button>
@@ -3582,7 +3582,7 @@
               </div>
               <div class="host-desktop-actions">
                 <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
-                <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local App (port 3847)</button>
+                <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local Version (port 3847)</button>
               </div>
               <div class="host-desktop-steps">
                 <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
@@ -4198,9 +4198,9 @@
       }
       if (!state.cloudMode) {
         const subTips = [
-          ["dockGeminiHead", "Gemini — Local Mac subscription (CLI)"],
-          ["dockClaudeHead", "Claude — Local Mac subscription (Claude Code CLI)"],
-          ["dockCodexHead", "ChatGPT — Local Mac subscription (Codex CLI)"],
+          ["dockGeminiHead", "Gemini — Local Version subscription (CLI)"],
+          ["dockClaudeHead", "Claude — Local Version subscription (Claude Code CLI)"],
+          ["dockCodexHead", "ChatGPT — Local Version subscription (Codex CLI)"],
         ];
         for (const [id, tip] of subTips) {
           const el = document.getElementById(id);
@@ -7162,7 +7162,7 @@
             hidePauseBanner(false);
             if (taskState.visible) {
               taskState.status = "running";
-              taskState.step = "Reconnected! Pulling in your Mac's progress…";
+              taskState.step = "Reconnected! Pulling in your Local Version progress…";
               startTaskTimer();
               renderTaskHistory();
             }
@@ -9637,7 +9637,7 @@
       const badge = document.getElementById("hostDesktopModeBadge");
       if (badge) {
         const isLocal = !state.cloudMode;
-        badge.textContent = isLocal ? "Running Locally (Subscription Mode)" : "Cloud Mode (OpenRouter API)";
+        badge.textContent = isLocal ? "Local Version (Subscription Mode)" : "Cloud Version (OpenRouter API)";
         badge.classList.toggle("local", isLocal);
       }
       const cfg = HOST_DESKTOP_GUIDES[hostDesktopOs] || HOST_DESKTOP_GUIDES.mac;
