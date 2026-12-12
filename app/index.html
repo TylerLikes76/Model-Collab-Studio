@@ -2091,9 +2091,10 @@
     }
 
     async function promptOpenRouterKey() {
-      const raw = prompt(
-        "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key unlocks Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo all at once.\n\nLeave blank and click OK to remove the saved key:"
-      );
+      const msg = state.cloudMode
+        ? "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key powers all Primary and Secondary models (Gemini, Claude, ChatGPT, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo).\n\nLeave blank and click OK to remove the saved key:"
+        : "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key unlocks Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo all at once.\n\nLeave blank and click OK to remove the saved key:";
+      const raw = prompt(msg);
       if (raw === null) return false;
       const res = await fetch("/api/settings/openrouter", {
         method: "POST",
@@ -2103,7 +2104,17 @@
       if (!res.ok) return false;
       const data = await res.json();
       applyAllApiStatus(data);
-      return Boolean(data.openrouter && data.openrouter.available);
+      const hasOR = Boolean(data.openrouter && data.openrouter.available);
+      if (state.cloudMode) {
+        ["dockGeminiHead", "dockClaudeHead", "dockCodexHead"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) {
+            el.classList.toggle("ok", hasOR);
+            el.classList.toggle("off", !hasOR);
+          }
+        });
+      }
+      return hasOR;
     }
 
     async function promptDirectKey(provider, label, urlHint) {
@@ -4117,11 +4128,16 @@
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) signOutBtn.classList.toggle("hidden", !(state.cloudMode && state.user));
       const orBtn = document.getElementById("openrouterKeyBtn");
-      if (orBtn) orBtn.classList.toggle("hidden", isGuest);
+      if (orBtn) {
+        orBtn.classList.toggle("hidden", isGuest);
+        if (state.cloudMode) {
+          orBtn.title = "Paste one OpenRouter API key to power all models (Gemini, Claude, ChatGPT, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo)";
+        }
+      }
       const dsKey = document.getElementById("deepseekKeyBtn");
-      if (dsKey) dsKey.classList.toggle("hidden", isGuest);
+      if (dsKey) dsKey.classList.toggle("hidden", isGuest || state.cloudMode);
       const gkKey = document.getElementById("grokKeyBtn");
-      if (gkKey) gkKey.classList.toggle("hidden", isGuest);
+      if (gkKey) gkKey.classList.toggle("hidden", isGuest || state.cloudMode);
       const guestBox = document.getElementById("guestAccountBox");
       if (guestBox) guestBox.classList.toggle("hidden", !isGuest);
       if (isGuest) renderGuestAccountBox();

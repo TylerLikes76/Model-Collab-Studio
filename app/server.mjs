@@ -127,8 +127,8 @@ const DEFAULT_SUBMODELS = {
 
 function loadSettings() {
   const envOR = (process.env.OPENROUTER_API_KEY || "").trim();
-  const envDS = (process.env.DEEPSEEK_API_KEY || "").trim();
-  const envGK = (process.env.GROK_API_KEY || "").trim();
+  const envDS = CLOUD_MODE ? "" : (process.env.DEEPSEEK_API_KEY || "").trim();
+  const envGK = CLOUD_MODE ? "" : (process.env.GROK_API_KEY || "").trim();
   const defaults = {
     openrouterApiKey: envOR,
     mistralEnabled: false,
@@ -146,9 +146,9 @@ function loadSettings() {
     return {
       openrouterApiKey: (typeof parsed.openrouterApiKey === "string" && parsed.openrouterApiKey.trim()) || envOR,
       mistralEnabled: Boolean(parsed.mistralEnabled),
-      deepseekApiKey: (typeof parsed.deepseekApiKey === "string" && parsed.deepseekApiKey.trim()) || envDS,
+      deepseekApiKey: CLOUD_MODE ? "" : ((typeof parsed.deepseekApiKey === "string" && parsed.deepseekApiKey.trim()) || envDS),
       deepseekEnabled: Boolean(parsed.deepseekEnabled),
-      grokApiKey: (typeof parsed.grokApiKey === "string" && parsed.grokApiKey.trim()) || envGK,
+      grokApiKey: CLOUD_MODE ? "" : ((typeof parsed.grokApiKey === "string" && parsed.grokApiKey.trim()) || envGK),
       grokEnabled: Boolean(parsed.grokEnabled),
       perplexityEnabled: Boolean(parsed.perplexityEnabled),
       kimiEnabled: Boolean(parsed.kimiEnabled),
@@ -421,7 +421,7 @@ function resolveAuthRunContext(user) {
       ok: true,
       role: "host",
       useOpenRouterForPrimary: CLOUD_MODE,
-      allowDirectDeepSeekGrok: true,
+      allowDirectDeepSeekGrok: !CLOUD_MODE,
       openrouterApiKeyOverride: "",
       billingSource: "host",
     };
@@ -2552,13 +2552,13 @@ const server = http.createServer(async (req, res) => {
         ]);
       }
       const hasOR = effectiveOR;
-      const hasDS = isGuest ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
-      const hasGK = isGuest ? hasOR : Boolean(settings.grokApiKey || hasOR);
+      const hasDS = (CLOUD_MODE || isGuest) ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
+      const hasGK = (CLOUD_MODE || isGuest) ? hasOR : Boolean(settings.grokApiKey || hasOR);
       const apiStatus = {
         openrouter: { available: hasOR },
         mistral: { available: hasOR, enabled: Boolean((isGuest ? hasOR : settings.mistralEnabled) && hasOR) },
-        deepseek: { available: hasDS, enabled: Boolean((isGuest ? false : settings.deepseekEnabled) && hasDS), directKey: Boolean(!isGuest && settings.deepseekApiKey) },
-        grok: { available: hasGK, enabled: Boolean((isGuest ? false : settings.grokEnabled) && hasGK), directKey: Boolean(!isGuest && settings.grokApiKey) },
+        deepseek: { available: hasDS, enabled: Boolean((isGuest ? false : settings.deepseekEnabled) && hasDS), directKey: Boolean(!CLOUD_MODE && !isGuest && settings.deepseekApiKey) },
+        grok: { available: hasGK, enabled: Boolean((isGuest ? false : settings.grokEnabled) && hasGK), directKey: Boolean(!CLOUD_MODE && !isGuest && settings.grokApiKey) },
         perplexity: { available: hasOR, enabled: Boolean((isGuest ? false : settings.perplexityEnabled) && hasOR) },
         kimi: { available: hasOR, enabled: Boolean((isGuest ? false : settings.kimiEnabled) && hasOR) },
         ergo: { available: hasOR, enabled: Boolean((isGuest ? false : settings.ergoEnabled) && hasOR) },
@@ -2611,27 +2611,27 @@ const server = http.createServer(async (req, res) => {
             settings.perplexityEnabled = false;
             settings.kimiEnabled = false;
             settings.ergoEnabled = false;
-            if (!settings.deepseekApiKey) settings.deepseekEnabled = false;
-            if (!settings.grokApiKey) settings.grokEnabled = false;
+            if (CLOUD_MODE || !settings.deepseekApiKey) settings.deepseekEnabled = false;
+            if (CLOUD_MODE || !settings.grokApiKey) settings.grokEnabled = false;
           }
         }
       } else if (provider === "deepseek") {
-        if (typeof body.apiKey === "string") {
+        if (!CLOUD_MODE && typeof body.apiKey === "string") {
           settings.deepseekApiKey = body.apiKey.trim();
           if (settings.deepseekApiKey && !("enabled" in body)) settings.deepseekEnabled = true;
           if (!settings.deepseekApiKey && !settings.openrouterApiKey) settings.deepseekEnabled = false;
         }
         if (typeof body.enabled === "boolean") {
-          settings.deepseekEnabled = body.enabled && Boolean(settings.deepseekApiKey || settings.openrouterApiKey);
+          settings.deepseekEnabled = body.enabled && Boolean((!CLOUD_MODE && settings.deepseekApiKey) || settings.openrouterApiKey);
         }
       } else if (provider === "grok") {
-        if (typeof body.apiKey === "string") {
+        if (!CLOUD_MODE && typeof body.apiKey === "string") {
           settings.grokApiKey = body.apiKey.trim();
           if (settings.grokApiKey && !("enabled" in body)) settings.grokEnabled = true;
           if (!settings.grokApiKey && !settings.openrouterApiKey) settings.grokEnabled = false;
         }
         if (typeof body.enabled === "boolean") {
-          settings.grokEnabled = body.enabled && Boolean(settings.grokApiKey || settings.openrouterApiKey);
+          settings.grokEnabled = body.enabled && Boolean((!CLOUD_MODE && settings.grokApiKey) || settings.openrouterApiKey);
         }
       } else if (provider === "mistral" || provider === "perplexity" || provider === "kimi" || provider === "ergo") {
         if (typeof body.enabled === "boolean") {
@@ -2644,14 +2644,14 @@ const server = http.createServer(async (req, res) => {
 
       saveSettings(settings);
       const hasOR = Boolean(settings.openrouterApiKey);
-      const hasDS = Boolean(settings.deepseekApiKey || hasOR);
-      const hasGK = Boolean(settings.grokApiKey || hasOR);
+      const hasDS = CLOUD_MODE ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
+      const hasGK = CLOUD_MODE ? hasOR : Boolean(settings.grokApiKey || hasOR);
       sendJson(res, 200, {
         ok: true,
         openrouter: { available: hasOR },
         mistral: { available: hasOR, enabled: Boolean(settings.mistralEnabled && hasOR) },
-        deepseek: { available: hasDS, enabled: Boolean(settings.deepseekEnabled && hasDS), directKey: Boolean(settings.deepseekApiKey) },
-        grok: { available: hasGK, enabled: Boolean(settings.grokEnabled && hasGK), directKey: Boolean(settings.grokApiKey) },
+        deepseek: { available: hasDS, enabled: Boolean(settings.deepseekEnabled && hasDS), directKey: Boolean(!CLOUD_MODE && settings.deepseekApiKey) },
+        grok: { available: hasGK, enabled: Boolean(settings.grokEnabled && hasGK), directKey: Boolean(!CLOUD_MODE && settings.grokApiKey) },
         perplexity: { available: hasOR, enabled: Boolean(settings.perplexityEnabled && hasOR) },
         kimi: { available: hasOR, enabled: Boolean(settings.kimiEnabled && hasOR) },
         ergo: { available: hasOR, enabled: Boolean(settings.ergoEnabled && hasOR) },
@@ -2820,10 +2820,10 @@ const server = http.createServer(async (req, res) => {
         hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
       );
       const includeDeepSeek = Boolean(
-        (hasOR || (!isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+        (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
       );
       const includeGrok = Boolean(
-        (hasOR || (!isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+        (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
       );
       const includePerplexity = Boolean(
         hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
