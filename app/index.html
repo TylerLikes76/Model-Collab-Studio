@@ -404,6 +404,30 @@
       color: var(--text);
       margin: 0 0 10px;
     }
+    .empty-invite-note {
+      margin: 18px auto 0;
+      max-width: 440px;
+      text-align: left;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid #5f748e;
+      border-radius: 0 10px 10px 0;
+      padding: 12px 15px;
+      color: var(--text);
+      font-family: var(--font-reading);
+      font-size: 15px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .empty-invite-note-lbl {
+      font-family: var(--font-ui);
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #5f748e;
+      margin-bottom: 5px;
+    }
 
     .msg-row { display: flex; flex-direction: column; }
     .msg-row.user { align-items: flex-end; }
@@ -1576,6 +1600,35 @@
     }
     .host-guest-name { font-size: 15px; font-weight: 700; color: var(--text); }
     .host-guest-email { font-size: 12.5px; color: var(--muted); }
+    .host-invite-msg {
+      min-height: 74px;
+      max-height: 200px;
+      resize: vertical;
+      line-height: 1.48;
+      font-size: 13.5px;
+      margin-top: 2px;
+      border-radius: 9px;
+      padding: 9px 11px;
+    }
+    .host-guest-msg {
+      background: #faf9f6;
+      border: 1px solid #ece8df;
+      border-left: 3px solid #5f748e;
+      padding: 8px 11px;
+      border-radius: 0 8px 8px 0;
+      font-size: 13px;
+      line-height: 1.48;
+      color: var(--text);
+      white-space: pre-wrap;
+    }
+    .host-guest-msg-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
     .host-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .host-badge {
       font-size: 11px;
@@ -1771,7 +1824,8 @@
             <input type="number" id="inviteLimitInput" class="auth-input host-limit-num" value="25" min="-1" max="10000" title="Daily Host API prompt limit (-1 = unlimited, 0 = Guest API only)" />
             <button type="submit" class="send-btn" style="padding:9px 15px;">Invite</button>
           </div>
-          <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Daily Host API limit: set a number (e.g. 25), <strong>0</strong> for Guest API only, or <strong>-1</strong> for unlimited.</div>
+          <textarea id="inviteMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — shown to your guest when they sign in…"></textarea>
+            <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Daily Host API limit: set a number (e.g. 25), <strong>0</strong> for Guest API only, or <strong>-1</strong> for unlimited.</div>
         </form>
         <div class="archive-section-title">Invited Guests &amp; Metrics</div>
         <div id="hostGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
@@ -1836,20 +1890,14 @@
         </select>
       </div>
       <div class="model-row">
-        <label class="model-label" id="dockMistralHead" style="cursor:pointer;" title="Include Mistral in Primary Models (Continental European historical, literary, and philosophical lens)">
-          <input type="checkbox" id="mistralToggle" class="model-check" />
-          <span class="dot"></span>Mistral
-        </label>
+        <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
         <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
           <option value="large-4" selected>Large 4 (default)</option>
         </select>
       </div>
       <div class="models-heading" style="margin-top:4px;">Secondary Models</div>
       <div class="model-row">
-        <label class="model-label" id="dockDeepSeekHead" style="cursor:pointer;" title="Consult DeepSeek as Secondary Model (non-Western perspective)">
-          <input type="checkbox" id="deepseekToggle" class="model-check" />
-          <span class="dot"></span>DeepSeek
-        </label>
+        <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (non-Western perspective)"><span class="dot"></span>DeepSeek</span>
         <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
           <option value="v4-pro" selected>V4 Pro (default)</option>
           <option value="v4-flash">V4.1 Flash</option>
@@ -1857,10 +1905,7 @@
         <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key">🔑</button>
       </div>
       <div class="model-row">
-        <label class="model-label" id="dockGrokHead" style="cursor:pointer;" title="Consult Grok as Secondary Model (contrarian &amp; social media lens)">
-          <input type="checkbox" id="grokToggle" class="model-check" />
-          <span class="dot"></span>Grok
-        </label>
+        <span class="model-label" id="dockGrokHead" title="Grok (contrarian &amp; social media lens)"><span class="dot"></span>Grok</span>
         <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
           <option value="grok-4.7" selected>Grok 4.7 (default)</option>
           <option value="grok-4.3">Grok 4.3</option>
@@ -1868,30 +1913,21 @@
         <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key">🔑</button>
       </div>
       <div class="model-row">
-        <label class="model-label" id="dockPerplexityHead" style="cursor:pointer;" title="Consult Perplexity as Secondary Model (live web fact-checker &amp; citations)">
-          <input type="checkbox" id="perplexityToggle" class="model-check" />
-          <span class="dot"></span>Perplexity
-        </label>
+        <span class="model-label" id="dockPerplexityHead" title="Perplexity (live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
         <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
           <option value="sonar" selected>Sonar (default)</option>
           <option value="sonar-pro-search">Sonar Pro Search</option>
         </select>
       </div>
       <div class="model-row">
-        <label class="model-label" id="dockKimiHead" style="cursor:pointer;" title="Consult Kimi as Secondary Model (long-manuscript synthesis &amp; coding)">
-          <input type="checkbox" id="kimiToggle" class="model-check" />
-          <span class="dot"></span>Kimi
-        </label>
+        <span class="model-label" id="dockKimiHead" title="Kimi (long-manuscript synthesis &amp; coding)"><span class="dot"></span>Kimi</span>
         <select id="kimiSubmodel" class="submodel-select" title="Choose Kimi model">
           <option value="k3.1-pro" selected>K3.1 Pro (default)</option>
           <option value="k3">K3</option>
         </select>
       </div>
       <div class="model-row">
-        <label class="model-label" id="dockErgoHead" style="cursor:pointer;" title="Consult Amazon Ergo as Secondary Model (systems engineering &amp; deep reasoning)">
-          <input type="checkbox" id="ergoToggle" class="model-check" />
-          <span class="dot"></span>Ergo
-        </label>
+        <span class="model-label" id="dockErgoHead" title="Amazon Ergo (systems engineering &amp; deep reasoning)"><span class="dot"></span>Ergo</span>
         <select id="ergoSubmodel" class="submodel-select" title="Choose Amazon Ergo model">
           <option value="ergo-1.0" selected>Ergo 1.0 (default)</option>
         </select>
@@ -1934,12 +1970,6 @@
       </div>
       <div class="topbar-left">
         <button class="menu-btn" id="menuBtn">☰ Chats</button>
-        <div class="segmented" id="directorToggle">
-          <button class="active" data-director="gemini">Gemini directs</button>
-          <button data-director="claude">Claude directs</button>
-        </div>
-      </div>
-      <div class="topbar-right">
         <div class="segmented" id="scopeToggle">
           <button class="active" id="allScopeBtn" data-scope="all3">Primary 3</button>
           <button data-scope="gemini">Gemini</button>
@@ -1955,6 +1985,12 @@
           <option value="kimi">Kimi (solo)</option>
           <option value="ergo">Amazon Ergo (solo)</option>
         </select>
+        <div class="segmented" id="directorToggle">
+          <button class="active" data-director="gemini">Gemini directs</button>
+          <button data-director="claude">Claude directs</button>
+        </div>
+      </div>
+      <div class="topbar-right">
         <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
           <span>Archive</span>
           <span class="archive-badge" id="archiveCountBadge">0</span>
@@ -2101,7 +2137,7 @@
       if (!allBtn) return;
       const primaryBase = state.includeMistral ? "Primary 4" : "Primary 3";
       const secCount = [state.includeDeepSeek, state.includeGrok, state.includePerplexity, state.includeKimi, state.includeErgo].filter(Boolean).length;
-      allBtn.textContent = secCount ? `${primaryBase} + ${secCount}` : primaryBase;
+      allBtn.textContent = secCount ? `${primaryBase}+` : primaryBase;
     }
 
     function applyAllApiStatus(payload) {
@@ -2119,25 +2155,23 @@
         }
       }
       const map = [
-        ["mistral", "dockMistralHead", "mistralToggle", "mistralHasKey", "includeMistral"],
-        ["deepseek", "dockDeepSeekHead", "deepseekToggle", "deepseekHasKey", "includeDeepSeek"],
-        ["grok", "dockGrokHead", "grokToggle", "grokHasKey", "includeGrok"],
-        ["perplexity", "dockPerplexityHead", "perplexityToggle", "perplexityHasKey", "includePerplexity"],
-        ["kimi", "dockKimiHead", "kimiToggle", "kimiHasKey", "includeKimi"],
-        ["ergo", "dockErgoHead", "ergoToggle", "ergoHasKey", "includeErgo"],
+        ["mistral", "dockMistralHead", "mistralHasKey", "includeMistral"],
+        ["deepseek", "dockDeepSeekHead", "deepseekHasKey", "includeDeepSeek"],
+        ["grok", "dockGrokHead", "grokHasKey", "includeGrok"],
+        ["perplexity", "dockPerplexityHead", "perplexityHasKey", "includePerplexity"],
+        ["kimi", "dockKimiHead", "kimiHasKey", "includeKimi"],
+        ["ergo", "dockErgoHead", "ergoHasKey", "includeErgo"],
       ];
-      for (const [key, headId, toggleId, hasKeyField, incField] of map) {
+      for (const [key, headId, hasKeyField, incField] of map) {
         const info = payload[key];
         if (!info) continue;
         state[hasKeyField] = Boolean(info.available);
-        state[incField] = Boolean(info.enabled);
+        state[incField] = Boolean(info.available);
         const head = document.getElementById(headId);
         if (head) {
           head.classList.remove("ok", "off");
           head.classList.add(state[hasKeyField] ? "ok" : "off");
         }
-        const toggle = document.getElementById(toggleId);
-        if (toggle) toggle.checked = state[incField];
       }
       updateAllScopeLabel();
     }
@@ -2188,47 +2222,6 @@
     document.getElementById("openrouterKeyBtn").onclick = () => promptOpenRouterKey();
     document.getElementById("deepseekKeyBtn").onclick = () => promptDirectKey("deepseek", "DeepSeek", "platform.deepseek.com/api_keys");
     document.getElementById("grokKeyBtn").onclick = () => promptDirectKey("grok", "Grok (xAI)", "console.x.ai");
-
-    const toggleConfigs = [
-      ["mistral", "mistralToggle", "mistralHasKey", "includeMistral"],
-      ["deepseek", "deepseekToggle", "deepseekHasKey", "includeDeepSeek"],
-      ["grok", "grokToggle", "grokHasKey", "includeGrok"],
-      ["perplexity", "perplexityToggle", "perplexityHasKey", "includePerplexity"],
-      ["kimi", "kimiToggle", "kimiHasKey", "includeKimi"],
-      ["ergo", "ergoToggle", "ergoHasKey", "includeErgo"],
-    ];
-    for (const [provider, toggleId, hasKeyField, incField] of toggleConfigs) {
-      document.getElementById(toggleId).onchange = async (e) => {
-        const wantEnabled = e.target.checked;
-        const isGuest = !!(state.user && state.user.role === "guest");
-        if (isGuest) {
-          if (wantEnabled && !state[hasKeyField]) {
-            e.target.checked = false;
-            showToast("Switch to Host API or paste your Guest OpenRouter key in the bottom-left panel.", 4500);
-            return;
-          }
-          state[incField] = wantEnabled;
-          updateAllScopeLabel();
-          return;
-        }
-        if (wantEnabled && !state[hasKeyField]) {
-          const saved = await promptOpenRouterKey();
-          if (!saved) {
-            e.target.checked = false;
-            return;
-          }
-        }
-        const res = await fetch(`/api/settings/${provider}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ enabled: wantEnabled }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          applyAllApiStatus(data);
-        }
-      };
-    }
 
     const sidebar = document.getElementById("sidebar");
     const backdrop = document.getElementById("backdrop");
@@ -3090,11 +3083,16 @@
         const sub = proj
           ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.`
           : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.";
+        const inviteNoteHtml =
+          state.user && state.user.role === "guest" && state.user.inviteMessage
+            ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">Note from your Host</div>${escapeHtml(state.user.inviteMessage)}</div>`
+            : "";
         box.innerHTML = `
           <div class="empty-state">
             <img src="/icon.png" alt="Model Collab Studio" />
             <p class="empty-lead">Everyone’s here. Let’s call this symposium to order.</p>
             <p>${sub}</p>
+            ${inviteNoteHtml}
           </div>`;
         return;
       }
@@ -4455,6 +4453,9 @@
           ? new Date(g.lastActiveAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
           : "Never";
 
+        const msgHtml = g.inviteMessage
+          ? `<div class="host-guest-msg"><div class="host-guest-msg-lbl">Personal Message</div>${escapeHtml(g.inviteMessage)}</div>`
+          : "";
         card.innerHTML = `
           <div class="host-guest-top">
             <div>
@@ -4463,6 +4464,7 @@
             </div>
             <div class="host-badges">${statusBadge}${apiBadge}</div>
           </div>
+          ${msgHtml}
           <div class="host-metrics-grid">
             <div class="host-metric-box">
               <div class="host-metric-lbl">Host API Usage</div>
@@ -4586,6 +4588,7 @@
       const emailEl = document.getElementById("inviteEmailInput");
       const nameEl = document.getElementById("inviteNameInput");
       const limitEl = document.getElementById("inviteLimitInput");
+      const msgEl = document.getElementById("inviteMessageInput");
       const email = emailEl.value.trim();
       if (!email) return;
       const limitVal = parseInt(limitEl.value, 10);
@@ -4596,6 +4599,7 @@
           email,
           name: nameEl.value.trim(),
           hostApiDailyLimit: Number.isNaN(limitVal) ? 25 : limitVal,
+          inviteMessage: msgEl ? msgEl.value.trim() : "",
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -4605,6 +4609,7 @@
       }
       emailEl.value = "";
       nameEl.value = "";
+      if (msgEl) msgEl.value = "";
       renderHostGuests(data.guests || []);
       showToast(`Invited ${email}.`);
     };

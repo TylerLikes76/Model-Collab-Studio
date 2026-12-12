@@ -362,6 +362,7 @@ function summarizeGuestForHost(g) {
     hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
     hostApiDailyLimit: Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
     grantHostWorkAccess: Boolean(g.grantHostWorkAccess),
+    inviteMessage: g.inviteMessage || "",
     chatCount: getGuestChatCount(g.id),
     invitedAt: g.invitedAt || null,
     lastActiveAt: g.lastActiveAt || null,
@@ -390,6 +391,7 @@ function summarizeUserSelf(user) {
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
     hostApiDailyLimit: Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
+    inviteMessage: user.inviteMessage || "",
     usage: stats,
   };
 }
@@ -2430,6 +2432,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const email = String(body.email || "").trim().toLowerCase();
         const name = String(body.name || "").trim().slice(0, 80);
+      const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
         const limitRaw = body.hostApiDailyLimit;
         const limit = Number.isFinite(Number(limitRaw)) ? Math.max(-1, Math.floor(Number(limitRaw))) : DEFAULT_HOST_API_DAILY_LIMIT;
         if (!email || !email.includes("@")) {
@@ -2455,6 +2458,7 @@ const server = http.createServer(async (req, res) => {
           guestOpenrouterApiKey: "",
           hostApiDailyLimit: limit,
           grantHostWorkAccess: false,
+        inviteMessage,
           usage: {
             hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
@@ -2511,6 +2515,9 @@ const server = http.createServer(async (req, res) => {
           if ("hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))) {
             guest.hostApiDailyLimit = Math.max(-1, Math.floor(Number(body.hostApiDailyLimit)));
           }
+      if (typeof body.inviteMessage === "string") {
+        guest.inviteMessage = body.inviteMessage.trim().slice(0, 1000);
+      }
           saveUsers(users);
           sendJson(res, 200, {
             ok: true,
