@@ -139,6 +139,9 @@ function loadSettings() {
     perplexityEnabled: false,
     kimiEnabled: false,
     ergoEnabled: false,
+    customSubmodels: {},
+    defaultSubmodels: {},
+    dismissedModelUpdateIds: [],
   };
   try {
     if (!fs.existsSync(SETTINGS_PATH)) return defaults;
@@ -153,6 +156,9 @@ function loadSettings() {
       perplexityEnabled: Boolean(parsed.perplexityEnabled),
       kimiEnabled: Boolean(parsed.kimiEnabled),
       ergoEnabled: Boolean(parsed.ergoEnabled),
+      customSubmodels: parsed.customSubmodels && typeof parsed.customSubmodels === "object" ? parsed.customSubmodels : {},
+      defaultSubmodels: parsed.defaultSubmodels && typeof parsed.defaultSubmodels === "object" ? parsed.defaultSubmodels : {},
+      dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
     };
   } catch {
     return defaults;
@@ -163,10 +169,172 @@ function saveSettings(settings) {
   fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings, null, 2), { encoding: "utf8", mode: 0o600 });
 }
 
+function getEffectiveSubmodels(settings = loadSettings()) {
+  const merged = {};
+  for (const provider of Object.keys(SUBMODELS)) {
+    merged[provider] = { ...SUBMODELS[provider] };
+    const custom = settings?.customSubmodels?.[provider];
+    if (custom && typeof custom === "object") {
+      for (const [k, v] of Object.entries(custom)) {
+        if (v && typeof v === "object" && typeof v.openrouterId === "string" && typeof v.label === "string") {
+          merged[provider][k] = {
+            cliArg: typeof v.cliArg === "string" && v.cliArg ? v.cliArg : (v.openrouterId.split("/")[1] || v.openrouterId),
+            openrouterId: v.openrouterId,
+            label: v.label,
+          };
+        }
+      }
+    }
+  }
+  return merged;
+}
+
+function getEffectiveDefaults(settings = loadSettings()) {
+  const allSubs = getEffectiveSubmodels(settings);
+  const out = { ...DEFAULT_SUBMODELS };
+  const overrides = settings?.defaultSubmodels || {};
+  for (const provider of Object.keys(DEFAULT_SUBMODELS)) {
+    const chosen = overrides[provider];
+    if (typeof chosen === "string" && allSubs[provider] && allSubs[provider][chosen]) {
+      out[provider] = chosen;
+    }
+  }
+  return out;
+}
+
 function resolveSubmodel(provider, requestedKey) {
-  const table = SUBMODELS[provider];
-  const key = table && table[requestedKey] ? requestedKey : DEFAULT_SUBMODELS[provider];
+  const settings = loadSettings();
+  const allSubs = getEffectiveSubmodels(settings);
+  const allDefs = getEffectiveDefaults(settings);
+  const table = allSubs[provider];
+  const key = table && table[requestedKey] ? requestedKey : allDefs[provider];
   return { key, ...table[key] };
+}
+
+const MODEL_UPDATE_PROVIDERS = [
+  { provider: "gemini", prefix: "google/", company: "Google (Gemini)" },
+  { provider: "claude", prefix: "anthropic/", company: "Anthropic (Claude)" },
+  { provider: "codex", prefix: "openai/", company: "OpenAI (ChatGPT)" },
+  { provider: "mistral", prefix: "mistralai/", company: "Mistral" },
+  { provider: "deepseek", prefix: "deepseek/", company: "DeepSeek" },
+  { provider: "grok", prefix: "x-ai/", company: "xAI (Grok)" },
+  { provider: "perplexity", prefix: "perplexity/", company: "Perplexity" },
+  { provider: "kimi", prefix: "moonshotai/", company: "Moonshot AI (Kimi)" },
+  { provider: "ergo", prefix: "amazon/", company: "Amazon (Ergo)" },
+];
+
+const MODEL_UPDATES_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+let modelUpdatesCache = { checkedAt: 0, payload: null };
+
+function cleanModelShortLabel(rawName, openrouterId) {
+  let s = String(rawName || "").trim();
+  if (!s) s = String(openrouterId || "").split("/")[1] || String(openrouterId || "Model");
+  s = s.replace(/^(Google|Anthropic|OpenAI|Mistral|Mistral AI|DeepSeek|xAI|Perplexity|MoonshotAI|Moonshot AI|Amazon):\s*/i, "").trim();
+  return s.slice(0, 48) || "Latest Model";
+}
+
+function slugifyModelKey(openrouterId) {
+  const slug = String(openrouterId || "").split("/")[1] || String(openrouterId || "");
+  return slug.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "custom-model";
+}
+
+function isEligibleChatModel(id) {
+  const low = String(id || "").toLowerCase();
+  if (!low || low.includes(":free") || low.includes(":beta") || low.includes(":extended") || low.includes(":nitro") || low.includes(":floor") || low.includes(":online")) return false;
+  if (/(embed|audio|image|vision-only|tts|whisper|moderation|guard|rerank|realtime|transcribe|codex-mini|dall-e|sora|veo|imagen|lyria|nova-reel|nova-canvas|oss-safeguard|learnlm|palm|bison|davinci|babbage|curie|computer-use)/.test(low)) {
+    return false;
+  }
+  return true;
+}
+
+async function checkProviderModelUpdates(forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && modelUpdatesCache.payload && now - modelUpdatesCache.checkedAt < MODEL_UPDATES_CACHE_TTL_MS) {
+    return modelUpdatesCache.payload;
+  }
+  const settings = loadSettings();
+  const headers = {};
+  if (settings.openrouterApiKey) headers.Authorization = `Bearer ${settings.openrouterApiKey}`;
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), 10000);
+  let catalog = [];
+  try {
+    const r = await fetch("https://openrouter.ai/api/v1/models", { headers, signal: ac.signal });
+    if (!r.ok) throw new Error(`OpenRouter catalog returned HTTP ${r.status}`);
+    const j = await r.json();
+    catalog = Array.isArray(j?.data) ? j.data : [];
+  } finally {
+    clearTimeout(timer);
+  }
+
+  const allSubs = getEffectiveSubmodels(settings);
+  const allDefs = getEffectiveDefaults(settings);
+  const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
+  const updates = [];
+  let unseenCount = 0;
+  let totalNewCount = 0;
+
+  for (const cfg of MODEL_UPDATE_PROVIDERS) {
+    const providerTable = allSubs[cfg.provider] || {};
+    const currentDefaultKey = allDefs[cfg.provider];
+    const currentDefaultLabel = providerTable[currentDefaultKey]?.label || currentDefaultKey || "Default";
+    const existingIds = new Set(
+      Object.values(providerTable).map((m) => String(m.openrouterId || "").toLowerCase()).filter(Boolean)
+    );
+
+    const vendorModels = catalog
+      .filter((m) => m && typeof m.id === "string" && m.id.toLowerCase().startsWith(cfg.prefix) && isEligibleChatModel(m.id))
+      .sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
+
+    let maxKnownCreated = 0;
+    for (const m of vendorModels) {
+      if (existingIds.has(m.id.toLowerCase())) {
+        const c = Number(m.created || 0);
+        if (c > maxKnownCreated) maxKnownCreated = c;
+      }
+    }
+
+    let candidates;
+    if (maxKnownCreated > 0) {
+      candidates = vendorModels.filter((m) => !existingIds.has(m.id.toLowerCase()) && Number(m.created || 0) > maxKnownCreated);
+    } else {
+      candidates = vendorModels.filter((m) => !existingIds.has(m.id.toLowerCase())).slice(0, 3);
+    }
+
+    const newerModels = candidates.slice(0, 4).map((m) => {
+      const dismissed = dismissedSet.has(m.id);
+      if (!dismissed) unseenCount += 1;
+      totalNewCount += 1;
+      return {
+        id: m.id,
+        name: String(m.name || m.id),
+        shortLabel: cleanModelShortLabel(m.name, m.id),
+        created: Number(m.created || 0),
+        contextLength: Number(m.context_length || 0),
+        dismissed,
+      };
+    });
+
+    if (newerModels.length > 0) {
+      updates.push({
+        provider: cfg.provider,
+        company: cfg.company,
+        currentDefaultKey,
+        currentDefaultLabel,
+        newerModels,
+      });
+    }
+  }
+
+  const payload = {
+    ok: true,
+    checkedAt: new Date(now).toISOString(),
+    updates,
+    unseenCount,
+    totalNewCount,
+  };
+  modelUpdatesCache = { checkedAt: now, payload };
+  return payload;
 }
 
 function getTodayKey() {
@@ -279,8 +447,8 @@ function ensureGuestUsageShape(guest) {
 function getGuestTodayStats(guest) {
   const u = ensureGuestUsageShape(guest);
   const today = getTodayKey();
-  const hDay = u.hostApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0 };
-  const gDay = u.guestApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0 };
+  const hDay = u.hostApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0, costUsd: 0 };
+  const gDay = u.guestApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0, costUsd: 0 };
   const combinedModelCounts = {};
   for (const src of [u.hostApi.modelCounts, u.guestApi.modelCounts]) {
     for (const [m, cnt] of Object.entries(src || {})) {
@@ -292,38 +460,45 @@ function getGuestTodayStats(guest) {
     hostApiTodayPrompts: Number(hDay.prompts || 0),
     hostApiTodayModels: Number(hDay.models || 0),
     hostApiTodayElapsedMs: Number(hDay.elapsedMs || 0),
+    hostApiTodayCostUsd: Number(hDay.costUsd || 0),
     hostApiTotalPrompts: Number(u.hostApi.totalPrompts || 0),
     hostApiTotalModels: Number(u.hostApi.totalModels || 0),
     hostApiTotalElapsedMs: Number(u.hostApi.totalElapsedMs || 0),
+    hostApiTotalCostUsd: Number(u.hostApi.totalCostUsd || 0),
     hostApiModelCounts: u.hostApi.modelCounts || {},
     guestApiTodayPrompts: Number(gDay.prompts || 0),
     guestApiTodayModels: Number(gDay.models || 0),
     guestApiTodayElapsedMs: Number(gDay.elapsedMs || 0),
+    guestApiTodayCostUsd: Number(gDay.costUsd || 0),
     guestApiTotalPrompts: Number(u.guestApi.totalPrompts || 0),
     guestApiTotalModels: Number(u.guestApi.totalModels || 0),
     guestApiTotalElapsedMs: Number(u.guestApi.totalElapsedMs || 0),
+    guestApiTotalCostUsd: Number(u.guestApi.totalCostUsd || 0),
     guestApiModelCounts: u.guestApi.modelCounts || {},
     modelCounts: combinedModelCounts,
   };
 }
 
-function recordGuestUsage(guestId, billingSource, modelKeys = [], elapsedMs = 0) {
+function recordGuestUsage(guestId, billingSource, modelKeys = [], elapsedMs = 0, costUsd = 0) {
   const users = loadUsers();
   const guest = users.guests.find((g) => g.id === guestId);
   if (!guest) return;
   const u = ensureGuestUsageShape(guest);
   const bucket = billingSource === "guest" ? u.guestApi : u.hostApi;
   const today = getTodayKey();
-  if (!bucket.daily[today]) bucket.daily[today] = { prompts: 0, models: 0, elapsedMs: 0 };
+  if (!bucket.daily[today]) bucket.daily[today] = { prompts: 0, models: 0, elapsedMs: 0, costUsd: 0 };
   const keys = Array.isArray(modelKeys) ? modelKeys.filter(Boolean) : [];
   const modelCount = Math.max(1, keys.length);
   const ms = Math.max(0, Number(elapsedMs) || 0);
+  const cost = Number.isFinite(Number(costUsd)) && Number(costUsd) > 0 ? Number(costUsd) : 0;
   bucket.daily[today].prompts += 1;
   bucket.daily[today].models += modelCount;
   bucket.daily[today].elapsedMs = Number(bucket.daily[today].elapsedMs || 0) + ms;
+  bucket.daily[today].costUsd = Number(bucket.daily[today].costUsd || 0) + cost;
   bucket.totalPrompts = Number(bucket.totalPrompts || 0) + 1;
   bucket.totalModels = Number(bucket.totalModels || 0) + modelCount;
   bucket.totalElapsedMs = Number(bucket.totalElapsedMs || 0) + ms;
+  bucket.totalCostUsd = Number(bucket.totalCostUsd || 0) + cost;
   for (const mk of keys) {
     bucket.modelCounts[mk] = (bucket.modelCounts[mk] || 0) + 1;
   }
@@ -641,6 +816,7 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
         model: sub.openrouterId || sub.cliArg,
         messages: [{ role: "user", content: prompt }],
         stream: false,
+        usage: { include: true },
       }),
       signal: controller.signal,
     });
@@ -674,12 +850,14 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
       const links = citations.slice(0, 8).map((u) => `- ${u}`);
       content += `\n\n**Sources:**\n${links.join("\n")}`;
     }
+    const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
     return {
       ok: true,
       model: providerKey,
       submodel: sub.label,
       label,
       elapsedMs: Date.now() - started,
+      costUsd,
       text: content,
     };
   } catch (err) {
@@ -1373,6 +1551,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const historyContext = formatHistory(chat.messages.slice(0, -1));
     const fileContext = readAttachedText(files || [], user);
     let modelsUsedKeys = [];
+    let runCostUsd = 0;
 
     let assistantMsg;
     if (scope !== "all3") {
@@ -1392,6 +1571,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       }${depthInstruction(depth)}`;
       modelsUsedKeys = [scope];
       const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx);
+      runCostUsd = Number(result?.costUsd || 0);
 
       if (!result.ok && isNetworkError(result.text)) {
         const reason = `Connection lost while asking ${singleLabel}. Reconnect Wi-Fi to continue where we left off.`;
@@ -1556,6 +1736,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
       const finalResult = await runModel(director, plan.synthPrompt(peerResults), submodels[director], timeoutSec, runAuthCtx);
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
+      runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
         const savedLabels = Object.values(completedMap)
           .filter((r) => r && r.ok)
@@ -1616,7 +1797,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
-      recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt);
+      recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt, runCostUsd);
     }
 
     const latestStore = loadStore(user);
@@ -2589,6 +2770,131 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { error: "Host access required." });
         return;
       }
+      if (req.method === "GET" && url.pathname === "/api/host/openrouter-balance") {
+        const apiKey = (loadSettings().openrouterApiKey || "").trim();
+        if (!apiKey) {
+          sendJson(res, 200, { ok: true, configured: false, account: null, key: null });
+          return;
+        }
+        const headers = { Authorization: `Bearer ${apiKey}` };
+        const fetchWithTimeout = async (endpoint) => {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 8000);
+          try {
+            const r = await fetch(endpoint, { headers, signal: ac.signal });
+            if (!r.ok) return null;
+            const j = await r.json().catch(() => null);
+            return (j && j.data) ? j.data : null;
+          } catch {
+            return null;
+          } finally {
+            clearTimeout(timer);
+          }
+        };
+        const [creditsData, keyData] = await Promise.all([
+          fetchWithTimeout("https://openrouter.ai/api/v1/credits"),
+          fetchWithTimeout("https://openrouter.ai/api/v1/key"),
+        ]);
+        const account = creditsData && Number.isFinite(Number(creditsData.total_credits))
+          ? {
+              totalCredits: Number(creditsData.total_credits),
+              totalUsage: Number.isFinite(Number(creditsData.total_usage)) ? Number(creditsData.total_usage) : 0,
+              remaining: Number(creditsData.total_credits) - (Number.isFinite(Number(creditsData.total_usage)) ? Number(creditsData.total_usage) : 0),
+            }
+          : null;
+        const keyInfo = keyData
+          ? {
+              label: typeof keyData.label === "string" ? keyData.label : "",
+              limit: keyData.limit === null || keyData.limit === undefined ? null : (Number.isFinite(Number(keyData.limit)) ? Number(keyData.limit) : null),
+              limitRemaining: keyData.limit_remaining === null || keyData.limit_remaining === undefined ? null : (Number.isFinite(Number(keyData.limit_remaining)) ? Number(keyData.limit_remaining) : null),
+              limitReset: typeof keyData.limit_reset === "string" ? keyData.limit_reset : null,
+              usage: Number.isFinite(Number(keyData.usage)) ? Number(keyData.usage) : 0,
+              usageDaily: Number.isFinite(Number(keyData.usage_daily)) ? Number(keyData.usage_daily) : null,
+              usageWeekly: Number.isFinite(Number(keyData.usage_weekly)) ? Number(keyData.usage_weekly) : null,
+              usageMonthly: Number.isFinite(Number(keyData.usage_monthly)) ? Number(keyData.usage_monthly) : null,
+              isFreeTier: Boolean(keyData.is_free_tier),
+            }
+          : null;
+        sendJson(res, 200, {
+          ok: true,
+          configured: true,
+          account,
+          key: keyInfo,
+          checkedAt: new Date().toISOString(),
+        });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/host/model-updates") {
+        const forceRefresh = url.searchParams.get("refresh") === "1";
+        try {
+          const data = await checkProviderModelUpdates(forceRefresh);
+          sendJson(res, 200, data);
+        } catch (err) {
+          sendJson(res, 200, {
+            ok: false,
+            error: err instanceof Error ? err.message : "Could not check for newer models right now.",
+            updates: [],
+            unseenCount: 0,
+            totalNewCount: 0,
+          });
+        }
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/host/model-updates/adopt") {
+        const body = await readBody(req);
+        const rawItems = Array.isArray(body.items) ? body.items : (body.provider && body.id ? [body] : []);
+        if (!rawItems.length) {
+          sendJson(res, 400, { error: "No models specified to adopt." });
+          return;
+        }
+        const settings = loadSettings();
+        if (!settings.customSubmodels || typeof settings.customSubmodels !== "object") settings.customSubmodels = {};
+        if (!settings.defaultSubmodels || typeof settings.defaultSubmodels !== "object") settings.defaultSubmodels = {};
+        const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
+        const adopted = [];
+        for (const item of rawItems) {
+          const provider = String(item?.provider || "").trim();
+          const id = String(item?.id || "").trim();
+          if (!provider || !SUBMODELS[provider] || !id || !id.includes("/")) continue;
+          const key = slugifyModelKey(id);
+          const label = cleanModelShortLabel(item?.name || item?.shortLabel || id, id);
+          if (!settings.customSubmodels[provider] || typeof settings.customSubmodels[provider] !== "object") {
+            settings.customSubmodels[provider] = {};
+          }
+          settings.customSubmodels[provider][key] = {
+            cliArg: id.split("/")[1] || id,
+            openrouterId: id,
+            label,
+          };
+          settings.defaultSubmodels[provider] = key;
+          dismissedSet.add(id);
+          adopted.push({ provider, key, id, label });
+        }
+        settings.dismissedModelUpdateIds = Array.from(dismissedSet);
+        saveSettings(settings);
+        modelUpdatesCache = { checkedAt: 0, payload: null };
+        sendJson(res, 200, {
+          ok: true,
+          adopted,
+          submodels: getEffectiveSubmodels(settings),
+          defaults: getEffectiveDefaults(settings),
+        });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/host/model-updates/dismiss") {
+        const body = await readBody(req);
+        const ids = Array.isArray(body.ids) ? body.ids : (body.id ? [body.id] : []);
+        const settings = loadSettings();
+        const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
+        for (const id of ids) {
+          if (typeof id === "string" && id.trim()) dismissedSet.add(id.trim());
+        }
+        settings.dismissedModelUpdateIds = Array.from(dismissedSet);
+        saveSettings(settings);
+        modelUpdatesCache = { checkedAt: 0, payload: null };
+        sendJson(res, 200, { ok: true });
+        return;
+      }
       if (req.method === "GET" && url.pathname === "/api/host/guests") {
         const users = loadUsers();
         sendJson(res, 200, {
@@ -2774,7 +3080,8 @@ const server = http.createServer(async (req, res) => {
           kimi: apiStatus.kimi,
           ergo: apiStatus.ergo,
         },
-        defaults: DEFAULT_SUBMODELS,
+        submodels: getEffectiveSubmodels(settings),
+        defaults: getEffectiveDefaults(settings),
         files: listWorkspaceFiles(reqUser),
         projects: store.projects,
         chats: summarizeChats(store.chats),

@@ -2316,6 +2316,86 @@
         font-size: 11px;
       }
     }
+    .host-updates-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #d97706;
+      margin-left: 5px;
+      vertical-align: middle;
+    }
+    .model-updates-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 9px 18px;
+      background: #fefce8;
+      border-bottom: 1px solid #fde68a;
+      color: #78350f;
+      font-size: 13px;
+    }
+    .model-updates-banner-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .model-update-group {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      background: var(--bg);
+    }
+    .model-update-group-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+      flex-wrap: wrap;
+    }
+    .model-update-company {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .model-update-current {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .model-update-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 0;
+      border-top: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .model-update-row:first-of-type {
+      border-top: none;
+      padding-top: 2px;
+    }
+    .model-update-name {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .model-update-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+    .model-update-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -2404,6 +2484,25 @@
     </div>
     <div class="archive-body">
       <div class="archive-inner">
+        <div class="host-invite-card" id="hostBalanceCard" style="margin-bottom:16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:6px;">
+            <div class="host-invite-title" style="margin:0;">OpenRouter API Balance (Host &amp; Guests)</div>
+            <button type="button" class="archive-tab-btn" id="refreshHostBalanceBtn" style="height:28px; padding:0 10px; font-size:12px;">Refresh</button>
+          </div>
+          <div id="hostBalanceBody" class="host-muted" style="font-size:13px;">Checking OpenRouter balance…</div>
+          <div id="hostGuestSpendBreakdown" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:none;"></div>
+        </div>
+        <div class="host-invite-card" id="hostModelUpdatesCard" style="margin-bottom:16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
+            <div class="host-invite-title" style="margin:0;">Newer AI Models Available</div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="archive-tab-btn hidden" id="adoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
+              <button type="button" class="archive-tab-btn" id="refreshModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Check Now</button>
+            </div>
+          </div>
+          <div class="host-invite-sub" style="margin-bottom:10px;">Checks all 9 AI companies in your lineup. When you agree to a newer model, it becomes the new default for that provider across the app (unless a user manually chooses another).</div>
+          <div id="hostModelUpdatesBody" class="host-muted" style="font-size:13px;">Checking for newer models…</div>
+        </div>
         <form class="host-invite-card" id="hostInviteForm">
           <div class="host-invite-title">Invite a Guest</div>
           <div class="host-invite-sub">Guests can sign in with their invited email, choose Host API (within your daily limit) or their own Guest OpenRouter API, and keep their chats private unless they check &ldquo;Grant Host access to all work.&rdquo;</div>
@@ -2617,7 +2716,7 @@
           <span class="archive-badge" id="archiveCountBadge">0</span>
         </button>
         <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
-          <span id="hostTabBtnLabel">Host</span>
+          <span id="hostTabBtnLabel">Host</span><span class="host-updates-dot hidden" id="hostUpdatesDot" title="Newer AI models available"></span>
         </button>
         <span class="archive-tab-btn hidden" id="guestUserBadge" style="cursor:default;" title="Signed-in Guest account">
           <span id="guestUserBadgeLabel">Guest</span>
@@ -2630,6 +2729,15 @@
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign Out</span>
         </button>
+      </div>
+    </div>
+
+    <div class="model-updates-banner hidden" id="modelUpdatesBanner">
+      <div id="modelUpdatesBannerText">Newer AI models are available.</div>
+      <div class="model-updates-banner-actions">
+        <button type="button" class="archive-tab-btn" id="bannerAdoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
+        <button type="button" class="archive-tab-btn" id="reviewModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Review</button>
+        <button type="button" class="archive-tab-btn" id="dismissBannerLaterBtn" style="height:28px; padding:0 10px; font-size:12px;">Later</button>
       </div>
     </div>
 
@@ -2745,6 +2853,11 @@
         kimi: "k3.1-pro",
         ergo: "ergo-1.0",
       },
+      submodelsCatalog: {},
+      defaults: {},
+      userManuallyPickedSubmodel: {},
+      modelUpdatesData: null,
+      modelUpdatesBannerDismissedSession: false,
       attachedFiles: [],
       partialPeers: {},
       showPartialResults: false,
@@ -2758,15 +2871,65 @@
       brainstorm: "Enter prompt",
     };
 
-    document.getElementById("geminiSubmodel").onchange = (e) => (state.submodels.gemini = e.target.value);
-    document.getElementById("claudeSubmodel").onchange = (e) => (state.submodels.claude = e.target.value);
-    document.getElementById("codexSubmodel").onchange = (e) => (state.submodels.codex = e.target.value);
-    document.getElementById("mistralSubmodel").onchange = (e) => (state.submodels.mistral = e.target.value);
-    document.getElementById("deepseekSubmodel").onchange = (e) => (state.submodels.deepseek = e.target.value);
-    document.getElementById("grokSubmodel").onchange = (e) => (state.submodels.grok = e.target.value);
-    document.getElementById("perplexitySubmodel").onchange = (e) => (state.submodels.perplexity = e.target.value);
-    document.getElementById("kimiSubmodel").onchange = (e) => (state.submodels.kimi = e.target.value);
-    document.getElementById("ergoSubmodel").onchange = (e) => (state.submodels.ergo = e.target.value);
+    const SUBMODEL_SELECT_IDS = {
+      gemini: "geminiSubmodel",
+      claude: "claudeSubmodel",
+      codex: "codexSubmodel",
+      mistral: "mistralSubmodel",
+      deepseek: "deepseekSubmodel",
+      grok: "grokSubmodel",
+      perplexity: "perplexitySubmodel",
+      kimi: "kimiSubmodel",
+      ergo: "ergoSubmodel",
+    };
+
+    for (const [provider, selId] of Object.entries(SUBMODEL_SELECT_IDS)) {
+      const el = document.getElementById(selId);
+      if (el) {
+        el.onchange = (e) => {
+          state.submodels[provider] = e.target.value;
+          state.userManuallyPickedSubmodel[provider] = true;
+        };
+      }
+    }
+
+    function getActiveModelLabel(provider) {
+      const key = state.submodels[provider] || state.defaults[provider];
+      const entry = state.submodelsCatalog?.[provider]?.[key];
+      if (entry && entry.label) return entry.label;
+      const sel = document.getElementById(SUBMODEL_SELECT_IDS[provider]);
+      if (sel && sel.selectedOptions && sel.selectedOptions[0]) {
+        return sel.selectedOptions[0].textContent.replace(/\s*\(default\)\s*$/i, "").trim();
+      }
+      return key || "";
+    }
+
+    function applySubmodelsAndDefaults(submodelsMap, defaultsMap, forceUseDefaults = false) {
+      if (submodelsMap && typeof submodelsMap === "object") state.submodelsCatalog = submodelsMap;
+      if (defaultsMap && typeof defaultsMap === "object") state.defaults = defaultsMap;
+      for (const [provider, selId] of Object.entries(SUBMODEL_SELECT_IDS)) {
+        const sel = document.getElementById(selId);
+        const catalog = state.submodelsCatalog?.[provider];
+        const defKey = state.defaults?.[provider];
+        if (!sel || !catalog || typeof catalog !== "object") continue;
+        const keys = Object.keys(catalog);
+        if (!keys.length) continue;
+        const orderedKeys = defKey && catalog[defKey]
+          ? [defKey, ...keys.filter((k) => k !== defKey)]
+          : keys;
+        const prevVal = state.submodels[provider];
+        sel.innerHTML = orderedKeys.map((k) => {
+          const label = catalog[k]?.label || k;
+          const text = k === defKey ? `${label} (default)` : label;
+          return `<option value="${escapeHtml(k)}">${escapeHtml(text)}</option>`;
+        }).join("");
+        const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !catalog[prevVal];
+        const nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (catalog[prevVal] ? prevVal : orderedKeys[0]);
+        state.submodels[provider] = nextVal;
+        sel.value = nextVal;
+        if (forceUseDefaults) state.userManuallyPickedSubmodel[provider] = false;
+      }
+    }
 
     function updateAllScopeLabel() {
       const allBtn = document.getElementById("allScopeBtn");
@@ -4305,9 +4468,12 @@
       }
       if (!state.messages.length) {
         const proj = activeProj;
+        const gemLbl = escapeHtml(getActiveModelLabel("gemini") || "Carbon");
+        const cldLbl = escapeHtml(getActiveModelLabel("claude") || "Fable 5.2");
+        const gptLbl = escapeHtml(getActiveModelLabel("codex") || "6.3 Astra");
         const sub = proj
-          ? `New chat inside project <strong>${escapeHtml(proj.name)}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT 6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
-          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT 6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
+          ? `New chat inside project <strong>${escapeHtml(proj.name)}</strong>. Active team: Gemini ${gemLbl}, Claude ${cldLbl}, and ChatGPT ${gptLbl}. Pick your director, or choose any primary or secondary model solo.`
+          : `Active team: <strong>Gemini ${gemLbl}</strong>, <strong>Claude ${cldLbl}</strong>, and <strong>ChatGPT ${gptLbl}</strong>. Pick your director, or choose any primary or secondary model solo.`;
         const isSubNote = !!(state.user && state.user.role === "subguest");
         const noteFrom = isSubNote && state.user.invitedByName ? `Note from ${escapeHtml(state.user.invitedByName)}` : "Note from your Host";
         const inviteNoteHtml =
@@ -4673,10 +4839,14 @@
         kimi: data.clis.kimi,
         ergo: data.clis.ergo,
       });
+      applySubmodelsAndDefaults(data.submodels, data.defaults, false);
       renderWorkspaceFiles(data.files || []);
       state.projects = data.projects || [];
       state.chats = data.chats || [];
       renderSidebar();
+      if (!isGuestLikeUser(state.user)) {
+        checkHostModelUpdates(false);
+      }
       const savedChatId = sessionStorage.getItem("mc_restore_chat");
       if (savedChatId) {
         sessionStorage.removeItem("mc_restore_chat");
@@ -5879,7 +6049,57 @@
         .join("");
     }
 
+    function renderGuestSpendBreakdown(guests) {
+      const wrap = document.getElementById("hostGuestSpendBreakdown");
+      if (!wrap) return;
+      const fundedGuests = (guests || []).filter((g) => g.role !== "subguest");
+      if (!fundedGuests.length) {
+        wrap.style.display = "none";
+        wrap.innerHTML = "";
+        return;
+      }
+      const sorted = [...fundedGuests].sort((a, b) => {
+        const ca = Number(a.usage?.hostApiTotalCostUsd || 0);
+        const cb = Number(b.usage?.hostApiTotalCostUsd || 0);
+        if (cb !== ca) return cb - ca;
+        return Number(b.usage?.hostApiTotalPrompts || 0) - Number(a.usage?.hostApiTotalPrompts || 0);
+      });
+      let totalTodayUsd = 0;
+      let totalAllUsd = 0;
+      let totalTodayPrompts = 0;
+      let totalAllPrompts = 0;
+      const rows = sorted.map((g) => {
+        const u = g.usage || {};
+        const tUsd = Number(u.hostApiTodayCostUsd || 0);
+        const aUsd = Number(u.hostApiTotalCostUsd || 0);
+        const tP = Number(u.hostApiTodayPrompts || 0);
+        const aP = Number(u.hostApiTotalPrompts || 0);
+        totalTodayUsd += tUsd;
+        totalAllUsd += aUsd;
+        totalTodayPrompts += tP;
+        totalAllPrompts += aP;
+        return `
+          <div style="display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding:5px 0; border-bottom:1px solid rgba(226,222,213,0.65); font-size:12.5px;">
+            <div style="font-weight:600; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(g.name || g.email)}</div>
+            <div style="color:#423f3a; white-space:nowrap;">Today: <strong>${escapeHtml(fmtUsd(tUsd))}</strong> <span class="host-muted">(${tP})</span></div>
+            <div style="color:#423f3a; white-space:nowrap;">All-time: <strong>${escapeHtml(fmtUsd(aUsd))}</strong> <span class="host-muted">(${aP})</span></div>
+          </div>
+        `;
+      }).join("");
+      wrap.style.display = "block";
+      wrap.innerHTML = `
+        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--muted); margin-bottom:6px;">Guest Spend Breakdown (Host API)</div>
+        ${rows}
+        <div style="display:grid; grid-template-columns:1fr auto auto; gap:12px; align-items:center; padding-top:6px; font-size:12.5px;">
+          <div style="font-weight:700; color:var(--text);">Total Guests</div>
+          <div style="font-weight:700; color:var(--text); white-space:nowrap;">Today: ${escapeHtml(fmtUsd(totalTodayUsd))} <span class="host-muted" style="font-weight:500;">(${totalTodayPrompts})</span></div>
+          <div style="font-weight:700; color:var(--text); white-space:nowrap;">All-time: ${escapeHtml(fmtUsd(totalAllUsd))} <span class="host-muted" style="font-weight:500;">(${totalAllPrompts})</span></div>
+        </div>
+      `;
+    }
+
     function renderHostGuests(guests) {
+      renderGuestSpendBreakdown(guests);
       const box = document.getElementById("hostGuestsList");
       if (!box) return;
       box.innerHTML = "";
@@ -5937,8 +6157,8 @@
           <div class="host-metrics-grid">
             <div class="host-metric-box">
               <div class="host-metric-lbl">Host API Usage</div>
-              <div class="host-metric-val">${isSub ? "Not permitted (Sub-Guest)" : `Today: <strong>${u.hostApiTodayPrompts || 0}</strong> prompts · ${u.hostApiTodayModels || 0} runs · ${formatDurationHuman(u.hostApiTodayElapsedMs)}`}</div>
-              <div class="host-metric-sub">${isSub ? "Sub-Guests can only use their own API key" : `All-time: ${u.hostApiTotalPrompts || 0} prompts · ${u.hostApiTotalModels || 0} runs · ${formatDurationHuman(u.hostApiTotalElapsedMs)}`}</div>
+              <div class="host-metric-val">${isSub ? "Not permitted (Sub-Guest)" : `Today: <strong>${escapeHtml(fmtUsd(u.hostApiTodayCostUsd || 0))}</strong> · <strong>${u.hostApiTodayPrompts || 0}</strong> prompts · ${u.hostApiTodayModels || 0} runs · ${formatDurationHuman(u.hostApiTodayElapsedMs)}`}</div>
+              <div class="host-metric-sub">${isSub ? "Sub-Guests can only use their own API key" : `All-time: <strong>${escapeHtml(fmtUsd(u.hostApiTotalCostUsd || 0))}</strong> · ${u.hostApiTotalPrompts || 0} prompts · ${u.hostApiTotalModels || 0} runs · ${formatDurationHuman(u.hostApiTotalElapsedMs)}`}</div>
             </div>
             <div class="host-metric-box">
               <div class="host-metric-lbl">${isSub ? "Sub-Guest Own API Usage" : "Guest API Usage"}</div>
@@ -6098,11 +6318,269 @@
       }
     }
 
+    function fmtUsd(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return "$0.00";
+      const abs = Math.abs(n);
+      const sign = n < 0 ? "-" : "";
+      if (abs > 0 && abs < 0.01) return `${sign}$${abs.toFixed(4)}`;
+      return `${sign}$${abs.toFixed(2)}`;
+    }
+
+    async function loadHostOpenRouterBalance() {
+      const body = document.getElementById("hostBalanceBody");
+      if (!body) return;
+      body.innerHTML = `<span class="host-muted">Checking OpenRouter balance…</span>`;
+      try {
+        const res = await fetch("/api/host/openrouter-balance", { cache: "no-store" });
+        if (!res.ok) {
+          body.innerHTML = `<span class="host-muted">Could not check OpenRouter balance right now.</span>`;
+          return;
+        }
+        const data = await res.json();
+        if (!data.configured) {
+          body.innerHTML = `<span class="host-muted">No Host OpenRouter API key is connected yet.</span>`;
+          return;
+        }
+        const acc = data.account;
+        const key = data.key;
+        if (!acc && !key) {
+          body.innerHTML = `<span class="host-muted">Could not reach OpenRouter to check balance. <a href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener" style="color:var(--accent);">View on OpenRouter ↗</a></span>`;
+          return;
+        }
+        const pills = [];
+        let headline = "";
+        let note = "";
+        if (acc) {
+          const rem = acc.remaining;
+          const color = rem <= 0 ? "#b91c1c" : (rem < 5 ? "#b45309" : "#15803d");
+          headline = `<div style="font-size:22px; font-weight:700; color:${color}; margin:4px 0 8px;">${escapeHtml(fmtUsd(rem))} <span style="font-size:13px; font-weight:600; color:var(--muted);">remaining</span></div>`;
+          pills.push(`Purchased: <strong>${escapeHtml(fmtUsd(acc.totalCredits))}</strong>`);
+          pills.push(`Total used: <strong>${escapeHtml(fmtUsd(acc.totalUsage))}</strong>`);
+          if (key && key.limitRemaining !== null && key.limit !== null) {
+            pills.push(`Key cap left: <strong>${escapeHtml(fmtUsd(key.limitRemaining))}</strong> of ${escapeHtml(fmtUsd(key.limit))}`);
+          }
+        } else if (key && key.limitRemaining !== null && key.limit !== null) {
+          const rem = key.limitRemaining;
+          const color = rem <= 0 ? "#b91c1c" : (rem < 5 ? "#b45309" : "#15803d");
+          const resetTxt = key.limitReset ? ` · resets ${escapeHtml(key.limitReset)}` : "";
+          headline = `<div style="font-size:22px; font-weight:700; color:${color}; margin:4px 0 8px;">${escapeHtml(fmtUsd(rem))} <span style="font-size:13px; font-weight:600; color:var(--muted);">remaining of ${escapeHtml(fmtUsd(key.limit))} key limit${resetTxt}</span></div>`;
+          pills.push(`Total spent on key: <strong>${escapeHtml(fmtUsd(key.usage))}</strong>`);
+        } else if (key) {
+          headline = `<div style="font-size:20px; font-weight:700; color:var(--text); margin:4px 0 8px;">${escapeHtml(fmtUsd(key.usage))} <span style="font-size:13px; font-weight:600; color:var(--muted);">spent on this Host key</span></div>`;
+          note = `<div class="host-muted" style="font-size:11.5px; margin-top:8px; line-height:1.45;">To show exact dollars remaining here, set a dollar credit limit on this key in <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener" style="color:var(--accent);">OpenRouter Keys ↗</a> — or check your full account balance on <a href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener" style="color:var(--accent);">OpenRouter Credits ↗</a>.</div>`;
+        }
+        if (key && key.usageDaily !== null) pills.push(`Today: <strong>${escapeHtml(fmtUsd(key.usageDaily))}</strong>`);
+        if (key && key.usageWeekly !== null) pills.push(`This week: <strong>${escapeHtml(fmtUsd(key.usageWeekly))}</strong>`);
+        if (key && key.usageMonthly !== null) pills.push(`This month: <strong>${escapeHtml(fmtUsd(key.usageMonthly))}</strong>`);
+        const pillsHtml = pills.length
+          ? `<div style="display:flex; flex-wrap:wrap; gap:8px 16px; font-size:12.5px; color:#3d3a35;">${pills.map((p) => `<span>${p}</span>`).join("")}</div>`
+          : "";
+        const creditsLink = !note
+          ? `<div class="host-muted" style="font-size:11.5px; margin-top:8px;"><a href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener" style="color:var(--accent);">Add or manage credits on OpenRouter ↗</a></div>`
+          : "";
+        body.innerHTML = headline + pillsHtml + note + creditsLink;
+      } catch {
+        body.innerHTML = `<span class="host-muted">Could not check OpenRouter balance right now.</span>`;
+      }
+    }
+
+    const refreshHostBalanceBtnEl = document.getElementById("refreshHostBalanceBtn");
+    if (refreshHostBalanceBtnEl) refreshHostBalanceBtnEl.onclick = loadHostOpenRouterBalance;
+
+    function fmtModelDate(unixSec) {
+      if (!unixSec) return "";
+      try {
+        return new Date(unixSec * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      } catch {
+        return "";
+      }
+    }
+
+    function getTopNewestUpdateItems(data) {
+      const updates = Array.isArray(data?.updates) ? data.updates : [];
+      const items = [];
+      for (const group of updates) {
+        const unseen = (group.newerModels || []).filter((m) => !m.dismissed);
+        const pick = unseen[0] || (group.newerModels || [])[0];
+        if (pick) items.push({ provider: group.provider, id: pick.id, name: pick.name, shortLabel: pick.shortLabel });
+      }
+      return items;
+    }
+
+    function renderHostModelUpdates() {
+      const data = state.modelUpdatesData;
+      const bodyEl = document.getElementById("hostModelUpdatesBody");
+      const adoptAllBtn = document.getElementById("adoptAllModelsBtn");
+      const dotEl = document.getElementById("hostUpdatesDot");
+      const bannerEl = document.getElementById("modelUpdatesBanner");
+      const bannerTextEl = document.getElementById("modelUpdatesBannerText");
+      if (!bodyEl) return;
+
+      if (!data) {
+        bodyEl.textContent = "Checking for newer models…";
+        return;
+      }
+      if (!data.ok) {
+        bodyEl.innerHTML = `<span class="host-muted">${escapeHtml(data.error || "Could not check for newer models right now.")}</span>`;
+        if (adoptAllBtn) adoptAllBtn.classList.add("hidden");
+        if (dotEl) dotEl.classList.add("hidden");
+        if (bannerEl) bannerEl.classList.add("hidden");
+        return;
+      }
+
+      const updates = Array.isArray(data.updates) ? data.updates : [];
+      const unseenGroups = updates.filter((g) => (g.newerModels || []).some((m) => !m.dismissed));
+      const hasUnseen = unseenGroups.length > 0;
+
+      if (dotEl) dotEl.classList.toggle("hidden", !hasUnseen);
+      if (bannerEl && bannerTextEl) {
+        if (hasUnseen && !state.modelUpdatesBannerDismissedSession && !isGuestLikeUser(state.user)) {
+          const companyNames = unseenGroups.map((g) => g.company.replace(/\s*\([^)]*\)/, "")).slice(0, 4);
+          const more = unseenGroups.length > 4 ? ` + ${unseenGroups.length - 4} more` : "";
+          bannerTextEl.innerHTML = `<strong>Newer AI models available</strong> from ${escapeHtml(companyNames.join(", ") + more)}. Agree to make them your new defaults.`;
+          bannerEl.classList.remove("hidden");
+        } else {
+          bannerEl.classList.add("hidden");
+        }
+      }
+
+      if (!updates.length) {
+        const checkedStr = data.checkedAt ? ` · Last checked ${new Date(data.checkedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
+        bodyEl.innerHTML = `<span style="color:#15803d; font-weight:600;">All 9 AI providers are up to date.</span><span class="host-muted">${escapeHtml(checkedStr)}</span>`;
+        if (adoptAllBtn) adoptAllBtn.classList.add("hidden");
+        return;
+      }
+
+      if (adoptAllBtn) adoptAllBtn.classList.toggle("hidden", !updates.length);
+
+      bodyEl.innerHTML = updates.map((group) => {
+        const rows = (group.newerModels || []).map((m) => {
+          const dateStr = fmtModelDate(m.created);
+          const ctxStr = m.contextLength ? `${Math.round(m.contextLength / 1000)}k context` : "";
+          const meta = [dateStr ? `Released ${dateStr}` : "", ctxStr, m.dismissed ? "Dismissed" : ""].filter(Boolean).join(" · ");
+          return `
+            <div class="model-update-row">
+              <div>
+                <div class="model-update-name">${escapeHtml(m.shortLabel || m.name)}</div>
+                <div class="model-update-meta">${escapeHtml(meta || m.id)}</div>
+              </div>
+              <div class="model-update-actions">
+                <button type="button" class="archive-tab-btn" data-adopt-provider="${escapeHtml(group.provider)}" data-adopt-id="${escapeHtml(m.id)}" data-adopt-name="${escapeHtml(m.name)}" style="height:27px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set as Default</button>
+                ${m.dismissed ? "" : `<button type="button" class="archive-tab-btn" data-dismiss-id="${escapeHtml(m.id)}" style="height:27px; padding:0 9px; font-size:12px;">Dismiss</button>`}
+              </div>
+            </div>
+          `;
+        }).join("");
+        return `
+          <div class="model-update-group">
+            <div class="model-update-group-head">
+              <span class="model-update-company">${escapeHtml(group.company)}</span>
+              <span class="model-update-current">Current default: ${escapeHtml(group.currentDefaultLabel)}</span>
+            </div>
+            ${rows}
+          </div>
+        `;
+      }).join("");
+
+      bodyEl.querySelectorAll("[data-adopt-id]").forEach((btn) => {
+        btn.onclick = () => {
+          adoptModelUpdates([{
+            provider: btn.getAttribute("data-adopt-provider"),
+            id: btn.getAttribute("data-adopt-id"),
+            name: btn.getAttribute("data-adopt-name"),
+          }]);
+        };
+      });
+      bodyEl.querySelectorAll("[data-dismiss-id]").forEach((btn) => {
+        btn.onclick = () => dismissModelUpdates([btn.getAttribute("data-dismiss-id")]);
+      });
+    }
+
+    async function checkHostModelUpdates(forceRefresh = false) {
+      if (isGuestLikeUser(state.user)) return;
+      const bodyEl = document.getElementById("hostModelUpdatesBody");
+      if (forceRefresh && bodyEl) bodyEl.textContent = "Checking all 9 AI companies…";
+      try {
+        const r = await fetch(`/api/host/model-updates${forceRefresh ? "?refresh=1" : ""}`, { cache: "no-store" });
+        if (!r.ok) return;
+        state.modelUpdatesData = await r.json();
+        if (forceRefresh) state.modelUpdatesBannerDismissedSession = false;
+        renderHostModelUpdates();
+      } catch {
+        if (bodyEl) bodyEl.textContent = "Could not check for newer models right now.";
+      }
+    }
+
+    async function adoptModelUpdates(items) {
+      if (!items || !items.length) return;
+      const bodyEl = document.getElementById("hostModelUpdatesBody");
+      if (bodyEl) bodyEl.textContent = "Updating default models…";
+      try {
+        const r = await fetch("/api/host/model-updates/adopt", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          alert(data.error || "Could not update default models.");
+          renderHostModelUpdates();
+          return;
+        }
+        applySubmodelsAndDefaults(data.submodels, data.defaults, true);
+        renderMessages();
+        await checkHostModelUpdates(true);
+      } catch {
+        alert("Could not update default models right now.");
+        renderHostModelUpdates();
+      }
+    }
+
+    async function dismissModelUpdates(ids) {
+      if (!ids || !ids.length) return;
+      try {
+        await fetch("/api/host/model-updates/dismiss", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids }),
+        });
+        await checkHostModelUpdates(true);
+      } catch {}
+    }
+
+    const refreshModelUpdatesBtnEl = document.getElementById("refreshModelUpdatesBtn");
+    if (refreshModelUpdatesBtnEl) refreshModelUpdatesBtnEl.onclick = () => checkHostModelUpdates(true);
+    const adoptAllModelsBtnEl = document.getElementById("adoptAllModelsBtn");
+    if (adoptAllModelsBtnEl) adoptAllModelsBtnEl.onclick = () => adoptModelUpdates(getTopNewestUpdateItems(state.modelUpdatesData));
+    const bannerAdoptAllBtnEl = document.getElementById("bannerAdoptAllModelsBtn");
+    if (bannerAdoptAllBtnEl) bannerAdoptAllBtnEl.onclick = () => adoptModelUpdates(getTopNewestUpdateItems(state.modelUpdatesData));
+    const reviewModelUpdatesBtnEl = document.getElementById("reviewModelUpdatesBtn");
+    if (reviewModelUpdatesBtnEl) {
+      reviewModelUpdatesBtnEl.onclick = () => {
+        openHostModal();
+        setTimeout(() => {
+          const card = document.getElementById("hostModelUpdatesCard");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 80);
+      };
+    }
+    const dismissBannerLaterBtnEl = document.getElementById("dismissBannerLaterBtn");
+    if (dismissBannerLaterBtnEl) {
+      dismissBannerLaterBtnEl.onclick = () => {
+        state.modelUpdatesBannerDismissedSession = true;
+        const b = document.getElementById("modelUpdatesBanner");
+        if (b) b.classList.add("hidden");
+      };
+    }
+
     function openHostModal() {
       closeRowMenu();
       closeAllShareMenus();
       document.getElementById("hostModal").classList.add("open");
       document.getElementById("hostTabBtn").classList.add("active");
+      loadHostOpenRouterBalance();
+      checkHostModelUpdates(false);
       loadHostGuests();
     }
 
@@ -6354,6 +6832,7 @@
     watchForAppUpdates();
     setInterval(watchForAppUpdates, 4000);
     setInterval(() => syncWorkspaceFromServer(), 4000);
+    setInterval(() => { if (!isGuestLikeUser(state.user)) checkHostModelUpdates(false); }, 6 * 60 * 60 * 1000);
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncWorkspaceFromServer({ force: true });
     });
