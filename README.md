@@ -5,8 +5,7 @@
 
 ## Overview
 
-Model Collab Studio brings frontier language models together in a single, distraction-free classical workspace. Pick any primary model (Gemini, Claude, ChatGPT, or Mistral) to chair the session as Director, bring in secondary specialists (DeepSeek, Grok, Perplexity, Kimi, Ergo), and inspect both the unified synthesis and every individual reply.
-
+Model Collab Studio brings frontier language models together in a single, distraction-free classical workspace. Pick Gemini, Claude, or ChatGPT to chair the session as Director, collaborate alongside Mistral and secondary specialists (DeepSeek, Grok, Perplexity, Kimi, Ergo), and inspect both the unified synthesis and every individual reply.
 ## Key Features
 
 - **Choose Your Symposium Chair:** Select Gemini, Claude, or ChatGPT to direct the team, or run any primary or secondary model solo.
