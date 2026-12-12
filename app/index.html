@@ -3088,8 +3088,8 @@
       if (!state.messages.length) {
         const proj = state.projects.find((p) => p.id === state.projectId);
         const sub = proj
-          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director.`
-          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director.";
+          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.`
+          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.";
         box.innerHTML = `
           <div class="empty-state">
             <img src="/icon.png" alt="Model Collab Studio" />
