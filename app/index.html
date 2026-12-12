@@ -2053,6 +2053,130 @@
       border-radius: 9px;
       padding: 9px 11px;
     }
+    .host-desktop-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .host-desktop-badge.local {
+      background: var(--ok-bg);
+      border-color: #b7e1c4;
+      color: var(--ok);
+    }
+    .host-os-tabs {
+      display: inline-flex;
+      gap: 4px;
+      background: var(--muted-bg);
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      margin-top: 2px;
+    }
+    .host-os-tab {
+      padding: 5px 11px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .host-os-tab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    }
+    .host-desktop-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .host-desktop-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .host-desktop-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
+    .host-desktop-btn.primary {
+      background: var(--text);
+      border-color: var(--text);
+      color: var(--surface);
+    }
+    .host-desktop-btn.primary:hover { opacity: 0.9; }
+    .host-desktop-steps {
+      background: #faf9f6;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--text);
+      line-height: 1.5;
+      margin-top: 2px;
+    }
+    .host-desktop-steps ol { margin: 4px 0 0 18px; padding: 0; }
+    .host-desktop-steps li { margin-bottom: 4px; }
+    .host-desktop-cmd {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11.5px;
+      color: var(--text);
+      overflow-x: auto;
+      white-space: pre;
+      margin: 6px 0 0;
+    }
+    .host-sub-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 6px;
+    }
+    @media (max-width: 720px) {
+      .host-sub-grid { grid-template-columns: 1fr; }
+    }
+    .host-sub-item {
+      background: #faf9f6;
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .host-sub-name { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .host-sub-desc { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .host-sub-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 3px 6px;
+      margin-top: 2px;
+      word-break: break-all;
+    }
     .host-guest-msg {
       background: #faf9f6;
       border: 1px solid #ece8df;
@@ -2881,6 +3005,45 @@
           </div>
           <div id="hostBalanceBody" class="host-muted" style="font-size:13px;">Checking OpenRouter balance…</div>
           <div id="hostGuestSpendBreakdown" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:none;"></div>
+        </div>
+        <div class="host-invite-card" id="hostDesktopCard" style="margin-bottom:16px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div class="host-invite-title" style="margin:0;">Run on Desktop or Laptop (Use Your Own AI Subscriptions)</div>
+            <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Mode (OpenRouter API)</span>
+          </div>
+          <div class="host-invite-sub">Run Model Collab Studio directly on your Mac, Windows, or Linux computer so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using this cloud site while you run locally at zero API cost.</div>
+          <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
+            <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
+            <button type="button" class="host-os-tab" data-os="windows">Windows</button>
+            <button type="button" class="host-os-tab" data-os="linux">Linux</button>
+          </div>
+          <div class="host-desktop-actions">
+            <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
+            <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local App (port 3847)</button>
+          </div>
+          <div class="host-desktop-steps">
+            <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
+            <ol id="hostDesktopStepsList"></ol>
+            <pre class="host-desktop-cmd" id="hostDesktopCmdPreview"></pre>
+          </div>
+          <div class="host-sub-grid">
+            <div class="host-sub-item">
+              <div class="host-sub-name">Claude (Pro / Max)</div>
+              <div class="host-sub-desc">Sign in once with Claude Code CLI to bill usage to your Anthropic subscription.</div>
+              <code class="host-sub-code">@anthropic-ai/claude-code</code>
+            </div>
+            <div class="host-sub-item">
+              <div class="host-sub-name">ChatGPT (Plus / Pro)</div>
+              <div class="host-sub-desc">Sign in once with OpenAI Codex CLI to bill usage to your ChatGPT subscription.</div>
+              <code class="host-sub-code">@openai/codex</code>
+            </div>
+            <div class="host-sub-item">
+              <div class="host-sub-name">Gemini (Google AI)</div>
+              <div class="host-sub-desc">Sign in once with your Google CLI (<code>agy</code>) to use your Google AI subscription.</div>
+              <code class="host-sub-code">agy</code>
+            </div>
+          </div>
+          <div class="host-muted" style="font-size:11.5px; margin-top:2px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models (Mistral, DeepSeek, Grok, Perplexity, Kimi, Amazon) remain optional via OpenRouter.</div>
         </div>
         <div class="host-invite-card" id="hostModelUpdatesCard" style="margin-bottom:16px;">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
@@ -7959,11 +8122,95 @@
       };
     }
 
+    const HOST_DESKTOP_GUIDES = {
+      mac: {
+        title: "Quick Start for macOS",
+        steps: [
+          "Download or clone the Model Collab Studio folder onto your Mac (for example, Desktop/Model Collab).",
+          "Install Node.js 20+ and sign in once to the AI CLIs you subscribe to (Claude Code, Codex, and/or Gemini).",
+          "Run the start command below inside that folder (or double-click Open Model Collab App.command), then open the local app on port 3847."
+        ],
+        cmd: "npm start"
+      },
+      windows: {
+        title: "Quick Start for Windows",
+        steps: [
+          "Download or clone the Model Collab Studio folder onto your PC (for example, Desktop\\Model Collab).",
+          "Install Node.js 20+ and sign in once to the AI CLIs you subscribe to (Claude Code, Codex, and/or Gemini).",
+          "Run the start command below inside that folder, then open the local app on port 3847."
+        ],
+        cmd: "npm start"
+      },
+      linux: {
+        title: "Quick Start for Linux",
+        steps: [
+          "Download or clone the Model Collab Studio folder onto your machine (for example, ~/Model-Collab-Studio).",
+          "Install Node.js 20+ and sign in once to the AI CLIs you subscribe to (Claude Code, Codex, and/or Gemini).",
+          "Run the start command below inside that folder, then open the local app on port 3847."
+        ],
+        cmd: "npm start"
+      }
+    };
+    let hostDesktopOs = /Win/i.test(navigator.platform || "") ? "windows" : /Linux/i.test(navigator.platform || "") ? "linux" : "mac";
+
+    function updateHostDesktopPanel() {
+      const badge = document.getElementById("hostDesktopModeBadge");
+      if (badge) {
+        const isLocal = !state.cloudMode;
+        badge.textContent = isLocal ? "Running Locally (Subscription Mode)" : "Cloud Mode (OpenRouter API)";
+        badge.classList.toggle("local", isLocal);
+      }
+      const cfg = HOST_DESKTOP_GUIDES[hostDesktopOs] || HOST_DESKTOP_GUIDES.mac;
+      const titleEl = document.getElementById("hostDesktopStepsTitle");
+      if (titleEl) titleEl.textContent = cfg.title;
+      const listEl = document.getElementById("hostDesktopStepsList");
+      if (listEl) {
+        listEl.innerHTML = "";
+        cfg.steps.forEach((step) => {
+          const li = document.createElement("li");
+          li.textContent = step;
+          listEl.appendChild(li);
+        });
+      }
+      const preview = document.getElementById("hostDesktopCmdPreview");
+      if (preview) preview.textContent = cfg.cmd;
+      document.querySelectorAll("#hostOsTabs .host-os-tab").forEach((tab) => {
+        tab.classList.toggle("active", tab.dataset.os === hostDesktopOs);
+      });
+    }
+
+    document.querySelectorAll("#hostOsTabs .host-os-tab").forEach((tab) => {
+      tab.onclick = () => {
+        hostDesktopOs = tab.dataset.os || "mac";
+        updateHostDesktopPanel();
+      };
+    });
+    const hostCopyStartCmdBtnEl = document.getElementById("hostCopyStartCmdBtn");
+    if (hostCopyStartCmdBtnEl) {
+      hostCopyStartCmdBtnEl.onclick = async () => {
+        const cfg = HOST_DESKTOP_GUIDES[hostDesktopOs] || HOST_DESKTOP_GUIDES.mac;
+        try {
+          await navigator.clipboard.writeText(cfg.cmd);
+          showToast("Start command copied to clipboard!", 2600);
+        } catch {
+          showToast("Could not copy start command.");
+        }
+      };
+    }
+    const hostOpenLocalBtnEl = document.getElementById("hostOpenLocalBtn");
+    if (hostOpenLocalBtnEl) {
+      hostOpenLocalBtnEl.onclick = () => {
+        const localUrl = ["http:", "", "localhost:3847"].join("/");
+        window.open(localUrl, "_blank", "noopener");
+      };
+    }
+
     function openHostModal() {
       closeRowMenu();
       closeAllShareMenus();
       document.getElementById("hostModal").classList.add("open");
       document.getElementById("hostTabBtn").classList.add("active");
+      updateHostDesktopPanel();
       loadHostOpenRouterBalance();
       checkHostModelUpdates(false);
       loadHostGuests();
