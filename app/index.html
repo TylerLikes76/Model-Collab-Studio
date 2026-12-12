@@ -1016,6 +1016,9 @@
     .media-strip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 540px) { .media-strip-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); } }
     .media-img-card, .media-video-card, .media-audio-card, .media-file-card { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.14s ease, box-shadow 0.14s ease; }
+    .media-slot-loading { position: relative; background: var(--panel); border: 1px dashed var(--border); border-radius: 9px; min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
+    .media-slot-spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent, #1b365d); border-radius: 50%; animation: mediaSlotSpin 0.8s linear infinite; }
+    @keyframes mediaSlotSpin { to { transform: rotate(360deg); } }
     .media-img-card { cursor: pointer; }
     .media-img-card:hover, .media-video-card:hover, .media-audio-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(28,27,24,0.08); }
     .media-img-card img { width: 100%; height: 102px; object-fit: cover; display: block; background: #e8e4db; }
@@ -6551,10 +6554,7 @@
           meta.appendChild(metaActions);
           bubble.appendChild(meta);
 
-          if (m.media || m.mediaHidden) {
-            if (typeof userOptions !== "undefined" && userOptions.hideMediaByDefault && typeof m._userToggledMedia === "undefined" && !m.mediaHidden) {
-              m.mediaHidden = true;
-            }
+          if (m.media) {
             const galleryEl = renderMediaGallery(m, msgIndex);
             if (galleryEl) bubble.appendChild(galleryEl);
           }
@@ -7892,7 +7892,12 @@
 
       const shareIconSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`;
 
-      const makeOverlayBtns = (kind, key, shareUrl, shareTitle, mimeHint) => {
+      const initialMedia = msg.media || { images: [], videos: [], audio: [], files: [] };
+      const slotEntries = buildBalancedMediaItems(initialMedia).slice(0, MAX_SLOTS);
+      if (!slotEntries.length) return null;
+
+      const makeOverlayBtns = (slotEntry, shareUrl, shareTitle, mimeHint) => {
+        const { kind, key } = slotEntry;
         const box = document.createElement("div");
         box.className = "media-card-overlay-btns";
         if (shareUrl) {
@@ -7911,132 +7916,79 @@
         const delBtn = document.createElement("button");
         delBtn.type = "button";
         delBtn.className = "media-card-del";
-        delBtn.title = "Remove item";
-        delBtn.setAttribute("aria-label", "Remove media item");
+        delBtn.title = "Remove and replace";
+        delBtn.setAttribute("aria-label", "Remove media item and generate replacement");
         delBtn.textContent = "×";
-        delBtn.onclick = (e) => {
+        delBtn.onclick = async (e) => {
           e.stopPropagation();
+          const slotIdx = slotEntries.indexOf(slotEntry);
+          if (slotIdx < 0) return;
           if (msg.media && Array.isArray(msg.media[kind])) {
             msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || it?.thumbUrl || "") !== key);
           }
-          persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
+          const loadingSlot = { loading: true, kind };
+          slotEntries[slotIdx] = loadingSlot;
+          rerender();
+
+          await persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
+
+          let replaced = false;
+          if (state.chatId && typeof msgIndex === "number" && msgIndex >= 0) {
+            const prevKeys = new Set(buildBalancedMediaItems(msg.media).map((x) => x.key));
+            prevKeys.add(key);
+            try {
+              const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ preferredKind: kind }),
+              });
+              const data = await resp.json().catch(() => null);
+              if (resp.ok && data && data.media) {
+                msg.media = data.media;
+                if (data.addedCount > 0) {
+                  const activeKeys = new Set(slotEntries.filter((s) => s && !s.loading).map((s) => s.key));
+                  const freshItems = buildBalancedMediaItems(data.media);
+                  const replacement = freshItems.find((x) => !prevKeys.has(x.key) && !activeKeys.has(x.key))
+                    || freshItems.find((x) => !activeKeys.has(x.key));
+                  const curIdx = slotEntries.indexOf(loadingSlot);
+                  if (replacement && curIdx >= 0) {
+                    slotEntries[curIdx] = replacement;
+                    replaced = true;
+                  }
+                }
+              }
+            } catch {}
+          }
+          if (!replaced) {
+            const curIdx = slotEntries.indexOf(loadingSlot);
+            if (curIdx >= 0) slotEntries.splice(curIdx, 1);
+          }
           rerender();
         };
         box.appendChild(delBtn);
         return box;
       };
 
-      const makeMoreBtn = (currentCount = 0) => {
-        const moreBtn = document.createElement("button");
-        moreBtn.type = "button";
-        moreBtn.className = "media-ctrl-btn";
-        moreBtn.textContent = "More Media";
-        if (currentCount >= MAX_SLOTS) {
-          moreBtn.title = "All 3 slots are full — delete an item (×) to generate more";
-        }
-        moreBtn.onclick = async () => {
-          const latestCount = buildBalancedMediaItems(msg.media).length;
-          if (latestCount >= MAX_SLOTS) {
-            if (typeof showToast === "function") {
-              showToast("All 3 media slots are full — click × on an item to make room for more.");
-            }
-            return;
-          }
-          if (!state.chatId || typeof msgIndex !== "number" || msgIndex < 0) return;
-          moreBtn.disabled = true;
-          moreBtn.textContent = "Generating…";
-          try {
-            const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: "{}",
-            });
-            const data = await resp.json().catch(() => null);
-            if (resp.ok && data && data.media) {
-              msg.media = data.media;
-              msg.mediaHidden = false;
-              if (data.slotsFull && typeof showToast === "function") {
-                showToast(data.message || "All 3 media slots are full — click × on an item to generate more.");
-              } else if (!data.addedCount && typeof showToast === "function") {
-                showToast("No additional media found for this prompt.");
-              }
-            } else if (typeof showToast === "function") {
-              showToast(data?.error || "Could not generate more media right now.");
-            }
-          } catch {
-            if (typeof showToast === "function") showToast("Could not generate more media right now.");
-          }
-          rerender();
-        };
-        return moreBtn;
-      };
-
       const rerender = () => {
         wrap.innerHTML = "";
-        const media = msg.media || { images: [], videos: [], audio: [], files: [] };
-        const allItems = buildBalancedMediaItems(media);
-
-        if (msg.mediaHidden) {
-          const bar = document.createElement("div");
-          bar.className = "media-strip-bar";
-          bar.innerHTML = `<span class="media-strip-lbl">Media hidden</span>`;
-          const ctrls = document.createElement("div");
-          ctrls.className = "media-strip-controls";
-          if (allItems.length > 0) {
-            const showBtn = document.createElement("button");
-            showBtn.type = "button";
-            showBtn.className = "media-ctrl-btn";
-            showBtn.textContent = "Show Media";
-            showBtn.onclick = () => {
-              msg.mediaHidden = false;
-              persistMediaUpdate(msgIndex, { action: "hide", hidden: false });
-              rerender();
-            };
-            ctrls.appendChild(showBtn);
-          }
-          ctrls.appendChild(makeMoreBtn(allItems.length));
-          bar.appendChild(ctrls);
-          wrap.appendChild(bar);
+        if (!slotEntries.length) {
+          wrap.style.display = "none";
           return;
         }
-
-        if (!allItems.length) {
-          const bar = document.createElement("div");
-          bar.className = "media-strip-bar";
-          bar.innerHTML = `<span class="media-strip-lbl">Media (0/3)</span>`;
-          const ctrls = document.createElement("div");
-          ctrls.className = "media-strip-controls";
-          ctrls.appendChild(makeMoreBtn(0));
-          bar.appendChild(ctrls);
-          wrap.appendChild(bar);
-          return;
-        }
-
-        const visibleItems = allItems.slice(0, MAX_SLOTS);
-        const bar = document.createElement("div");
-        bar.className = "media-strip-bar";
-        bar.innerHTML = `<span class="media-strip-lbl">Media (${visibleItems.length}/${MAX_SLOTS})</span>`;
-        const ctrls = document.createElement("div");
-        ctrls.className = "media-strip-controls";
-        ctrls.appendChild(makeMoreBtn(allItems.length));
-        const hideBtn = document.createElement("button");
-        hideBtn.type = "button";
-        hideBtn.className = "media-ctrl-btn";
-        hideBtn.textContent = "Hide Media";
-        hideBtn.onclick = () => {
-          msg.mediaHidden = true;
-          persistMediaUpdate(msgIndex, { action: "hide", hidden: true });
-          rerender();
-        };
-        ctrls.appendChild(hideBtn);
-        bar.appendChild(ctrls);
-        wrap.appendChild(bar);
+        wrap.style.display = "";
 
         const grid = document.createElement("div");
         grid.className = "media-strip-grid";
 
-        for (const entry of visibleItems) {
+        for (const entry of slotEntries) {
+          if (entry.loading) {
+            const card = document.createElement("div");
+            card.className = "media-slot-loading";
+            card.innerHTML = `<span class="media-slot-spinner" aria-hidden="true"></span><span>Finding replacement…</span>`;
+            grid.appendChild(card);
+            continue;
+          }
           const { kind, item, key } = entry;
           if (kind === "images") {
             const imgUrl = item.url || item.thumbUrl;
@@ -8047,7 +7999,7 @@
               ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Still")}</span>`
               : (item.chosenBy ? `<span class="media-pick-badge">${escapeHtml(item.chosenBy)}</span>` : "");
             card.innerHTML = `<img src="${escapeHtml(item.thumbUrl || item.url)}" alt="${escapeHtml(item.title || "Image")}" loading="lazy" /><div class="media-card-body">${badgeHtml}<div class="media-card-title" title="${escapeHtml(item.title || "Image")}">${escapeHtml(item.title || "Image")}</div></div>`;
-            card.appendChild(makeOverlayBtns(kind, key, imgUrl, item.title || "Image", item.mimeType || "image/png"));
+            card.appendChild(makeOverlayBtns(entry, imgUrl, item.title || "Image", item.mimeType || "image/png"));
             grid.appendChild(card);
           } else if (kind === "videos") {
             const card = document.createElement("div");
@@ -8072,7 +8024,7 @@
             info.innerHTML = `${vBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Video")}">${escapeHtml(item.title || "Video")}</div>`;
             card.appendChild(info);
             const shareVidUrl = item.videoUrl || item.url || item.embedUrl || "";
-            card.appendChild(makeOverlayBtns(kind, key, shareVidUrl, item.title || "Video", item.mimeType || "video/mp4"));
+            card.appendChild(makeOverlayBtns(entry, shareVidUrl, item.title || "Video", item.mimeType || "video/mp4"));
             grid.appendChild(card);
           } else if (kind === "audio") {
             const card = document.createElement("div");
@@ -8081,14 +8033,14 @@
               ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Audio")}</span>`
               : `<span class="media-pick-badge">${escapeHtml(item.chosenBy || "Music / Audio")}</span>`;
             card.innerHTML = `<div class="media-audio-stage"><audio controls preload="none"><source src="${escapeHtml(item.url)}" type="${escapeHtml(item.mimeType || "audio/mpeg")}" /></audio></div><div class="media-card-body">${aBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Music & Audio")}">${escapeHtml(item.title || "Music & Audio")}</div></div>`;
-            card.appendChild(makeOverlayBtns(kind, key, item.url || "", item.title || "Audio", item.mimeType || "audio/mpeg"));
+            card.appendChild(makeOverlayBtns(entry, item.url || "", item.title || "Audio", item.mimeType || "audio/mpeg"));
             grid.appendChild(card);
           } else if (kind === "files") {
             const card = document.createElement("div");
             card.className = "media-file-card";
             card.style.padding = "7px 8px";
             card.innerHTML = `<div class="media-file-head"><span class="media-file-type">${escapeHtml(item.fileType || "FILE")}</span></div><div class="media-card-title" title="${escapeHtml(item.title || "Document")}">${escapeHtml(item.title || "Document")}</div>${item.url ? `<a class="media-card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}`;
-            card.appendChild(makeOverlayBtns(kind, key, item.url || "", item.title || "Document", "application/octet-stream"));
+            card.appendChild(makeOverlayBtns(entry, item.url || "", item.title || "Document", "application/octet-stream"));
             grid.appendChild(card);
           }
         }
@@ -10342,14 +10294,8 @@
       const mediaGroup = makeGroup("Media & Generation", "Control automatic still, video, and music/audio generation on each prompt.");
       mediaGroup.appendChild(makeToggleRow(
         "Disable Automatic Media Generation",
-        "Turn off automatic 3-slot media generation on prompts to save time and API credits. Explicit media requests and More Media still work.",
+        "Turn off automatic 3-slot media generation on prompts to save time and API credits. Explicit media requests still work.",
         "disableAutoMedia"
-      ));
-      mediaGroup.appendChild(makeToggleRow(
-        "Hide Media Strips by Default",
-        "Start answers with media collapsed to a quiet bar until you click Show Media.",
-        "hideMediaByDefault",
-        { rerenderMessages: true }
       ));
       container.appendChild(mediaGroup);
 

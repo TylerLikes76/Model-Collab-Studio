@@ -2992,13 +2992,14 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
     }
   }
   const visualPrompt = buildAutoMediaVisualPrompt(prompt, roundOffset);
-  const needImg = existingCounts.images === 0 || openSlots > 1;
-  const needVid = existingCounts.videos === 0 || openSlots > 1;
-  const needAud = existingCounts.audio === 0 || openSlots > 1;
+  const preferredKind = String(opts.preferredKind || "");
+  const needImg = true;
+  const needVid = existingCounts.videos === 0 || preferredKind === "videos" || openSlots > 1;
+  const needAud = existingCounts.audio === 0 || preferredKind === "audio" || openSlots > 1;
 
   const [imgRes, vidRes, audRes, webImgs, webVids, webAuds] = await Promise.all([
     apiKey && needImg
-      ? generateLineupImages(visualPrompt, apiKey, [], { limit: Math.min(3, openSlots + 1), offset: roundOffset, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 }))
+      ? generateLineupImages(visualPrompt, apiKey, [], { limit: openSlots === 1 ? 1 : Math.min(3, openSlots + 1), offset: roundOffset, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 }))
       : Promise.resolve({ images: [], totalCostUsd: 0 }),
     apiKey && needVid
       ? generateLineupVideos(visualPrompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 45000 }).catch(() => ({ videos: [], totalCostUsd: 0 }))
@@ -5356,6 +5357,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && mediaMoreMatch) {
       const id = decodeURIComponent(mediaMoreMatch[1]);
       const msgIdx = Number(mediaMoreMatch[2]);
+      const body = await readBody(req).catch(() => ({}));
+      const preferredKind = String(body?.preferredKind || "");
       const store = loadStore(reqUser);
       const chat = store.chats.find((c) => c.id === id);
       if (!chat || !chat.messages[msgIdx]) {
@@ -5377,9 +5380,9 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           slotsFull: true,
           media: msg.media,
-          mediaHidden: Boolean(msg.mediaHidden),
+          mediaHidden: false,
           addedCount: 0,
-          message: "All 3 media slots are full. Delete an item (×) first to generate more.",
+          message: "All 3 media slots are full.",
         });
         return;
       }
@@ -5401,6 +5404,7 @@ const server = http.createServer(async (req, res) => {
       const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media, {
         openSlots,
         roundOffset: nextRound,
+        preferredKind,
         seenUrls: Array.isArray(msg.mediaSeenUrls) ? msg.mediaSeenUrls : [],
       });
       if (!msg.media.query) msg.media.query = promptText.slice(0, 140);
