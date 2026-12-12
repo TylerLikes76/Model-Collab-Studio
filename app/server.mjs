@@ -597,6 +597,8 @@ function getGuestTodayStats(guest) {
   const today = getTodayKey();
   const hDay = u.hostApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0, costUsd: 0 };
   const gDay = u.guestApi.daily[today] || { prompts: 0, models: 0, elapsedMs: 0, costUsd: 0 };
+  const donatedToday = Math.max(0, Math.floor(Number(guest?.creditDonationsDaily?.[today] || 0)));
+  const donatedPool = Math.max(0, Math.floor(Number(guest?.donatedHostCredits || 0)));
   const combinedModelCounts = {};
   for (const src of [u.hostApi.modelCounts, u.guestApi.modelCounts]) {
     for (const [m, cnt] of Object.entries(src || {})) {
@@ -606,6 +608,8 @@ function getGuestTodayStats(guest) {
   return {
     today,
     hostApiTodayPrompts: Number(hDay.prompts || 0),
+    hostCreditsDonatedToday: donatedToday,
+    donatedHostCredits: donatedPool,
     hostApiTodayModels: Number(hDay.models || 0),
     hostApiTodayElapsedMs: Number(hDay.elapsedMs || 0),
     hostApiTodayCostUsd: Number(hDay.costUsd || 0),
@@ -650,6 +654,12 @@ function recordGuestUsage(guestId, billingSource, modelKeys = [], elapsedMs = 0,
   for (const mk of keys) {
     bucket.modelCounts[mk] = (bucket.modelCounts[mk] || 0) + 1;
   }
+  if (isSubGuest(guest) && billingSource === "host") {
+    guest.donatedHostCredits = Math.max(0, Math.floor(Number(guest.donatedHostCredits || 0)) - 1);
+    if (guest.donatedHostCredits === 0 && guest.guestOpenrouterApiKey) {
+      guest.apiMode = "guest";
+    }
+  }
   guest.lastActiveAt = new Date().toISOString();
   saveUsers(users);
 }
@@ -688,15 +698,21 @@ function getGuestChatCount(guestId) {
 function summarizeGuestForHost(g) {
   const stats = getGuestTodayStats(g);
   const sub = isSubGuest(g);
+  const donatedCredits = Math.max(0, Math.floor(Number(g.donatedHostCredits || 0)));
+  const effectiveApiMode = sub
+    ? ((g.apiMode === "host" || !g.guestOpenrouterApiKey) && donatedCredits > 0 ? "host" : "guest")
+    : (g.apiMode === "guest" ? "guest" : "host");
   return {
     id: g.id,
     email: g.email,
     name: g.name || g.email.split("@")[0],
     role: getGuestRole(g),
     status: g.passwordHash ? "active" : (g.inviteEmailSentAt ? "invited" : "pending_email"),
-    apiMode: sub ? "guest" : (g.apiMode === "guest" ? "guest" : "host"),
+    apiMode: effectiveApiMode,
     hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
+    donatedHostCredits: sub ? donatedCredits : 0,
+    hostCreditsDonatedToday: sub ? 0 : stats.hostCreditsDonatedToday,
     grantHostWorkAccess: Boolean(g.grantHostWorkAccess),
     inviteMessage: g.inviteMessage || "",
     invitedByGuestId: g.invitedByGuestId || null,
@@ -723,15 +739,21 @@ function summarizeUserSelf(user) {
   }
   const stats = getGuestTodayStats(user);
   const sub = isSubGuest(user);
+  const donatedCredits = Math.max(0, Math.floor(Number(user.donatedHostCredits || 0)));
+  const effectiveApiMode = sub
+    ? ((user.apiMode === "host" || !user.guestOpenrouterApiKey) && donatedCredits > 0 ? "host" : "guest")
+    : (user.apiMode === "guest" ? "guest" : "host");
   return {
     id: user.id,
     email: user.email,
     name: user.name || user.email.split("@")[0],
     role: getGuestRole(user),
-    apiMode: sub ? "guest" : (user.apiMode === "guest" ? "guest" : "host"),
+    apiMode: effectiveApiMode,
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
+    donatedHostCredits: sub ? donatedCredits : 0,
+    hostCreditsDonatedToday: sub ? 0 : stats.hostCreditsDonatedToday,
     inviteMessage: user.inviteMessage || "",
     invitedByGuestId: user.invitedByGuestId || null,
     invitedByName: user.invitedByName || "",
@@ -812,11 +834,25 @@ function resolveAuthRunContext(user) {
   const users = loadUsers();
   const freshGuest = users.guests.find((g) => g.id === user.id) || user;
   if (isSubGuest(freshGuest)) {
+    const donatedCredits = Math.max(0, Math.floor(Number(freshGuest.donatedHostCredits || 0)));
+    const wantDonated = (freshGuest.apiMode === "host" || !freshGuest.guestOpenrouterApiKey) && donatedCredits > 0;
+    if (wantDonated) {
+      return {
+        ok: true,
+        role: "subguest",
+        guestId: freshGuest.id,
+        useOpenRouterForPrimary: true,
+        allowDirectDeepSeekGrok: false,
+        openrouterApiKeyOverride: "",
+        billingSource: "host",
+      };
+    }
     if (!freshGuest.guestOpenrouterApiKey) {
       return {
         ok: false,
         status: 400,
-        error: "Sub-Guests can only use their own OpenRouter API key and cannot use the Host's API. Paste your OpenRouter API key in the sidebar to continue.",
+        code: "HOST_CREDITS_EXHAUSTED",
+        error: "You have 0 donated Host credits remaining. Add your own OpenRouter API key in the Guest Control Panel (or ask your inviting Guest to donate credits) to continue.",
       };
     }
     return {
@@ -835,7 +871,7 @@ function resolveAuthRunContext(user) {
       return {
         ok: false,
         status: 400,
-        error: "You are in Guest API mode, but haven't added your OpenRouter API key yet. Add your key in the sidebar or switch back to Host API.",
+        error: "You are in Guest API mode, but haven't added your OpenRouter API key yet. Add your key in the Guest Control Panel or switch back to Host API.",
       };
     }
     return {
@@ -860,12 +896,15 @@ function resolveAuthRunContext(user) {
       error: "Host API credits are not enabled for your account. Add your own OpenRouter API key to continue.",
     };
   }
-  if (limit > 0 && stats.hostApiTodayPrompts >= limit) {
+  const usedOrDonatedToday = stats.hostApiTodayPrompts + stats.hostCreditsDonatedToday;
+  if (limit > 0 && usedOrDonatedToday >= limit) {
     return {
       ok: false,
       status: 429,
       code: "HOST_CREDITS_EXHAUSTED",
-      error: `You've used all ${limit} of your Host API credits for today. Add your own OpenRouter API key to keep chatting right away, or try again tomorrow.`,
+      error: stats.hostCreditsDonatedToday > 0
+        ? `You've used or donated all ${limit} of your Host API credits for today (${stats.hostApiTodayPrompts} used, ${stats.hostCreditsDonatedToday} donated). Add your own OpenRouter API key to keep chatting right away, or try again tomorrow.`
+        : `You've used all ${limit} of your Host API credits for today. Add your own OpenRouter API key to keep chatting right away, or try again tomorrow.`,
     };
   }
   return {
@@ -4190,18 +4229,24 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const sub = isSubGuest(guest);
-      if (sub && body.apiMode === "host") {
-        sendJson(res, 403, { error: "Sub-Guests can only use their own OpenRouter API key and cannot use the Host's API." });
+      const donatedCredits = Math.max(0, Math.floor(Number(guest.donatedHostCredits || 0)));
+      if (sub && body.apiMode === "host" && donatedCredits <= 0) {
+        sendJson(res, 403, { error: "You currently have 0 donated Host credits. Add your own OpenRouter API key or ask your inviting Guest to donate credits." });
         return;
       }
-      if (typeof body.apiKey === "string") {
-        guest.guestOpenrouterApiKey = body.apiKey.trim();
+      const keyVal = typeof body.apiKey === "string" ? body.apiKey : (typeof body.guestOpenrouterApiKey === "string" ? body.guestOpenrouterApiKey : null);
+      if (keyVal !== null) {
+        guest.guestOpenrouterApiKey = keyVal.trim();
         if (guest.guestOpenrouterApiKey && !guest.welcomeSeenAt) {
           guest.welcomeSeenAt = new Date().toISOString();
         }
         if (sub) {
-          guest.apiMode = "guest";
           guest.hostApiDailyLimit = 0;
+          if (guest.guestOpenrouterApiKey && !body.apiMode) {
+            guest.apiMode = "guest";
+          } else if (!guest.guestOpenrouterApiKey && donatedCredits > 0) {
+            guest.apiMode = "host";
+          }
         } else {
           if (guest.guestOpenrouterApiKey && !body.apiMode) {
             guest.apiMode = "guest";
@@ -4211,16 +4256,20 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
-      if (!sub && (body.apiMode === "host" || body.apiMode === "guest")) {
+      if (body.apiMode === "host" || body.apiMode === "guest") {
         if (body.apiMode === "guest" && !guest.guestOpenrouterApiKey) {
           sendJson(res, 400, { error: "Please paste your OpenRouter API key before switching to Guest API." });
+          return;
+        }
+        if (sub && body.apiMode === "host" && donatedCredits <= 0) {
+          sendJson(res, 403, { error: "No donated Host credits remaining." });
           return;
         }
         guest.apiMode = body.apiMode;
       }
       if (sub) {
-        guest.apiMode = "guest";
         guest.hostApiDailyLimit = 0;
+        if (guest.apiMode === "host" && donatedCredits <= 0) guest.apiMode = "guest";
       }
       if (typeof body.grantHostWorkAccess === "boolean") {
         guest.grantHostWorkAccess = body.grantHostWorkAccess;
@@ -4295,6 +4344,58 @@ const server = http.createServer(async (req, res) => {
           .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
           .map(summarizeGuestForHost);
         sendJson(res, 200, { ok: true, subguest: summarizeGuestForHost(subguest), subguests: list });
+        return;
+      }
+      const donateMatch = url.pathname.match(/^\/api\/guest\/subguests\/([^/]+)\/donate$/);
+      if (req.method === "POST" && donateMatch) {
+        const subId = decodeURIComponent(donateMatch[1]);
+        const body = await readBody(req);
+        const amount = Math.floor(Number(body.amount));
+        if (!Number.isFinite(amount) || amount < 1 || amount > 1000) {
+          sendJson(res, 400, { error: "Enter a whole number of credits between 1 and 1,000." });
+          return;
+        }
+        const users = loadUsers();
+        const donor = users.guests.find((g) => g.id === reqUser.id && getGuestRole(g) === "guest");
+        const subguest = users.guests.find((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        if (!donor || !subguest) {
+          sendJson(res, 404, { error: "Sub-Guest not found." });
+          return;
+        }
+        const limit = Number.isFinite(Number(donor.hostApiDailyLimit)) ? Number(donor.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT;
+        if (limit === 0) {
+          sendJson(res, 403, { error: "Your account does not have Host API credits enabled to donate." });
+          return;
+        }
+        const stats = getGuestTodayStats(donor);
+        const today = getTodayKey();
+        if (limit > 0) {
+          const available = Math.max(0, limit - stats.hostApiTodayPrompts - stats.hostCreditsDonatedToday);
+          if (amount > available) {
+            sendJson(res, 400, { error: available === 0 ? "You have 0 Host credits left today to donate." : `You only have ${available} Host credit${available === 1 ? "" : "s"} left today to donate.` });
+            return;
+          }
+        }
+        if (!donor.creditDonationsDaily || typeof donor.creditDonationsDaily !== "object") {
+          donor.creditDonationsDaily = {};
+        }
+        donor.creditDonationsDaily[today] = Math.max(0, Math.floor(Number(donor.creditDonationsDaily[today] || 0))) + amount;
+        donor.totalCreditsDonated = Math.max(0, Math.floor(Number(donor.totalCreditsDonated || 0))) + amount;
+        subguest.donatedHostCredits = Math.max(0, Math.floor(Number(subguest.donatedHostCredits || 0))) + amount;
+        if (!subguest.guestOpenrouterApiKey) {
+          subguest.apiMode = "host";
+        }
+        saveUsers(users);
+        const list = users.guests
+          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
+          .map(summarizeGuestForHost);
+        sendJson(res, 200, {
+          ok: true,
+          donated: amount,
+          user: summarizeUserSelf({ ...donor, role: "guest" }),
+          subguest: summarizeGuestForHost(subguest),
+          subguests: list,
+        });
         return;
       }
       const subMatch = url.pathname.match(/^\/api\/guest\/subguests\/([^/]+)$/);
@@ -4614,8 +4715,9 @@ const server = http.createServer(async (req, res) => {
       const settings = loadSettings();
       const isGuest = isGuestLike(reqUser);
       const isSub = isSubGuest(reqUser);
+      const subHasDonated = isSub && Math.max(0, Math.floor(Number(reqUser.donatedHostCredits || 0))) > 0;
       const effectiveOR = isSub
-        ? Boolean(reqUser.guestOpenrouterApiKey)
+        ? Boolean((reqUser.apiMode === "host" || !reqUser.guestOpenrouterApiKey) && subHasDonated ? settings.openrouterApiKey : reqUser.guestOpenrouterApiKey)
         : isGuest
           ? Boolean(reqUser.apiMode === "guest" ? reqUser.guestOpenrouterApiKey : settings.openrouterApiKey)
           : Boolean(settings.openrouterApiKey);
@@ -5107,7 +5209,7 @@ const server = http.createServer(async (req, res) => {
       const isGuest = isGuestLike(reqUser);
       const isSub = isSubGuest(reqUser);
       const hasOR = isSub
-        ? Boolean(authCtx.openrouterApiKeyOverride)
+        ? Boolean(authCtx.openrouterApiKeyOverride || (authCtx.billingSource === "host" && settings.openrouterApiKey))
         : Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
       const userSecCfg = getUserSecondaryConfig(reqUser, settings);
       const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);

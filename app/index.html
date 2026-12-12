@@ -3414,16 +3414,16 @@
     <div class="overlay-head host-head">
       <div class="host-brand-title">
         <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
-        <strong id="managerModalTitle">Manager Control Panel</strong>
+        <strong id="managerModalTitle">Guest Control Panel</strong>
       </div>
       <div class="overlay-head-actions">
-        <button type="button" class="overlay-close-btn" id="managerCloseBtn" aria-label="Close Manager Control Panel" title="Close Manager Control Panel">✕</button>
+        <button type="button" class="overlay-close-btn" id="managerCloseBtn" aria-label="Close Guest Control Panel" title="Close Guest Control Panel">✕</button>
       </div>
     </div>
     <div class="host-body">
       <div class="host-geo-bg" id="managerGeoBg" aria-hidden="true"></div>
       <div class="host-layout">
-        <nav class="host-nav" id="managerNav" aria-label="Manager Control Panel sections">
+        <nav class="host-nav" id="managerNav" aria-label="Guest Control Panel sections">
           <button type="button" class="host-nav-btn active" data-mgr-section="account">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
             <span>API &amp; Account</span>
@@ -3705,7 +3705,7 @@
         <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
           <span id="hostTabBtnLabel">Host</span><span class="host-updates-dot hidden" id="hostUpdatesDot" title="Newer AI models available"></span>
         </button>
-        <button type="button" class="archive-tab-btn hidden" id="guestUserBadge" title="Open Manager Control Panel">
+        <button type="button" class="archive-tab-btn hidden" id="guestUserBadge" title="Open Guest Control Panel">
           <span id="guestUserBadgeLabel">Guest</span>
         </button>
         <button type="button" class="archive-tab-btn hidden" id="inviteSubGuestTabBtn" title="Invite someone as a Sub-Guest (own OpenRouter API key only)">
@@ -4137,7 +4137,7 @@
       if (!hasKey) {
         if (isGuest) {
           e.target.value = "";
-          showToast(isSub ? "Sub-Guests can only use their own OpenRouter API key. Add your key in the Manager Control Panel." : "Switch to Host API or add your OpenRouter key in the Manager Control Panel.", 4500);
+          showToast(isSub ? "Sub-Guests can only use their own OpenRouter API key. Add your key in the Guest Control Panel." : "Switch to Host API or add your OpenRouter key in the Guest Control Panel.", 4500);
           return;
         }
         const saved = await promptOpenRouterKey();
@@ -7618,7 +7618,7 @@
           const html = gName
             ? `${escapeHtml(gName)}<span style="font-size:1.2em;line-height:1;margin:0 3px;">~</span>${roleLbl}`
             : roleLbl;
-          guestBadge.title = isSub ? "Open Manager Control Panel (Sub-Guest)" : "Open Manager Control Panel";
+          guestBadge.title = isSub ? "Open Guest Control Panel (Sub-Guest)" : "Open Guest Control Panel";
           if (guestBadgeLbl) guestBadgeLbl.innerHTML = html;
           else guestBadge.innerHTML = html;
         }
@@ -7647,21 +7647,35 @@
     function formatGuestHostCreditsSummary(u) {
       const isSub = isSubGuestUser(u);
       if (isSub) {
+        const donated = Math.max(0, Math.floor(Number(u.donatedHostCredits || 0)));
+        if (donated > 0) {
+          return {
+            isSub: true,
+            donated,
+            exhausted: false,
+            pillText: `Donated Host credits: ${donated} left`,
+            headline: `${donated} Donated Host Credit${donated === 1 ? "" : "s"} Available`,
+            detail: `Your inviting Guest donated ${donated} Host prompt credit${donated === 1 ? "" : "s"} to your account. You can chat with those right away, or add your own OpenRouter API key below anytime.`,
+          };
+        }
         return {
           isSub: true,
+          donated: 0,
           exhausted: !u.hasGuestApiKey,
           pillText: "Own OpenRouter credits only",
           headline: "Your Account Uses Your Own OpenRouter Credits",
           detail: u.hasGuestApiKey
             ? "Your personal OpenRouter API key is saved and ready to use."
-            : "Sub-Guest accounts do not draw from the Host's credits. Add your own OpenRouter API key below to start chatting.",
+            : "Sub-Guest accounts use their own OpenRouter API key unless their inviting Guest donates Host credits. Add your OpenRouter API key below to start chatting.",
         };
       }
       const usedToday = (u.usage && u.usage.hostApiTodayPrompts) || 0;
+      const donatedToday = Math.max(0, Math.floor(Number(u.hostCreditsDonatedToday || (u.usage && u.usage.hostCreditsDonatedToday) || 0)));
       const limit = typeof u.hostApiDailyLimit === "number" ? u.hostApiDailyLimit : 25;
       if (limit === 0) {
         return {
           isSub: false,
+          remaining: 0,
           exhausted: true,
           pillText: "0 Host credits enabled",
           headline: "Host Credits: Not Enabled on This Account",
@@ -7671,15 +7685,20 @@
       if (limit < 0) {
         return {
           isSub: false,
+          remaining: -1,
           exhausted: false,
-          pillText: `Host credits: Unlimited (${usedToday} used today)`,
+          pillText: donatedToday > 0
+            ? `Host credits: Unlimited (${usedToday} used, ${donatedToday} donated today)`
+            : `Host credits: Unlimited (${usedToday} used today)`,
           headline: "Host Credits Available: Unlimited",
-          detail: `You've used ${usedToday} prompt${usedToday === 1 ? "" : "s"} on the Host's shared OpenRouter credits today. You can also add your own OpenRouter key anytime.`,
+          detail: `You've used ${usedToday} prompt${usedToday === 1 ? "" : "s"}${donatedToday > 0 ? ` and donated ${donatedToday}` : ""} on the Host's shared OpenRouter credits today. You can also donate credits to Sub-Guests or add your own OpenRouter key anytime.`,
         };
       }
-      const remaining = Math.max(0, limit - usedToday);
+      const remaining = Math.max(0, limit - usedToday - donatedToday);
+      const donatedNote = donatedToday > 0 ? `, ${donatedToday} donated` : "";
       return {
         isSub: false,
+        remaining,
         exhausted: remaining === 0,
         pillText: remaining === 0
           ? `0 of ${limit} Host credits left today`
@@ -7688,8 +7707,8 @@
           ? `0 of ${limit} Host Credits Remaining Today`
           : `${remaining} of ${limit} Host Credits Remaining Today`,
         detail: remaining === 0
-          ? `You've used all ${limit} of your daily Host credits. Add your own OpenRouter API key below to keep chatting right away, or wait until tomorrow's reset.`
-          : `Your Host provides up to ${limit} prompts per day (${usedToday} used today). If you ever run out—or prefer to use your own balance—you can add your own OpenRouter credits anytime.`,
+          ? `You've used or donated all ${limit} of your daily Host credits (${usedToday} used${donatedNote}). Add your own OpenRouter API key below to keep chatting right away, or wait until tomorrow's reset.`
+          : `Your Host provides up to ${limit} prompts per day (${usedToday} used${donatedNote} today). You can also donate unused credits to your Sub-Guests in the Sub-Guests tab.`,
       };
     }
 
@@ -7788,14 +7807,18 @@
       if (addOwnBtn) {
         addOwnBtn.textContent = u.hasGuestApiKey ? "Your OpenRouter Key & Credits" : "+ Add Your Own OpenRouter Credits";
       }
+      const subHasDonated = isSub && Math.max(0, Math.floor(Number(u.donatedHostCredits || 0))) > 0;
       const apiToggle = document.getElementById("guestApiToggle");
-      if (apiToggle) apiToggle.classList.toggle("hidden", isSub);
-      const mode = isSub ? "guest" : (u.apiMode === "guest" ? "guest" : "host");
+      if (apiToggle) apiToggle.classList.toggle("hidden", isSub && !subHasDonated);
+      const mode = isSub
+        ? ((u.apiMode === "host" || !u.hasGuestApiKey) && subHasDonated ? "host" : "guest")
+        : (u.apiMode === "guest" ? "guest" : "host");
       document.querySelectorAll("#guestApiToggle button").forEach((btn) => {
+        if (btn.dataset.apimode === "host") btn.textContent = isSub ? "Donated Credits" : "Host API";
         btn.classList.toggle("active", btn.dataset.apimode === mode);
       });
       const keyWrap = document.getElementById("guestOrKeyWrap");
-      if (keyWrap) keyWrap.classList.toggle("hidden", !isSub && mode !== "guest");
+      if (keyWrap) keyWrap.classList.toggle("hidden", mode !== "guest");
       const keyStatus = document.getElementById("guestOrKeyStatus");
       if (keyStatus) {
         keyStatus.textContent = u.hasGuestApiKey
@@ -7898,8 +7921,24 @@
     function renderSubGuestsInto(box, subguests) {
       if (!box) return;
       box.innerHTML = "";
+      const u = state.user;
+      const summary = u ? formatGuestHostCreditsSummary(u) : null;
+      const canDonate = Boolean(u && u.role === "guest" && (typeof u.hostApiDailyLimit !== "number" || u.hostApiDailyLimit !== 0));
+      if (summary && u && u.role === "guest") {
+        const availBanner = document.createElement("div");
+        availBanner.className = "host-invite-card";
+        availBanner.style.cssText = "padding:10px 13px; margin-bottom:2px; font-size:12.5px; color:var(--muted);";
+        const availText = summary.remaining === -1
+          ? `<strong>Host Credits Available to Donate:</strong> Unlimited (${(u.hostCreditsDonatedToday || 0)} donated today).`
+          : `<strong>Host Credits Available to Donate Today:</strong> ${summary.remaining || 0} remaining${(u.hostCreditsDonatedToday || 0) > 0 ? ` (${u.hostCreditsDonatedToday} donated today)` : ""}. Donated credits come out of your own Host allowance.`;
+        availBanner.innerHTML = availText;
+        box.appendChild(availBanner);
+      }
       if (!subguests || !subguests.length) {
-        box.innerHTML = `<div class="archive-empty">No Sub-Guests added yet.<br />Use the form above to add someone — then share their invitation so they can activate their account.</div>`;
+        const empty = document.createElement("div");
+        empty.className = "archive-empty";
+        empty.innerHTML = `No Sub-Guests added yet.<br />Use the form above to add someone — then share their invitation so they can activate their account.`;
+        box.appendChild(empty);
         return;
       }
       for (const sg of subguests) {
@@ -7910,11 +7949,22 @@
           : sg.status === "invited"
             ? `<span class="host-badge warn" title="Invite email sent">Invited</span>`
             : `<span class="host-badge neutral" title="Account authorized, but invite email has not been sent yet">Email Not Sent</span>`;
+        const donatedCount = Math.max(0, Math.floor(Number(sg.donatedHostCredits || 0)));
+        const donatedBadge = donatedCount > 0
+          ? `<span class="host-badge ok" title="Host prompt credits donated by you">Donated Credits: ${donatedCount}</span>`
+          : "";
         const keyBadge = sg.hasGuestApiKey
           ? `<span class="host-badge neutral">Own API Key Saved</span>`
-          : `<span class="host-badge neutral">Own API Only</span>`;
+          : (donatedCount > 0 ? "" : `<span class="host-badge neutral">Own API Only</span>`);
         const msgHtml = sg.inviteMessage
           ? `<div class="host-guest-msg"><div class="host-guest-msg-lbl">Personal Message</div>${escapeHtml(sg.inviteMessage)}</div>`
+          : "";
+        const donateRowHtml = canDonate
+          ? `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:9px; border-top:1px solid var(--border);">
+              <span class="host-muted" style="font-size:12px; font-weight:600;">Donate from your Host credits:</span>
+              <input type="number" class="auth-input subguest-donate-input" min="1" max="1000" value="5" style="width:78px; padding:5px 8px; font-size:12.5px;" aria-label="Credits to donate" />
+              <button type="button" class="share-btn subguest-donate-btn">Donate Credits</button>
+            </div>`
           : "";
         card.innerHTML = `
           <div class="host-guest-top">
@@ -7922,18 +7972,51 @@
               <div class="host-guest-name">${escapeHtml(sg.name || sg.email)}</div>
               <div class="host-guest-email">${escapeHtml(sg.email)}</div>
             </div>
-            <div class="host-badges">${statusBadge}${keyBadge}</div>
+            <div class="host-badges">${statusBadge}${donatedBadge}${keyBadge}</div>
           </div>
           ${msgHtml}
           <div class="subguest-send-slot"></div>
+          ${donateRowHtml}
           <div class="host-guest-foot">
-            <div class="host-muted" style="font-size:11.5px;">Sub-Guest · Uses own OpenRouter API key only (no Host API access)</div>
+            <div class="host-muted" style="font-size:11.5px;">Sub-Guest · ${donatedCount > 0 ? `${donatedCount} donated Host credit${donatedCount === 1 ? "" : "s"} available, or uses own OpenRouter API key` : "Uses own OpenRouter API key unless you donate credits"}</div>
             <div class="host-guest-actions">
               ${sg.status === "invited" ? `<button type="button" class="share-btn subguest-resend-btn">Resend Email</button>` : ""}
               <button type="button" class="cancel-btn subguest-remove-btn">Remove</button>
             </div>
           </div>
         `;
+        const donateBtn = card.querySelector(".subguest-donate-btn");
+        const donateInp = card.querySelector(".subguest-donate-input");
+        if (donateBtn && donateInp) {
+          donateBtn.onclick = async () => {
+            const amt = Math.floor(Number(donateInp.value));
+            if (!Number.isFinite(amt) || amt < 1) { showToast("Enter at least 1 credit to donate.", 3000); return; }
+            donateBtn.disabled = true;
+            try {
+              const res = await fetch(`/api/guest/subguests/${encodeURIComponent(sg.id)}/donate`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ amount: amt }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) {
+                showToast(data.error || "Could not donate credits.", 4000);
+                donateBtn.disabled = false;
+                return;
+              }
+              if (data.user) {
+                state.user = data.user;
+                applyRoleUi();
+                syncManagerAccountPane();
+              }
+              renderSubGuests(data.subguests || []);
+              showToast(`Donated ${amt} Host credit${amt === 1 ? "" : "s"} to ${sg.name || sg.email}.`, 3500);
+            } catch {
+              showToast("Could not donate credits right now.", 3500);
+              donateBtn.disabled = false;
+            }
+          };
+        }
         const sendSlot = card.querySelector(".subguest-send-slot");
         if (sg.status === "pending_email" && sendSlot) {
           sendSlot.appendChild(createInviteSendBox(sg, async () => {
@@ -9190,7 +9273,7 @@
       renderSecondaryModelsManager(document.getElementById("managerSecondaryModelsRoot"));
     }
 
-    // ---- Manager Control Panel (Guests & Sub-Guests) ----
+    // ---- Guest Control Panel (Guests & Sub-Guests) ----
     function setManagerSection(section) {
       const isRegularGuest = Boolean(state.user && state.user.role === "guest");
       const allowed = isRegularGuest ? ["account", "secondary", "subguests"] : ["account", "secondary"];
@@ -9209,6 +9292,7 @@
       const u = state.user;
       if (!isGuestLikeUser(u)) return;
       const isSub = isSubGuestUser(u);
+      const subHasDonated = isSub && Math.max(0, Math.floor(Number(u.donatedHostCredits || 0))) > 0;
       const summary = formatGuestHostCreditsSummary(u);
       const roleBadge = document.getElementById("mgrAccountRoleBadge");
       const emailLine = document.getElementById("mgrAccountEmailLine");
@@ -9223,10 +9307,14 @@
       if (emailLine) emailLine.textContent = `${u.name || "Guest"} · ${u.email || ""}`;
       if (credHead) credHead.textContent = summary.headline;
       if (credDet) credDet.textContent = summary.detail;
-      if (apiWrap) apiWrap.classList.toggle("hidden", isSub);
+      if (apiWrap) apiWrap.classList.toggle("hidden", isSub && !subHasDonated);
       if (subNav) subNav.classList.toggle("hidden", isSub);
+      const effectiveMode = isSub
+        ? ((u.apiMode === "host" || !u.hasGuestApiKey) && subHasDonated ? "host" : "guest")
+        : (u.apiMode === "guest" ? "guest" : "host");
       document.querySelectorAll("#mgrApiToggle button").forEach((b) => {
-        b.classList.toggle("active", b.dataset.apimode === (u.apiMode || "host"));
+        if (b.dataset.apimode === "host") b.textContent = isSub ? "Donated Credits" : "Host API";
+        b.classList.toggle("active", b.dataset.apimode === effectiveMode);
       });
       if (keyStatus) {
         keyStatus.textContent = u.hasGuestApiKey
