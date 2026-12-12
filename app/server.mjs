@@ -156,8 +156,8 @@ function loadSettings() {
       perplexityEnabled: Boolean(parsed.perplexityEnabled),
       kimiEnabled: Boolean(parsed.kimiEnabled),
       ergoEnabled: Boolean(parsed.ergoEnabled),
-      customSubmodels: parsed.customSubmodels && typeof parsed.customSubmodels === "object" ? parsed.customSubmodels : {},
-      defaultSubmodels: parsed.defaultSubmodels && typeof parsed.defaultSubmodels === "object" ? parsed.defaultSubmodels : {},
+      customSubmodels: sanitizeCustomSubmodels(parsed.customSubmodels),
+      defaultSubmodels: sanitizeDefaultSubmodels(parsed.defaultSubmodels, parsed.customSubmodels),
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
     };
   } catch {
@@ -238,10 +238,76 @@ function slugifyModelKey(openrouterId) {
   return slug.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "custom-model";
 }
 
-function isEligibleChatModel(id) {
-  const low = String(id || "").toLowerCase();
-  if (!low || low.includes(":free") || low.includes(":beta") || low.includes(":extended") || low.includes(":nitro") || low.includes(":floor") || low.includes(":online")) return false;
-  if (/(embed|audio|image|vision-only|tts|whisper|moderation|guard|rerank|realtime|transcribe|codex-mini|dall-e|sora|veo|imagen|lyria|nova-reel|nova-canvas|oss-safeguard|learnlm|palm|bison|davinci|babbage|curie|computer-use)/.test(low)) {
+const DISALLOWED_MODEL_PATTERN = /(nano[-_ ]?banana|banana|image|imagen|pixtral|flux|dall[-_ ]?e|sora|veo|lyria|audio|speech|tts|whisper|embed|rerank|moderation|guard|safeguard|ocr|transcribe|realtime|live|computer[-_ ]?use|nova[-_ ]?reel|nova[-_ ]?canvas|music|video|learnlm|gemma|palm|bison|davinci|babbage|curie|codestral|devstral|mathstral|ministral|nemo|saba|voxtral|prover|codex[-_ ]?mini|\bflash\b|\bmini\b|\bnano\b|\blite\b|\bmicro\b|\btiny\b|\bsmall\b|\bhaiku\b|\binstant\b|distill)/i;
+
+const PROVIDER_FLAGSHIP_PATTERNS = {
+  gemini: /^google\/gemini-/i,
+  claude: /^anthropic\/claude-/i,
+  codex: /^openai\/(gpt-|o[3-9])/i,
+  mistral: /^mistralai\/(mistral-large|magistral)/i,
+  deepseek: /^deepseek\/deepseek-/i,
+  grok: /^x-ai\/grok-/i,
+  perplexity: /^perplexity\/sonar/i,
+  kimi: /^moonshotai\/kimi-/i,
+  ergo: /^amazon\/(ergo|nova-pro|nova-premier)/i,
+};
+
+function isDisallowedModelIdOrLabel(id, label = "") {
+  const s = `${id || ""} ${label || ""}`.toLowerCase();
+  if (!id || /:(free|beta|extended|nitro|floor|online)/i.test(id)) return true;
+  return DISALLOWED_MODEL_PATTERN.test(s);
+}
+
+function sanitizeCustomSubmodels(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const clean = {};
+  for (const [provider, table] of Object.entries(raw)) {
+    if (!table || typeof table !== "object") continue;
+    const kept = {};
+    for (const [k, v] of Object.entries(table)) {
+      if (!v || typeof v !== "object") continue;
+      if (isDisallowedModelIdOrLabel(v.openrouterId || k, v.label || "")) continue;
+      kept[k] = v;
+    }
+    if (Object.keys(kept).length > 0) clean[provider] = kept;
+  }
+  return clean;
+}
+
+function sanitizeDefaultSubmodels(rawDefaults, rawCustom) {
+  if (!rawDefaults || typeof rawDefaults !== "object") return {};
+  const cleanCustom = sanitizeCustomSubmodels(rawCustom);
+  const out = {};
+  for (const [provider, key] of Object.entries(rawDefaults)) {
+    if (typeof key !== "string") continue;
+    const builtin = SUBMODELS[provider]?.[key];
+    const custom = cleanCustom[provider]?.[key];
+    if (builtin || (custom && !isDisallowedModelIdOrLabel(custom.openrouterId || key, custom.label || ""))) {
+      out[provider] = key;
+    }
+  }
+  return out;
+}
+
+function isEligibleChatModel(modelObj, provider = "") {
+  const id = typeof modelObj === "string" ? modelObj : String(modelObj?.id || "");
+  const name = typeof modelObj === "object" && modelObj ? String(modelObj.name || "") : "";
+  const desc = typeof modelObj === "object" && modelObj ? String(modelObj.description || "") : "";
+  const arch = typeof modelObj === "object" && modelObj ? modelObj.architecture : null;
+
+  if (isDisallowedModelIdOrLabel(id, name)) return false;
+  if (provider && PROVIDER_FLAGSHIP_PATTERNS[provider] && !PROVIDER_FLAGSHIP_PATTERNS[provider].test(id)) {
+    return false;
+  }
+  if (arch && Array.isArray(arch.output_modalities)) {
+    const outs = arch.output_modalities.map((x) => String(x || "").toLowerCase());
+    if (!outs.includes("text") || outs.some((x) => x !== "text")) return false;
+  }
+  if (arch && typeof arch.modality === "string" && arch.modality.includes("->")) {
+    const outSide = arch.modality.split("->")[1].toLowerCase();
+    if (/(image|audio|video)/.test(outSide)) return false;
+  }
+  if (/(image generation|generate images|text-to-image|image editing model|speech synthesis|audio generation)/i.test(desc)) {
     return false;
   }
   return true;
@@ -283,7 +349,7 @@ async function checkProviderModelUpdates(forceRefresh = false) {
     );
 
     const vendorModels = catalog
-      .filter((m) => m && typeof m.id === "string" && m.id.toLowerCase().startsWith(cfg.prefix) && isEligibleChatModel(m.id))
+      .filter((m) => m && typeof m.id === "string" && m.id.toLowerCase().startsWith(cfg.prefix) && isEligibleChatModel(m, cfg.provider))
       .sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
 
     let maxKnownCreated = 0;
@@ -294,14 +360,12 @@ async function checkProviderModelUpdates(forceRefresh = false) {
       }
     }
 
-    let candidates;
+    let candidates = [];
     if (maxKnownCreated > 0) {
       candidates = vendorModels.filter((m) => !existingIds.has(m.id.toLowerCase()) && Number(m.created || 0) > maxKnownCreated);
-    } else {
-      candidates = vendorModels.filter((m) => !existingIds.has(m.id.toLowerCase())).slice(0, 3);
     }
 
-    const newerModels = candidates.slice(0, 4).map((m) => {
+    const newerModels = candidates.slice(0, 3).map((m) => {
       const dismissed = dismissedSet.has(m.id);
       if (!dismissed) unseenCount += 1;
       totalNewCount += 1;
@@ -587,6 +651,7 @@ function summarizeUserSelf(user) {
     invitedByGuestId: user.invitedByGuestId || null,
     invitedByName: user.invitedByName || "",
     invitedByEmail: user.invitedByEmail || "",
+    welcomeSeen: Boolean(user.welcomeSeenAt),
     usage: stats,
   };
 }
@@ -670,14 +735,16 @@ function resolveAuthRunContext(user) {
     return {
       ok: false,
       status: 403,
-      error: "Host API usage is disabled for your account. Switch to Guest API in the sidebar and paste your own OpenRouter API key to continue.",
+      code: "HOST_CREDITS_EXHAUSTED",
+      error: "Host API credits are not enabled for your account. Add your own OpenRouter API key to continue.",
     };
   }
   if (limit > 0 && stats.hostApiTodayPrompts >= limit) {
     return {
       ok: false,
       status: 429,
-      error: `You've reached your daily Host API limit (${stats.hostApiTodayPrompts}/${limit} prompts today). Switch to Guest API with your own OpenRouter key or try again tomorrow.`,
+      code: "HOST_CREDITS_EXHAUSTED",
+      error: `You've used all ${limit} of your Host API credits for today. Add your own OpenRouter API key to keep chatting right away, or try again tomorrow.`,
     };
   }
   return {
@@ -827,12 +894,14 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
     } catch {}
     if (!res.ok) {
       const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+      const creditsExhausted = res.status === 402 || /insufficient credits|more credits|payment required/i.test(String(msg));
       return {
         ok: false,
         model: providerKey,
         submodel: sub.label,
         label,
         elapsedMs: Date.now() - started,
+        creditsExhausted,
         text: `${label} returned an error (${res.status}): ${msg}`,
       };
     }
@@ -1494,7 +1563,7 @@ function saveChatPending(chatId, updater, user = null) {
 async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = null) {
   const runAuthCtx = authCtx || resolveAuthRunContext(user);
   if (!runAuthCtx.ok) {
-    sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error });
+    sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error, code: runAuthCtx.code || "" });
     return;
   }
 
@@ -1552,6 +1621,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const fileContext = readAttachedText(files || [], user);
     let modelsUsedKeys = [];
     let runCostUsd = 0;
+    let hostCreditsExhausted = false;
 
     let assistantMsg;
     if (scope !== "all3") {
@@ -1572,6 +1642,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       modelsUsedKeys = [scope];
       const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx);
       runCostUsd = Number(result?.costUsd || 0);
+      if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
 
       if (!result.ok && isNetworkError(result.text)) {
         const reason = `Connection lost while asking ${singleLabel}. Reconnect Wi-Fi to continue where we left off.`;
@@ -1760,6 +1831,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         return;
       }
 
+      if (runAuthCtx.billingSource === "host" && (finalResult?.creditsExhausted || peerResults.some((r) => r?.creditsExhausted))) {
+        hostCreditsExhausted = true;
+      }
       const teamElapsed = Date.now() - runStartedAt;
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -1824,6 +1898,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       projects: latestStore.projects,
       chats: summarizeChats(latestStore.chats),
       user: updatedGuestSelf,
+      hostCreditsExhausted,
     });
     if (!res.writableEnded) res.end();
   } finally {
@@ -2653,6 +2728,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.apiKey === "string") {
         guest.guestOpenrouterApiKey = body.apiKey.trim();
+        if (guest.guestOpenrouterApiKey && !guest.welcomeSeenAt) {
+          guest.welcomeSeenAt = new Date().toISOString();
+        }
         if (sub) {
           guest.apiMode = "guest";
           guest.hostApiDailyLimit = 0;
@@ -2678,6 +2756,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.grantHostWorkAccess === "boolean") {
         guest.grantHostWorkAccess = body.grantHostWorkAccess;
+      }
+      if (body.markWelcomeSeen === true) {
+        guest.welcomeSeenAt = new Date().toISOString();
       }
       saveUsers(users);
       sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...guest, role: getGuestRole(guest) }) });
@@ -3304,7 +3385,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/run") {
       const authCtx = resolveAuthRunContext(reqUser);
       if (!authCtx.ok) {
-        sendJson(res, authCtx.status || 403, { error: authCtx.error });
+        sendJson(res, authCtx.status || 403, { error: authCtx.error, code: authCtx.code || "" });
         return;
       }
       const body = await readBody(req);

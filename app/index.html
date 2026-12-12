@@ -2475,6 +2475,33 @@
     </div>
   </div>
 
+  <div class="auth-overlay" id="guestCreditsModal" aria-modal="true" role="dialog">
+    <div class="auth-card" style="max-width:480px;">
+      <div class="auth-brand">
+        <img src="/icon.png" alt="" />
+        <strong id="guestCreditsModalTitle">Welcome to Model Collab Studio</strong>
+      </div>
+      <p class="auth-hint" id="guestCreditsModalIntro" style="text-align:left; line-height:1.5; margin-bottom:12px;"></p>
+      <div id="guestCreditsModalBalance" style="border:1px solid var(--border); background:var(--surface-2); border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+        <div id="guestCreditsModalBalanceHeadline" style="font-weight:700; font-size:14px; color:var(--text);"></div>
+        <div id="guestCreditsModalBalanceDetail" style="font-size:12.5px; color:var(--text-muted); margin-top:4px; line-height:1.45;"></div>
+      </div>
+      <div style="border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:12px;">
+        <div style="font-weight:600; font-size:13px; margin-bottom:4px;">Use Your Own OpenRouter Credits (Optional)</div>
+        <p style="font-size:12.5px; color:var(--text-muted); margin:0 0 10px 0; line-height:1.45;">
+          You can add your own <a href="https://openrouter.ai/credits" target="_blank" rel="noopener" style="color:var(--accent); font-weight:600;">OpenRouter credits</a> and paste your <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener" style="color:var(--accent); font-weight:600;">OpenRouter API key</a> anytime—or immediately if your Host credits run out.
+        </p>
+        <label class="auth-lbl" for="guestCreditsModalKeyInput">Your OpenRouter API Key</label>
+        <input type="password" id="guestCreditsModalKeyInput" class="auth-input" placeholder="sk-or-v1-..." autocomplete="off" style="margin-top:4px;" />
+        <div class="auth-error" id="guestCreditsModalError" style="margin-top:6px;"></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+        <button type="button" class="share-btn" id="guestCreditsModalCloseBtn" style="padding:9px 14px;">Continue with Host Credits</button>
+        <button type="button" class="send-btn" id="guestCreditsModalSaveBtn" style="padding:9px 16px;">Save My Key &amp; Use It</button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay-modal" id="hostModal">
     <div class="overlay-head">
       <div class="overlay-title">Host Control Panel — Guests &amp; Usage</div>
@@ -2655,7 +2682,8 @@
           <span class="guest-box-title" id="guestBoxTitle">Guest Account</span>
           <span class="guest-box-email" id="guestAccountEmail"></span>
         </div>
-        <div class="guest-usage-pill" id="guestUsagePill">Host API: 0 / 25 today</div>
+        <div class="guest-usage-pill" id="guestUsagePill">Host credits left: 25 of 25 today</div>
+        <button type="button" class="side-btn" id="guestAddOwnCreditsBtn" style="width:100%; justify-content:center; margin-top:2px; font-size:12px;" title="See your Host credits or add your own OpenRouter credits and API key">+ Add Your Own OpenRouter Credits</button>
         <div class="segmented guest-api-seg" id="guestApiToggle">
           <button type="button" class="active" data-apimode="host">Host API</button>
           <button type="button" data-apimode="guest">Guest API</button>
@@ -4456,7 +4484,7 @@
       return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="68%" stop-color="#fff" stop-opacity="0.96"/><stop offset="90%" stop-color="#fff" stop-opacity="0.6"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="${ink}" fill="none">${g.join("")}</g></svg>`;
     }
 
-    function renderMessages() {
+    function renderMessages(opts = {}) {
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
       const activeProj = state.projects.find((p) => p.id === state.projectId);
@@ -4565,7 +4593,20 @@
       }
 
       const scroller = document.getElementById("messagesScroll");
-      scroller.scrollTop = scroller.scrollHeight;
+      if (opts && opts.scrollToLastAssistantTop) {
+        const assistantRows = box.querySelectorAll(".msg-row.assistant");
+        const lastAssistant = assistantRows[assistantRows.length - 1];
+        if (lastAssistant) {
+          requestAnimationFrame(() => {
+            const targetTop = Math.max(0, lastAssistant.offsetTop - 16);
+            scroller.scrollTo({ top: targetTop, behavior: "smooth" });
+          });
+        } else {
+          scroller.scrollTop = scroller.scrollHeight;
+        }
+      } else {
+        scroller.scrollTop = scroller.scrollHeight;
+      }
     }
 
     function renderAttachedChips() {
@@ -4846,6 +4887,8 @@
       renderSidebar();
       if (!isGuestLikeUser(state.user)) {
         checkHostModelUpdates(false);
+      } else if (!state.user.welcomeSeen) {
+        openGuestCreditsModal("welcome");
       }
       const savedChatId = sessionStorage.getItem("mc_restore_chat");
       if (savedChatId) {
@@ -5254,9 +5297,12 @@
           }
           taskState.step = "Task complete — all responses saved.";
           stopTaskTimer();
-          renderTaskHistory();
+          closeTaskHistory();
           renderSidebar();
-          renderMessages();
+          renderMessages({ scrollToLastAssistantTop: true });
+          if (payload.hostCreditsExhausted && isGuestLikeUser(state.user)) {
+            openGuestCreditsModal("exhausted", "The Host's OpenRouter credits have run out. Add your own OpenRouter API key below to keep chatting right away.");
+          }
         }
       };
 
@@ -5495,9 +5541,11 @@
         if (!res.ok) {
           const errRaw = await res.text();
           let errMsg = `Server error (${res.status})`;
+          let errCode = "";
           try {
             const parsed = JSON.parse(errRaw);
             if (parsed && parsed.error) errMsg = parsed.error;
+            if (parsed && parsed.code) errCode = parsed.code;
           } catch {
             if (errRaw) errMsg = errRaw;
           }
@@ -5509,6 +5557,9 @@
             renderMessages();
             showToast(errMsg, 6500);
             if (res.status === 401) openAuthModal("login", false);
+            if (isGuestLikeUser(state.user) && (errCode === "HOST_CREDITS_EXHAUSTED" || res.status === 429 || res.status === 403)) {
+              openGuestCreditsModal("exhausted", errMsg);
+            }
             return;
           }
           throw new Error(errMsg);
@@ -5704,29 +5755,149 @@
       if (isGuestLike) renderGuestAccountBox();
     }
 
+    function formatGuestHostCreditsSummary(u) {
+      const isSub = isSubGuestUser(u);
+      if (isSub) {
+        return {
+          isSub: true,
+          exhausted: !u.hasGuestApiKey,
+          pillText: "Own OpenRouter credits only",
+          headline: "Your Account Uses Your Own OpenRouter Credits",
+          detail: u.hasGuestApiKey
+            ? "Your personal OpenRouter API key is saved and ready to use."
+            : "Sub-Guest accounts do not draw from the Host's credits. Add your own OpenRouter API key below to start chatting.",
+        };
+      }
+      const usedToday = (u.usage && u.usage.hostApiTodayPrompts) || 0;
+      const limit = typeof u.hostApiDailyLimit === "number" ? u.hostApiDailyLimit : 25;
+      if (limit === 0) {
+        return {
+          isSub: false,
+          exhausted: true,
+          pillText: "0 Host credits enabled",
+          headline: "Host Credits: Not Enabled on This Account",
+          detail: "Add your own OpenRouter API key below to chat with all AI models.",
+        };
+      }
+      if (limit < 0) {
+        return {
+          isSub: false,
+          exhausted: false,
+          pillText: `Host credits: Unlimited (${usedToday} used today)`,
+          headline: "Host Credits Available: Unlimited",
+          detail: `You've used ${usedToday} prompt${usedToday === 1 ? "" : "s"} on the Host's shared OpenRouter credits today. You can also add your own OpenRouter key anytime.`,
+        };
+      }
+      const remaining = Math.max(0, limit - usedToday);
+      return {
+        isSub: false,
+        exhausted: remaining === 0,
+        pillText: remaining === 0
+          ? `0 of ${limit} Host credits left today`
+          : `Host credits left: ${remaining} of ${limit} today`,
+        headline: remaining === 0
+          ? `0 of ${limit} Host Credits Remaining Today`
+          : `${remaining} of ${limit} Host Credits Remaining Today`,
+        detail: remaining === 0
+          ? `You've used all ${limit} of your daily Host credits. Add your own OpenRouter API key below to keep chatting right away, or wait until tomorrow's reset.`
+          : `Your Host provides up to ${limit} prompts per day (${usedToday} used today). If you ever run out—or prefer to use your own balance—you can add your own OpenRouter credits anytime.`,
+      };
+    }
+
+    let guestCreditsModalMode = "welcome";
+
+    function openGuestCreditsModal(mode = "welcome", customMessage = "") {
+      const u = state.user;
+      if (!isGuestLikeUser(u)) return;
+      guestCreditsModalMode = mode;
+      const summary = formatGuestHostCreditsSummary(u);
+      const titleEl = document.getElementById("guestCreditsModalTitle");
+      const introEl = document.getElementById("guestCreditsModalIntro");
+      const headEl = document.getElementById("guestCreditsModalBalanceHeadline");
+      const detEl = document.getElementById("guestCreditsModalBalanceDetail");
+      const errEl = document.getElementById("guestCreditsModalError");
+      const closeBtn = document.getElementById("guestCreditsModalCloseBtn");
+      const inputEl = document.getElementById("guestCreditsModalKeyInput");
+      if (errEl) errEl.textContent = "";
+      if (inputEl) inputEl.value = "";
+
+      if (mode === "exhausted") {
+        if (titleEl) titleEl.textContent = "Out of Host API Credits";
+        if (introEl) introEl.textContent = customMessage || "Your Host API credits have run out. Add your own OpenRouter credits and API key below to keep chatting without interruption.";
+        if (closeBtn) closeBtn.textContent = "Not Now";
+      } else if (mode === "manage") {
+        if (titleEl) titleEl.textContent = "Host & Personal OpenRouter Credits";
+        if (introEl) introEl.textContent = "View your remaining Host credits or connect your own OpenRouter API key so you never hit a limit.";
+        if (closeBtn) closeBtn.textContent = "Close";
+      } else {
+        if (titleEl) titleEl.textContent = "Welcome to Model Collab Studio";
+        if (introEl) introEl.textContent = summary.isSub
+          ? "You're signed in as a Sub-Guest. Here's how credits work so you can get started right away."
+          : "You're signed in as a Guest! Your Host shares daily API credits with you so you can start right away—and you can always add your own OpenRouter credits if you'd like extra capacity or if Host credits run out.";
+        if (closeBtn) closeBtn.textContent = summary.isSub ? "Got It" : "Got It — Continue with Host Credits";
+      }
+      if (headEl) {
+        headEl.textContent = summary.headline;
+        headEl.style.color = summary.exhausted ? "#d97706" : "var(--text)";
+      }
+      if (detEl) detEl.textContent = summary.detail;
+      const modal = document.getElementById("guestCreditsModal");
+      if (modal) modal.classList.add("open");
+    }
+
+    async function closeGuestCreditsModal(markSeen = false) {
+      const modal = document.getElementById("guestCreditsModal");
+      if (modal) modal.classList.remove("open");
+      if (markSeen && isGuestLikeUser(state.user) && !state.user.welcomeSeen) {
+        state.user.welcomeSeen = true;
+        try {
+          await updateGuestSettings({ markWelcomeSeen: true }, null);
+        } catch {}
+      }
+    }
+
+    document.getElementById("guestCreditsModalCloseBtn")?.addEventListener("click", () => {
+      closeGuestCreditsModal(true);
+    });
+    document.getElementById("guestCreditsModal")?.addEventListener("click", (e) => {
+      if (e.target && e.target.id === "guestCreditsModal") closeGuestCreditsModal(true);
+    });
+    document.getElementById("guestCreditsModalSaveBtn")?.addEventListener("click", async () => {
+      const inputEl = document.getElementById("guestCreditsModalKeyInput");
+      const errEl = document.getElementById("guestCreditsModalError");
+      const key = (inputEl?.value || "").trim();
+      if (!key) {
+        if (errEl) errEl.textContent = "Please paste your OpenRouter API key first (starts with sk-or-).";
+        return;
+      }
+      if (errEl) errEl.textContent = "";
+      const ok = await updateGuestSettings({ apiKey: key, apiMode: "guest", markWelcomeSeen: true }, "Your OpenRouter API key is saved and active!");
+      if (ok) {
+        if (inputEl) inputEl.value = "";
+        closeGuestCreditsModal(false);
+      }
+    });
+    document.getElementById("guestAddOwnCreditsBtn")?.addEventListener("click", () => {
+      openGuestCreditsModal("manage");
+    });
+
     function renderGuestAccountBox() {
       const u = state.user;
       if (!isGuestLikeUser(u)) return;
       const isSub = isSubGuestUser(u);
+      const summary = formatGuestHostCreditsSummary(u);
       const titleEl = document.getElementById("guestBoxTitle");
       if (titleEl) titleEl.textContent = isSub ? "Sub-Guest Account" : "Guest Account";
       const emailEl = document.getElementById("guestAccountEmail");
       if (emailEl) emailEl.textContent = u.email || (isSub ? "Sub-Guest" : "Guest");
       const usageEl = document.getElementById("guestUsagePill");
       if (usageEl) {
-        if (isSub) {
-          usageEl.textContent = "Own API Only — Host API unavailable";
-        } else {
-          const usedToday = (u.usage && u.usage.hostApiTodayPrompts) || 0;
-          const limit = typeof u.hostApiDailyLimit === "number" ? u.hostApiDailyLimit : 25;
-          if (limit === 0) {
-            usageEl.textContent = "Host API disabled (use your Guest API key)";
-          } else if (limit < 0) {
-            usageEl.textContent = `Host API: ${usedToday} today (unlimited)`;
-          } else {
-            usageEl.textContent = `Host API: ${usedToday} / ${limit} today`;
-          }
-        }
+        usageEl.textContent = summary.pillText;
+        usageEl.style.color = summary.exhausted ? "#d97706" : "";
+      }
+      const addOwnBtn = document.getElementById("guestAddOwnCreditsBtn");
+      if (addOwnBtn) {
+        addOwnBtn.textContent = u.hasGuestApiKey ? "Your OpenRouter Key & Credits" : "+ Add Your Own OpenRouter Credits";
       }
       const apiToggle = document.getElementById("guestApiToggle");
       if (apiToggle) apiToggle.classList.toggle("hidden", isSub);
