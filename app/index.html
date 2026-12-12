@@ -1880,9 +1880,6 @@
       </div>
       <div class="topbar-left">
         <button class="menu-btn" id="menuBtn">☰ Chats</button>
-        <select id="chatProjectSelect" class="project-select" title="Assign or move this chat to a project">
-          <option value="">No project (General)</option>
-        </select>
         <div class="segmented" id="directorToggle">
           <button class="active" data-director="gemini">Gemini directs</button>
           <button data-director="claude">Claude directs</button>
@@ -1909,8 +1906,9 @@
           <span class="archive-badge" id="archiveCountBadge">0</span>
         </button>
         <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
-          <span>Host</span>
+          <span id="hostTabBtnLabel">Host</span>
         </button>
+        <span class="archive-tab-btn hidden" id="guestUserBadge" style="cursor:default;" title="Signed-in Guest account">Guest</span>
         <button type="button" class="archive-tab-btn hidden" id="signOutBtn" title="Sign out of Model Collab Studio">
           <span>Sign Out</span>
         </button>
@@ -1953,10 +1951,10 @@
     <div class="composer-wrap">
       <div class="composer">
         <div class="mode-pills">
-          <button class="mode-pill active" data-mode="ask">Ask Team</button>
-          <button class="mode-pill" data-mode="debate">Debate</button>
-          <button class="mode-pill" data-mode="review">Review</button>
-          <button class="mode-pill" data-mode="brainstorm">Brainstorm</button>
+          <button class="mode-pill active" data-mode="ask" title="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask Team</button>
+          <button class="mode-pill" data-mode="debate" title="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
+          <button class="mode-pill" data-mode="review" title="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
+          <button class="mode-pill" data-mode="brainstorm" title="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
           <div class="segmented" id="depthToggle" title="Answer length & depth" style="margin-left:auto;">
             <button class="active" data-depth="auto">Auto</button>
             <button data-depth="brief">Brief</button>
@@ -2259,35 +2257,6 @@
       document.getElementById("directorToggle").style.opacity = "0.4";
     };
 
-    function renderProjectDropdown() {
-      const sel = document.getElementById("chatProjectSelect");
-      sel.innerHTML = '<option value="">No project (General)</option>';
-      for (const p of state.projects) {
-        const opt = document.createElement("option");
-        opt.value = p.id;
-        opt.textContent = `📁 ${p.name}`;
-        sel.appendChild(opt);
-      }
-      sel.value = state.projectId || "";
-    }
-
-    document.getElementById("chatProjectSelect").onchange = async (e) => {
-      const nextProjectId = e.target.value || null;
-      state.projectId = nextProjectId;
-      if (state.chatId) {
-        const res = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ projectId: nextProjectId }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          state.projects = data.projects || state.projects;
-          state.chats = data.chats || state.chats;
-          renderSidebar();
-        }
-      }
-    };
 
     function closeRowMenu() {
       const menu = document.getElementById("rowMenu");
@@ -2543,7 +2512,6 @@
     }
 
     function renderSidebar() {
-      renderProjectDropdown();
       updateArchiveBadge();
       const box = document.getElementById("chatList");
       box.innerHTML = "";
@@ -4121,10 +4089,23 @@
     }
 
     function applyRoleUi() {
-      const isGuest = !!(state.user && state.user.role === "guest");
-      const isHost = !isGuest;
+      const isGuest = !!(state.cloudMode && state.user && state.user.role === "guest");
+      const isHost = !!(state.cloudMode && !isGuest);
+      const displayName = state.user && typeof state.user.name === "string" ? state.user.name.trim() : "";
       const hostBtn = document.getElementById("hostTabBtn");
       if (hostBtn) hostBtn.classList.toggle("hidden", !isHost);
+      const hostLbl = document.getElementById("hostTabBtnLabel");
+      if (hostLbl) {
+        hostLbl.textContent = displayName && displayName.toLowerCase() !== "host" ? `Host - ${displayName}` : "Host";
+      }
+      const guestBadge = document.getElementById("guestUserBadge");
+      if (guestBadge) {
+        guestBadge.classList.toggle("hidden", !isGuest);
+        if (isGuest) {
+          const gName = displayName || (state.user && state.user.email) || "";
+          guestBadge.textContent = gName ? `Guest - ${gName}` : "Guest";
+        }
+      }
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) signOutBtn.classList.toggle("hidden", !(state.cloudMode && state.user));
       const orBtn = document.getElementById("openrouterKeyBtn");
