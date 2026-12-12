@@ -127,6 +127,86 @@ const DEFAULT_SUBMODELS = {
   ergo: "ergo-1.0",
 };
 
+const BUILTIN_SECONDARY_KEYS = ["deepseek", "grok", "perplexity", "kimi", "ergo"];
+const BUILTIN_SECONDARY_META = {
+  deepseek: { key: "deepseek", label: "DeepSeek", roleTag: "Non-Western Perspective Specialist", desc: "Non-Western historical, cultural, and philosophical lens" },
+  grok: { key: "grok", label: "Grok", roleTag: "Contrarian & Social Media Specialist", desc: "Frank contrarian takes and public-discourse angle" },
+  perplexity: { key: "perplexity", label: "Perplexity", roleTag: "Live Web Fact-Check & Citation Scout", desc: "Live web fact-checking, dates, and verifiable citations" },
+  kimi: { key: "kimi", label: "Kimi", roleTag: "Long-Manuscript & Coding Specialist", desc: "Long-document structural synthesis and technical depth" },
+  ergo: { key: "ergo", label: "Amazon Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
+};
+
+const APPROVED_SECONDARY_CATALOG = [
+  { modelId: "qwen/qwen3-235b-a22b", label: "Qwen 3", note: "Multilingual breadth, cross-cultural context, and deep reasoning" },
+  { modelId: "meta-llama/llama-4-maverick", label: "Llama 4 Maverick", note: "Open-weights generalist analysis and alternative synthesis" },
+  { modelId: "cohere/command-a", label: "Cohere Command A", note: "Editorial clarity, enterprise research, and grounded analysis" },
+  { modelId: "google/gemma-3-27b-it", label: "Gemma 3", note: "Crisp open-weights analytical and creative perspective" },
+  { modelId: "amazon/nova-pro-v1", label: "Amazon Nova Pro", note: "Structured technical and comparative synthesis" },
+  { modelId: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra", note: "Scientific, mathematical, and formal logical rigor" },
+  { modelId: "ai21/jamba-large-1.7", label: "AI21 Jamba Large", note: "Long-context synthesis and editorial comparison" },
+  { modelId: "microsoft/phi-4", label: "Microsoft Phi-4", note: "Compact logic, STEM, and edge-case verification" },
+];
+
+const DISALLOWED_SECONDARY_RE = /(uncensored|unfiltered|nsfw|erotica|hentai|porn|xxx|jailbreak|abliterated|malware|darkweb|dark-web|roleplay-nsfw|venice-uncensored)/i;
+const OPENROUTER_MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{1,40}\/[a-z0-9][a-z0-9._:-]{1,80}$/i;
+
+function makeCustomSecondaryKey(modelId) {
+  const slug = String(modelId || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+  return `custom_${slug || "model"}`;
+}
+
+function sanitizeUserSecondaryConfig(raw) {
+  const hiddenBuiltin = [];
+  const seenHidden = new Set();
+  if (Array.isArray(raw?.hiddenBuiltin)) {
+    for (const k of raw.hiddenBuiltin) {
+      if (typeof k === "string" && BUILTIN_SECONDARY_KEYS.includes(k) && !seenHidden.has(k)) {
+        seenHidden.add(k);
+        hiddenBuiltin.push(k);
+      }
+    }
+  }
+  const custom = [];
+  const seenKeys = new Set();
+  const seenIds = new Set();
+  if (Array.isArray(raw?.custom)) {
+    for (const item of raw.custom) {
+      if (!item || typeof item !== "object") continue;
+      const modelId = String(item.modelId || "").trim().toLowerCase();
+      if (!OPENROUTER_MODEL_ID_RE.test(modelId) || DISALLOWED_SECONDARY_RE.test(modelId)) continue;
+      if (seenIds.has(modelId)) continue;
+      const key = typeof item.key === "string" && /^custom_[a-z0-9_]{1,52}$/.test(item.key) ? item.key : makeCustomSecondaryKey(modelId);
+      if (seenKeys.has(key)) continue;
+      const rawLabel = String(item.label || "").trim();
+      const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
+      const label = (rawLabel || fallbackLabel).slice(0, 40);
+      const note = String(item.note || "").trim().slice(0, 160);
+      seenKeys.add(key);
+      seenIds.add(modelId);
+      custom.push({ key, label, modelId, note });
+      if (custom.length >= 12) break;
+    }
+  }
+  return { hiddenBuiltin, custom };
+}
+
+function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
+  const modelId = String(modelIdRaw || "").trim().toLowerCase();
+  if (!modelId) return { ok: false, error: "Please enter an OpenRouter model ID (for example: qwen/qwen3-235b-a22b)." };
+  if (!OPENROUTER_MODEL_ID_RE.test(modelId)) {
+    return { ok: false, error: "Enter a valid OpenRouter model ID in provider/model format (e.g. qwen/qwen3-235b-a22b)." };
+  }
+  if (DISALLOWED_SECONDARY_RE.test(modelId)) {
+    return { ok: false, error: "That model is not permitted. Only safe, approved models may be added as secondary models." };
+  }
+  const label = (String(labelRaw || "").trim() || (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ")).slice(0, 40);
+  if (DISALLOWED_SECONDARY_RE.test(label)) {
+    return { ok: false, error: "Please choose an appropriate display name for this model." };
+  }
+  const note = String(noteRaw || "").trim().slice(0, 160);
+  return { ok: true, item: { key: makeCustomSecondaryKey(modelId), label, modelId, note } };
+}
+
 function loadSettings() {
   const envOR = (process.env.OPENROUTER_API_KEY || "").trim();
   const envDS = CLOUD_MODE ? "" : (process.env.DEEPSEEK_API_KEY || "").trim();
@@ -144,6 +224,7 @@ function loadSettings() {
     customSubmodels: {},
     defaultSubmodels: {},
     dismissedModelUpdateIds: [],
+    secondaryModels: { hiddenBuiltin: [], custom: [] },
   };
   try {
     if (!fs.existsSync(SETTINGS_PATH)) return defaults;
@@ -161,6 +242,7 @@ function loadSettings() {
       customSubmodels: sanitizeCustomSubmodels(parsed.customSubmodels),
       defaultSubmodels: sanitizeDefaultSubmodels(parsed.defaultSubmodels, parsed.customSubmodels),
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
+      secondaryModels: sanitizeUserSecondaryConfig(parsed.secondaryModels),
     };
   } catch {
     return defaults;
@@ -660,6 +742,41 @@ function summarizeUserSelf(user) {
   };
 }
 
+function getUserSecondaryConfig(reqUser, settings = loadSettings()) {
+  if (isGuestLike(reqUser)) {
+    const users = loadUsers();
+    const guest = users.guests.find((g) => g.id === reqUser.id);
+    return sanitizeUserSecondaryConfig(guest?.secondaryModels);
+  }
+  return sanitizeUserSecondaryConfig(settings?.secondaryModels);
+}
+
+function saveUserSecondaryConfig(reqUser, config) {
+  const clean = sanitizeUserSecondaryConfig(config);
+  if (isGuestLike(reqUser)) {
+    const users = loadUsers();
+    const guest = users.guests.find((g) => g.id === reqUser.id);
+    if (!guest) return clean;
+    guest.secondaryModels = clean;
+    saveUsers(users);
+    return clean;
+  }
+  const settings = loadSettings();
+  settings.secondaryModels = clean;
+  saveSettings(settings);
+  return clean;
+}
+
+function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
+  const cfg = getUserSecondaryConfig(reqUser, settings);
+  return {
+    hiddenBuiltin: cfg.hiddenBuiltin,
+    custom: cfg.custom,
+    builtinMeta: BUILTIN_SECONDARY_META,
+    approvedCatalog: APPROVED_SECONDARY_CATALOG,
+  };
+}
+
 function getRequestUser(req) {
   if (!CLOUD_MODE) {
     return { id: "host", role: "host", name: "Host", email: HOST_EMAIL || "local@host", local: true };
@@ -953,6 +1070,89 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
   }
 }
 
+async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 240, apiKeyOverride = "", imageParts = []) {
+  const key = customSpec.key;
+  const displayName = customSpec.label || customSpec.modelId;
+  const modelId = customSpec.modelId;
+  const label = displayName;
+  const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
+  const started = Date.now();
+  if (!openrouterApiKey) {
+    return {
+      ok: false,
+      model: key,
+      submodel: modelId,
+      label,
+      elapsedMs: 0,
+      text: `${displayName} needs an OpenRouter API key. Add your OpenRouter API key to enable it.`,
+    };
+  }
+  const userContent = Array.isArray(imageParts) && imageParts.length > 0
+    ? [{ type: "text", text: prompt }, ...imageParts]
+    : prompt;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${openrouterApiKey}`,
+        "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
+        "X-Title": "Model Collab Studio",
+      },
+      body: JSON.stringify({
+        model: modelId,
+        messages: [{ role: "user", content: userContent }],
+        stream: false,
+        usage: { include: true },
+      }),
+      signal: controller.signal,
+    });
+    const raw = await res.text();
+    let data = null;
+    try { data = JSON.parse(raw); } catch {}
+    if (!res.ok) {
+      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
+      const creditsExhausted = res.status === 402 || /insufficient credits|more credits|payment required/i.test(String(msg));
+      return {
+        ok: false,
+        model: key,
+        submodel: modelId,
+        label,
+        elapsedMs: Date.now() - started,
+        creditsExhausted,
+        text: `${label} returned an error (${res.status}): ${msg}`,
+      };
+    }
+    const content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
+    const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
+    return {
+      ok: true,
+      model: key,
+      submodel: modelId,
+      label,
+      elapsedMs: Date.now() - started,
+      costUsd,
+      text: content,
+    };
+  } catch (err) {
+    const isAbort = err && err.name === "AbortError";
+    return {
+      ok: false,
+      model: key,
+      submodel: modelId,
+      label,
+      elapsedMs: Date.now() - started,
+      text: isAbort
+        ? `${label} timed out after ${timeoutSeconds}s.`
+        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 240) {
   const { deepseekApiKey, openrouterApiKey } = loadSettings();
   if (!deepseekApiKey && openrouterApiKey) {
@@ -1118,8 +1318,11 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
   }
 }
 
-async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null, imageParts = []) {
+async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null, imageParts = [], customSpec = null) {
   const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
+  if (customSpec && customSpec.modelId) {
+    return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts);
+  }
   const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0 && loadSettings().openrouterApiKey));
   const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
   const displayNames = {
@@ -2520,7 +2723,7 @@ function depthInstruction(depth) {
 }
 
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
-  const { includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo } = teamFlags || {};
+  const { includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = teamFlags || {};
   const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
   const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
   const lengthNote = depthInstruction(depth);
@@ -2541,6 +2744,8 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (includePerplexity) secondaryKeys.push("perplexity");
   if (includeKimi) secondaryKeys.push("kimi");
   if (includeErgo) secondaryKeys.push("ergo");
+  const customSecList = Array.isArray(customSecondaries) ? customSecondaries.filter((c) => c && c.key && c.modelId) : [];
+  for (const c of customSecList) secondaryKeys.push(c.key);
   const peers = [...corePeers, ...secondaryKeys];
 
   const primaryLabel = includeMistral
@@ -2549,8 +2754,13 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const otherPrimaryCount = includeMistral ? "other three" : "other two";
   const hasSecondary = secondaryKeys.length > 0;
   const secNameMap = { deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
-  const secondaryNames = secondaryKeys.map((k) => secNameMap[k]);
-  const secondarySet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
+  const customRoleTags = {};
+  for (const c of customSecList) {
+    secNameMap[c.key] = c.label || c.modelId;
+    customRoleTags[c.key] = c.note || "Custom Specialist";
+  }
+  const secondaryNames = secondaryKeys.map((k) => secNameMap[k] || k);
+  const secondarySet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo", ...customSecList.map((c) => c.key)]);
 
   const formatPanelBlock = (results) => {
     const coreResults = results.filter((r) => !secondarySet.has(r.model));
@@ -2563,6 +2773,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         perplexity: "Live Web Fact-Check & Citation Scout",
         kimi: "Long-Manuscript & Coding Specialist",
         ergo: "Systems Engineering & Deep Reasoning Specialist",
+        ...customRoleTags,
       };
       block +=
         "\n\n--- SECONDARY MODELS (SPECIALIST APPENDIX) ---\n\n" +
@@ -2574,7 +2785,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   };
 
   const secondaryRule = hasSecondary
-    ? `\n\nSECONDARY MODELS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants—DeepSeek for its non-Western perspective, Grok for its frank/contrarian takes and social media dimension, Perplexity for live web fact-checking and citations, Kimi for long-text structural synthesis or coding depth, and Amazon Ergo for rigorous systems engineering, app-building, and structured reasoning. ONLY include or mention a Secondary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a Secondary Model's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any Secondary Model appendix altogether if none of them made a real contribution.`
+    ? `\n\nSECONDARY MODELS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants—including any user-added custom secondary models for their distinct perspective or domain lens. ONLY include or mention a Secondary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a Secondary Model's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any Secondary Model appendix altogether if none of them made a real contribution.`
     : "";
 
   const directorVoiceRule = `\n\nIMPORTANT DIRECTOR ROLE: You are ${directorName}, acting as BOTH an independent thinker and the Director of ${primaryLabel}. Do NOT act as a faceless neutral moderator who only summarizes the ${otherPrimaryCount} primary AIs. Structure your reply so that:\n1. First, ${primaryLabel} do the heavy lifting: deliver the substantive synthesis and consensus points shared across them.\n2. Then, in a clearly labeled section (e.g., "Where Each Primary AI Stands"), explicitly give ${directorName}'s OWN particular read, original emphasis, or independent argument alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle—so the user can clearly see ${directorName}'s own voice as well as the others.${secondaryRule}`;
@@ -2590,6 +2801,12 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     kimi: `You are being consulted as a secondary specialist appendix for deep long-document structural synthesis and technical/app-building rigor. Focus strictly on subtle structural patterns, cross-textual connections, or architectural/coding insights that other models might miss. If the topic doesn't call for long-text synthesis or technical depth, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     ergo: `You are being consulted as a secondary specialist appendix for rigorous systems engineering, app-building architecture, and structured logical verification. Focus strictly on concrete technical edge cases, implementation architecture, or formal logical gaps. If the topic is purely literary, historical, or non-technical, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
   };
+  for (const c of customSecList) {
+    const lens = c.note
+      ? `your designated specialty lens: ${c.note}`
+      : `a distinct, non-redundant perspective, overlooked detail, or analytical counterpoint that complements the Primary Models`;
+    secondaryPrompts[c.key] = `You are being consulted as a custom secondary specialist appendix (${c.label || c.modelId}) for ${lens}. Do NOT duplicate a generic summary—focus strictly on what adds genuine value beyond a standard answer. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`;
+  }
 
   if (mode === "debate") {
     const style = isExhaustive ? "Develop every argument thoroughly and at full length" : "Be crisp and direct";
@@ -2728,10 +2945,15 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const run = chat.pendingRun;
-    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo } = run;
+    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = run;
+    const customSecMap = {};
+    for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
+      if (c && c.key && c.modelId) customSecMap[c.key] = c;
+    }
     const timeoutSec = depth === "exhaustive" ? 480 : 240;
 
     const prettyProviderName = (p) => {
+      if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
       const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
       const sub = resolveSubmodel(p, submodels[p]);
       return `${names[p] || p} · ${sub.label}`;
@@ -2794,7 +3016,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}${peerMediaHint}`;
       modelsUsedKeys = [scope];
-      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages);
+      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null);
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
 
@@ -2854,6 +3076,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includePerplexity: Boolean(includePerplexity),
         includeKimi: Boolean(includeKimi),
         includeErgo: Boolean(includeErgo),
+        customSecondaries: Object.values(customSecMap),
       });
       const completedMap = { ...(run.completedPeers || {}) };
       const dirSubInit = resolveSubmodel(director, submodels[director]);
@@ -2863,7 +3086,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           : director === "claude"
           ? `Claude · ${dirSubInit.label} (Director)`
           : `ChatGPT · ${dirSubInit.label} (Director)`;
-      const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
+      const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
       emit("plan", {
         chatId: chat.id,
         mode,
@@ -2892,7 +3115,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
-            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages);
+            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null);
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok) {
               completedMap[peerKey] = r;
@@ -2972,7 +3195,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           : director === "claude"
           ? `Claude · ${dirSub.label} (Director)`
           : `ChatGPT · ${dirSub.label} (Director)`;
-      const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length;
+      const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length + Object.keys(customSecMap).length;
       const primaryTeamWord = includeMistral ? "Primary 4" : "Primary 3";
       const synthNote = secCount
         ? `${directorLabel} is synthesizing the ${primaryTeamWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
@@ -4439,6 +4662,7 @@ const server = http.createServer(async (req, res) => {
         },
         submodels: getEffectiveSubmodels(settings),
         defaults: getEffectiveDefaults(settings),
+        secondaryModels: buildUserSecondaryPayload(reqUser, settings),
         files: listWorkspaceFiles(reqUser),
         projects: store.projects,
         chats: summarizeChats(store.chats),
@@ -4446,6 +4670,64 @@ const server = http.createServer(async (req, res) => {
         port: PORT,
       });
       return;
+    }
+
+    if (url.pathname === "/api/user/secondary-models") {
+      if (req.method === "GET") {
+        const settings = loadSettings();
+        sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, settings) });
+        return;
+      }
+      if (req.method === "POST") {
+        const body = await readBody(req);
+        const settings = loadSettings();
+        const cfg = getUserSecondaryConfig(reqUser, settings);
+        const action = String(body.action || "").trim();
+        if (action === "toggle_builtin") {
+          const key = String(body.key || "").trim();
+          if (!BUILTIN_SECONDARY_KEYS.includes(key)) {
+            sendJson(res, 400, { error: "Unknown built-in secondary model." });
+            return;
+          }
+          const hide = Boolean(body.hidden);
+          const set = new Set(cfg.hiddenBuiltin);
+          if (hide) set.add(key); else set.delete(key);
+          saveUserSecondaryConfig(reqUser, { ...cfg, hiddenBuiltin: Array.from(set) });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
+        if (action === "add_custom") {
+          if (cfg.custom.length >= 12) {
+            sendJson(res, 400, { error: "You can add up to 12 custom secondary models. Remove one before adding another." });
+            return;
+          }
+          const check = validateCustomSecondaryInput(body.modelId, body.label, body.note);
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error });
+            return;
+          }
+          if (cfg.custom.some((c) => c.modelId === check.item.modelId || c.key === check.item.key)) {
+            sendJson(res, 400, { error: "That secondary model is already in your lineup." });
+            return;
+          }
+          saveUserSecondaryConfig(reqUser, { ...cfg, custom: [...cfg.custom, check.item] });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
+        if (action === "remove_custom") {
+          const key = String(body.key || "").trim();
+          saveUserSecondaryConfig(reqUser, { ...cfg, custom: cfg.custom.filter((c) => c.key !== key) });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
+        if (action === "reset") {
+          saveUserSecondaryConfig(reqUser, { hiddenBuiltin: [], custom: [] });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
+        sendJson(res, 400, { error: "Unknown secondary model action." });
+        return;
+      }
     }
 
     if (req.method === "POST" && url.pathname.startsWith("/api/settings/")) {
@@ -4827,24 +5109,30 @@ const server = http.createServer(async (req, res) => {
       const hasOR = isSub
         ? Boolean(authCtx.openrouterApiKeyOverride)
         : Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
+      const userSecCfg = getUserSecondaryConfig(reqUser, settings);
+      const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);
       const includeMistral = Boolean(
         hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
       );
       const includeDeepSeek = Boolean(
-        (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+        !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
       );
       const includeGrok = Boolean(
-        (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+        !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
       );
       const includePerplexity = Boolean(
-        hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+        !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
       );
       const includeKimi = Boolean(
-        hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+        !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
       );
       const includeErgo = Boolean(
-        hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+        !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
       );
+      const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
+      const customSecondaries = hasOR
+        ? (userSecCfg.custom || []).filter((c) => !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key)
+        : [];
       const submodels = {
         gemini: resolveSubmodel("gemini", body.submodels?.gemini).key,
         claude: resolveSubmodel("claude", body.submodels?.claude).key,
@@ -4906,6 +5194,7 @@ const server = http.createServer(async (req, res) => {
         includePerplexity,
         includeKimi,
         includeErgo,
+        customSecondaries,
         submodels,
         prompt,
         files: attachedFiles,
