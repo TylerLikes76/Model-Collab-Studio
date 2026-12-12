@@ -52,8 +52,8 @@
 
     /* Sidebar */
     .sidebar {
-      width: 298px;
-      min-width: 298px;
+      width: 326px;
+      min-width: 326px;
       background: var(--sidebar);
       border-right: 1px solid var(--border);
       display: flex;
@@ -63,32 +63,32 @@
       z-index: 30;
     }
     .sidebar-head {
-      padding: max(16px, calc(env(safe-area-inset-top) + 12px)) 18px 14px;
+      padding: max(18px, calc(env(safe-area-inset-top) + 12px)) 20px 15px;
       border-bottom: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 13px;
     }
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 2px 0;
+      gap: 11px;
+      padding: 3px 0;
       overflow-x: auto;
       scrollbar-width: none;
     }
     .brand-row::-webkit-scrollbar { display: none; }
     .brand-row img {
-      width: 34px;
-      height: 34px;
-      border-radius: 9px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
       flex-shrink: 0;
     }
     .brand-row strong {
       font-family: var(--font-brand);
-      font-size: 19px;
+      font-size: 22.5px;
       font-weight: 800;
-      letter-spacing: -0.025em;
+      letter-spacing: -0.028em;
       line-height: 1.15;
       white-space: nowrap;
       flex-shrink: 0;
@@ -1170,16 +1170,16 @@
         padding: 2px 0 4px;
       }
       .mobile-brand-bar img {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
         flex-shrink: 0;
       }
       .mobile-brand-bar strong {
         font-family: var(--font-brand);
-        font-size: 18px;
+        font-size: 22px;
         font-weight: 800;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
         color: var(--text);
       }
       .menu-btn { display: inline-flex; padding: 5px 9px; font-size: 13px; }
@@ -1266,6 +1266,18 @@
     }
     .archive-tab-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
     .archive-tab-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .tab-icon {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      display: inline-block;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      opacity: 0.78;
+    }
     .archive-badge {
       display: none;
       min-width: 17px;
@@ -1975,9 +1987,10 @@
         padding: 2px 4px 6px;
       }
       .topbar {
+        flex-shrink: 0;
+        overflow: visible;
         padding: max(10px, calc(env(safe-area-inset-top) + 8px)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
         gap: 9px;
-        overflow-x: visible;
       }
       .topbar-left {
         flex-direction: column;
@@ -2038,9 +2051,28 @@
         scrollbar-width: none;
         padding: 9px 2px 1px;
         border-top: 1px solid rgba(28, 27, 24, 0.07);
-        gap: 8px;
+        gap: 7px;
       }
       .topbar-right::-webkit-scrollbar { display: none; }
+      .menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        padding: 0 11px;
+        border-radius: 9px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .archive-tab-btn {
+        height: 34px;
+        padding: 0 11px;
+        font-size: 12px;
+        flex-shrink: 0;
+      }
       .messages {
         padding: 16px 16px;
       }
@@ -2059,33 +2091,6 @@
         font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
-      }
-      .input-row {
-        align-items: flex-end;
-        gap: 7px;
-      }
-      textarea {
-        min-height: 44px;
-        padding: 9px 12px;
-        line-height: 1.4;
-      }
-      .menu-btn {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        height: 44px;
-        padding: 0 11px;
-        border-radius: 12px;
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--text);
-        white-space: nowrap;
-        flex-shrink: 0;
-      }
-      .send-btn {
-        height: 44px;
-        padding: 0 14px;
-        font-size: 14px;
       }
     }
   </style>
@@ -2341,15 +2346,21 @@
         </div>
       </div>
       <div class="topbar-right">
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats">☰ Chats</button>
+        <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18h18M4.5 15L3 7l5.2 3.8L12 5l3.8 5.8L21 7l-1.5 8Z"/></svg>
+          <span id="hostTabBtnLabel">Host</span>
+        </button>
+        <span class="archive-tab-btn hidden" id="guestUserBadge" style="cursor:default;" title="Signed-in Guest account">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
+          <span id="guestUserBadgeLabel">Guest</span>
+        </span>
         <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
           <span>Archive</span>
           <span class="archive-badge" id="archiveCountBadge">0</span>
         </button>
-        <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
-          <span id="hostTabBtnLabel">Host</span>
-        </button>
-        <span class="archive-tab-btn hidden" id="guestUserBadge" style="cursor:default;" title="Signed-in Guest account">Guest</span>
         <button type="button" class="archive-tab-btn hidden" id="signOutBtn" title="Sign out of Model Collab Studio">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign Out</span>
         </button>
       </div>
@@ -2414,7 +2425,6 @@
         </div>
 
         <div class="input-row">
-          <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats">☰ Chats</button>
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
@@ -4533,11 +4543,14 @@
         hostLbl.textContent = displayName && displayName.toLowerCase() !== "host" ? `Host - ${displayName}` : "Host";
       }
       const guestBadge = document.getElementById("guestUserBadge");
+      const guestBadgeLbl = document.getElementById("guestUserBadgeLabel");
       if (guestBadge) {
         guestBadge.classList.toggle("hidden", !isGuest);
         if (isGuest) {
           const gName = displayName || (state.user && state.user.email) || "";
-          guestBadge.textContent = gName ? `Guest - ${gName}` : "Guest";
+          const txt = gName ? `Guest - ${gName}` : "Guest";
+          if (guestBadgeLbl) guestBadgeLbl.textContent = txt;
+          else guestBadge.textContent = txt;
         }
       }
       const signOutBtn = document.getElementById("signOutBtn");
