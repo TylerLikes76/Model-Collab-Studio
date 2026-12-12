@@ -130,7 +130,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--muted);
+      color: #47443e;
       padding: 8px 8px 4px;
     }
 
@@ -143,11 +143,16 @@
       padding: 7px 8px;
       border-radius: 8px;
       font-size: 13.5px;
-      font-weight: 700;
+      font-weight: 400;
       color: var(--text);
       cursor: pointer;
     }
     .project-header:hover { background: rgba(0,0,0,0.045); }
+    .project-header.active {
+      background: var(--card);
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
     .project-name {
       flex: 1;
       display: flex;
@@ -216,7 +221,7 @@
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--muted);
+      color: #47443e;
       margin-bottom: 2px;
     }
     .model-row {
@@ -2516,6 +2521,7 @@
       projects: [],
       chats: [],
       collapsedProjects: {},
+      selectedProjectId: null,
       mode: "ask",
       depth: "auto",
       director: "gemini",
@@ -3043,14 +3049,24 @@
           block.className = "project-block";
 
           const head = document.createElement("div");
-          head.className = "project-header";
           const collapsed = !!state.collapsedProjects[p.id];
+          const isSelected = state.selectedProjectId === p.id;
+          head.className = "project-header" + (isSelected ? " active" : "");
 
           const nameSpan = document.createElement("span");
           nameSpan.className = "project-name";
-          nameSpan.textContent = `${collapsed ? "▸" : "▾"} ${p.name}`;
+          nameSpan.textContent = isSelected
+            ? `${collapsed ? "▸" : "▾"} ${p.name}`
+            : collapsed
+              ? `▸ ${p.name}`
+              : p.name;
           nameSpan.onclick = () => {
-            state.collapsedProjects[p.id] = !collapsed;
+            if (state.selectedProjectId === p.id) {
+              state.collapsedProjects[p.id] = !collapsed;
+            } else {
+              state.selectedProjectId = p.id;
+              state.collapsedProjects[p.id] = false;
+            }
             renderSidebar();
           };
           head.appendChild(nameSpan);
@@ -3066,6 +3082,7 @@
             closeRowMenu();
             state.chatId = null;
             state.projectId = p.id;
+            state.selectedProjectId = null;
             state.messages = [];
             state.attachedFiles = [];
             state.partialPeers = {};
@@ -3153,6 +3170,7 @@
       const data = await res.json();
       state.chatId = data.chat.id;
       state.projectId = data.chat.projectId || null;
+      state.selectedProjectId = null;
       state.messages = data.chat.messages || [];
       state.partialPeers = (data.chat.pendingRun && data.chat.pendingRun.completedPeers) ? { ...data.chat.pendingRun.completedPeers } : {};
       state.showPartialResults = false;
@@ -3169,6 +3187,7 @@
     document.getElementById("newChatBtn").onclick = () => {
       state.chatId = null;
       state.projectId = null;
+      state.selectedProjectId = null;
       state.messages = [];
       state.attachedFiles = [];
       state.partialPeers = {};
@@ -3195,6 +3214,7 @@
         state.projects = data.projects || [];
         state.chats = data.chats || state.chats;
         state.projectId = data.project.id;
+        state.selectedProjectId = null;
         state.chatId = null;
         state.messages = [];
         renderSidebar();
