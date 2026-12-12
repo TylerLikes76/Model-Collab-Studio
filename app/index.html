@@ -1142,6 +1142,20 @@
       flex-shrink: 0;
     }
     .send-btn:disabled { opacity: 0.55; cursor: wait; }
+    .new-chat-inline-btn {
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .new-chat-inline-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
 
     .attach-btn {
       padding: 5px 11px;
@@ -2843,6 +2857,7 @@
 
         <div class="input-row">
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
+          <button type="button" class="new-chat-inline-btn hidden" id="composerNewChatBtn" title="Start a new independent chat (previous chat stays in history)">New Chat</button>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
 
@@ -3571,6 +3586,7 @@
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
+      state.startNewChatOnSend = false;
       state.chatId = data.chat.id;
       state.projectId = data.chat.projectId || null;
       state.selectedProjectId = null;
@@ -3590,6 +3606,7 @@
     }
 
     function resetToHome() {
+      state.startNewChatOnSend = false;
       state.chatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
@@ -3643,6 +3660,7 @@
     });
 
     document.getElementById("newChatBtn").onclick = () => {
+      state.startNewChatOnSend = false;
       state.chatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
@@ -3654,7 +3672,7 @@
       closeTaskHistory();
       renderAttachedChips();
       renderSidebar();
-      renderMessages();
+      renderMessages({ scrollToTop: true });
       closeSidebar();
       document.getElementById("promptInput").focus();
     };
@@ -4626,6 +4644,10 @@
       const prevScrollTop = scroller ? scroller.scrollTop : 0;
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
+      const composerNewBtn = document.getElementById("composerNewChatBtn");
+      if (composerNewBtn) {
+        composerNewBtn.classList.toggle("hidden", !(state.projectId && state.chatId && state.messages.length > 0));
+      }
       const activeProj = state.projects.find((p) => p.id === state.projectId);
       const promptInputEl = document.getElementById("promptInput");
       if (promptInputEl) {
@@ -4697,6 +4719,7 @@
           editBtn.onclick = () => {
             const inp = document.getElementById("promptInput");
             if (inp) {
+              if (msgIndex === firstUserIdx) state.startNewChatOnSend = true;
               inp.value = m.text || "";
               if (Array.isArray(m.files) && m.files.length) {
                 state.attachedFiles = [...m.files];
@@ -4705,7 +4728,7 @@
               inp.focus();
               inp.style.height = "auto";
               inp.style.height = Math.min(180, inp.scrollHeight) + "px";
-              showToast("Prompt loaded into input box — edit and press Send.", 2600);
+              showToast(msgIndex === firstUserIdx ? "Prompt loaded — edit and press Send to start fresh." : "Prompt loaded into input box — edit and press Send.", 2600);
             }
           };
           actionRow.appendChild(editBtn);
@@ -5751,7 +5774,7 @@
       }
     });
 
-    async function sendMessage() {
+    async function sendMessage(opts = {}) {
       if (state.busy) return;
       const input = document.getElementById("promptInput");
       let prompt = input.value.trim();
@@ -5759,6 +5782,15 @@
         prompt = "Please review and summarize the attached file(s).";
       }
       if (!prompt) return;
+
+      const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0);
+      const startFresh = Boolean((opts && opts.asNewChat) || state.startNewChatOnSend || isStandaloneFinishedChat);
+      state.startNewChatOnSend = false;
+      if (startFresh) {
+        state.chatId = null;
+        state.messages = [];
+        renderSidebar();
+      }
 
       state.partialPeers = {};
       hidePauseBanner(true);
@@ -5770,7 +5802,7 @@
 
       state.messages.push({ role: "user", text: prompt, files: filesToSend });
       const prevCount = state.messages.length;
-      renderMessages();
+      renderMessages(startFresh ? { scrollToTop: true } : {});
 
       state.busy = true;
       document.getElementById("sendBtn").disabled = true;
@@ -5851,7 +5883,29 @@
       }
     }
 
-    document.getElementById("sendBtn").onclick = sendMessage;
+    document.getElementById("sendBtn").onclick = () => sendMessage();
+    const composerNewChatBtnEl = document.getElementById("composerNewChatBtn");
+    if (composerNewChatBtnEl) {
+      composerNewChatBtnEl.onclick = () => {
+        if (state.busy) return;
+        const inp = document.getElementById("promptInput");
+        const hasText = inp && inp.value.trim().length > 0;
+        if (hasText || state.attachedFiles.length > 0) {
+          sendMessage({ asNewChat: true });
+        } else {
+          state.startNewChatOnSend = false;
+          state.chatId = null;
+          state.messages = [];
+          state.partialPeers = {};
+          state.showPartialResults = false;
+          hidePauseBanner();
+          closeTaskHistory();
+          renderSidebar();
+          renderMessages({ scrollToTop: true });
+          if (inp) inp.focus();
+        }
+      };
+    }
     const promptEl = document.getElementById("promptInput");
     promptEl.addEventListener("input", () => {
       promptEl.style.height = "auto";
