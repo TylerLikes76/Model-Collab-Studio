@@ -2996,6 +2996,7 @@
       renderArchiveModal();
       document.getElementById("archiveModal").classList.add("open");
       document.getElementById("archiveTabBtn").classList.add("active");
+      syncWorkspaceFromServer({ force: true });
     }
 
     function closeArchiveModal() {
@@ -3178,7 +3179,7 @@
     }
 
     async function openChat(id) {
-      const res = await fetch(`/api/chats/${encodeURIComponent(id)}`);
+      const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
       state.chatId = data.chat.id;
@@ -5214,6 +5215,86 @@
       }
     }
 
+    let syncWorkspaceInFlight = false;
+    async function syncWorkspaceFromServer(opts = {}) {
+      const force = Boolean(opts && opts.force);
+      if (syncWorkspaceInFlight || state.busy) return;
+      if (!force && document.hidden) return;
+      if (state.cloudMode && !state.user) return;
+      syncWorkspaceInFlight = true;
+      try {
+        const res = await fetch("/api/chats", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (state.busy) return;
+        const nextProjects = Array.isArray(data.projects) ? data.projects : [];
+        const nextChats = Array.isArray(data.chats) ? data.chats : [];
+        const prevSig = JSON.stringify({ p: state.projects, c: state.chats });
+        const nextSig = JSON.stringify({ p: nextProjects, c: nextChats });
+        const listChanged = prevSig !== nextSig;
+        const prevOpenChat = state.chatId ? state.chats.find((c) => c.id === state.chatId) : null;
+        const nextOpenChat = state.chatId ? nextChats.find((c) => c.id === state.chatId) : null;
+
+        let needMessagesRender = false;
+        let chatToRefreshId = null;
+
+        if (state.chatId) {
+          const wasDeleted = !nextOpenChat;
+          const wasNewlyArchived = Boolean(nextOpenChat && nextOpenChat.archived && (!prevOpenChat || !prevOpenChat.archived));
+          if (wasDeleted || wasNewlyArchived) {
+            state.chatId = null;
+            state.messages = [];
+            state.partialPeers = {};
+            state.showPartialResults = false;
+            hidePauseBanner();
+            closeTaskHistory();
+            needMessagesRender = true;
+          } else if (nextOpenChat && (!prevOpenChat || prevOpenChat.updatedAt !== nextOpenChat.updatedAt || prevOpenChat.messageCount !== nextOpenChat.messageCount)) {
+            chatToRefreshId = state.chatId;
+          }
+        }
+
+        if (state.projectId) {
+          const nextProj = nextProjects.find((p) => p.id === state.projectId);
+          if (!nextProj || nextProj.archived) state.projectId = null;
+        }
+        if (state.selectedProjectId) {
+          const nextSel = nextProjects.find((p) => p.id === state.selectedProjectId);
+          if (!nextSel || nextSel.archived) state.selectedProjectId = null;
+        }
+
+        if (listChanged) {
+          state.projects = nextProjects;
+          state.chats = nextChats;
+          renderSidebar();
+          if (document.getElementById("archiveModal").classList.contains("open")) {
+            renderArchiveModal();
+          }
+        }
+
+        if (chatToRefreshId && !state.busy && state.chatId === chatToRefreshId) {
+          const chatRes = await fetch(`/api/chats/${encodeURIComponent(chatToRefreshId)}`, { cache: "no-store" });
+          if (chatRes.ok && !state.busy && state.chatId === chatToRefreshId) {
+            const chatData = await chatRes.json();
+            if (chatData && chatData.chat) {
+              state.projectId = chatData.chat.projectId || null;
+              state.messages = chatData.chat.messages || [];
+              state.partialPeers = (chatData.chat.pendingRun && chatData.chat.pendingRun.completedPeers) ? { ...chatData.chat.pendingRun.completedPeers } : {};
+              needMessagesRender = true;
+            }
+          }
+        }
+
+        if (needMessagesRender) {
+          renderMessages();
+        }
+      } catch {
+        // Ignore transient network hiccups; next sync will retry
+      } finally {
+        syncWorkspaceInFlight = false;
+      }
+    }
+
     function isGuestLikeUser(u) {
       return Boolean(u && (u.role === "guest" || u.role === "subguest"));
     }
@@ -5936,6 +6017,13 @@
     loadInitial();
     watchForAppUpdates();
     setInterval(watchForAppUpdates, 4000);
+    setInterval(() => syncWorkspaceFromServer(), 4000);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) syncWorkspaceFromServer({ force: true });
+    });
+    window.addEventListener("focus", () => syncWorkspaceFromServer({ force: true }));
+    window.addEventListener("pageshow", () => syncWorkspaceFromServer({ force: true }));
+    window.addEventListener("online", () => syncWorkspaceFromServer({ force: true }));
   </script>
 </body>
 </html>
