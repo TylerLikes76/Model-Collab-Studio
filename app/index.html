@@ -509,7 +509,7 @@
     }
     .msg-row.user .bubble {
       font-family: var(--font-reading);
-      font-size: 15.5px;
+      font-size: 18.6px;
       line-height: 1.58;
       background: var(--user-bubble);
       color: var(--user-text);
@@ -5511,7 +5511,8 @@
         const isDone = d.phase === "done" || taskState.status === "complete";
         const row = document.createElement("div");
         row.className = "task-model-row";
-        const roleTag = d.role === "solo" ? "Solo" : "Coordinator";
+        const roleTag = d.role === "solo" ? "Solo" : "Director";
+        const directorName = String(d.label || "").replace(/\s*\(Director\)\s*$/i, "").trim();
         const badgeClass = isDone ? "done" : "active";
         const badgeText = isDone
           ? `done and saved${d.elapsedMs ? ` (${Math.round(d.elapsedMs / 1000)}s)` : ""}`
@@ -5523,7 +5524,7 @@
         row.innerHTML = `
           <span class="task-model-left">
             <span class="task-dot ${badgeClass}"></span>
-            <span class="task-model-name">${escapeHtml(d.label)}</span>
+            <span class="task-model-name">${escapeHtml(directorName)}</span>
             <span class="task-role-tag director">${roleTag}</span>
           </span>
           <span class="task-status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>`;
