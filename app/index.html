@@ -2315,6 +2315,10 @@
         padding: 0 9px;
         font-size: 11px;
       }
+      .topbar-controls { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; padding-bottom: 2px; }
+      .mode-pills { gap: 6px; }
+      .mode-pills-group { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      .mode-pills-tools { width: 100%; justify-content: flex-start; flex-wrap: wrap; }
     }
     .host-updates-dot {
       display: inline-block;
@@ -2408,6 +2412,7 @@
     <div class="overlay-head">
       <div class="overlay-title" id="pdfModalTitle">PDF Preview</div>
       <div class="overlay-head-actions">
+        <button type="button" class="share-btn" id="pdfModalPrintBtn">🖨️ Print</button>
         <button type="button" class="share-btn" id="pdfModalShareBtn">Save / Share PDF</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
       </div>
@@ -2471,6 +2476,7 @@
         </div>
         <div class="auth-error" id="authError"></div>
         <button type="submit" class="send-btn auth-submit" id="authSubmitBtn">Sign In</button>
+        <p style="font-size:11.5px; color:var(--muted); text-align:center; margin:8px 0 0;">Forgot your password? Ask your Host to click <strong>Reset Password</strong> in the Host panel, then set a new one under <strong>Create Account</strong>.</p>
       </form>
     </div>
   </div>
@@ -2820,13 +2826,10 @@
             <button data-depth="brief">Brief</button>
             <button data-depth="exhaustive">Exhaustive</button>
           </div>
-          <label class="attach-btn">
-            + File
-            <input type="file" id="fileUploadInput" class="hidden" />
+          <label class="attach-btn" id="attachFileLabel" title="Attach PDFs, Word docs (.docx), Excel (.xlsx), text files, or images (PNG/JPG)">
+            <span id="attachFileLabelText">+ File</span>
+            <input type="file" id="fileUploadInput" class="hidden" multiple />
           </label>
-          <select id="existingFileSelect" class="attach-btn">
-            <option value="">Folder file…</option>
-          </select>
           <span id="attachedChips" style="display:inline-flex; flex-wrap:wrap; gap:5px;"></span>
         </div>
         </div>
@@ -2979,6 +2982,11 @@
         if (orLbl) {
           orLbl.textContent = state.openrouterHasKey ? "OpenRouter Connected" : "OpenRouter Key (All-in-One)";
         }
+        const hideDirectKeys = isGuestLikeUser(state.user) || state.cloudMode || state.openrouterHasKey;
+        const dsKey = document.getElementById("deepseekKeyBtn");
+        if (dsKey) dsKey.classList.toggle("hidden", hideDirectKeys);
+        const gkKey = document.getElementById("grokKeyBtn");
+        if (gkKey) gkKey.classList.toggle("hidden", hideDirectKeys);
       }
       const map = [
         ["mistral", "dockMistralHead", "mistralHasKey", "includeMistral"],
@@ -3567,6 +3575,8 @@
         hidePauseBanner();
         closeTaskHistory();
       }
+      state.attachedFiles = [];
+      renderAttachedChips();
       renderSidebar();
       renderMessages();
     }
@@ -3657,6 +3667,7 @@
         closeArchiveModal();
         closeHostModal();
         closeGuestWorkModal();
+        closeGuestCreditsModal(true);
       }
     });
 
@@ -3708,6 +3719,57 @@
       window.print();
     }
 
+    function buildFullChatPrintHtml() {
+      const title = getCurrentChatTitle();
+      const dateStr = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+      const blocks = (state.messages || []).map((m) => {
+        if (m.role === "user") {
+          return `<div class="p-prompt"><div class="p-prompt-lbl">Prompt</div><div>${escapeHtml(m.text || "").replace(/\n/g, "<br />")}</div></div>`;
+        }
+        return `<div style="margin-bottom:18px;"><div class="p-meta" style="margin-bottom:6px;">${escapeHtml(m.directorLabel || "AI Team")}</div><div class="md-body">${renderMarkdown(m.text || "")}</div></div>`;
+      }).join("");
+      return `<div class="p-head"><div class="p-kicker">Model Collab Studio · Full Conversation · ${escapeHtml(dateStr)}</div><h1 class="p-title">${escapeHtml(title)}</h1></div>${blocks}`;
+    }
+
+    function printFullChat() {
+      if (!state.messages || !state.messages.length) { showToast("No messages to print yet."); return; }
+      const area = document.getElementById("printArea");
+      area.innerHTML = buildFullChatPrintHtml();
+      window.print();
+    }
+
+    async function copyFullChatText() {
+      if (!state.messages || !state.messages.length) { showToast("No messages to copy yet."); return; }
+      const title = getCurrentChatTitle();
+      const txt = `# ${title}\n\n` + state.messages.map((m) => {
+        const who = m.role === "user" ? "Prompt" : (m.directorLabel || "AI Team");
+        return `## ${who}\n\n${m.text || ""}`;
+      }).join("\n\n---\n\n");
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast("Copied full conversation to clipboard!", 2600);
+      } catch {
+        showToast("Could not access clipboard.");
+      }
+    }
+
+    window.addEventListener("beforeprint", () => {
+      const area = document.getElementById("printArea");
+      const pdfModal = document.getElementById("pdfModal");
+      if (pdfModal && pdfModal.classList.contains("open")) {
+        const sheet = document.getElementById("pdfModalSheet");
+        if (sheet && area) area.innerHTML = sheet.innerHTML;
+        return;
+      }
+      if (area && !area.innerHTML.trim() && state.messages && state.messages.length) {
+        area.innerHTML = buildFullChatPrintHtml();
+      }
+    });
+    window.addEventListener("afterprint", () => {
+      const area = document.getElementById("printArea");
+      if (area) area.innerHTML = "";
+    });
+
     let currentPdfViewerUrl = "";
     let currentPdfViewerTitle = "Model Collab Response";
 
@@ -3749,6 +3811,12 @@
 
     document.getElementById("pdfTopCloseBtn").onclick = closePdfViewer;
     document.getElementById("pdfBottomCloseBtn").onclick = closePdfViewer;
+    document.getElementById("pdfModalPrintBtn").onclick = () => {
+      const area = document.getElementById("printArea");
+      const sheet = document.getElementById("pdfModalSheet");
+      if (area && sheet) area.innerHTML = sheet.innerHTML;
+      window.print();
+    };
     document.getElementById("pdfModalShareBtn").onclick = async () => {
       if (!currentPdfViewerUrl) return;
       showToast("Preparing PDF…");
@@ -3916,7 +3984,15 @@
         menu.appendChild(item);
       };
 
-      addAction("🖨️ Print", () => printSingleResponse(m, msgIndex, includePanelists));
+      addAction("📋 Copy answer", async () => {
+        try {
+          await navigator.clipboard.writeText(m.text || "");
+          showToast("Answer copied to clipboard!", 2400);
+        } catch { showToast("Could not copy text."); }
+      });
+      addAction("🖨️ Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
+      addAction("🖨️ Print full conversation", () => printFullChat());
+      addAction("📋 Copy full conversation", () => copyFullChatText());
       addAction("✉️ Email as PDF (Gmail)", () => shareResponseAsPdf(m, msgIndex, includePanelists, "gmail"));
       addAction("💬 Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
       addAction("📄 Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
@@ -4519,6 +4595,14 @@
         return;
       }
 
+      if (state.messages.length > 12) {
+        const note = document.createElement("div");
+        note.style.cssText = "font-size:12px; color:var(--muted); background:var(--muted-bg); border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:14px; text-align:center;";
+        note.textContent = `Long conversation (${state.messages.length} messages) — AIs see the 12 most recent messages for context. Start a new chat or attach a summary if earlier details matter.`;
+        box.appendChild(note);
+      }
+
+      const lastAssistantIdx = state.messages.reduce((acc, x, idx) => (x && x.role === "assistant" ? idx : acc), -1);
       state.messages.forEach((m, msgIndex) => {
         const row = document.createElement("div");
         row.className = `msg-row ${m.role}`;
@@ -4526,17 +4610,59 @@
         bubble.className = "bubble";
 
         if (m.role === "user") {
-          const filesNote = m.files && m.files.length ? `[Attached: ${m.files.join(", ")}]\n\n` : "";
-          bubble.textContent = filesNote + m.text;
+          const filesNote = m.files && m.files.length ? `[Attached: ${m.files.map((f) => f.split("/").pop()).join(", ")}]\n\n` : "";
+          const textDiv = document.createElement("div");
+          textDiv.textContent = filesNote + m.text;
+          bubble.appendChild(textDiv);
+          const editRow = document.createElement("div");
+          editRow.style.cssText = "display:flex; justify-content:flex-end; margin-top:6px;";
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "share-btn";
+          editBtn.style.cssText = "font-size:11px; padding:2px 8px; opacity:0.8;";
+          editBtn.textContent = "Edit & Resend";
+          editBtn.title = "Load this prompt back into the input box to edit and re-send";
+          editBtn.onclick = () => {
+            const inp = document.getElementById("promptInput");
+            if (inp) {
+              inp.value = m.text || "";
+              if (Array.isArray(m.files) && m.files.length) {
+                state.attachedFiles = [...m.files];
+                renderAttachedChips();
+              }
+              inp.focus();
+              inp.style.height = "auto";
+              inp.style.height = Math.min(180, inp.scrollHeight) + "px";
+              showToast("Prompt loaded into input box — edit and press Send.", 2600);
+            }
+          };
+          editRow.appendChild(editBtn);
+          bubble.appendChild(editRow);
         } else {
           const meta = document.createElement("div");
           meta.className = "bubble-meta";
           const modeBadge = m.mode ? `<span class="mode-tag">${m.mode}</span>` : "";
           const depthBadge = m.depth && m.depth !== "auto" ? `<span class="mode-tag">${m.depth}</span>` : "";
           meta.innerHTML = `<span>${escapeHtml(m.directorLabel || "AI Team")}</span> ${modeBadge} ${depthBadge}`;
+          const metaActions = document.createElement("div");
+          metaActions.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin-left:auto;";
+          const copyBtn = document.createElement("button");
+          copyBtn.type = "button";
+          copyBtn.className = "share-btn";
+          copyBtn.textContent = "Copy";
+          copyBtn.title = "Copy this answer to clipboard";
+          copyBtn.onclick = async () => {
+            try {
+              await navigator.clipboard.writeText(m.text || "");
+              copyBtn.textContent = "Copied ✓";
+              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+            } catch { showToast("Could not copy text."); }
+          };
+          metaActions.appendChild(copyBtn);
           if (state.chatId) {
-            meta.appendChild(buildShareControl(m, msgIndex));
+            metaActions.appendChild(buildShareControl(m, msgIndex));
           }
+          meta.appendChild(metaActions);
           bubble.appendChild(meta);
 
           const body = document.createElement("div");
@@ -4553,7 +4679,32 @@
           }
 
           const footActions = document.createElement("div");
-          footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
+          footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
+          if (msgIndex === lastAssistantIdx) {
+            const regenBtn = document.createElement("button");
+            regenBtn.type = "button";
+            regenBtn.className = "share-btn";
+            regenBtn.textContent = "Regenerate";
+            regenBtn.title = "Re-run the last prompt using your current model selection";
+            regenBtn.onclick = () => {
+              if (state.busy) return;
+              let lastUser = null;
+              for (let j = msgIndex - 1; j >= 0; j--) {
+                if (state.messages[j] && state.messages[j].role === "user") { lastUser = state.messages[j]; break; }
+              }
+              if (!lastUser || (!lastUser.text && !(lastUser.files && lastUser.files.length))) return;
+              if (Array.isArray(lastUser.files) && lastUser.files.length) {
+                state.attachedFiles = [...lastUser.files];
+                renderAttachedChips();
+              }
+              const inp = document.getElementById("promptInput");
+              if (inp) {
+                inp.value = lastUser.text || "";
+                sendMessage();
+              }
+            };
+            footActions.appendChild(regenBtn);
+          }
           const histBtn = document.createElement("button");
           histBtn.type = "button";
           histBtn.className = "share-btn";
@@ -4613,9 +4764,10 @@
       const box = document.getElementById("attachedChips");
       box.innerHTML = "";
       for (const f of state.attachedFiles) {
+        const displayName = String(f || "").split("/").pop() || f;
         const chip = document.createElement("span");
         chip.className = "file-chip";
-        chip.innerHTML = `${f} <button title="Remove">&times;</button>`;
+        chip.innerHTML = `${escapeHtml(displayName)} <button type="button" title="Remove">&times;</button>`;
         chip.querySelector("button").onclick = () => {
           state.attachedFiles = state.attachedFiles.filter((x) => x !== f);
           renderAttachedChips();
@@ -4624,48 +4776,57 @@
       }
     }
 
-    function renderWorkspaceFiles(files) {
-      const sel = document.getElementById("existingFileSelect");
-      sel.innerHTML = '<option value="">Folder file…</option>';
-      for (const f of files) {
-        const opt = document.createElement("option");
-        opt.value = f.name;
-        opt.textContent = f.name;
-        sel.appendChild(opt);
-      }
-    }
+    function renderWorkspaceFiles() {}
 
-    document.getElementById("existingFileSelect").onchange = (e) => {
-      const val = e.target.value;
-      if (val && !state.attachedFiles.includes(val)) {
-        state.attachedFiles.push(val);
-        renderAttachedChips();
-      }
+    document.getElementById("fileUploadInput").onchange = async (e) => {
+      const picked = Array.from(e.target.files || []);
       e.target.value = "";
-    };
-
-    document.getElementById("fileUploadInput").onchange = (e) => {
-      const file = e.target.files[0];
-      e.target.value = "";
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = async () => {
-        const base64 = String(reader.result).split(",")[1] || "";
-        const res = await fetch("/api/upload", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ filename: file.name, contentBase64: base64 }),
-        });
-        const data = await res.json();
-        if (data.ok) {
-          renderWorkspaceFiles(data.files);
+      if (!picked.length) return;
+      const lblText = document.getElementById("attachFileLabelText");
+      if (lblText) lblText.textContent = "Uploading…";
+      try {
+        for (const file of picked.slice(0, 6)) {
+          if (file.size > 10 * 1024 * 1024) {
+            showToast(`"${file.name}" is over 10 MB — please upload a smaller file.`, 5000);
+            continue;
+          }
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || "").split(",")[1] || "");
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const res = await fetch("/api/upload", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: file.name, contentBase64: base64 }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            showToast(data.error || `Could not upload ${file.name}.`, 5000);
+            continue;
+          }
           if (!state.attachedFiles.includes(data.file)) {
             state.attachedFiles.push(data.file);
             renderAttachedChips();
           }
+          const info = data.extractedInfo || {};
+          if (info.kind === "image") {
+            showToast(`Attached ${file.name} (image ready for AI).`, 3200);
+          } else if (info.words > 0) {
+            const trunc = info.truncated ? " — trimmed to first ~10,000 words" : "";
+            showToast(`Attached ${file.name} (${info.words.toLocaleString()} words extracted${trunc}).`, 4000);
+          } else if (info.note) {
+            showToast(`${file.name}: ${info.note}`, 6000);
+          } else {
+            showToast(`Attached ${file.name}.`, 2800);
+          }
         }
-      };
-      reader.readAsDataURL(file);
+      } catch {
+        showToast("Upload failed — please try again.", 4000);
+      } finally {
+        if (lblText) lblText.textContent = "+ File";
+      }
     };
 
     function escapeHtml(str) {
@@ -5489,7 +5650,10 @@
     async function sendMessage() {
       if (state.busy) return;
       const input = document.getElementById("promptInput");
-      const prompt = input.value.trim();
+      let prompt = input.value.trim();
+      if (!prompt && state.attachedFiles.length > 0) {
+        prompt = "Please review and summarize the attached file(s).";
+      }
       if (!prompt) return;
 
       state.partialPeers = {};
@@ -5746,10 +5910,11 @@
           orBtn.title = "Paste one OpenRouter API key to power all models (Gemini, Claude, ChatGPT, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo)";
         }
       }
+      const hideDirectKeys = isGuestLike || state.cloudMode || state.openrouterHasKey;
       const dsKey = document.getElementById("deepseekKeyBtn");
-      if (dsKey) dsKey.classList.toggle("hidden", isGuestLike || state.cloudMode);
+      if (dsKey) dsKey.classList.toggle("hidden", hideDirectKeys);
       const gkKey = document.getElementById("grokKeyBtn");
-      if (gkKey) gkKey.classList.toggle("hidden", isGuestLike || state.cloudMode);
+      if (gkKey) gkKey.classList.toggle("hidden", hideDirectKeys);
       const guestBox = document.getElementById("guestAccountBox");
       if (guestBox) guestBox.classList.toggle("hidden", !isGuestLike);
       if (isGuestLike) renderGuestAccountBox();
@@ -6381,6 +6546,30 @@
           actions.appendChild(priv);
         }
 
+        if (g.status === "active") {
+          const resetPwBtn = document.createElement("button");
+          resetPwBtn.type = "button";
+          resetPwBtn.className = "share-btn";
+          resetPwBtn.textContent = "Reset Password";
+          resetPwBtn.title = "Clear this guest's password so they can set a new one without losing any chats";
+          resetPwBtn.onclick = async () => {
+            if (!confirm(`Reset password for ${g.name || g.email}? Their chats will be kept, and they can set a new password under "Create Account" next time they sign in.`)) return;
+            const res = await fetch(`/api/host/guests/${encodeURIComponent(g.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ resetPassword: true }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              renderHostGuests(data.guests || []);
+              showToast(`Password reset for ${g.email}. They can now set a new password under Create Account.`, 5000);
+            } else {
+              showToast(data.error || "Could not reset password.");
+            }
+          };
+          actions.appendChild(resetPwBtn);
+        }
+
         if (isSub) {
           const promoteBtn = document.createElement("button");
           promoteBtn.type = "button";
@@ -6528,9 +6717,6 @@
           headline = `<div style="font-size:22px; font-weight:700; color:${color}; margin:4px 0 8px;">${escapeHtml(fmtUsd(rem))} <span style="font-size:13px; font-weight:600; color:var(--muted);">remaining</span></div>`;
           pills.push(`Purchased: <strong>${escapeHtml(fmtUsd(acc.totalCredits))}</strong>`);
           pills.push(`Total used: <strong>${escapeHtml(fmtUsd(acc.totalUsage))}</strong>`);
-          if (key && key.limitRemaining !== null && key.limit !== null) {
-            pills.push(`Key cap left: <strong>${escapeHtml(fmtUsd(key.limitRemaining))}</strong> of ${escapeHtml(fmtUsd(key.limit))}`);
-          }
         } else if (key && key.limitRemaining !== null && key.limit !== null) {
           const rem = key.limitRemaining;
           const color = rem <= 0 ? "#b91c1c" : (rem < 5 ? "#b45309" : "#15803d");

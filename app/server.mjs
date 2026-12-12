@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
+import zlib from "node:zlib";
 import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
@@ -853,7 +854,7 @@ function checkCli(cmd) {
   });
 }
 
-async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 240, apiKeyOverride = "") {
+async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 240, apiKeyOverride = "", imageParts = []) {
   const sub = resolveSubmodel(providerKey, submodelChoice);
   const label = `${displayName} · ${sub.label}`;
   const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
@@ -868,6 +869,9 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
       text: `${displayName} needs an OpenRouter API key. Add your OpenRouter API key in the sidebar to enable it.`,
     };
   }
+  const userContent = Array.isArray(imageParts) && imageParts.length > 0
+    ? [{ type: "text", text: prompt }, ...imageParts]
+    : prompt;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
@@ -881,7 +885,7 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
       },
       body: JSON.stringify({
         model: sub.openrouterId || sub.cliArg,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content: userContent }],
         stream: false,
         usage: { include: true },
       }),
@@ -1111,9 +1115,9 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
   }
 }
 
-async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null) {
+async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null, imageParts = []) {
   const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
-  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride);
+  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0 && loadSettings().openrouterApiKey));
   const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
   const displayNames = {
     gemini: "Gemini",
@@ -1127,22 +1131,22 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, 
     ergo: "Amazon Ergo",
   };
   if (modelKey === "mistral" || modelKey === "perplexity" || modelKey === "kimi" || modelKey === "ergo") {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
   }
   if (modelKey === "deepseek") {
-    if (!allowDirectDSG || apiKeyOverride) {
-      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
+      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
     }
     return runDeepSeek(prompt, submodelChoice, timeoutSeconds);
   }
   if (modelKey === "grok") {
-    if (!allowDirectDSG || apiKeyOverride) {
-      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
+      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
     }
     return runGrok(prompt, submodelChoice, timeoutSeconds);
   }
   if (useORPrimary && (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex")) {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride);
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
   }
   const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds);
   if (
@@ -1329,11 +1333,244 @@ function listWorkspaceFiles(user = null) {
   return files;
 }
 
-function readAttachedText(relPaths, user = null) {
-  if (!Array.isArray(relPaths) || relPaths.length === 0) return "";
+const MAX_ATTACHED_FILE_CHARS = 60000;
+
+function decodeXmlEntities(str) {
+  return String(str || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)));
+}
+
+function extractZipEntries(buf, matcher) {
+  const entries = {};
+  let eocd = -1;
+  const minPos = Math.max(0, buf.length - 65557);
+  for (let i = buf.length - 22; i >= minPos; i--) {
+    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) return entries;
+  const cdCount = buf.readUInt16LE(eocd + 10);
+  let pos = buf.readUInt32LE(eocd + 16);
+  for (let i = 0; i < cdCount && pos + 46 <= buf.length; i++) {
+    if (buf.readUInt32LE(pos) !== 0x02014b50) break;
+    const method = buf.readUInt16LE(pos + 10);
+    const compSize = buf.readUInt32LE(pos + 20);
+    const nameLen = buf.readUInt16LE(pos + 28);
+    const extraLen = buf.readUInt16LE(pos + 30);
+    const commentLen = buf.readUInt16LE(pos + 32);
+    const localOff = buf.readUInt32LE(pos + 42);
+    const name = buf.subarray(pos + 46, pos + 46 + nameLen).toString("utf8");
+    pos += 46 + nameLen + extraLen + commentLen;
+    if (!matcher(name)) continue;
+    if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== 0x04034b50) continue;
+    const lNameLen = buf.readUInt16LE(localOff + 26);
+    const lExtraLen = buf.readUInt16LE(localOff + 28);
+    const dataStart = localOff + 30 + lNameLen + lExtraLen;
+    const slice = buf.subarray(dataStart, dataStart + compSize);
+    try {
+      if (method === 0) entries[name] = slice.toString("utf8");
+      else if (method === 8) entries[name] = zlib.inflateRawSync(slice).toString("utf8");
+    } catch {}
+  }
+  return entries;
+}
+
+function extractOfficeText(buf, ext) {
+  if (ext === ".docx") {
+    const entries = extractZipEntries(buf, (n) => n === "word/document.xml" || /^word\/(header|footer)\d+\.xml$/i.test(n));
+    const xml = entries["word/document.xml"] || Object.values(entries).join("\n");
+    if (!xml) return "";
+    return decodeXmlEntities(
+      xml
+        .replace(/<w:tab\b[^>]*\/>/g, "\t")
+        .replace(/<w:(br|cr)\b[^>]*\/>/g, "\n")
+        .replace(/<\/w:p>/g, "\n\n")
+        .replace(/<\/w:tr>/g, "\n")
+        .replace(/<\/w:tc>/g, "\t")
+        .replace(/<[^>]+>/g, "")
+    ).replace(/\n{3,}/g, "\n\n").trim();
+  }
+  if (ext === ".pptx") {
+    const entries = extractZipEntries(buf, (n) => /^ppt\/slides\/slide\d+\.xml$/i.test(n));
+    const keys = Object.keys(entries).sort((a, b) => {
+      const na = parseInt((a.match(/\d+/) || ["0"])[0], 10);
+      const nb = parseInt((b.match(/\d+/) || ["0"])[0], 10);
+      return na - nb;
+    });
+    return keys.map((k, idx) => {
+      const txt = decodeXmlEntities(entries[k].replace(/<\/a:p>/g, "\n").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
+      return txt ? `Slide ${idx + 1}:\n${txt}` : "";
+    }).filter(Boolean).join("\n\n");
+  }
+  if (ext === ".xlsx") {
+    const entries = extractZipEntries(buf, (n) => n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/i.test(n));
+    const shared = [];
+    if (entries["xl/sharedStrings.xml"]) {
+      const siMatches = entries["xl/sharedStrings.xml"].match(/<si[\s\S]*?<\/si>/g) || [];
+      for (const si of siMatches) {
+        shared.push(decodeXmlEntities(si.replace(/<[^>]+>/g, "")).trim());
+      }
+    }
+    const sheets = Object.keys(entries).filter((k) => k.startsWith("xl/worksheets/")).sort();
+    return sheets.map((k, idx) => {
+      const rows = (entries[k].match(/<row[\s\S]*?<\/row>/g) || []).slice(0, 400).map((row) => {
+        const cells = (row.match(/<c\b[\s\S]*?<\/c>/g) || []).map((c) => {
+          const isShared = /\bt="s"/.test(c);
+          const vMatch = c.match(/<v>([\s\S]*?)<\/v>/);
+          const tMatch = c.match(/<t[^>]*>([\s\S]*?)<\/t>/);
+          if (tMatch) return decodeXmlEntities(tMatch[1]);
+          if (!vMatch) return "";
+          if (isShared) return shared[parseInt(vMatch[1], 10)] || "";
+          return decodeXmlEntities(vMatch[1]);
+        });
+        return cells.join(" | ");
+      }).filter((r) => r.replace(/[|\s]/g, "").length > 0);
+      return rows.length ? `Sheet ${idx + 1}:\n${rows.join("\n")}` : "";
+    }).filter(Boolean).join("\n\n");
+  }
+  if (ext === ".odt") {
+    const entries = extractZipEntries(buf, (n) => n === "content.xml");
+    if (!entries["content.xml"]) return "";
+    return decodeXmlEntities(entries["content.xml"].replace(/<\/text:p>/g, "\n\n").replace(/<[^>]+>/g, "")).replace(/\n{3,}/g, "\n\n").trim();
+  }
+  return "";
+}
+
+function extractRtfText(raw) {
+  return String(raw || "")
+    .replace(/\\par[d]?\b/g, "\n")
+    .replace(/\\tab\b/g, "\t")
+    .replace(/\\'([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+    .replace(/\\[a-zA-Z]+-?\d* ?/g, "")
+    .replace(/[{}]/g, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function decodePdfLiteralString(s) {
+  return s
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "\r")
+    .replace(/\\t/g, "\t")
+    .replace(/\\([()\\])/g, "$1")
+    .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
+}
+
+function extractPdfText(buf, filePath = "") {
+  if (filePath) {
+    try {
+      const r = spawnSync("pdftotext", ["-layout", filePath, "-"], { timeout: 10000, maxBuffer: 10 * 1024 * 1024 });
+      if (r.status === 0 && r.stdout && r.stdout.length > 0) {
+        const txt = r.stdout.toString("utf8").trim();
+        if (txt.length > 10) return txt;
+      }
+    } catch {}
+  }
+  const raw = buf.toString("latin1");
+  const chunks = [];
+  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
+  let m;
+  const extractFromOps = (ops) => {
+    const out = [];
+    const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g;
+    let tm;
+    while ((tm = tjRe.exec(ops)) !== null) {
+      if (tm[1] !== undefined) {
+        out.push(decodePdfLiteralString(tm[1]));
+      } else if (tm[2] !== undefined) {
+        const inner = [];
+        const strRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|(-?\d+(?:\.\d+)?)/g;
+        let sm;
+        while ((sm = strRe.exec(tm[2])) !== null) {
+          if (sm[1] !== undefined) inner.push(decodePdfLiteralString(sm[1]));
+          else if (sm[2] !== undefined && Number(sm[2]) < -180) inner.push(" ");
+        }
+        if (inner.length) out.push(inner.join(""));
+      }
+    }
+    return out.join(" ").replace(/[ \t]+/g, " ").trim();
+  };
+  while ((m = streamRe.exec(raw)) !== null) {
+    const rawStream = Buffer.from(m[1], "latin1");
+    let decoded = "";
+    try {
+      decoded = zlib.inflateSync(rawStream).toString("latin1");
+    } catch {
+      try {
+        decoded = zlib.inflateRawSync(rawStream).toString("latin1");
+      } catch {
+        decoded = m[1];
+      }
+    }
+    if (decoded.includes("Tj") || decoded.includes("TJ")) {
+      const t = extractFromOps(decoded);
+      if (t) chunks.push(t);
+    }
+  }
+  return chunks.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function inspectSingleAttachment(buf, filename, filePath = "") {
+  const ext = path.extname(String(filename || "")).toLowerCase();
+  const imageMimes = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+  if (imageMimes[ext]) {
+    if (buf.length > 4 * 1024 * 1024) {
+      return { kind: "image_too_large", text: "", imagePart: null, note: `Image is ${(buf.length / (1024 * 1024)).toFixed(1)} MB (max 4 MB per image for AI vision).` };
+    }
+    const b64 = buf.toString("base64");
+    return {
+      kind: "image",
+      text: "",
+      imagePart: { type: "image_url", image_url: { url: `data:${imageMimes[ext]};base64,${b64}` } },
+      note: "Image ready for AI vision",
+    };
+  }
+  if (ext === ".docx" || ext === ".xlsx" || ext === ".pptx" || ext === ".odt") {
+    const full = extractOfficeText(buf, ext);
+    if (!full) return { kind: "binary", text: "", imagePart: null, note: "Could not extract readable text from this Office file." };
+    const truncated = full.length > MAX_ATTACHED_FILE_CHARS;
+    const text = full.slice(0, MAX_ATTACHED_FILE_CHARS);
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return { kind: "office", text, totalChars: full.length, chars: text.length, words, truncated, imagePart: null };
+  }
+  if (ext === ".pdf") {
+    const full = extractPdfText(buf, filePath);
+    if (!full) return { kind: "pdf_empty", text: "", imagePart: null, note: "This PDF appears to be a scanned image with no selectable text. Try exporting a screenshot or text copy." };
+    const truncated = full.length > MAX_ATTACHED_FILE_CHARS;
+    const text = full.slice(0, MAX_ATTACHED_FILE_CHARS);
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return { kind: "pdf", text, totalChars: full.length, chars: text.length, words, truncated, imagePart: null };
+  }
+  if (ext === ".rtf") {
+    const full = extractRtfText(buf.toString("utf8"));
+    const truncated = full.length > MAX_ATTACHED_FILE_CHARS;
+    const text = full.slice(0, MAX_ATTACHED_FILE_CHARS);
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return { kind: "text", text, totalChars: full.length, chars: text.length, words, truncated, imagePart: null };
+  }
+  const sample = buf.subarray(0, 1024);
+  const isBinary = sample.includes(0);
+  if (isBinary) {
+    return { kind: "binary", text: "", imagePart: null, note: "Unsupported binary file format (try PDF, Word .docx, Excel .xlsx, text, or PNG/JPG image)." };
+  }
+  const full = buf.toString("utf8");
+  const truncated = full.length > MAX_ATTACHED_FILE_CHARS;
+  const text = full.slice(0, MAX_ATTACHED_FILE_CHARS);
+  const words = text.split(/\s+/).filter(Boolean).length;
+  return { kind: "text", text, totalChars: full.length, chars: text.length, words, truncated, imagePart: null };
+}
+
+function extractAttachmentPayload(relPaths, user = null) {
+  if (!Array.isArray(relPaths) || relPaths.length === 0) return { textContext: "", imageParts: [] };
   const parts = [];
+  const imageParts = [];
   const guestScope = isGuestLike(user) ? getUploadsDirForUser(user) : null;
-  for (const rel of relPaths.slice(0, 5)) {
+  for (const rel of relPaths.slice(0, 6)) {
     let safe;
     if (guestScope) {
       const base = path.basename(String(rel || ""));
@@ -1349,29 +1586,61 @@ function readAttachedText(relPaths, user = null) {
     }
     try {
       const buf = fs.readFileSync(safe);
-      const sample = buf.subarray(0, 1024);
-      const isBinary = sample.includes(0);
-      if (isBinary) {
-        parts.push(`[Attached file in workspace: ${rel} — binary file]`);
+      const parsed = inspectSingleAttachment(buf, rel, safe);
+      if (parsed.imagePart) {
+        imageParts.push(parsed.imagePart);
+        parts.push(`[Attached image: ${path.basename(rel)} — provided directly to vision-capable models]`);
+      } else if (parsed.text) {
+        const truncNote = parsed.truncated
+          ? `\n[Note: File was truncated at ${parsed.chars.toLocaleString()} of ${parsed.totalChars.toLocaleString()} characters]`
+          : "";
+        parts.push(`--- FILE: ${path.basename(rel)} ---\n${parsed.text}${truncNote}\n--- END FILE ---`);
       } else {
-        const text = buf.toString("utf8").slice(0, 24000);
-        parts.push(`--- FILE: ${rel} ---\n${text}\n--- END FILE ---`);
+        parts.push(`[Attached file: ${path.basename(rel)} — ${parsed.note || "could not be read as text"}]`);
       }
-    } catch {
-      // ignore unreadable file
-    }
+    } catch {}
   }
-  return parts.join("\n\n");
+  return { textContext: parts.join("\n\n"), imageParts };
+}
+
+function readAttachedText(relPaths, user = null) {
+  return extractAttachmentPayload(relPaths, user).textContext;
+}
+
+function pruneOldUploads(targetDir, maxDirBytes = 40 * 1024 * 1024, keepNewest = 25) {
+  try {
+    if (!fs.existsSync(targetDir)) return;
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true })
+      .filter((e) => !e.isDirectory() && !e.name.startsWith("."))
+      .map((e) => {
+        const full = path.join(targetDir, e.name);
+        const st = fs.statSync(full);
+        return { full, size: st.size, mtimeMs: st.mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    let total = entries.reduce((sum, x) => sum + x.size, 0);
+    for (let i = entries.length - 1; i >= keepNewest && total > maxDirBytes; i--) {
+      try {
+        fs.unlinkSync(entries[i].full);
+        total -= entries[i].size;
+      } catch {}
+    }
+  } catch {}
 }
 
 function formatHistory(messages) {
   if (!Array.isArray(messages) || messages.length === 0) return "";
-  const recent = messages.slice(-6);
+  const maxMsgs = 12;
+  const trimmed = messages.length > maxMsgs;
+  const recent = messages.slice(-maxMsgs);
   const lines = recent.map((m) => {
     const who = m.role === "user" ? "User" : `Assistant (${m.directorLabel || "Team"})`;
-    return `${who}: ${(m.text || "").slice(0, 1800)}`;
+    return `${who}: ${(m.text || "").slice(0, 3500)}`;
   });
-  return `Previous conversation context:\n${lines.join("\n\n")}\n\n`;
+  const prefix = trimmed
+    ? `Previous conversation context (showing the ${maxMsgs} most recent messages of ${messages.length}):\n`
+    : "Previous conversation context:\n";
+  return `${prefix}${lines.join("\n\n")}\n\n`;
 }
 
 function depthInstruction(depth) {
@@ -1618,7 +1887,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     });
 
     const historyContext = formatHistory(chat.messages.slice(0, -1));
-    const fileContext = readAttachedText(files || [], user);
+    const attachedPayload = extractAttachmentPayload(files || [], user);
+    const fileContext = attachedPayload.textContext;
+    const fileImages = attachedPayload.imageParts;
     let modelsUsedKeys = [];
     let runCostUsd = 0;
     let hostCreditsExhausted = false;
@@ -1640,7 +1911,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}`;
       modelsUsedKeys = [scope];
-      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx);
+      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages);
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
 
@@ -1731,7 +2002,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
-            const r = await runModel(peerKey, plan.peerPrompts[peerKey], submodels[peerKey], timeoutSec, runAuthCtx);
+            const r = await runModel(peerKey, plan.peerPrompts[peerKey], submodels[peerKey], timeoutSec, runAuthCtx, fileImages);
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok) {
               completedMap[peerKey] = r;
@@ -1805,7 +2076,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("synth_start", { directorLabel, step: synthNote });
       emit("status", { step: synthNote });
 
-      const finalResult = await runModel(director, plan.synthPrompt(peerResults), submodels[director], timeoutSec, runAuthCtx);
+      const finalResult = await runModel(director, plan.synthPrompt(peerResults), submodels[director], timeoutSec, runAuthCtx, fileImages);
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
       runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
@@ -2202,11 +2473,16 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
 function buildFallbackPdfBuffer(title, subtitle, markdownText) {
   const sanitize = (s) =>
     String(s || "")
-      .replace(/[\u2018\u2019]/g, "'")
-      .replace(/[\u201C\u201D]/g, '"')
-      .replace(/[\u2013\u2014]/g, "-")
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[\u2018\u2019\u2032]/g, "'")
+      .replace(/[\u201C\u201D\u2033]/g, '"')
+      .replace(/[\u2013\u2014]/g, " -- ")
       .replace(/\u2026/g, "...")
-      .replace(/\u2022/g, "-")
+      .replace(/[\u2022\u00B7]/g, "*")
+      .replace(/\u00A0/g, " ")
+      .replace(/\u2192/g, "->")
+      .replace(/\u2190/g, "<-")
       .replace(/[^\x20-\x7E\n]/g, " ");
   const escPdf = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 
@@ -2937,6 +3213,7 @@ const server = http.createServer(async (req, res) => {
           const provider = String(item?.provider || "").trim();
           const id = String(item?.id || "").trim();
           if (!provider || !SUBMODELS[provider] || !id || !id.includes("/")) continue;
+          if (isDisallowedModelIdOrLabel(id, item?.name || item?.shortLabel || "")) continue;
           const key = slugifyModelKey(id);
           const label = cleanModelShortLabel(item?.name || item?.shortLabel || id, id);
           if (!settings.customSubmodels[provider] || typeof settings.customSubmodels[provider] !== "object") {
@@ -3088,6 +3365,9 @@ const server = http.createServer(async (req, res) => {
           }
           if (typeof body.inviteMessage === "string") {
             guest.inviteMessage = body.inviteMessage.trim().slice(0, 1000);
+          }
+          if (body.resetPassword === true) {
+            guest.passwordHash = "";
           }
           saveUsers(users);
           sendJson(res, 200, {
@@ -3371,14 +3651,39 @@ const server = http.createServer(async (req, res) => {
       const safeName = path.basename(rawName).replace(/[^a-zA-Z0-9._ -]/g, "_");
       const base64 = String(body.contentBase64 || "");
       const buf = Buffer.from(base64, "base64");
+      if (buf.length > 10 * 1024 * 1024) {
+        sendJson(res, 413, { error: "File is too large (max 10 MB per file)." });
+        return;
+      }
       const { dir, relPrefix } = getUploadsDirForUser(reqUser);
       const dest = path.join(dir, safeName);
       fs.writeFileSync(dest, buf);
+      pruneOldUploads(dir, 40 * 1024 * 1024, 25);
+      if (CLOUD_MODE) pruneOldUploads(UPLOADS_DIR, 250 * 1024 * 1024, 60);
+      const info = inspectSingleAttachment(buf, safeName, dest);
       sendJson(res, 200, {
         ok: true,
         file: `${relPrefix}/${safeName}`,
         files: listWorkspaceFiles(reqUser),
+        extractedInfo: {
+          kind: info.kind,
+          words: info.words || 0,
+          truncated: Boolean(info.truncated),
+          note: info.note || "",
+        },
       });
+      return;
+    }
+
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/uploads/")) {
+      const rawName = decodeURIComponent(url.pathname.slice("/api/uploads/".length));
+      const safeName = path.basename(rawName);
+      const { dir } = getUploadsDirForUser(reqUser);
+      const target = path.resolve(dir, safeName);
+      if (target.startsWith(dir) && fs.existsSync(target)) {
+        try { fs.unlinkSync(target); } catch {}
+      }
+      sendJson(res, 200, { ok: true, files: listWorkspaceFiles(reqUser) });
       return;
     }
 
