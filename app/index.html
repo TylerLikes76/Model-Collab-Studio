@@ -651,7 +651,7 @@
       padding: 5px 8px;
       border-radius: 6px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card);
       color: var(--text);
       font-size: 12px;
       outline: none;
@@ -662,7 +662,7 @@
       border-radius: 6px;
       border: 1px solid var(--text);
       background: var(--text);
-      color: var(--surface);
+      color: var(--card);
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
@@ -675,7 +675,7 @@
       top: calc(100% + 6px);
       right: 0;
       min-width: 204px;
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 12px;
       box-shadow: 0 12px 32px rgba(20, 20, 20, 0.14);
@@ -2091,7 +2091,7 @@
       cursor: pointer;
     }
     .host-os-tab.active {
-      background: var(--surface);
+      background: var(--card);
       color: var(--text);
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
     }
@@ -2119,7 +2119,7 @@
     .host-desktop-btn.primary {
       background: var(--text);
       border-color: var(--text);
-      color: var(--surface);
+      color: var(--card);
     }
     .host-desktop-btn.primary:hover { opacity: 0.9; }
     .host-desktop-steps {
@@ -2135,7 +2135,7 @@
     .host-desktop-steps ol { margin: 4px 0 0 18px; padding: 0; }
     .host-desktop-steps li { margin-bottom: 4px; }
     .host-desktop-cmd {
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 7px;
       padding: 7px 10px;
@@ -2170,7 +2170,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 11px;
       color: var(--text);
-      background: var(--surface);
+      background: var(--card);
       border: 1px solid var(--border);
       border-radius: 5px;
       padding: 3px 6px;
@@ -2295,7 +2295,7 @@
     }
     .host-nav-btn.active {
       background: var(--text);
-      color: var(--surface);
+      color: #ffffff;
       border-color: var(--text);
     }
     .host-stage {
@@ -3688,13 +3688,36 @@
           orBtn.classList.add(state.openrouterHasKey ? "ok" : "off");
         }
         if (orLbl) {
-          orLbl.textContent = state.openrouterHasKey ? "OpenRouter Connected" : "OpenRouter Key (All-in-One)";
+          orLbl.textContent = state.openrouterHasKey
+            ? (state.cloudMode ? "OpenRouter Connected" : "OpenRouter (Secondary)")
+            : "OpenRouter Key (All-in-One)";
         }
-        const hideDirectKeys = isGuestLikeUser(state.user) || state.cloudMode || state.openrouterHasKey;
+        const hideDirectKeys = isGuestLikeUser(state.user) || state.cloudMode;
         const dsKey = document.getElementById("deepseekKeyBtn");
-        if (dsKey) dsKey.classList.toggle("hidden", hideDirectKeys);
+        if (dsKey) {
+          dsKey.classList.toggle("hidden", hideDirectKeys);
+          const dsDirect = Boolean(payload.deepseek && payload.deepseek.directKey);
+          dsKey.classList.toggle("ok", dsDirect);
+          dsKey.title = dsDirect ? "Direct DeepSeek API key connected (click to edit)" : "Add direct DeepSeek API key";
+        }
         const gkKey = document.getElementById("grokKeyBtn");
-        if (gkKey) gkKey.classList.toggle("hidden", hideDirectKeys);
+        if (gkKey) {
+          gkKey.classList.toggle("hidden", hideDirectKeys);
+          const gkDirect = Boolean(payload.grok && payload.grok.directKey);
+          gkKey.classList.toggle("ok", gkDirect);
+          gkKey.title = gkDirect ? "Direct Grok (xAI) API key connected (click to edit)" : "Add direct Grok (xAI) API key";
+        }
+      }
+      if (!state.cloudMode) {
+        const subTips = [
+          ["dockGeminiHead", "Gemini — Local Mac subscription (CLI)"],
+          ["dockClaudeHead", "Claude — Local Mac subscription (Claude Code CLI)"],
+          ["dockCodexHead", "ChatGPT — Local Mac subscription (Codex CLI)"],
+        ];
+        for (const [id, tip] of subTips) {
+          const el = document.getElementById(id);
+          if (el) el.title = tip;
+        }
       }
       const map = [
         ["mistral", "dockMistralHead", "mistralHasKey", "includeMistral"],
@@ -7282,7 +7305,7 @@
           orBtn.title = "Paste one OpenRouter API key to power all models (Gemini, Claude, ChatGPT, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo)";
         }
       }
-      const hideDirectKeys = isGuestLike || state.cloudMode || state.openrouterHasKey;
+      const hideDirectKeys = isGuestLike || state.cloudMode;
       const dsKey = document.getElementById("deepseekKeyBtn");
       if (dsKey) dsKey.classList.toggle("hidden", hideDirectKeys);
       const gkKey = document.getElementById("grokKeyBtn");
