@@ -2382,6 +2382,12 @@
         flex-shrink: 0;
       }
     }
+    /* Non-maximized windows: extra bottom scroll room so the floating Ask More button sits cleanly below Task History */
+    @media (max-width: 1680px) {
+      .messages-inner:not(:has(.empty-state)) {
+        padding-bottom: 56px;
+      }
+    }
     .add-shortcut-fab {
       display: none;
       position: absolute;
