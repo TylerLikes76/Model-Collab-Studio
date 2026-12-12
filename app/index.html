@@ -472,6 +472,7 @@
       margin: 0 0 10px;
     }
     .empty-invite-note {
+      position: relative;
       margin: 18px auto 0;
       max-width: 440px;
       text-align: left;
@@ -479,7 +480,7 @@
       border: 1px solid var(--border);
       border-left: 3px solid #5f748e;
       border-radius: 0 10px 10px 0;
-      padding: 12px 15px;
+      padding: 12px 34px 12px 15px;
       color: var(--text);
       font-family: var(--font-reading);
       font-size: 15px;
@@ -494,6 +495,27 @@
       letter-spacing: 0.06em;
       color: #5f748e;
       margin-bottom: 5px;
+    }
+    .empty-invite-note-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 15px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .empty-invite-note-close:hover {
+      background: var(--muted-bg);
+      color: var(--text);
     }
 
     .msg-row { display: flex; flex-direction: column; }
@@ -5633,8 +5655,8 @@
         const isSubNote = !!(state.user && state.user.role === "subguest");
         const noteFrom = isSubNote && state.user.invitedByName ? `Note from ${escapeHtml(state.user.invitedByName)}` : "Note from your Host";
         const inviteNoteHtml =
-          state.user && (state.user.role === "guest" || state.user.role === "subguest") && state.user.inviteMessage
-            ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
+          state.user && (state.user.role === "guest" || state.user.role === "subguest") && state.user.inviteMessage && !state.user.hostNoteDismissed
+            ? `<div class="empty-invite-note" id="emptyInviteNote"><button type="button" class="empty-invite-note-close" id="dismissHostNoteBtn" title="Dismiss note" aria-label="Dismiss note">×</button><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
             : "";
         if (!window.__mcsOpenGreeting) {
           const ORIGINAL_GREETING = "Everyone’s here. Let’s call this symposium to order.";
@@ -5681,6 +5703,19 @@
             <p>${sub}</p>
             ${inviteNoteHtml}
           </div>`;
+        const dismissNoteBtn = document.getElementById("dismissHostNoteBtn");
+        if (dismissNoteBtn) {
+          dismissNoteBtn.onclick = () => {
+            const noteEl = document.getElementById("emptyInviteNote");
+            if (noteEl) noteEl.remove();
+            if (state.user) state.user.hostNoteDismissed = true;
+            fetch("/api/guest/api", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ dismissHostNote: true }),
+            }).catch(() => {});
+          };
+        }
         return;
       }
 

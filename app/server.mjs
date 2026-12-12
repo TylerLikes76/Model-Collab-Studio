@@ -655,6 +655,7 @@ function summarizeUserSelf(user) {
     invitedByName: user.invitedByName || "",
     invitedByEmail: user.invitedByEmail || "",
     welcomeSeen: Boolean(user.welcomeSeenAt),
+    hostNoteDismissed: Boolean(user.hostNoteDismissedAt) || ((user.loginCount || 0) > 1),
     usage: stats,
   };
 }
@@ -3883,6 +3884,8 @@ const server = http.createServer(async (req, res) => {
       }
       guest.passwordHash = hashPassword(password);
       if (name) guest.name = name;
+      guest.loginCount = 1;
+      guest.hostNoteDismissedAt = null;
       guest.lastActiveAt = new Date().toISOString();
       saveUsers(users);
       const gRole = getGuestRole(guest);
@@ -3917,6 +3920,8 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (guest && verifyPassword(password, guest.passwordHash)) {
+        guest.loginCount = (guest.loginCount || 1) + 1;
+        if (!guest.hostNoteDismissedAt) guest.hostNoteDismissedAt = new Date().toISOString();
         guest.lastActiveAt = new Date().toISOString();
         saveUsers(users);
         const gRole = getGuestRole(guest);
@@ -3999,6 +4004,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (body.markWelcomeSeen === true) {
         guest.welcomeSeenAt = new Date().toISOString();
+      }
+      if (body.dismissHostNote === true) {
+        guest.hostNoteDismissedAt = new Date().toISOString();
       }
       saveUsers(users);
       sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...guest, role: getGuestRole(guest) }) });
