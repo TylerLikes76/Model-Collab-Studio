@@ -963,7 +963,7 @@
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.2s ease, transform 0.2s ease;
-      z-index: 60;
+      z-index: 250;
       max-width: 90vw;
       text-align: center;
     }
@@ -3333,16 +3333,17 @@
             </div>
           </section>
           <section class="host-pane" data-host-pane="guests">
-            <form class="host-invite-card" id="hostInviteForm">
+            <form class="host-invite-card" id="hostInviteForm" novalidate>
               <div class="host-invite-title">Invite a Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Send them the pre-filled invite email from their card below (via Mail, Gmail, or Copy), then click &ldquo;I Sent the Email.&rdquo; Status won&rsquo;t show &ldquo;Invited&rdquo; until the email is actually sent.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Share Invitation</strong> on their card below to send via Mail, Messages, or any app. Status switches to &ldquo;Invited&rdquo; once sent.</div>
               <div class="host-invite-row">
-                <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" required />
+                <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="inviteNameInput" class="auth-input" placeholder="Name (optional)" />
                 <input type="number" id="inviteLimitInput" class="auth-input host-limit-num" value="25" min="-1" max="10000" title="Daily Host API prompt limit (-1 = unlimited, 0 = Guest API only)" />
-                <button type="submit" class="send-btn" style="padding:9px 15px;">Add Guest</button>
+                <button type="submit" id="hostInviteSubmitBtn" class="send-btn" style="padding:9px 15px; touch-action:manipulation;">Add Guest</button>
               </div>
-              <textarea id="inviteMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — included in their invite email and shown when they sign in…"></textarea>
+              <textarea id="inviteMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — included in their invitation and shown when they sign in…"></textarea>
+              <div id="hostInviteStatus" class="host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
               <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Daily Host API limit: set a number (e.g. 25), <strong>0</strong> for Guest API only, or <strong>-1</strong> for unlimited.</div>
             </form>
             <div class="archive-section-title">Guests &amp; Metrics</div>
@@ -3485,15 +3486,16 @@
             <div id="managerSecondaryModelsRoot"></div>
           </section>
           <section class="host-pane" data-mgr-pane="subguests">
-            <form class="host-invite-card" id="mgrSubGuestInviteForm">
+            <form class="host-invite-card" id="mgrSubGuestInviteForm" novalidate>
               <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key only). <strong>Step 2:</strong> Share the invitation from their card below, then mark it sent.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Share the invitation from their card below, then mark it sent.</div>
               <div class="host-invite-row">
-                <input type="email" id="mgrSubGuestEmailInput" class="auth-input" placeholder="subguest@example.com" required />
+                <input type="email" id="mgrSubGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="mgrSubGuestNameInput" class="auth-input" placeholder="Name (optional)" />
-                <button type="submit" class="send-btn" style="padding:9px 15px;">Add Sub-Guest</button>
+                <button type="submit" id="mgrSubGuestSubmitBtn" class="send-btn" style="padding:9px 15px; touch-action:manipulation;">Add Sub-Guest</button>
               </div>
               <textarea id="mgrSubGuestMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — included in their invitation and shown when they sign in…"></textarea>
+              <div id="mgrSubGuestInviteStatus" class="host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
             </form>
             <div class="archive-section-title">Your Sub-Guests</div>
             <div id="mgrSubGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
@@ -3512,16 +3514,17 @@
     </div>
     <div class="archive-body">
       <div class="archive-inner">
-        <form class="host-invite-card" id="subGuestInviteForm">
+        <form class="host-invite-card" id="subGuestInviteForm" novalidate>
           <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (own OpenRouter API key only). <strong>Step 2:</strong> Send them the pre-filled invite email from their card below, then click &ldquo;I Sent the Email.&rdquo; Status won&rsquo;t show &ldquo;Invited&rdquo; until the email is actually sent.</div>
+          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account. <strong>Step 2:</strong> Tap <strong>Share Invitation</strong> on their card below to send via Mail, Messages, or any app.</div>
           <div class="host-invite-row">
-            <input type="email" id="subGuestEmailInput" class="auth-input" placeholder="subguest@example.com" required />
+            <input type="email" id="subGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
             <input type="text" id="subGuestNameInput" class="auth-input" placeholder="Name (optional)" />
-            <button type="submit" class="send-btn" style="padding:9px 15px;">Add Sub-Guest</button>
+            <button type="submit" id="subGuestSubmitBtn" class="send-btn" style="padding:9px 15px; touch-action:manipulation;">Add Sub-Guest</button>
           </div>
-          <textarea id="subGuestMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — included in their invite email and shown when they sign in…"></textarea>
-          <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Once they receive your email, they can visit this site, choose <strong>Create Account</strong> with their email, and paste their own OpenRouter API key in the sidebar.</div>
+          <textarea id="subGuestMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — included in their invitation and shown when they sign in…"></textarea>
+          <div id="subGuestInviteStatus" class="host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
+          <div class="host-muted" style="font-size:11.5px; margin-top:4px;">Once they receive your invitation, they can visit this site, choose <strong>Create Account</strong> with their email, and use their own OpenRouter API key or credits you donate.</div>
         </form>
         <div class="archive-section-title">Your Sub-Guests</div>
         <div id="subGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
@@ -7866,11 +7869,28 @@
           : `Tap <strong>Share Invitation</strong> to send this invite to <strong>${escapeHtml(guest.email)}</strong> via Mail or Messages. Status switches to &ldquo;Invited&rdquo; once sent.`
         }</div>
         <div class="host-invite-send-actions">
-          <button type="button" class="send-btn invite-share-btn" style="padding:6px 13px; font-size:12px;">Share Invitation</button>
-          <button type="button" class="share-btn invite-copy-text-btn">Copy Text</button>
-          ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn">I Sent It ✓</button>`}
+          <button type="button" class="send-btn invite-share-btn" style="padding:7px 14px; font-size:12.5px; touch-action:manipulation;">Share Invitation</button>
+          <button type="button" class="share-btn invite-copy-text-btn" style="touch-action:manipulation;">Copy Text</button>
+          ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn" style="touch-action:manipulation;">I Sent It ✓</button>`}
         </div>
+        <div class="invite-send-status host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
+        <textarea class="auth-input invite-fallback-text" readonly rows="5" style="display:none; margin-top:8px; font-size:12px; width:100%;"></textarea>
       `;
+      const statusEl = wrap.querySelector(".invite-send-status");
+      const fallbackBox = wrap.querySelector(".invite-fallback-text");
+      const showBoxStatus = (msg, isError = false, revealFallback = false) => {
+        if (statusEl) {
+          statusEl.textContent = msg;
+          statusEl.style.color = isError ? "#b91c1c" : "#15803d";
+          statusEl.style.display = "block";
+        }
+        if (revealFallback && fallbackBox) {
+          fallbackBox.value = payload.text;
+          fallbackBox.style.display = "block";
+          fallbackBox.focus();
+          fallbackBox.select();
+        }
+      };
       const shareBtn = wrap.querySelector(".invite-share-btn");
       if (shareBtn) {
         shareBtn.onclick = async () => {
@@ -7880,6 +7900,7 @@
               if (!isResend && onMarkSent) {
                 await onMarkSent();
               } else {
+                showBoxStatus(`Shared invitation for ${guest.email}.`);
                 showToast(`Shared invitation for ${guest.email}.`, 3000);
               }
               return;
@@ -7890,22 +7911,26 @@
           if (navigator.clipboard && navigator.clipboard.writeText) {
             try {
               await navigator.clipboard.writeText(payload.text);
-              showToast(`Share sheet unavailable here — copied clean invite text for ${guest.email}.`, 4000);
+              showBoxStatus(`Copied clean invite text for ${guest.email}. Paste it into Mail or Messages.`);
+              showToast(`Copied clean invite text for ${guest.email}.`, 4000);
               return;
             } catch {}
           }
-          showToast("Share sheet is not supported in this browser.", 3500);
+          showBoxStatus("Tap and hold the box below to copy the invitation text:", false, true);
+          showToast("Invitation text ready to copy below.", 3500);
         };
       }
       wrap.querySelector(".invite-copy-text-btn").onclick = async () => {
         if (navigator.clipboard && navigator.clipboard.writeText) {
           try {
             await navigator.clipboard.writeText(payload.text);
+            showBoxStatus(`Copied clean invitation text for ${guest.email}.`);
             showToast(`Copied clean invitation text for ${guest.email}.`, 3000);
             return;
           } catch {}
         }
-        showToast("Could not access clipboard.", 3000);
+        showBoxStatus("Tap and hold the box below to copy the invitation text:", false, true);
+        showToast("Invitation text ready to copy below.", 3500);
       };
       const markBtn = wrap.querySelector(".invite-mark-sent-btn");
       if (markBtn && onMarkSent) {
@@ -8082,10 +8107,27 @@
       if (modal) modal.classList.remove("open");
     }
 
+    function openSubGuestsPanel() {
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("drawerBackdrop");
+      if (sb) sb.classList.remove("open");
+      if (bd) bd.classList.remove("show");
+      if (typeof openManagerModal === "function" && isGuestLikeUser(state.user)) {
+        openManagerModal("subguests");
+      } else {
+        openSubGuestModal();
+      }
+    }
+    function setInviteFormStatus(el, msg, isError = false) {
+      if (!el) return;
+      el.textContent = msg || "";
+      el.style.color = isError ? "#b91c1c" : "#15803d";
+      el.style.display = msg ? "block" : "none";
+    }
     const inviteSubTabBtnEl = document.getElementById("inviteSubGuestTabBtn");
-    if (inviteSubTabBtnEl) inviteSubTabBtnEl.onclick = openSubGuestModal;
+    if (inviteSubTabBtnEl) inviteSubTabBtnEl.onclick = openSubGuestsPanel;
     const guestInviteSubBtnEl = document.getElementById("guestInviteSubBtn");
-    if (guestInviteSubBtnEl) guestInviteSubBtnEl.onclick = openSubGuestModal;
+    if (guestInviteSubBtnEl) guestInviteSubBtnEl.onclick = openSubGuestsPanel;
     const subGuestCloseBtnEl = document.getElementById("subGuestCloseBtn");
     if (subGuestCloseBtnEl) subGuestCloseBtnEl.onclick = closeSubGuestModal;
     const subGuestInviteFormEl = document.getElementById("subGuestInviteForm");
@@ -8095,10 +8137,19 @@
         const emailInput = document.getElementById("subGuestEmailInput");
         const nameInput = document.getElementById("subGuestNameInput");
         const msgInput = document.getElementById("subGuestMessageInput");
-        const email = emailInput.value.trim();
-        const name = nameInput.value.trim();
-        const inviteMessage = msgInput.value.trim();
-        if (!email) return;
+        const statusEl = document.getElementById("subGuestInviteStatus");
+        const submitBtn = document.getElementById("subGuestSubmitBtn");
+        const email = (emailInput?.value || "").trim();
+        const name = (nameInput?.value || "").trim();
+        const inviteMessage = (msgInput?.value || "").trim();
+        if (!email || !email.includes("@")) {
+          setInviteFormStatus(statusEl, "Please enter a valid email address.", true);
+          showToast("Please enter a valid email address.", 3500);
+          if (emailInput) emailInput.focus();
+          return;
+        }
+        setInviteFormStatus(statusEl, "");
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Adding…"; }
         try {
           const res = await fetch("/api/guest/subguests", {
             method: "POST",
@@ -8111,9 +8162,15 @@
           nameInput.value = "";
           msgInput.value = "";
           renderSubGuests(data.subguests || []);
-          showToast(`Added ${email}. Now send their invite email in Step 2 below.`, 4500);
+          setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+          showToast(`Added ${email}. Now share their invitation in Step 2 below.`, 4500);
+          const listEl = document.getElementById("subGuestsList");
+          if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
         } catch (err) {
-          showToast(err.message, 4000);
+          setInviteFormStatus(statusEl, err.message || "Could not invite Sub-Guest.", true);
+          showToast(err.message || "Could not invite Sub-Guest.", 4000);
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Add Sub-Guest"; }
         }
       };
     }
@@ -9471,24 +9528,43 @@
         const emailEl = document.getElementById("mgrSubGuestEmailInput");
         const nameEl = document.getElementById("mgrSubGuestNameInput");
         const msgEl = document.getElementById("mgrSubGuestMessageInput");
+        const statusEl = document.getElementById("mgrSubGuestInviteStatus");
+        const submitBtn = document.getElementById("mgrSubGuestSubmitBtn");
         const email = (emailEl?.value || "").trim();
-        if (!email) return;
-        const res = await fetch("/api/guest/subguests", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email,
-            name: (nameEl?.value || "").trim(),
-            inviteMessage: (msgEl?.value || "").trim(),
-          }),
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) { showToast(data.error || "Could not add Sub-Guest.", 3500); return; }
-        if (emailEl) emailEl.value = "";
-        if (nameEl) nameEl.value = "";
-        if (msgEl) msgEl.value = "";
-        renderSubGuests(data.subguests || []);
-        showToast(`Step 1 done for ${email}. Now share their invitation from their card below.`, 5500);
+        if (!email || !email.includes("@")) {
+          setInviteFormStatus(statusEl, "Please enter a valid email address.", true);
+          showToast("Please enter a valid email address.", 3500);
+          if (emailEl) emailEl.focus();
+          return;
+        }
+        setInviteFormStatus(statusEl, "");
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Adding…"; }
+        try {
+          const res = await fetch("/api/guest/subguests", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              email,
+              name: (nameEl?.value || "").trim(),
+              inviteMessage: (msgEl?.value || "").trim(),
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Could not add Sub-Guest.");
+          if (emailEl) emailEl.value = "";
+          if (nameEl) nameEl.value = "";
+          if (msgEl) msgEl.value = "";
+          renderSubGuests(data.subguests || []);
+          setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+          showToast(`Step 1 done for ${email}. Now share their invitation from their card below.`, 5500);
+          const listEl = document.getElementById("mgrSubGuestsList");
+          if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } catch (err) {
+          setInviteFormStatus(statusEl, err.message || "Could not add Sub-Guest.", true);
+          showToast(err.message || "Could not add Sub-Guest.", 4000);
+        } finally {
+          if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Add Sub-Guest"; }
+        }
       };
     }
 
@@ -9498,29 +9574,45 @@
       const nameEl = document.getElementById("inviteNameInput");
       const limitEl = document.getElementById("inviteLimitInput");
       const msgEl = document.getElementById("inviteMessageInput");
-      const email = emailEl.value.trim();
-      if (!email) return;
-      const limitVal = parseInt(limitEl.value, 10);
-      const res = await fetch("/api/host/guests", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email,
-          name: nameEl.value.trim(),
-          hostApiDailyLimit: Number.isNaN(limitVal) ? 25 : limitVal,
-          inviteMessage: msgEl ? msgEl.value.trim() : "",
-        }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        showToast(data.error || "Could not invite Guest.", 4500);
+      const statusEl = document.getElementById("hostInviteStatus");
+      const submitBtn = document.getElementById("hostInviteSubmitBtn");
+      const email = (emailEl?.value || "").trim();
+      if (!email || !email.includes("@")) {
+        setInviteFormStatus(statusEl, "Please enter a valid email address.", true);
+        showToast("Please enter a valid email address.", 3500);
+        if (emailEl) emailEl.focus();
         return;
       }
-      emailEl.value = "";
-      nameEl.value = "";
-      if (msgEl) msgEl.value = "";
-      renderHostGuests(data.guests || []);
-      showToast(`Added ${email}. Now send their invite email in Step 2 below.`, 4500);
+      setInviteFormStatus(statusEl, "");
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Adding…"; }
+      try {
+        const limitVal = parseInt(limitEl.value, 10);
+        const res = await fetch("/api/host/guests", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            name: nameEl.value.trim(),
+            hostApiDailyLimit: Number.isNaN(limitVal) ? 25 : limitVal,
+            inviteMessage: msgEl ? msgEl.value.trim() : "",
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not invite Guest.");
+        emailEl.value = "";
+        nameEl.value = "";
+        if (msgEl) msgEl.value = "";
+        renderHostGuests(data.guests || []);
+        setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+        showToast(`Added ${email}. Now share their invitation in Step 2 below.`, 4500);
+        const listEl = document.getElementById("hostGuestsList");
+        if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      } catch (err) {
+        setInviteFormStatus(statusEl, err.message || "Could not invite Guest.", true);
+        showToast(err.message || "Could not invite Guest.", 4500);
+      } finally {
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = "Add Guest"; }
+      }
     };
 
     function closeGuestWorkModal() {
