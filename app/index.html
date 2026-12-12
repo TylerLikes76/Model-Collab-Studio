@@ -8220,11 +8220,12 @@
     }
 
     function applyRoleUi() {
-      const isGuestLike = !!(state.cloudMode && isGuestLikeUser(state.user));
-      const isSub = !!(state.cloudMode && isSubGuestUser(state.user));
+      const isGuestLike = !!isGuestLikeUser(state.user);
+      const isSub = !!isSubGuestUser(state.user);
       const isRegularGuest = isGuestLike && !isSub;
       const isHost = !isGuestLike;
-      const displayName = (state.user && typeof state.user.name === "string" ? state.user.name.trim() : "") || (!state.cloudMode ? "Tyler Likes" : "");
+      const rawName = state.user && typeof state.user.name === "string" ? state.user.name.trim() : "";
+      const displayName = (rawName && rawName.toLowerCase() !== "host") ? rawName : (!state.cloudMode && isHost ? "Tyler Likes" : rawName);
       const hostBtn = document.getElementById("hostTabBtn");
       if (hostBtn) hostBtn.classList.toggle("hidden", !isHost);
       const hostLbl = document.getElementById("hostTabBtnLabel");
@@ -8251,7 +8252,7 @@
       const inviteSubTabBtn = document.getElementById("inviteSubGuestTabBtn");
       if (inviteSubTabBtn) inviteSubTabBtn.classList.toggle("hidden", !isRegularGuest);
       const signOutBtn = document.getElementById("signOutBtn");
-      if (signOutBtn) signOutBtn.classList.toggle("hidden", !(state.cloudMode && state.user));
+      if (signOutBtn) signOutBtn.classList.toggle("hidden", !state.user);
       const orBtn = document.getElementById("openrouterKeyBtn");
       if (orBtn) {
         orBtn.classList.toggle("hidden", isGuestLike);
@@ -8992,6 +8993,10 @@
       state.chats = [];
       closeHostModal();
       closeGuestWorkModal();
+      if (!state.cloudMode) {
+        openAuthModal("login", false);
+        return;
+      }
       await loadInitial();
     };
 
@@ -9706,7 +9711,7 @@
     function openHostModal(initialSection = "usage") {
       closeRowMenu();
       closeAllShareMenus();
-      const showSignOut = Boolean(state.cloudMode && state.user);
+      const showSignOut = Boolean(state.user);
       const soBtn = document.getElementById("hostSignOutBtn");
       const soDiv = document.getElementById("hostSignOutDivider");
       if (soBtn) soBtn.classList.toggle("hidden", !showSignOut);

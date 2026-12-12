@@ -800,22 +800,39 @@ function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
 }
 
 function getRequestUser(req) {
-  if (!CLOUD_MODE) {
-    return { id: "host", role: "host", name: "Host", email: HOST_EMAIL || "local@host", local: true };
-  }
   const cookies = parseCookies(req);
   const payload = verifySessionToken(cookies.mc_session);
-  if (!payload || !payload.role) return null;
   const users = loadUsers();
-  if (payload.role === "host") {
-    if (!users.host || !users.host.passwordHash) return null;
-    if (payload.email && users.host.email !== payload.email) return null;
-    return { ...users.host, role: "host", id: "host" };
+  if (payload && payload.role) {
+    if (payload.role === "host") {
+      if (users.host && users.host.passwordHash) {
+        if (!payload.email || users.host.email === payload.email) {
+          const hostName = (users.host.name && users.host.name.toLowerCase() !== "host")
+            ? users.host.name
+            : (!CLOUD_MODE ? "Tyler Likes" : (users.host.name || "Host"));
+          return { ...users.host, name: hostName, role: "host", id: "host" };
+        }
+      }
+    }
+    if ((payload.role === "guest" || payload.role === "subguest") && payload.id) {
+      const g = users.guests.find((x) => x.id === payload.id);
+      if (g && g.passwordHash) {
+        return { ...g, role: getGuestRole(g) };
+      }
+    }
   }
-  if ((payload.role === "guest" || payload.role === "subguest") && payload.id) {
-    const g = users.guests.find((x) => x.id === payload.id);
-    if (!g || !g.passwordHash) return null;
-    return { ...g, role: getGuestRole(g) };
+  if (!CLOUD_MODE) {
+    const localName = (users.host && users.host.name && users.host.name.toLowerCase() !== "host")
+      ? users.host.name
+      : "Tyler Likes";
+    return {
+      ...(users.host || {}),
+      id: "host",
+      role: "host",
+      name: localName,
+      email: (users.host && users.host.email) || HOST_EMAIL || "local@host",
+      local: true,
+    };
   }
   return null;
 }
