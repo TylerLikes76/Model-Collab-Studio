@@ -7540,59 +7540,79 @@
       if (grantCb) grantCb.checked = Boolean(u.grantHostWorkAccess);
     }
 
-    function buildInviteNoteText(guest) {
+    function buildInviteSharePayload(guest) {
       const siteUrl = location.origin;
       const inviter = (state.user && (state.user.name || state.user.email)) || "Your Host";
       const isSub = guest.role === "subguest";
+      const title = "Model Collab Studio Invitation";
       const lines = [
-        `To: ${guest.email}`,
-        `Subject: Model Collab Studio Access`,
-        "",
-        `${inviter} has added you to Model Collab Studio.`,
+        `${inviter} has invited you to Model Collab Studio.`,
       ];
       if (guest.inviteMessage) {
-        lines.push("", `Personal note: ${guest.inviteMessage}`);
+        lines.push("", guest.inviteMessage);
       }
       lines.push(
         "",
-        `Site: ${siteUrl}`,
-        `Authorized email: ${guest.email}`,
-        `Use the Create Account tab on the opening screen to set up your access.`,
+        `Open: ${siteUrl}`,
+        `Sign up under Create Account using: ${guest.email}`,
         isSub
-          ? `Note: Sub-Guest accounts use their own OpenRouter API key.`
-          : `You can use the Host API allowance or your own OpenRouter API key.`
+          ? "Note: Sub-Guest accounts use their own OpenRouter API key."
+          : "You can use the Host API allowance or your own OpenRouter API key."
       );
-      return lines.join("\n");
+      return { title, text: lines.join("\n"), url: siteUrl };
     }
 
     function createInviteSendBox(guest, onMarkSent, isResend = false) {
-      const noteText = buildInviteNoteText(guest);
+      const payload = buildInviteSharePayload(guest);
       const wrap = document.createElement("div");
       wrap.className = "host-invite-send-box";
       wrap.innerHTML = `
-        <div class="host-invite-send-title">${isResend ? "Resend Invite Email" : "Step 2: Send Invite Email"}</div>
+        <div class="host-invite-send-title">${isResend ? "Resend Invitation" : "Step 2: Send Invitation"}</div>
         <div class="host-invite-send-desc">${isResend
-          ? `Copy the pre-filled invite below and send it to <strong>${escapeHtml(guest.email)}</strong> from your email app.`
-          : `Model Collab Studio does not auto-send emails. Copy the message below, email it to <strong>${escapeHtml(guest.email)}</strong>, then click <strong>I Sent the Email</strong> to mark them as Invited.`
+          ? `Share a fresh invitation with <strong>${escapeHtml(guest.email)}</strong> via Mail, Messages, or any app.`
+          : `Tap <strong>Share Invitation</strong> to send this invite to <strong>${escapeHtml(guest.email)}</strong> via Mail or Messages. Status switches to &ldquo;Invited&rdquo; once sent.`
         }</div>
-        <textarea class="auth-input invite-preview-ta" rows="5" readonly style="font-size:12px; line-height:1.45; resize:vertical; background:#fff;"></textarea>
         <div class="host-invite-send-actions">
-          <button type="button" class="share-btn invite-copy-text-btn">Select &amp; Copy Invite</button>
-          ${isResend ? "" : `<button type="button" class="send-btn invite-mark-sent-btn" style="padding:6px 12px; font-size:12px;">I Sent the Email ✓</button>`}
+          <button type="button" class="send-btn invite-share-btn" style="padding:6px 13px; font-size:12px;">Share Invitation</button>
+          <button type="button" class="share-btn invite-copy-text-btn">Copy Text</button>
+          ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn">I Sent It ✓</button>`}
         </div>
       `;
-      const ta = wrap.querySelector(".invite-preview-ta");
-      if (ta) ta.value = noteText;
+      const shareBtn = wrap.querySelector(".invite-share-btn");
+      if (shareBtn) {
+        shareBtn.onclick = async () => {
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: payload.title, text: payload.text });
+              if (!isResend && onMarkSent) {
+                await onMarkSent();
+              } else {
+                showToast(`Shared invitation for ${guest.email}.`, 3000);
+              }
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.text);
+              showToast(`Share sheet unavailable here — copied clean invite text for ${guest.email}.`, 4000);
+              return;
+            } catch {}
+          }
+          showToast("Share sheet is not supported in this browser.", 3500);
+        };
+      }
       wrap.querySelector(".invite-copy-text-btn").onclick = async () => {
-        if (ta) { ta.focus(); ta.select(); }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           try {
-            await navigator.clipboard.writeText(noteText);
-            showToast(`Copied invite text for ${guest.email}. Paste into your email app to send.`, 3500);
+            await navigator.clipboard.writeText(payload.text);
+            showToast(`Copied clean invitation text for ${guest.email}.`, 3000);
             return;
           } catch {}
         }
-        showToast("Invite text selected — press Cmd+C to copy.", 3500);
+        showToast("Could not access clipboard.", 3000);
       };
       const markBtn = wrap.querySelector(".invite-mark-sent-btn");
       if (markBtn && onMarkSent) {
