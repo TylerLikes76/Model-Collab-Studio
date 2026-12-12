@@ -5636,11 +5636,48 @@
           state.user && (state.user.role === "guest" || state.user.role === "subguest") && state.user.inviteMessage
             ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
             : "";
+        if (!window.__mcsOpenGreeting) {
+          const ORIGINAL_GREETING = "Everyone’s here. Let’s call this symposium to order.";
+          const VARIATION_GREETINGS = [
+            "Everyone settled in? Let’s get this meeting started.",
+            "All present and accounted for? Let’s get this conference underway.",
+            "Everybody here? Let’s get this seminar going.",
+            "Quorum reached. Let’s convene this plenary session.",
+            "Chairs pulled up? Let’s put this think tank to work.",
+            "Notes at the ready? Let’s open this colloquium.",
+            "All minds assembled. Let’s bring this roundtable to order.",
+            "Coffee poured? Let’s kick off this meet-up.",
+            "The panel is seated. Let’s begin today’s symposium.",
+            "Attendance taken. Let’s call this working session to order.",
+          ];
+          try {
+            const count = (parseInt(localStorage.getItem("mcs_open_count") || "0", 10) || 0) + 1;
+            localStorage.setItem("mcs_open_count", String(count));
+            if (count === 1 || count % 10 === 0) {
+              window.__mcsOpenGreeting = ORIGINAL_GREETING;
+            } else {
+              let bag = [];
+              try { bag = JSON.parse(localStorage.getItem("mcs_greeting_bag") || "[]"); } catch {}
+              if (!Array.isArray(bag) || !bag.length) {
+                bag = VARIATION_GREETINGS.map((_, idx) => idx);
+                for (let i = bag.length - 1; i > 0; i--) {
+                  const j = Math.floor(Math.random() * (i + 1));
+                  [bag[i], bag[j]] = [bag[j], bag[i]];
+                }
+              }
+              const nextIdx = bag.shift();
+              localStorage.setItem("mcs_greeting_bag", JSON.stringify(bag));
+              window.__mcsOpenGreeting = VARIATION_GREETINGS[nextIdx] || VARIATION_GREETINGS[0];
+            }
+          } catch {
+            window.__mcsOpenGreeting = ORIGINAL_GREETING;
+          }
+        }
         box.innerHTML = `
           <div class="empty-state">
             ${buildMozartGeometrySvg()}
             <img src="/icon.png" alt="Model Collab Studio" />
-            <p class="empty-lead">Everyone’s here. Let’s call this symposium to order.</p>
+            <p class="empty-lead">${escapeHtml(window.__mcsOpenGreeting)}</p>
             <p>${sub}</p>
             ${inviteNoteHtml}
           </div>`;
