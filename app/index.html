@@ -1845,13 +1845,39 @@
       gap: 9px;
       white-space: nowrap;
     }
+    .messages:has(.empty-state) {
+      position: relative;
+      overflow-x: hidden;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2378756e' stroke-width='0.5' opacity='0.032'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-position: center;
+    }
     .messages-inner:has(.empty-state) {
+      position: relative;
       flex: 1;
       justify-content: center;
     }
     .empty-state {
+      position: relative;
+      z-index: 1;
       margin: 0 auto;
       padding: 24px 28px 8vh;
+    }
+    .empty-state > *:not(.empty-geo-bg) {
+      position: relative;
+      z-index: 1;
+    }
+    .empty-geo-bg {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -53%);
+      width: min(780px, 96vw);
+      height: min(780px, 96vw);
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      opacity: 0.082;
     }
     .mode-pills {
       display: flex;
@@ -3438,6 +3464,159 @@
       return wrap;
     }
 
+    let mozartGeoUid = 0;
+    function buildMozartGeometrySvg() {
+      const uid = ++mozartGeoUid;
+      const cx = 400, cy = 400;
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const pt = (r, deg) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        return [+(cx + r * Math.cos(rad)).toFixed(2), +(cy + r * Math.sin(rad)).toFixed(2)];
+      };
+      const poly = (r, n, offsetDeg = 0, step = 1) => {
+        const parts = [];
+        const visited = new Set();
+        for (let start = 0; start < n; start++) {
+          if (visited.has(start)) continue;
+          const pts = [];
+          let idx = start;
+          while (!visited.has(idx)) {
+            visited.add(idx);
+            const [x, y] = pt(r, offsetDeg + (idx * 360) / n);
+            pts.push(`${x},${y}`);
+            idx = (idx + step) % n;
+          }
+          parts.push(`<polygon points="${pts.join(" ")}"/>`);
+        }
+        return parts.join("");
+      };
+      const guilloche = (baseR, a1, k1, a2, k2, phaseDeg) => {
+        const steps = 360;
+        const pts = [];
+        const pRad = phaseDeg * Math.PI / 180;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2;
+          const r = baseR + a1 * Math.cos(k1 * t + pRad) + a2 * Math.cos(k2 * t - pRad * 0.5);
+          const x = +(cx + r * Math.cos(t - Math.PI / 2)).toFixed(2);
+          const y = +(cy + r * Math.sin(t - Math.PI / 2)).toFixed(2);
+          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+        }
+        return `<path d="${pts.join(" ")} Z"/>`;
+      };
+
+      const N = pick([8, 9, 10, 12, 14, 15, 16, 18, 20, 24]);
+      const rot = rand(0, 360 / N);
+      const halfStep = 180 / N;
+      const g = [];
+
+      // 1. Concentric golden-ratio & musical-interval rings
+      const rInner = Math.round(rand(58, 76));
+      const rMid1 = Math.round(rand(112, 138));
+      const rMid2 = Math.round(rand(172, 204));
+      const rOuter1 = Math.round(rand(238, 272));
+      const rOuter2 = Math.round(rand(304, 336));
+      const rRim = Math.round(rand(352, 374));
+      const dashPatterns = ["2 4.5", "5 4 1.2 4", "1.5 4", "3.5 5", "7 4 1.5 4 1.5 4"];
+
+      [rInner, rMid1, rMid2, rOuter1, rOuter2, rRim].forEach((r, idx) => {
+        if (idx % 2 === 1 && Math.random() > 0.35) {
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.6" stroke-dasharray="${pick(dashPatterns)}" opacity="0.68"/>`);
+        } else {
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.72" opacity="0.82"/>`);
+        }
+      });
+      // Extra fine companion orbit rings
+      const rExtra1 = Math.round((rMid1 + rMid2) / 2);
+      const rExtra2 = Math.round((rOuter1 + rOuter2) / 2);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.5" stroke-dasharray="${pick(dashPatterns)}" opacity="0.55"/>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.5" stroke-dasharray="${pick(dashPatterns)}" opacity="0.52"/>`);
+
+      // 2. Astrolabe degree tick ring
+      const tickMult = pick([3, 4, 6]);
+      const totalTicks = Math.min(120, N * tickMult);
+      const tickInner = rOuter2;
+      const tickOuter = rRim;
+      for (let i = 0; i < totalTicks; i++) {
+        const deg = rot + (i * 360) / totalTicks;
+        const isMajor = i % tickMult === 0;
+        const isMed = tickMult >= 4 && i % (tickMult / 2) === 0;
+        const r1 = isMajor ? tickInner : isMed ? tickInner + 6 : tickInner + 11;
+        const r2 = isMajor ? tickOuter : isMed ? tickOuter - 3 : tickOuter - 7;
+        const [x1, y1] = pt(r1, deg);
+        const [x2, y2] = pt(r2, deg);
+        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 0.85 : 0.5}" opacity="${isMajor ? 0.8 : 0.52}"/>`);
+      }
+
+      // 3. Interlocking orbital rosette circles (Flower-of-Life & planetary rings)
+      const petalCount = N > 16 ? N / 2 : N;
+      const orbitR1 = Math.round(rand(64, 92));
+      const petalR1 = Math.round(orbitR1 * rand(0.88, 1.18));
+      const orbitR2 = Math.round(rand(128, 168));
+      const petalR2 = Math.round(rand(68, 108));
+      const phase2 = Math.random() > 0.5 ? 180 / petalCount : 0;
+      for (let i = 0; i < petalCount; i++) {
+        const deg1 = rot + (i * 360) / petalCount;
+        const [x1, y1] = pt(orbitR1, deg1);
+        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.58" opacity="0.58"/>`);
+        const [x2, y2] = pt(orbitR2, deg1 + phase2);
+        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.52" opacity="0.48"/>`);
+      }
+
+      // 4. Procedural Mozartian guilloché / harmonic rose curves
+      const waveCount = pick([2, 3]);
+      for (let w = 0; w < waveCount; w++) {
+        const baseR = w === 0 ? rMid2 : w === 1 ? rOuter1 : rOuter2 - 14;
+        const amp1 = rand(14, 34);
+        const amp2 = rand(6, 18);
+        const k1 = N;
+        const k2 = pick([N / 2, N * 2, Math.max(3, N - 2)]).toFixed ? pick([Math.round(N / 2), N * 2]) : N * 2;
+        const ph = rot + w * halfStep;
+        g.push(`<g stroke-width="0.65" opacity="${(0.68 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
+      }
+
+      // 5. Nested sacred star polygons {N/k}
+      const maxStep = Math.floor((N - 1) / 2);
+      const candidateSteps = [];
+      for (let s = 2; s <= maxStep; s++) candidateSteps.push(s);
+      const stepA = candidateSteps.length ? pick(candidateSteps) : 2;
+      const stepB = candidateSteps.length > 1 ? pick(candidateSteps.filter((s) => s !== stepA)) : stepA;
+      g.push(`<g stroke-width="0.65" opacity="0.7">${poly(rMid2, N, rot, stepA)}</g>`);
+      g.push(`<g stroke-width="0.58" opacity="0.56">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
+      g.push(`<g stroke-width="0.55" opacity="0.46">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
+      if (N % 2 === 0 && Math.random() > 0.3) {
+        const subN = N / 2;
+        const subStep = Math.max(1, Math.floor((subN - 1) / 2));
+        g.push(`<g stroke-width="0.55" opacity="0.5">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
+      }
+
+      // 6. Harmonic radial spokes & delicate vertex ornaments
+      const spokeCount = N > 18 ? N / 2 : N;
+      const nodeRadii = [rMid1, rMid2, rOuter1, rOuter2];
+      const useDiamonds = Math.random() > 0.5;
+      for (let i = 0; i < spokeCount; i++) {
+        const deg = rot + (i * 360) / spokeCount;
+        const [a1, b1] = pt(rInner, deg);
+        const [a2, b2] = pt(rRim, deg);
+        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.5" opacity="0.46"/>`);
+        const degMid = deg + 180 / spokeCount;
+        const [c1, d1] = pt(rMid1, degMid);
+        const [c2, d2] = pt(rOuter2, degMid);
+        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.45" stroke-dasharray="2.5 5" opacity="0.38"/>`);
+        nodeRadii.forEach((rr, idx) => {
+          const [vx, vy] = pt(rr, deg);
+          if (useDiamonds && idx % 2 === 1) {
+            const sz = 3.2;
+            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.65" opacity="0.72"/>`);
+          } else {
+            g.push(`<circle cx="${vx}" cy="${vy}" r="2.2" stroke-width="0.65" opacity="0.72"/>`);
+          }
+        });
+      }
+
+      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="56%" stop-color="#fff" stop-opacity="0.88"/><stop offset="84%" stop-color="#fff" stop-opacity="0.32"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask></defs><g mask="url(#mozartMask${uid})" stroke="#6c6963" fill="none">${g.join("")}</g></svg>`;
+    }
+
     function renderMessages() {
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
@@ -3452,6 +3631,7 @@
             : "";
         box.innerHTML = `
           <div class="empty-state">
+            ${buildMozartGeometrySvg()}
             <img src="/icon.png" alt="Model Collab Studio" />
             <p class="empty-lead">Everyone’s here. Let’s call this symposium to order.</p>
             <p>${sub}</p>
