@@ -396,6 +396,14 @@
       font-size: 14px;
       line-height: 1.5;
     }
+    .empty-state p.empty-lead {
+      font-family: var(--font-reading);
+      font-size: 18px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text);
+      margin: 0 0 10px;
+    }
 
     .msg-row { display: flex; flex-direction: column; }
     .msg-row.user { align-items: flex-end; }
@@ -3080,11 +3088,12 @@
       if (!state.messages.length) {
         const proj = state.projects.find((p) => p.id === state.projectId);
         const sub = proj
-          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra.`
-          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime.";
+          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director.`
+          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director.";
         box.innerHTML = `
           <div class="empty-state">
             <img src="/icon.png" alt="Model Collab Studio" />
+            <p class="empty-lead">Everyone’s here. Let’s call this symposium to order.</p>
             <p>${sub}</p>
           </div>`;
         return;
