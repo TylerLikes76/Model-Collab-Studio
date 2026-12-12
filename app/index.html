@@ -627,6 +627,137 @@
     .prompt-action-btn:hover { color: var(--text); background: var(--muted-bg); }
     .prompt-action-btn.danger:hover { color: #a62b2b; background: #fceaea; }
     .prompt-action-sep { color: var(--border); font-size: 11px; user-select: none; }
+    .prompt-action-btn.primary { color: var(--accent); font-weight: 700; }
+    .prompt-action-btn.primary:hover { background: #e8f0fe; color: #1749b0; }
+    .inline-prompt-editor { width: 100%; min-width: min(520px, 72vw); min-height: 60px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.38); border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: inherit; line-height: 1.5; resize: vertical; outline: none; }
+    .inline-prompt-editor:focus { border-color: rgba(255,255,255,0.75); background: rgba(255,255,255,0.14); }
+    .media-gallery { margin: 4px 0 16px; display: flex; flex-direction: column; gap: 14px; font-family: var(--font-ui); }
+    .media-section-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+    .media-grid-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+    .media-img-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; transition: transform 0.14s ease, box-shadow 0.14s ease; }
+    .media-img-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(28,27,24,0.09); }
+    .media-img-card img { width: 100%; height: 156px; object-fit: cover; display: block; background: #e8e4db; }
+    .media-card-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+    .media-pick-badge { display: inline-block; align-self: flex-start; font-size: 10.5px; font-weight: 700; color: #2a4770; background: #e8f0fa; border-radius: 5px; padding: 1px 6px; }
+    .media-card-title { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.3; }
+    .media-card-note { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .media-card-link { font-size: 11px; color: var(--accent); text-decoration: none; font-weight: 600; margin-top: 2px; }
+    .media-card-link:hover { text-decoration: underline; }
+    .media-grid-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .media-video-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .media-video-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #14181f; overflow: hidden; cursor: pointer; }
+    .media-video-stage img, .media-video-stage video, .media-video-stage iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+    .media-play-pill { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.28); }
+    .media-play-pill span { width: 46px; height: 46px; border-radius: 999px; background: rgba(28,27,24,0.86); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; padding-left: 3px; box-shadow: 0 3px 12px rgba(0,0,0,0.35); }
+    .media-list-audio, .media-list-files { display: flex; flex-direction: column; gap: 8px; }
+    .media-audio-card, .media-file-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .media-audio-card audio { width: 100%; height: 34px; }
+    .media-file-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .media-file-type { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: #242c37; color: #fff; letter-spacing: 0.04em; }
+    .media-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(16, 18, 22, 0.88); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .media-lightbox.open { display: flex; }
+    .media-lightbox-inner { max-width: min(960px, 94vw); max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .media-lightbox-inner img { max-width: 100%; max-height: 78vh; border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,0.45); background: #1c1b18; }
+    .media-lightbox-cap { color: #f5f3ee; font-family: var(--font-ui); font-size: 13.5px; text-align: center; max-width: 720px; }
+    .media-lightbox-cap a { color: #9ec5ff; margin-left: 8px; }
+    @keyframes mediaPopIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .media-gen-card {
+      animation: mediaPopIn 0.28s ease-out both;
+      border-color: rgba(27, 54, 93, 0.28);
+      box-shadow: 0 4px 16px rgba(27, 54, 93, 0.08);
+    }
+    .media-gen-card img {
+      height: 210px;
+    }
+    .media-gen-badge {
+      display: inline-block;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffffff;
+      background: #1b365d;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-bottom: 5px;
+      letter-spacing: 0.01em;
+    }
+    .media-action-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+      padding-top: 7px;
+      border-top: 1px solid rgba(17, 24, 39, 0.07);
+    }
+    .media-act-btn {
+      appearance: none;
+      border: 1px solid rgba(27, 54, 93, 0.2);
+      background: #ffffff;
+      color: #1b365d;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+    .media-act-btn:hover {
+      background: #1b365d;
+      border-color: #1b365d;
+      color: #ffffff;
+    }
+    .media-lightbox-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      justify-content: center;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .media-lightbox-actions .media-act-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+    }
+    .media-lightbox-actions .media-act-btn:hover {
+      background: #ffffff;
+      color: #1b365d;
+    }
+    .media-send-menu {
+      position: fixed;
+      z-index: 9999;
+      background: #ffffff;
+      border: 1px solid rgba(27, 54, 93, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.16);
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 158px;
+    }
+    .media-send-menu button {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #1f2937;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 12px;
+      font-weight: 500;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .media-send-menu button:hover {
+      background: #eef3fa;
+      color: #1b365d;
+    }
     .brand-row, .mobile-brand-lockup { cursor: pointer; transition: opacity 0.15s ease; }
     .brand-row:hover, .mobile-brand-lockup:hover { opacity: 0.78; }
     .share-menu {
@@ -1054,9 +1185,64 @@
 
     /* Composer */
     .composer-wrap {
+      position: relative;
       border-top: 1px solid var(--border);
       background: var(--card);
       padding: 12px 24px max(14px, env(safe-area-inset-bottom));
+    }
+    .ask-more-fab {
+      position: absolute;
+      right: 22px;
+      bottom: calc(100% + 14px);
+      z-index: 15;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(36, 44, 55, 0.16);
+      background: #242c37;
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(28, 27, 24, 0.16);
+      transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .ask-more-fab:hover { background: #19202a; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(28, 27, 24, 0.22); }
+    .ask-more-fab.hidden { display: none !important; }
+    .ask-more-answer-btn { background: #242c37; color: #fff; border-color: #242c37; }
+    .ask-more-answer-btn:hover { background: #19202a; border-color: #19202a; color: #fff; }
+    .followup-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 11px;
+      border-radius: 9px;
+      background: #eef3fa;
+      border: 1px solid #cddaf0;
+      color: #243854;
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .followup-banner.hidden { display: none; }
+    .followup-banner button {
+      background: transparent;
+      border: none;
+      color: #4b6282;
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 4px;
+    }
+    .followup-banner button:hover { color: #1c2838; }
+    .input-row.followup-active textarea {
+      min-height: 54px;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(27, 89, 214, 0.12);
     }
     .composer {
       max-width: 780px;
@@ -2834,6 +3020,7 @@
     </div>
 
     <div class="composer-wrap">
+      <button type="button" class="ask-more-fab hidden" id="askMoreFab" title="Ask a follow-up question in this chat">Ask more</button>
       <div class="composer">
         <div class="mode-pills">
           <div class="mode-pills-group">
@@ -2855,9 +3042,13 @@
         </div>
         </div>
 
-        <div class="input-row">
+        <div class="followup-banner hidden" id="followUpBanner">
+          <span>Asking more in this chat — your next question continues this thread</span>
+          <button type="button" id="cancelFollowUpBtn" title="Cancel follow-up and start a new chat instead">×</button>
+        </div>
+        <div class="input-row" id="composerInputRow">
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
-          <button type="button" class="new-chat-inline-btn hidden" id="composerNewChatBtn" title="Start a new independent chat (previous chat stays in history)">New Chat</button>
+          <button type="button" class="new-chat-inline-btn hidden" id="composerAskMoreBtn" title="Continue this chat with a follow-up question">Ask more</button>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
 
@@ -3587,6 +3778,8 @@
       if (!res.ok) return;
       const data = await res.json();
       state.startNewChatOnSend = false;
+      state.followUpMode = false;
+      updateFollowUpUI();
       state.chatId = data.chat.id;
       state.projectId = data.chat.projectId || null;
       state.selectedProjectId = null;
@@ -3607,6 +3800,8 @@
 
     function resetToHome() {
       state.startNewChatOnSend = false;
+      state.followUpMode = false;
+      updateFollowUpUI();
       state.chatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
@@ -3661,6 +3856,8 @@
 
     document.getElementById("newChatBtn").onclick = () => {
       state.startNewChatOnSend = false;
+      state.followUpMode = false;
+      updateFollowUpUI();
       state.chatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
@@ -4070,7 +4267,7 @@
         } catch { showToast("Could not copy text."); }
       });
       addAction("🖨️ Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
-      addAction("🖨️ Print full conversation", () => printFullChat());
+      addAction("🖨️ Print / Save full thread (PDF)", () => printFullChat());
       addAction("📋 Copy full conversation", () => copyFullChatText());
       addAction("✉️ Email as PDF (Gmail)", () => shareResponseAsPdf(m, msgIndex, includePanelists, "gmail"));
       addAction("💬 Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
@@ -4644,10 +4841,12 @@
       const prevScrollTop = scroller ? scroller.scrollTop : 0;
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
-      const composerNewBtn = document.getElementById("composerNewChatBtn");
-      if (composerNewBtn) {
-        composerNewBtn.classList.toggle("hidden", !(state.projectId && state.chatId && state.messages.length > 0));
-      }
+      const hasFinishedAnswer = Boolean(state.chatId && state.messages.some((x) => x && x.role === "assistant"));
+      const showAskMore = hasFinishedAnswer && !state.busy;
+      const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
+      if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
+      const askMoreFab = document.getElementById("askMoreFab");
+      if (askMoreFab) askMoreFab.classList.toggle("hidden", !showAskMore);
       const activeProj = state.projects.find((p) => p.id === state.projectId);
       const promptInputEl = document.getElementById("promptInput");
       if (promptInputEl) {
@@ -4717,19 +4916,59 @@
           editBtn.textContent = "Edit";
           editBtn.title = "Edit this prompt and re-send";
           editBtn.onclick = () => {
-            const inp = document.getElementById("promptInput");
-            if (inp) {
-              if (msgIndex === firstUserIdx) state.startNewChatOnSend = true;
-              inp.value = m.text || "";
-              if (Array.isArray(m.files) && m.files.length) {
-                state.attachedFiles = [...m.files];
-                renderAttachedChips();
+            if (state.busy || bubble.querySelector(".inline-prompt-editor")) return;
+            const origText = m.text || "";
+            const origActionHtml = Array.from(actionRow.children);
+            textDiv.style.display = "none";
+            const ta = document.createElement("textarea");
+            ta.className = "inline-prompt-editor";
+            ta.value = origText;
+            ta.rows = Math.max(2, Math.min(8, origText.split("\n").length + 1));
+            bubble.appendChild(ta);
+            const exitEdit = () => {
+              ta.remove();
+              textDiv.style.display = "";
+              actionRow.innerHTML = "";
+              origActionHtml.forEach((n) => actionRow.appendChild(n));
+            };
+            const submitEdited = () => {
+              const nextText = ta.value.trim();
+              if (!nextText) return;
+              exitEdit();
+              sendMessage({
+                asNewChat: msgIndex === firstUserIdx || !state.projectId,
+                directPrompt: nextText,
+                directFiles: Array.isArray(m.files) ? [...m.files] : [],
+              });
+            };
+            actionRow.innerHTML = "";
+            const runBtn = document.createElement("button");
+            runBtn.type = "button";
+            runBtn.className = "prompt-action-btn primary";
+            runBtn.textContent = "Run Edited Prompt";
+            runBtn.onclick = submitEdited;
+            const sepEdit = document.createElement("span");
+            sepEdit.className = "prompt-action-sep";
+            sepEdit.textContent = "·";
+            const cancelEditBtn = document.createElement("button");
+            cancelEditBtn.type = "button";
+            cancelEditBtn.className = "prompt-action-btn";
+            cancelEditBtn.textContent = "Cancel";
+            cancelEditBtn.onclick = exitEdit;
+            actionRow.appendChild(runBtn);
+            actionRow.appendChild(sepEdit);
+            actionRow.appendChild(cancelEditBtn);
+            ta.addEventListener("keydown", (ev) => {
+              if (ev.key === "Enter" && !ev.shiftKey) {
+                ev.preventDefault();
+                submitEdited();
+              } else if (ev.key === "Escape") {
+                ev.preventDefault();
+                exitEdit();
               }
-              inp.focus();
-              inp.style.height = "auto";
-              inp.style.height = Math.min(180, inp.scrollHeight) + "px";
-              showToast(msgIndex === firstUserIdx ? "Prompt loaded — edit and press Send to start fresh." : "Prompt loaded into input box — edit and press Send.", 2600);
-            }
+            });
+            ta.focus();
+            ta.setSelectionRange(ta.value.length, ta.value.length);
           };
           actionRow.appendChild(editBtn);
           if (msgIndex === firstUserIdx && lastAssistantIdx >= 0 && currentChatObj) {
@@ -4786,6 +5025,10 @@
           meta.appendChild(metaActions);
           bubble.appendChild(meta);
 
+          if (m.media && ((m.media.images && m.media.images.length) || (m.media.videos && m.media.videos.length) || (m.media.audio && m.media.audio.length) || (m.media.files && m.media.files.length))) {
+            bubble.appendChild(renderMediaGallery(m.media));
+          }
+
           const body = document.createElement("div");
           body.className = "md-body";
           body.innerHTML = renderMarkdown(m.text || "");
@@ -4802,6 +5045,13 @@
           const footActions = document.createElement("div");
           footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
           if (msgIndex === lastAssistantIdx) {
+            const askMoreAnsBtn = document.createElement("button");
+            askMoreAnsBtn.type = "button";
+            askMoreAnsBtn.className = "share-btn ask-more-answer-btn";
+            askMoreAnsBtn.textContent = "Ask more";
+            askMoreAnsBtn.title = "Ask a follow-up question in this chat";
+            askMoreAnsBtn.onclick = () => triggerAskMore();
+            footActions.appendChild(askMoreAnsBtn);
             const regenBtn = document.createElement("button");
             regenBtn.type = "button";
             regenBtn.className = "share-btn";
@@ -5774,18 +6024,308 @@
       }
     });
 
+    function updateFollowUpUI() {
+      const banner = document.getElementById("followUpBanner");
+      const inputRow = document.getElementById("composerInputRow");
+      const inp = document.getElementById("promptInput");
+      const active = Boolean(state.followUpMode && state.chatId);
+      if (banner) banner.classList.toggle("hidden", !active);
+      if (inputRow) inputRow.classList.toggle("followup-active", active);
+      if (inp) {
+        inp.placeholder = active
+          ? "Ask a follow-up question in this chat…"
+          : (placeholders[state.mode] || "Enter prompt");
+      }
+    }
+
+    function triggerAskMore() {
+      if (state.busy || !state.chatId) return;
+      const inp = document.getElementById("promptInput");
+      const hasText = inp && inp.value.trim().length > 0;
+      if (hasText || state.attachedFiles.length > 0) {
+        sendMessage({ followUp: true });
+        return;
+      }
+      state.followUpMode = true;
+      state.startNewChatOnSend = false;
+      updateFollowUpUI();
+      if (inp) {
+        inp.focus();
+        inp.style.height = "auto";
+        inp.style.height = Math.max(54, Math.min(180, inp.scrollHeight)) + "px";
+      }
+    }
+
+    function isLocalMacSession() {
+      const h = window.location.hostname;
+      return h === "localhost" || h === "127.0.0.1" || h === "::1";
+    }
+
+    function closeMediaSendMenu() {
+      const existing = document.getElementById("mediaSendMenu");
+      if (existing) existing.remove();
+    }
+
+    function saveMediaAsset(url, title) {
+      if (!url) return;
+      const safeTitle = String(title || "Model_Collab_Media").replace(/[^a-zA-Z0-9._ -]/g, "_").trim().slice(0, 60) || "Model_Collab_Media";
+      const dlUrl = `/api/download-media?url=${encodeURIComponent(url)}&name=${encodeURIComponent(safeTitle)}`;
+      const a = document.createElement("a");
+      a.href = dlUrl;
+      a.download = safeTitle;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function shareMediaViaMac(url, title, target) {
+      closeMediaSendMenu();
+      try {
+        const resp = await fetch("/api/share-media-mac", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url, title, target }),
+        });
+        if (!resp.ok) throw new Error("share failed");
+        if (typeof showToast === "function") {
+          showToast(target === "mail" ? "Opened in Mail with attachment" : "Copied file & opened Messages");
+        }
+      } catch {
+        saveMediaAsset(url, title);
+      }
+    }
+
+    async function shareMediaViaWeb(url, title, mimeHint) {
+      closeMediaSendMenu();
+      const safeTitle = String(title || "Model Collab Media").slice(0, 60);
+      try {
+        const dlUrl = `/api/download-media?url=${encodeURIComponent(url)}&name=${encodeURIComponent(safeTitle)}`;
+        const resp = await fetch(dlUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const type = blob.type || mimeHint || "application/octet-stream";
+          const ext = type.includes("mp4") ? ".mp4" : type.includes("webm") ? ".webm" : type.includes("jpeg") ? ".jpg" : type.includes("webp") ? ".webp" : ".png";
+          const file = new File([blob], `${safeTitle.replace(/[^a-zA-Z0-9._ -]/g, "_")}${ext}`, { type });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ title: safeTitle, files: [file] });
+            return;
+          }
+          if (type.startsWith("image/") && navigator.clipboard && window.ClipboardItem) {
+            await navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+            if (typeof showToast === "function") showToast("Image copied to clipboard");
+            return;
+          }
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+      try {
+        const absUrl = url.startsWith("/") ? `${window.location.origin}${url}` : url;
+        if (navigator.share) {
+          await navigator.share({ title: safeTitle, url: absUrl });
+          return;
+        }
+        if (navigator.clipboard) {
+          await navigator.clipboard.writeText(absUrl);
+          if (typeof showToast === "function") showToast("Media link copied to clipboard");
+          return;
+        }
+      } catch {}
+      saveMediaAsset(url, title);
+    }
+
+    function openSendMediaMenu(anchorBtn, url, title, mimeHint) {
+      closeMediaSendMenu();
+      if (!isLocalMacSession()) {
+        shareMediaViaWeb(url, title, mimeHint);
+        return;
+      }
+      const menu = document.createElement("div");
+      menu.id = "mediaSendMenu";
+      menu.className = "media-send-menu";
+      const rect = anchorBtn.getBoundingClientRect();
+      menu.style.left = `${Math.min(window.innerWidth - 175, Math.max(8, rect.left))}px`;
+      menu.style.top = `${Math.min(window.innerHeight - 130, rect.bottom + 6)}px`;
+      const items = [
+        { label: "Send via Mail", fn: () => shareMediaViaMac(url, title, "mail") },
+        { label: "Send via Messages", fn: () => shareMediaViaMac(url, title, "messages") },
+        { label: "Share / Copy", fn: () => shareMediaViaWeb(url, title, mimeHint) },
+      ];
+      for (const it of items) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = it.label;
+        b.onclick = (e) => { e.stopPropagation(); it.fn(); };
+        menu.appendChild(b);
+      }
+      document.body.appendChild(menu);
+      setTimeout(() => {
+        const dismiss = () => { closeMediaSendMenu(); document.removeEventListener("click", dismiss); };
+        document.addEventListener("click", dismiss);
+      }, 0);
+    }
+
+    function openMediaLightbox(url, title, sourceUrl) {
+      let lb = document.getElementById("mediaLightbox");
+      if (!lb) {
+        lb = document.createElement("div");
+        lb.id = "mediaLightbox";
+        lb.className = "media-lightbox";
+        lb.innerHTML = `<div class="media-lightbox-inner"><img alt="" /><div class="media-lightbox-cap"></div><div class="media-lightbox-actions"></div></div>`;
+        lb.onclick = (e) => { if (e.target === lb) lb.classList.remove("open"); };
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+        document.body.appendChild(lb);
+      }
+      lb.querySelector("img").src = url;
+      lb.querySelector("img").alt = title || "Image";
+      const cap = lb.querySelector(".media-lightbox-cap");
+      cap.innerHTML = `${escapeHtml(title || "")}${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : ""}`;
+      const actBar = lb.querySelector(".media-lightbox-actions");
+      actBar.innerHTML = "";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "media-act-btn";
+      saveBtn.textContent = "Save";
+      saveBtn.onclick = (e) => { e.stopPropagation(); saveMediaAsset(url, title); };
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "button";
+      sendBtn.className = "media-act-btn";
+      sendBtn.textContent = "Send";
+      sendBtn.onclick = (e) => { e.stopPropagation(); openSendMediaMenu(sendBtn, url, title, "image/png"); };
+      actBar.appendChild(saveBtn);
+      actBar.appendChild(sendBtn);
+      lb.classList.add("open");
+    }
+
+    function buildMediaActionRow(mediaUrl, title, mimeHint) {
+      const row = document.createElement("div");
+      row.className = "media-action-row";
+      const saveBtn = document.createElement("button");
+      saveBtn.type = "button";
+      saveBtn.className = "media-act-btn";
+      saveBtn.textContent = "Save";
+      saveBtn.onclick = (e) => { e.stopPropagation(); saveMediaAsset(mediaUrl, title); };
+      const sendBtn = document.createElement("button");
+      sendBtn.type = "button";
+      sendBtn.className = "media-act-btn";
+      sendBtn.textContent = "Send";
+      sendBtn.onclick = (e) => { e.stopPropagation(); openSendMediaMenu(sendBtn, mediaUrl, title, mimeHint); };
+      row.appendChild(saveBtn);
+      row.appendChild(sendBtn);
+      return row;
+    }
+
+    function renderMediaGallery(media) {
+      const wrap = document.createElement("div");
+      wrap.className = "media-gallery";
+      if (media.images && media.images.length) {
+        const sec = document.createElement("div");
+        const hasGenImg = media.images.some((i) => i.generated);
+        sec.innerHTML = `<div class="media-section-lbl">${hasGenImg ? "Generated & Curated Images" : "Images"}</div>`;
+        const grid = document.createElement("div");
+        grid.className = "media-grid-images";
+        for (const img of media.images) {
+          const imgUrl = img.url || img.thumbUrl;
+          const card = document.createElement("div");
+          card.className = img.generated ? "media-img-card media-gen-card" : "media-img-card";
+          card.onclick = () => openMediaLightbox(imgUrl, img.title, img.sourceUrl);
+          const badgeHtml = img.generated
+            ? `<span class="media-gen-badge">Generated by ${escapeHtml(img.chosenBy || "AI")}</span>`
+            : (img.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(img.chosenBy)}</span>` : "");
+          card.innerHTML = `<img src="${escapeHtml(img.thumbUrl || img.url)}" alt="${escapeHtml(img.title || "Image")}" loading="lazy" /><div class="media-card-body">${badgeHtml}<div class="media-card-title">${escapeHtml(img.title || "Image")}</div>${img.note || img.description ? `<div class="media-card-note">${escapeHtml(img.note || img.description)}</div>` : ""}${img.sourceUrl ? `<a class="media-card-link" href="${escapeHtml(img.sourceUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHtml(img.credit || "Source")} ↗</a>` : ""}</div>`;
+          if (imgUrl) {
+            card.querySelector(".media-card-body").appendChild(buildMediaActionRow(imgUrl, img.title || "Image", img.mimeType || "image/png"));
+          }
+          grid.appendChild(card);
+        }
+        sec.appendChild(grid);
+        wrap.appendChild(sec);
+      }
+      if (media.videos && media.videos.length) {
+        const sec = document.createElement("div");
+        const hasGenVid = media.videos.some((v) => v.generated);
+        sec.innerHTML = `<div class="media-section-lbl">${hasGenVid ? "Generated & Curated Videos" : "Videos & Films"}</div>`;
+        const grid = document.createElement("div");
+        grid.className = "media-grid-videos";
+        for (const vid of media.videos) {
+          const card = document.createElement("div");
+          card.className = vid.generated ? "media-video-card media-gen-card" : "media-video-card";
+          const stage = document.createElement("div");
+          stage.className = "media-video-stage";
+          if (vid.videoUrl) {
+            stage.innerHTML = `<video controls playsinline preload="metadata" ${vid.thumbUrl ? `poster="${escapeHtml(vid.thumbUrl)}"` : ""}><source src="${escapeHtml(vid.videoUrl)}" type="${escapeHtml(vid.mimeType || "video/mp4")}" /></video>`;
+          } else if (vid.embedUrl) {
+            stage.innerHTML = `${vid.thumbUrl ? `<img src="${escapeHtml(vid.thumbUrl)}" alt="${escapeHtml(vid.title || "Video")}" loading="lazy" />` : ""}<div class="media-play-pill"><span>▶</span></div>`;
+            stage.onclick = () => {
+              stage.innerHTML = `<iframe src="${escapeHtml(vid.embedUrl)}" allowfullscreen loading="lazy"></iframe>`;
+              stage.onclick = null;
+            };
+          }
+          card.appendChild(stage);
+          const info = document.createElement("div");
+          info.className = "media-card-body";
+          const vBadge = vid.generated
+            ? `<span class="media-gen-badge">Generated by ${escapeHtml(vid.chosenBy || "AI")}</span>`
+            : (vid.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(vid.chosenBy)}</span>` : "");
+          info.innerHTML = `${vBadge}<div class="media-card-title">${escapeHtml(vid.title || "Video")}</div>${vid.note || vid.channel ? `<div class="media-card-note">${escapeHtml(vid.note || vid.channel)}</div>` : ""}${vid.url && !vid.generated ? `<a class="media-card-link" href="${escapeHtml(vid.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(vid.credit || "Watch")} ↗</a>` : ""}`;
+          const directVidUrl = vid.videoUrl || (vid.url && /\.(mp4|webm|ogv)(\?|$)/i.test(vid.url) ? vid.url : "");
+          if (directVidUrl) {
+            info.appendChild(buildMediaActionRow(directVidUrl, vid.title || "Video", vid.mimeType || "video/mp4"));
+          }
+          card.appendChild(info);
+          grid.appendChild(card);
+        }
+        sec.appendChild(grid);
+        wrap.appendChild(sec);
+      }
+      if (media.audio && media.audio.length) {
+        const sec = document.createElement("div");
+        sec.innerHTML = `<div class="media-section-lbl">Audio</div>`;
+        const list = document.createElement("div");
+        list.className = "media-list-audio";
+        for (const aud of media.audio) {
+          const card = document.createElement("div");
+          card.className = "media-audio-card";
+          card.innerHTML = `${aud.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(aud.chosenBy)}</span>` : ""}<div class="media-card-title">${escapeHtml(aud.title || "Audio recording")}</div>${aud.note || aud.description ? `<div class="media-card-note">${escapeHtml(aud.note || aud.description)}</div>` : ""}<audio controls preload="none"><source src="${escapeHtml(aud.url)}" type="${escapeHtml(aud.mimeType || "audio/ogg")}" /></audio>${aud.sourceUrl ? `<a class="media-card-link" href="${escapeHtml(aud.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(aud.credit || "Open audio")} ↗</a>` : ""}`;
+          list.appendChild(card);
+        }
+        sec.appendChild(list);
+        wrap.appendChild(sec);
+      }
+      if (media.files && media.files.length) {
+        const sec = document.createElement("div");
+        sec.innerHTML = `<div class="media-section-lbl">Files & Documents</div>`;
+        const list = document.createElement("div");
+        list.className = "media-list-files";
+        for (const fl of media.files) {
+          const card = document.createElement("div");
+          card.className = "media-file-card";
+          card.innerHTML = `<div class="media-file-head">${fl.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(fl.chosenBy)}</span>` : ""}<span class="media-file-type">${escapeHtml(fl.fileType || "FILE")}</span></div><div class="media-card-title">${escapeHtml(fl.title || "Document")}</div>${fl.note || fl.description ? `<div class="media-card-note">${escapeHtml(fl.note || fl.description)}</div>` : ""}${fl.url ? `<a class="media-card-link" href="${escapeHtml(fl.url)}" target="_blank" rel="noopener noreferrer">Open / Download (${escapeHtml(fl.credit || "Source")}) ↗</a>` : ""}`;
+          list.appendChild(card);
+        }
+        sec.appendChild(list);
+        wrap.appendChild(sec);
+      }
+      return wrap;
+    }
+
     async function sendMessage(opts = {}) {
       if (state.busy) return;
       const input = document.getElementById("promptInput");
-      let prompt = input.value.trim();
-      if (!prompt && state.attachedFiles.length > 0) {
+      const hasDirectPrompt = Boolean(opts && typeof opts.directPrompt === "string");
+      let prompt = hasDirectPrompt ? opts.directPrompt.trim() : input.value.trim();
+      const activeFiles = hasDirectPrompt && Array.isArray(opts.directFiles) ? opts.directFiles : state.attachedFiles;
+      if (!prompt && activeFiles.length > 0) {
         prompt = "Please review and summarize the attached file(s).";
       }
       if (!prompt) return;
 
-      const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0);
+      const isFollowUp = Boolean((opts && opts.followUp) || state.followUpMode || (state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend));
+      const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0 && !isFollowUp);
       const startFresh = Boolean((opts && opts.asNewChat) || state.startNewChatOnSend || isStandaloneFinishedChat);
       state.startNewChatOnSend = false;
+      state.followUpMode = false;
+      updateFollowUpUI();
       if (startFresh) {
         state.chatId = null;
         state.messages = [];
@@ -5794,8 +6334,8 @@
 
       state.partialPeers = {};
       hidePauseBanner(true);
-      const filesToSend = [...state.attachedFiles];
-      input.value = "";
+      const filesToSend = [...activeFiles];
+      if (!hasDirectPrompt) input.value = "";
       input.style.height = "auto";
       state.attachedFiles = [];
       renderAttachedChips();
@@ -5884,26 +6424,15 @@
     }
 
     document.getElementById("sendBtn").onclick = () => sendMessage();
-    const composerNewChatBtnEl = document.getElementById("composerNewChatBtn");
-    if (composerNewChatBtnEl) {
-      composerNewChatBtnEl.onclick = () => {
-        if (state.busy) return;
-        const inp = document.getElementById("promptInput");
-        const hasText = inp && inp.value.trim().length > 0;
-        if (hasText || state.attachedFiles.length > 0) {
-          sendMessage({ asNewChat: true });
-        } else {
-          state.startNewChatOnSend = false;
-          state.chatId = null;
-          state.messages = [];
-          state.partialPeers = {};
-          state.showPartialResults = false;
-          hidePauseBanner();
-          closeTaskHistory();
-          renderSidebar();
-          renderMessages({ scrollToTop: true });
-          if (inp) inp.focus();
-        }
+    const composerAskMoreBtnEl = document.getElementById("composerAskMoreBtn");
+    if (composerAskMoreBtnEl) composerAskMoreBtnEl.onclick = () => triggerAskMore();
+    const askMoreFabEl = document.getElementById("askMoreFab");
+    if (askMoreFabEl) askMoreFabEl.onclick = () => triggerAskMore();
+    const cancelFollowUpBtnEl = document.getElementById("cancelFollowUpBtn");
+    if (cancelFollowUpBtnEl) {
+      cancelFollowUpBtnEl.onclick = () => {
+        state.followUpMode = false;
+        updateFollowUpUI();
       };
     }
     const promptEl = document.getElementById("promptInput");

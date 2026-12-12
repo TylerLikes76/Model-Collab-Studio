@@ -21,6 +21,7 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const CLOUD_MODE = process.env.CLOUD_MODE === "1" || process.env.CLOUD_MODE === "true";
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
 const UPLOADS_DIR = process.env.DATA_DIR ? path.join(DATA_DIR, "uploads") : path.join(ROOT_DIR, "uploads");
+const GENERATED_DIR = path.join(UPLOADS_DIR, "generated");
 const STORE_PATH = path.join(DATA_DIR, "chats.json");
 const GUEST_CHATS_DIR = path.join(DATA_DIR, "guest_chats");
 const SETTINGS_PATH = path.join(DATA_DIR, "settings.json");
@@ -43,7 +44,7 @@ const EXTRA_PATHS = [
 const MERGED_PATH = [...EXTRA_PATHS, process.env.PATH || ""].filter(Boolean).join(":");
 const CLI_ENV = { ...process.env, PATH: MERGED_PATH };
 
-for (const dir of [DATA_DIR, UPLOADS_DIR, GUEST_CHATS_DIR]) {
+for (const dir of [DATA_DIR, UPLOADS_DIR, GENERATED_DIR, GUEST_CHATS_DIR]) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -1294,6 +1295,7 @@ function listWorkspaceFiles(user = null) {
   const ignore = new Set([
     ".git",
     ".claude",
+    "generated",
     ".agents",
     ".gitignore",
     ".DS_Store",
@@ -1643,6 +1645,868 @@ function formatHistory(messages) {
   return `${prefix}${lines.join("\n\n")}\n\n`;
 }
 
+const MEDIA_USER_AGENT = "ModelCollabStudio/4.2";
+
+function cleanMediaQuery(prompt) {
+  let s = String(prompt || "").trim();
+  s = s
+    .replace(/^(please\s+)?(can you\s+|could you\s+|would you\s+)?(show me|display|find me|find|fetch|pull up|look up|give me|play me|play|let me hear|let me see|what does|what do)\s+/i, "")
+    .replace(/^(some|an?|the)\s+(pictures?|photos?|photographs?|images?|illustrations?|diagrams?|videos?|clips?|films?|movies?|recordings?|audio|sounds?|songs?|tracks?|music|files?|documents?|pdfs?|spreadsheets?|datasets?|scores?|sheet music)\s+(of|for|about|showing)?\s*/i, "")
+    .replace(/\s+(look like|looks like|sound like|sounds like)\??$/i, "")
+    .replace(/[?!.]+$/g, "")
+    .trim();
+  return (s || String(prompt || "").trim()).slice(0, 110);
+}
+
+function detectMediaRequest(prompt) {
+  const raw = String(prompt || "").trim();
+  if (!raw || raw.length > 420) {
+    return { needed: false, query: "", wantImages: false, wantVideos: false, wantAudio: false, wantFiles: false };
+  }
+  const wantImages = /\b(image|images|photo|photos|photograph|photographs|picture|pictures|pic|pics|diagram|diagrams|illustration|illustrations|portrait|portraits|painting|paintings|map|maps|artwork|look like|looks like)\b/i.test(raw);
+  const wantVideos = /\b(video|videos|clip|clips|footage|film|films|movie|movies|watch|animation|animations)\b/i.test(raw);
+  const wantAudio = /\b(audio|sound|sounds|sound like|sounds like|recording|recordings|listen|hear|mp3|ogg|wav|podcast|music|song|songs|symphony|aria|speech|voice)\b/i.test(raw);
+  const wantFiles = /\b(file|files|document|documents|pdf|pdfs|spreadsheet|csv|dataset|datasets|sheet music|score|scores|manuscript|manuscripts|archive|book|books|epub|download)\b/i.test(raw);
+  const showVerb = /^(please\s+)?(can you\s+|could you\s+|would you\s+)?(show me|display|find me|pull up|let me see|let me hear|play me)\b/i.test(raw);
+  const needed = Boolean(wantImages || wantVideos || wantAudio || wantFiles || showVerb);
+  if (!needed) {
+    return { needed: false, query: "", wantImages: false, wantVideos: false, wantAudio: false, wantFiles: false };
+  }
+  const anySpecific = wantImages || wantVideos || wantAudio || wantFiles;
+  return {
+    needed: true,
+    query: cleanMediaQuery(raw),
+    wantImages: wantImages || !anySpecific,
+    wantVideos,
+    wantAudio,
+    wantFiles,
+  };
+}
+
+async function fetchJsonTimeout(urlStr, timeoutMs = 8000) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), timeoutMs);
+  try {
+    const r = await fetch(urlStr, {
+      headers: { "User-Agent": MEDIA_USER_AGENT, Accept: "application/json" },
+      signal: ac.signal,
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function stripHtmlSimple(str) {
+  return String(str || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+
+async function fetchWebImages(query, limit = 6) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const results = [];
+  const seen = new Set();
+
+  const addItem = (item) => {
+    if (!item || !item.url || seen.has(item.url) || results.length >= limit) return;
+    if (/\.(svg|tif|tiff|pdf|djvu|ogg|ogv|webm|mp3|wav)$/i.test(item.url)) return;
+    seen.add(item.url);
+    results.push(item);
+  };
+
+  const wpUrl = `https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrlimit=6&prop=pageimages|info&inprop=url&pithumbsize=900&piprop=thumbnail|original&format=json&origin=*`;
+  const cmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + " filetype:bitmap")}&gsrlimit=${Math.max(limit * 2, 10)}&prop=imageinfo&iiprop=url|extmetadata|mime&iiurlwidth=900&format=json&origin=*`;
+
+  const [wpData, cmData] = await Promise.all([fetchJsonTimeout(wpUrl), fetchJsonTimeout(cmUrl)]);
+
+  if (wpData?.query?.pages) {
+    const pages = Object.values(wpData.query.pages).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      const thumb = p.thumbnail?.source || "";
+      const full = p.original?.source || thumb;
+      if (!full) continue;
+      addItem({
+        url: full,
+        thumbUrl: thumb || full,
+        title: String(p.title || q),
+        description: "",
+        sourceUrl: p.fullurl || `https://en.wikipedia.org/wiki/${encodeURIComponent(String(p.title || "").replace(/ /g, "_"))}`,
+        credit: "Wikipedia",
+      });
+    }
+  }
+
+  if (cmData?.query?.pages) {
+    const pages = Object.values(cmData.query.pages).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      const info = Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      if (!info || !info.url) continue;
+      const mime = String(info.mime || "");
+      if (!mime.startsWith("image/") || mime.includes("svg") || mime.includes("tiff")) continue;
+      const meta = info.extmetadata || {};
+      const title = String(p.title || "").replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " ").trim() || q;
+      const desc = stripHtmlSimple(meta.ImageDescription?.value || "").slice(0, 180);
+      const artist = stripHtmlSimple(meta.Artist?.value || "").slice(0, 80);
+      addItem({
+        url: info.url,
+        thumbUrl: info.thumburl || info.url,
+        title,
+        description: desc,
+        sourceUrl: info.descriptionurl || info.url,
+        credit: artist ? `${artist} · Wikimedia Commons` : "Wikimedia Commons",
+      });
+    }
+  }
+
+  return results;
+}
+
+async function fetchWebVideos(query, limit = 4) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const results = [];
+  const seen = new Set();
+
+  const cmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + " filetype:video")}&gsrlimit=${Math.max(limit * 2, 8)}&prop=imageinfo&iiprop=url|mime|extmetadata&iiurlwidth=640&format=json&origin=*`;
+  const iaUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(`(${q}) AND mediatype:movies`)}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=creator&rows=${limit}&page=1&output=json`;
+
+  const [cmData, iaData] = await Promise.all([fetchJsonTimeout(cmUrl), fetchJsonTimeout(iaUrl)]);
+
+  if (cmData?.query?.pages) {
+    const pages = Object.values(cmData.query.pages).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      if (results.length >= limit) break;
+      const info = Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      if (!info || !info.url || seen.has(info.url)) continue;
+      const mime = String(info.mime || "video/webm");
+      if (!mime.startsWith("video/") && !/\.(webm|mp4|ogv)$/i.test(info.url)) continue;
+      seen.add(info.url);
+      const meta = info.extmetadata || {};
+      const title = String(p.title || "").replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " ").trim() || q;
+      results.push({
+        videoUrl: info.url,
+        mimeType: mime.startsWith("video/") ? mime : "video/webm",
+        thumbUrl: info.thumburl || "",
+        title,
+        channel: stripHtmlSimple(meta.Artist?.value || "").slice(0, 80) || "Wikimedia Commons",
+        description: stripHtmlSimple(meta.ImageDescription?.value || "").slice(0, 180),
+        url: info.descriptionurl || info.url,
+        credit: "Wikimedia Commons",
+      });
+    }
+  }
+
+  const docs = iaData?.response?.docs;
+  if (Array.isArray(docs)) {
+    for (const d of docs) {
+      if (results.length >= limit) break;
+      const id = String(d.identifier || "").trim();
+      if (!id) continue;
+      const pageUrl = `https://archive.org/details/${encodeURIComponent(id)}`;
+      if (seen.has(pageUrl)) continue;
+      seen.add(pageUrl);
+      const rawDesc = Array.isArray(d.description) ? d.description[0] : d.description;
+      const rawCreator = Array.isArray(d.creator) ? d.creator[0] : d.creator;
+      results.push({
+        embedUrl: `https://archive.org/embed/${encodeURIComponent(id)}`,
+        thumbUrl: `https://archive.org/services/img/${encodeURIComponent(id)}`,
+        title: String(d.title || id).slice(0, 140),
+        channel: String(rawCreator || "Internet Archive").slice(0, 80),
+        description: stripHtmlSimple(rawDesc || "").slice(0, 180),
+        url: pageUrl,
+        credit: "Internet Archive",
+      });
+    }
+  }
+
+  return results;
+}
+
+async function fetchWebAudio(query, limit = 4) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const results = [];
+  const seen = new Set();
+
+  const cmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + " filetype:audio")}&gsrlimit=${Math.max(limit * 2, 8)}&prop=imageinfo&iiprop=url|mime|extmetadata&format=json&origin=*`;
+  const cmData = await fetchJsonTimeout(cmUrl);
+
+  if (cmData?.query?.pages) {
+    const pages = Object.values(cmData.query.pages).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      if (results.length >= limit) break;
+      const info = Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      if (!info || !info.url || seen.has(info.url)) continue;
+      const mime = String(info.mime || "");
+      if (!mime.startsWith("audio/") && !/\.(ogg|oga|mp3|wav|flac|opus)$/i.test(info.url)) continue;
+      seen.add(info.url);
+      const meta = info.extmetadata || {};
+      const title = String(p.title || "").replace(/^File:/i, "").replace(/\.[^.]+$/, "").replace(/_/g, " ").trim() || q;
+      const artist = stripHtmlSimple(meta.Artist?.value || "").slice(0, 80);
+      results.push({
+        url: info.url,
+        mimeType: mime.startsWith("audio/") ? mime : "audio/ogg",
+        title,
+        description: stripHtmlSimple(meta.ImageDescription?.value || "").slice(0, 180),
+        sourceUrl: info.descriptionurl || info.url,
+        credit: artist ? `${artist} · Wikimedia Commons` : "Wikimedia Commons",
+      });
+    }
+  }
+
+  return results;
+}
+
+async function fetchWebFiles(query, limit = 4) {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const results = [];
+  const seen = new Set();
+
+  const cmUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(q + " filetype:office")}&gsrlimit=${Math.max(limit * 2, 8)}&prop=imageinfo&iiprop=url|mime|extmetadata&format=json&origin=*`;
+  const iaUrl = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(`(${q}) AND mediatype:texts`)}&fl[]=identifier&fl[]=title&fl[]=description&fl[]=creator&rows=${limit}&page=1&output=json`;
+
+  const [cmData, iaData] = await Promise.all([fetchJsonTimeout(cmUrl), fetchJsonTimeout(iaUrl)]);
+
+  if (cmData?.query?.pages) {
+    const pages = Object.values(cmData.query.pages).sort((a, b) => (a.index || 99) - (b.index || 99));
+    for (const p of pages) {
+      if (results.length >= limit) break;
+      const info = Array.isArray(p.imageinfo) ? p.imageinfo[0] : null;
+      if (!info || !info.url || seen.has(info.url)) continue;
+      seen.add(info.url);
+      const extMatch = info.url.match(/\.([a-z0-9]{2,5})(?:$|\?)/i);
+      const fileType = extMatch ? extMatch[1].toUpperCase() : "FILE";
+      const meta = info.extmetadata || {};
+      const title = String(p.title || "").replace(/^File:/i, "").replace(/_/g, " ").trim() || q;
+      results.push({
+        url: info.url,
+        title,
+        fileType,
+        description: stripHtmlSimple(meta.ImageDescription?.value || "").slice(0, 180),
+        sourceUrl: info.descriptionurl || info.url,
+        credit: "Wikimedia Commons",
+      });
+    }
+  }
+
+  const docs = iaData?.response?.docs;
+  if (Array.isArray(docs)) {
+    for (const d of docs) {
+      if (results.length >= limit) break;
+      const id = String(d.identifier || "").trim();
+      if (!id) continue;
+      const pageUrl = `https://archive.org/details/${encodeURIComponent(id)}`;
+      if (seen.has(pageUrl)) continue;
+      seen.add(pageUrl);
+      const rawDesc = Array.isArray(d.description) ? d.description[0] : d.description;
+      const rawCreator = Array.isArray(d.creator) ? d.creator[0] : d.creator;
+      results.push({
+        url: pageUrl,
+        title: String(d.title || id).slice(0, 140),
+        fileType: "ARCHIVE",
+        description: stripHtmlSimple(rawDesc || "").slice(0, 180),
+        sourceUrl: pageUrl,
+        credit: String(rawCreator || "Internet Archive").slice(0, 80),
+      });
+    }
+  }
+
+  return results;
+}
+
+async function fetchMediaForPrompt(prompt) {
+  const req = detectMediaRequest(prompt);
+  if (!req.needed || !req.query) return null;
+  const [images, videos, audio, files] = await Promise.all([
+    req.wantImages ? fetchWebImages(req.query, 4).catch(() => []) : Promise.resolve([]),
+    req.wantVideos ? fetchWebVideos(req.query, 3).catch(() => []) : Promise.resolve([]),
+    req.wantAudio ? fetchWebAudio(req.query, 3).catch(() => []) : Promise.resolve([]),
+    req.wantFiles ? fetchWebFiles(req.query, 3).catch(() => []) : Promise.resolve([]),
+  ]);
+  if (!images.length && !videos.length && !audio.length && !files.length) return null;
+  return { query: req.query, images, videos, audio, files };
+}
+
+function extractMediaTags(text, modelLabel = "") {
+  const picks = [];
+  const re = /\[MEDIA_PICK:\s*(image|video|audio|file)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+))?\]/gi;
+  let m;
+  while ((m = re.exec(String(text || ""))) !== null) {
+    const type = String(m[1] || "image").toLowerCase();
+    const query = String(m[2] || "").trim().slice(0, 120);
+    const note = String(m[3] || "").trim().slice(0, 220);
+    if (query) picks.push({ type, query, note, chosenBy: modelLabel });
+    if (picks.length >= 3) break;
+  }
+  return picks;
+}
+
+function stripMediaTags(text) {
+  return String(text || "")
+    .replace(/^\s*\[MEDIA_PICK:[^\]]+\]\s*$/gim, "")
+    .replace(/\[MEDIA_PICK:[^\]]+\]/gi, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function mediaCurationHint(mediaReq, isDirector = false) {
+  if (!mediaReq || !mediaReq.needed) return "";
+  const kinds = [];
+  if (mediaReq.wantImages) kinds.push("image");
+  if (mediaReq.wantVideos) kinds.push("video");
+  if (mediaReq.wantAudio) kinds.push("audio");
+  if (mediaReq.wantFiles) kinds.push("file");
+  const kindStr = kinds.length ? kinds.join(", ") : "image";
+  if (isDirector) {
+    return `\n\nThe user asked to see ${kindStr} examples. Feel free to add one [MEDIA_PICK: type | search phrase | brief caption] line at the end for your own pick, and organize and describe each model's chosen item clearly.`;
+  }
+  return `\n\nThe user asked to see ${kindStr} examples. At the end of your reply, include one line for your own distinct pick:\n[MEDIA_PICK: type | search phrase | brief caption]\n(where type is image, video, audio, or file).`;
+}
+
+async function resolveModelMediaPicks(picks, fallbackQuery = "") {
+  const bundle = { query: fallbackQuery, images: [], videos: [], audio: [], files: [] };
+  if (!Array.isArray(picks) || !picks.length) return bundle;
+  const usedUrls = new Set();
+
+  const resolvedList = await Promise.all(
+    picks.slice(0, 8).map(async (pick) => {
+      const q = pick.query || fallbackQuery;
+      if (!q) return null;
+      if (pick.type === "video") {
+        const items = await fetchWebVideos(q, 3).catch(() => []);
+        return { pick, items };
+      }
+      if (pick.type === "audio") {
+        const items = await fetchWebAudio(q, 3).catch(() => []);
+        return { pick, items };
+      }
+      if (pick.type === "file") {
+        const items = await fetchWebFiles(q, 3).catch(() => []);
+        return { pick, items };
+      }
+      const items = await fetchWebImages(q, 4).catch(() => []);
+      return { pick, items };
+    })
+  );
+
+  for (const entry of resolvedList) {
+    if (!entry || !entry.items || !entry.items.length) continue;
+    const { pick, items } = entry;
+    const chosen = items.find((it) => {
+      const key = it.url || it.videoUrl || it.embedUrl || "";
+      return key && !usedUrls.has(key);
+    }) || items[0];
+    const key = chosen.url || chosen.videoUrl || chosen.embedUrl || "";
+    if (!key || usedUrls.has(key)) continue;
+    usedUrls.add(key);
+    const tagged = {
+      ...chosen,
+      note: pick.note || chosen.description || "",
+      chosenBy: pick.chosenBy || "",
+    };
+    if (pick.type === "video") bundle.videos.push(tagged);
+    else if (pick.type === "audio") bundle.audio.push(tagged);
+    else if (pick.type === "file") bundle.files.push(tagged);
+    else bundle.images.push(tagged);
+  }
+
+  return bundle;
+}
+
+function mergeMediaBundles(primary, fallback) {
+  const out = {
+    query: (primary && primary.query) || (fallback && fallback.query) || "",
+    images: [],
+    videos: [],
+    audio: [],
+    files: [],
+  };
+  const seen = new Set();
+  const pushList = (target, list, cap) => {
+    if (!Array.isArray(list)) return;
+    for (const item of list) {
+      if (target.length >= cap) break;
+      const k = item?.url || item?.videoUrl || item?.embedUrl || "";
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      target.push(item);
+    }
+  };
+  pushList(out.images, primary?.images, 6);
+  pushList(out.videos, primary?.videos, 4);
+  pushList(out.audio, primary?.audio, 4);
+  pushList(out.files, primary?.files, 4);
+  if (out.images.length < 2) pushList(out.images, fallback?.images, 4);
+  if (out.videos.length < 1) pushList(out.videos, fallback?.videos, 3);
+  if (out.audio.length < 1) pushList(out.audio, fallback?.audio, 3);
+  if (out.files.length < 1) pushList(out.files, fallback?.files, 3);
+  const total = out.images.length + out.videos.length + out.audio.length + out.files.length;
+  return total > 0 ? out : null;
+}
+
+function formatCuratedMediaForDirector(bundle) {
+  if (!bundle) return "";
+  const lines = [];
+  const addLines = (kind, arr) => {
+    for (const it of arr || []) {
+      const who = it.chosenBy ? ` (${it.chosenBy})` : "";
+      const note = it.note ? ` — ${it.note}` : "";
+      lines.push(`- [${kind}] ${it.title || "Untitled"}${who}${note}`);
+    }
+  };
+  addLines("image", bundle.images);
+  addLines("video", bundle.videos);
+  addLines("audio", bundle.audio);
+  addLines("file", bundle.files);
+  if (!lines.length) return "";
+  return `\n\nMedia items chosen by the team (displayed below your answer; please sort them out and describe each one):\n${lines.join("\n")}`;
+}
+
+const LINEUP_MEDIA_PREFIXES = [
+  "google/",
+  "openai/",
+  "x-ai/",
+  "amazon/",
+  "mistralai/",
+  "deepseek/",
+  "anthropic/",
+  "moonshotai/",
+  "perplexity/",
+];
+
+const FALLBACK_IMAGE_MODELS = [
+  { id: "google/gemini-3.1-flash-image-preview", label: "Gemini Image" },
+  { id: "google/gemini-2.5-flash-image", label: "Gemini Flash Image" },
+  { id: "openai/gpt-image-1", label: "OpenAI Image" },
+  { id: "x-ai/grok-2-image-1212", label: "Grok Image" },
+];
+
+const FALLBACK_VIDEO_MODELS = [
+  { id: "google/gemini-omni-1.2-flash", label: "Gemini Video" },
+  { id: "google/veo-3.1", label: "Google Veo" },
+  { id: "openai/sora-2", label: "OpenAI Sora" },
+];
+
+let cachedImageModels = { ts: 0, models: [] };
+let cachedVideoModels = { ts: 0, models: [] };
+
+function detectImageGenRequest(prompt) {
+  const text = String(prompt || "").trim();
+  if (!text) return false;
+  if (
+    /\b(video|videos|film|films|movie|movies|clip|clips|animation|footage)\b/i.test(text) &&
+    !/\b(image|images|picture|pictures|photo|photos|painting|drawing|illustration|portrait|artwork|poster|logo|sketch|wallpaper)\b/i.test(text)
+  ) {
+    return false;
+  }
+  const genVerb = /\b(generate|create|make|draw|paint|render|illustrate|design|sketch|produce|craft|imagine|visualize|depict|invent|conjure|synthesize|photoshop)\b/i;
+  const imgNoun = /\b(image|images|picture|pictures|pic|pics|photo|photos|photograph|photographs|painting|drawing|illustration|portrait|artwork|art|poster|logo|icon|sketch|wallpaper|scene|cartoon|comic|diagram|cover|avatar|graphic|render|visual)\b/i;
+  if (genVerb.test(text) && imgNoun.test(text)) return true;
+  if (/^\s*(draw|paint|sketch|illustrate|render)\s+(me\s+)?(a|an|the|some)?\s*\S+/i.test(text)) return true;
+  if (/\b(picture|image|photo|painting|drawing|portrait|illustration)\s+of\b/i.test(text) && /\b(make|create|generate|draw|paint|render|give me|show me)\b/i.test(text)) return true;
+  return false;
+}
+
+function detectVideoGenRequest(prompt) {
+  const text = String(prompt || "").trim();
+  if (!text) return { needed: false, explicitGen: false, warranted: false, query: "" };
+  const vidNoun = /\b(video|videos|film|films|movie|movies|clip|clips|footage|animation|reel|short film)\b/i;
+  const genVerb = /\b(generate|create|make|animate|render|produce|film|shoot|craft|synthesize)\b/i;
+  const explicitGen = genVerb.test(text) && vidNoun.test(text);
+  const directVidReq =
+    vidNoun.test(text) &&
+    (/\b(show|watch|play|find|get|give|see|look at|display|pull up|of|about)\b/i.test(text) || /^\s*(a\s+)?(short\s+)?(video|film|clip|movie|footage|animation)\b/i.test(text));
+  const warranted =
+    !explicitGen &&
+    !directVidReq &&
+    /\b(meowing|barking|roaring|singing|dancing|erupting|launching|rocket launch|playing the|concert|symphony|choreography|timelapse|time-lapse|slow motion|how .* moves|how .* works|demonstration|gameplay|highlights)\b/i.test(text);
+  const cleanQuery = text
+    .replace(/\b(please|can you|could you|would you|show me|give me|find me|play me|generate|create|make|render|animate|produce|a|an|the|some|short|video|videos|film|films|movie|movies|clip|clips|footage|animation|of|about|me)\b/gi, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120) || text.slice(0, 120);
+  return {
+    needed: explicitGen || directVidReq,
+    explicitGen,
+    warranted: explicitGen || directVidReq || warranted,
+    query: cleanQuery,
+  };
+}
+
+function friendlyGenModelLabel(modelId, rawName) {
+  const id = String(modelId || "");
+  if (rawName && typeof rawName === "string" && rawName.trim().length > 2) {
+    return rawName.trim().slice(0, 48);
+  }
+  const parts = id.split("/");
+  const slug = parts[1] || id;
+  return slug.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 48);
+}
+
+function pruneGeneratedDir(maxBytes = 150 * 1024 * 1024) {
+  try {
+    if (!fs.existsSync(GENERATED_DIR)) return;
+    const entries = fs.readdirSync(GENERATED_DIR, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => {
+        const full = path.join(GENERATED_DIR, e.name);
+        const st = fs.statSync(full);
+        return { full, size: st.size, mtimeMs: st.mtimeMs };
+      })
+      .sort((a, b) => a.mtimeMs - b.mtimeMs);
+    let total = entries.reduce((s, e) => s + e.size, 0);
+    for (const item of entries) {
+      if (total <= maxBytes) break;
+      try {
+        fs.unlinkSync(item.full);
+        total -= item.size;
+      } catch {}
+    }
+  } catch {}
+}
+
+const OR_API_BASE = "https://openrouter.ai/api/v1";
+
+function openrouterHeaders(apiKey) {
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${apiKey}`,
+    "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
+    "X-Title": "Model Collab Studio",
+  };
+}
+
+async function saveGeneratedMediaAsset(rawUrlOrDataUri, extHint = "png", useOrKey = "") {
+  if (!rawUrlOrDataUri || typeof rawUrlOrDataUri !== "string") return null;
+  let buf = null;
+  let ext = String(extHint || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+  if (rawUrlOrDataUri.startsWith("data:")) {
+    const m = rawUrlOrDataUri.match(/^data:([^;]+);base64,(.+)$/s);
+    if (!m) return null;
+    const mime = m[1].toLowerCase();
+    if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
+    else if (mime.includes("webp")) ext = "webp";
+    else if (mime.includes("png")) ext = "png";
+    else if (mime.includes("mp4")) ext = "mp4";
+    else if (mime.includes("webm")) ext = "webm";
+    buf = Buffer.from(m[2], "base64");
+  } else if (/^https?:\/\//i.test(rawUrlOrDataUri)) {
+    let parsedUrl = null;
+    try { parsedUrl = new URL(rawUrlOrDataUri); } catch { return null; }
+    const headers = {};
+    if (useOrKey && (parsedUrl.hostname === "openrouter.ai" || parsedUrl.hostname.endsWith(".openrouter.ai"))) {
+      headers.Authorization = `Bearer ${useOrKey}`;
+    }
+    const resp = await fetch(rawUrlOrDataUri, { headers, signal: AbortSignal.timeout(45000) });
+    if (!resp.ok) return null;
+    const ct = (resp.headers.get("content-type") || "").toLowerCase();
+    if (ct.includes("jpeg") || ct.includes("jpg")) ext = "jpg";
+    else if (ct.includes("webp")) ext = "webp";
+    else if (ct.includes("png")) ext = "png";
+    else if (ct.includes("mp4")) ext = "mp4";
+    else if (ct.includes("webm")) ext = "webm";
+    buf = Buffer.from(await resp.arrayBuffer());
+  }
+  if (!buf || buf.length < 256) return null;
+  if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+  const filename = `gen_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}.${ext}`;
+  fs.writeFileSync(path.join(GENERATED_DIR, filename), buf);
+  pruneGeneratedDir();
+  return {
+    localUrl: `/api/generated/${filename}`,
+    filename,
+    mimeType:
+      ext === "mp4" ? "video/mp4" :
+      ext === "webm" ? "video/webm" :
+      ext === "jpg" ? "image/jpeg" :
+      ext === "webp" ? "image/webp" : "image/png",
+  };
+}
+
+function extractImageRefFromCompletion(data) {
+  const msg = data?.choices?.[0]?.message;
+  if (!msg) return null;
+  if (Array.isArray(msg.images)) {
+    for (const img of msg.images) {
+      const u = img?.image_url?.url || img?.url || (typeof img === "string" ? img : "");
+      if (u) return u;
+    }
+  }
+  if (Array.isArray(msg.content)) {
+    for (const part of msg.content) {
+      const u = part?.image_url?.url || part?.url || "";
+      if (u && (part.type === "image_url" || part.type === "image" || u.startsWith("data:image/"))) return u;
+    }
+  }
+  if (typeof msg.content === "string") {
+    const m = msg.content.match(/data:image\/[a-zA-Z0-9+.-]+;base64,[A-Za-z0-9+/=]+/);
+    if (m) return m[0];
+  }
+  return null;
+}
+
+async function getLineupImageModels(apiKey) {
+  const now = Date.now();
+  if (cachedImageModels.models.length && now - cachedImageModels.ts < 6 * 60 * 60 * 1000) {
+    return cachedImageModels.models;
+  }
+  const headers = { Accept: "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const collected = [];
+  for (const endpoint of [`${OR_API_BASE}/models?output_modalities=image`, `${OR_API_BASE}/images/models`]) {
+    try {
+      const resp = await fetch(endpoint, { headers, signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) continue;
+      const data = await resp.json().catch(() => null);
+      const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+      for (const m of list) {
+        if (m && typeof m.id === "string" && !m.id.includes(":free")) collected.push(m);
+      }
+    } catch {}
+  }
+  const byPrefix = new Map();
+  for (const m of collected) {
+    const prefix = LINEUP_MEDIA_PREFIXES.find((p) => m.id.toLowerCase().startsWith(p));
+    if (!prefix) continue;
+    const prev = byPrefix.get(prefix);
+    if (!prev || Number(m.created || 0) > Number(prev.created || 0)) byPrefix.set(prefix, m);
+  }
+  const selected = [];
+  const seen = new Set();
+  for (const prefix of LINEUP_MEDIA_PREFIXES) {
+    const m = byPrefix.get(prefix);
+    if (m && !seen.has(m.id)) {
+      seen.add(m.id);
+      selected.push({ id: m.id, label: friendlyGenModelLabel(m.id, m.name) });
+    }
+  }
+  for (const fb of FALLBACK_IMAGE_MODELS) {
+    if (!seen.has(fb.id) && selected.length < 5) {
+      seen.add(fb.id);
+      selected.push(fb);
+    }
+  }
+  const result = selected.length ? selected.slice(0, 6) : FALLBACK_IMAGE_MODELS;
+  cachedImageModels = { ts: now, models: result };
+  return result;
+}
+
+async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], timeoutMs = 45000) {
+  if (!apiKey || !entry?.id) return null;
+  const headers = openrouterHeaders(apiKey);
+  const userContent =
+    Array.isArray(imageParts) && imageParts.length
+      ? [{ type: "text", text: prompt }, ...imageParts.slice(0, 2)]
+      : prompt;
+  try {
+    const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model: entry.id, messages: [{ role: "user", content: userContent }], modalities: ["image", "text"] }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (resp.ok) {
+      const data = await resp.json().catch(() => null);
+      const rawRef = extractImageRefFromCompletion(data);
+      if (rawRef) {
+        const saved = await saveGeneratedMediaAsset(rawRef, "png", apiKey);
+        if (saved) {
+          return {
+            title: String(prompt).slice(0, 90),
+            url: saved.localUrl,
+            thumbUrl: saved.localUrl,
+            mimeType: saved.mimeType,
+            chosenBy: entry.label,
+            credit: `Generated by ${entry.label}`,
+            generated: true,
+            costUsd: Number(data?.usage?.cost || 0),
+          };
+        }
+      }
+    }
+  } catch {}
+  try {
+    const resp2 = await fetch(`${OR_API_BASE}/images`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model: entry.id, prompt }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (resp2.ok) {
+      const data2 = await resp2.json().catch(() => null);
+      const first = Array.isArray(data2?.data) ? data2.data[0] : null;
+      const rawRef = first?.url || (first?.b64_json ? `data:image/png;base64,${first.b64_json}` : "");
+      if (rawRef) {
+        const saved = await saveGeneratedMediaAsset(rawRef, "png", apiKey);
+        if (saved) {
+          return {
+            title: String(prompt).slice(0, 90),
+            url: saved.localUrl,
+            thumbUrl: saved.localUrl,
+            mimeType: saved.mimeType,
+            chosenBy: entry.label,
+            credit: `Generated by ${entry.label}`,
+            generated: true,
+            costUsd: Number(data2?.usage?.cost || 0),
+          };
+        }
+      }
+    }
+  } catch {}
+  return null;
+}
+
+async function generateLineupImages(prompt, apiKey, imageParts = []) {
+  if (!apiKey) return { images: [], totalCostUsd: 0 };
+  const models = await getLineupImageModels(apiKey);
+  const settled = await Promise.allSettled(
+    models.map((entry) => generateSingleModelImage(entry, prompt, apiKey, imageParts, 48000))
+  );
+  const images = [];
+  let totalCostUsd = 0;
+  for (const s of settled) {
+    if (s.status === "fulfilled" && s.value) {
+      totalCostUsd += Number(s.value.costUsd || 0);
+      const { costUsd, ...clean } = s.value;
+      images.push(clean);
+    }
+  }
+  return { images, totalCostUsd };
+}
+
+async function getLineupVideoModels(apiKey) {
+  const now = Date.now();
+  if (cachedVideoModels.models.length && now - cachedVideoModels.ts < 6 * 60 * 60 * 1000) {
+    return cachedVideoModels.models;
+  }
+  const headers = { Accept: "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const collected = [];
+  for (const endpoint of [`${OR_API_BASE}/videos/models`, `${OR_API_BASE}/models?output_modalities=video`]) {
+    try {
+      const resp = await fetch(endpoint, { headers, signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) continue;
+      const data = await resp.json().catch(() => null);
+      const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+      for (const m of list) {
+        if (m && typeof m.id === "string" && !m.id.includes(":free") && !/upscale/i.test(m.id)) {
+          collected.push(m);
+        }
+      }
+    } catch {}
+  }
+  const selected = [];
+  const seen = new Set();
+  for (const prefix of LINEUP_MEDIA_PREFIXES) {
+    const matches = collected
+      .filter((m) => m.id.toLowerCase().startsWith(prefix))
+      .sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
+    if (matches[0] && !seen.has(matches[0].id)) {
+      seen.add(matches[0].id);
+      selected.push({ id: matches[0].id, label: friendlyGenModelLabel(matches[0].id, matches[0].name) });
+    }
+  }
+  if (selected.length < 3) {
+    const extras = collected
+      .filter((m) => !seen.has(m.id))
+      .sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
+    for (const m of extras) {
+      if (selected.length >= 3) break;
+      seen.add(m.id);
+      selected.push({ id: m.id, label: friendlyGenModelLabel(m.id, m.name) });
+    }
+  }
+  const result = selected.length ? selected.slice(0, 3) : FALLBACK_VIDEO_MODELS.slice(0, 2);
+  cachedVideoModels = { ts: now, models: result };
+  return result;
+}
+
+async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000) {
+  if (!apiKey || !entry?.id) return null;
+  const headers = openrouterHeaders(apiKey);
+  const deadline = Date.now() + timeoutMs;
+  try {
+    const submitResp = await fetch(`${OR_API_BASE}/videos`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ model: entry.id, prompt }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!submitResp.ok) return null;
+    const job = await submitResp.json().catch(() => null);
+    const jobId = job?.id;
+    let pollUrl = "";
+    if (typeof job?.polling_url === "string") {
+      try {
+        const pu = new URL(job.polling_url);
+        if (pu.hostname === "openrouter.ai" || pu.hostname.endsWith(".openrouter.ai")) {
+          pollUrl = job.polling_url;
+        }
+      } catch {}
+    }
+    if (!pollUrl && jobId) {
+      pollUrl = `${OR_API_BASE}/videos/${encodeURIComponent(jobId)}`;
+    }
+    if (!pollUrl) return null;
+    let finalData = job;
+    while (Date.now() < deadline) {
+      const st = String(finalData?.status || "").toLowerCase();
+      if (st === "completed" || st === "succeeded") break;
+      if (st === "failed" || st === "cancelled" || st === "expired" || st === "error") return null;
+      await new Promise((r) => setTimeout(r, 5000));
+      const pollResp = await fetch(pollUrl, {
+        headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!pollResp.ok) continue;
+      finalData = await pollResp.json().catch(() => null);
+    }
+    const finalStatus = String(finalData?.status || "").toLowerCase();
+    if (finalStatus !== "completed" && finalStatus !== "succeeded") return null;
+    const unsignedUrl = Array.isArray(finalData?.unsigned_urls) ? finalData.unsigned_urls[0] : "";
+    const signedUrl = Array.isArray(finalData?.urls) ? finalData.urls[0] : "";
+    const contentFallback = jobId ? `${OR_API_BASE}/videos/${encodeURIComponent(jobId)}/content` : "";
+    const downloadUrl = unsignedUrl || signedUrl || contentFallback;
+    if (!downloadUrl) return null;
+    const saved = await saveGeneratedMediaAsset(downloadUrl, "mp4", unsignedUrl || !signedUrl ? apiKey : "");
+    if (!saved) return null;
+    return {
+      title: String(prompt).slice(0, 90),
+      videoUrl: saved.localUrl,
+      url: saved.localUrl,
+      mimeType: saved.mimeType,
+      chosenBy: entry.label,
+      credit: `Generated by ${entry.label}`,
+      generated: true,
+      costUsd: Number(finalData?.usage?.cost || 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function generateLineupVideos(prompt, apiKey) {
+  if (!apiKey) return { videos: [], totalCostUsd: 0 };
+  const models = await getLineupVideoModels(apiKey);
+  const settled = await Promise.allSettled(
+    models.map((entry) => generateSingleModelVideo(entry, prompt, apiKey, 95000))
+  );
+  const videos = [];
+  let totalCostUsd = 0;
+  for (const s of settled) {
+    if (s.status === "fulfilled" && s.value) {
+      totalCostUsd += Number(s.value.costUsd || 0);
+      const { costUsd, ...clean } = s.value;
+      videos.push(clean);
+    }
+  }
+  return { videos, totalCostUsd };
+}
+
 function depthInstruction(depth) {
   if (depth === "brief") {
     return "\n\nLENGTH REQUIREMENT — BRIEF: Give the briefest possible answer that is still complete, accurate, and directly useful. Eliminate all filler, throat-clearing, and repetition.";
@@ -1894,6 +2758,23 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     let runCostUsd = 0;
     let hostCreditsExhausted = false;
 
+    const mediaReq = detectMediaRequest(prompt);
+    const wantImageGen = detectImageGenRequest(prompt);
+    const videoGenReq = detectVideoGenRequest(prompt);
+    const peerMediaHint = mediaCurationHint(mediaReq, false);
+    const dirMediaHint = mediaCurationHint(mediaReq, true);
+    const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
+    const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
+    const imageGenPromise = wantImageGen && mediaOrKey
+      ? generateLineupImages(prompt, mediaOrKey, fileImages).catch(() => ({ images: [], totalCostUsd: 0 }))
+      : Promise.resolve({ images: [], totalCostUsd: 0 });
+    const videoGenPromise = videoGenReq.needed && mediaOrKey
+      ? generateLineupVideos(prompt, mediaOrKey).catch(() => ({ videos: [], totalCostUsd: 0 }))
+      : Promise.resolve({ videos: [], totalCostUsd: 0 });
+    const warrantedVideosPromise = videoGenReq.warranted
+      ? fetchWebVideos(videoGenReq.query, 4).catch(() => [])
+      : Promise.resolve([]);
+    let curatedMedia = null;
     let assistantMsg;
     if (scope !== "all3") {
       const singleLabel = prettyProviderName(scope);
@@ -1909,7 +2790,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: `Asking ${singleLabel}...` });
       const fullPrompt = `${historyContext}Current user message:\n${prompt}${
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
-      }${depthInstruction(depth)}`;
+      }${depthInstruction(depth)}${peerMediaHint}`;
       modelsUsedKeys = [scope];
       const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages);
       runCostUsd = Number(result?.costUsd || 0);
@@ -1933,6 +2814,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         return;
       }
 
+      if (mediaReq.needed && result.ok) {
+        const soloPicks = extractMediaTags(result.text, singleLabel);
+        if (soloPicks.length) {
+          curatedMedia = await resolveModelMediaPicks(soloPicks, mediaReq.query).catch(() => null);
+        }
+      }
+      const soloCleanText = mediaReq.needed ? stripMediaTags(result.text) : result.text;
       const soloElapsed = Date.now() - runStartedAt;
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -1943,7 +2831,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         director: scope,
         directorLabel: singleLabel,
         billingSource: runAuthCtx.billingSource,
-        text: result.text,
+        text: soloCleanText,
         ok: result.ok,
         panelists: [],
         taskHistory: {
@@ -2002,7 +2890,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
-            const r = await runModel(peerKey, plan.peerPrompts[peerKey], submodels[peerKey], timeoutSec, runAuthCtx, fileImages);
+            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages);
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok) {
               completedMap[peerKey] = r;
@@ -2060,7 +2948,21 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         emit("status", { step: `Using saved research from ${alreadySavedLabels.join(" and ")}...` });
       }
 
-      const peerResults = plan.peers.map((k) => completedMap[k]).filter(Boolean);
+      const rawPeerResults = plan.peers.map((k) => completedMap[k]).filter(Boolean);
+      let peerMediaBundle = null;
+      const peerResults = rawPeerResults.map((r) => ({ ...r }));
+      if (mediaReq.needed) {
+        const peerPicks = [];
+        for (const r of peerResults) {
+          if (r && r.ok && r.text) {
+            peerPicks.push(...extractMediaTags(r.text, r.label || r.model));
+            r.text = stripMediaTags(r.text);
+          }
+        }
+        if (peerPicks.length) {
+          peerMediaBundle = await resolveModelMediaPicks(peerPicks, mediaReq.query).catch(() => null);
+        }
+      }
       const dirSub = resolveSubmodel(director, submodels[director]);
       const directorLabel =
         director === "gemini"
@@ -2076,7 +2978,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("synth_start", { directorLabel, step: synthNote });
       emit("status", { step: synthNote });
 
-      const finalResult = await runModel(director, plan.synthPrompt(peerResults), submodels[director], timeoutSec, runAuthCtx, fileImages);
+      const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
+      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}`, submodels[director], timeoutSec, runAuthCtx, fileImages);
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
       runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
@@ -2102,6 +3005,15 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         return;
       }
 
+      if (mediaReq.needed && finalResult.ok) {
+        const dirPicks = extractMediaTags(finalResult.text, directorLabel);
+        const dirMediaBundle = dirPicks.length ? await resolveModelMediaPicks(dirPicks, mediaReq.query).catch(() => null) : null;
+        curatedMedia = mergeMediaBundles(dirMediaBundle, peerMediaBundle);
+      } else if (peerMediaBundle) {
+        curatedMedia = peerMediaBundle;
+      }
+      const finalCleanText = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
+
       if (runAuthCtx.billingSource === "host" && (finalResult?.creditsExhausted || peerResults.some((r) => r?.creditsExhausted))) {
         hostCreditsExhausted = true;
       }
@@ -2115,7 +3027,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         director,
         directorLabel,
         billingSource: runAuthCtx.billingSource,
-        text: finalResult.text,
+        text: finalCleanText,
         ok: finalResult.ok,
         panelists: peerResults,
         taskHistory: {
@@ -2141,10 +3053,30 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       return;
     }
 
+    const [fallbackMedia, genImgRes, genVidRes, warrantedVideos] = await Promise.all([
+      mediaPromise,
+      imageGenPromise,
+      videoGenPromise,
+      warrantedVideosPromise,
+    ]);
+    runCostUsd += Number(genImgRes?.totalCostUsd || 0) + Number(genVidRes?.totalCostUsd || 0);
+
     if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
       recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt, runCostUsd);
     }
 
+    const generatedBundle =
+      (genImgRes?.images?.length || genVidRes?.videos?.length)
+        ? { query: prompt.slice(0, 100), images: genImgRes.images || [], videos: genVidRes.videos || [], audio: [], files: [] }
+        : null;
+    const fallbackWithWarranted = warrantedVideos.length
+      ? mergeMediaBundles(fallbackMedia, { query: videoGenReq.query, images: [], videos: warrantedVideos, audio: [], files: [] })
+      : fallbackMedia;
+    const combinedCurated = generatedBundle ? mergeMediaBundles(generatedBundle, curatedMedia) : curatedMedia;
+    const finalMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
+    if (finalMedia) {
+      assistantMsg.media = finalMedia;
+    }
     const latestStore = loadStore(user);
     const targetChat = latestStore.chats.find((c) => c.id === chatId);
     if (targetChat) {
@@ -3687,6 +4619,131 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname.startsWith("/api/generated/")) {
+      const rawName = decodeURIComponent(url.pathname.slice("/api/generated/".length)).replace(/^\/+/, "");
+      const safeName = path.basename(rawName);
+      if (!safeName || safeName !== rawName || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
+        res.writeHead(400);
+        res.end("Invalid asset name");
+        return;
+      }
+      const fullPath = path.join(GENERATED_DIR, safeName);
+      if (!fs.existsSync(fullPath)) {
+        res.writeHead(404);
+        res.end("Not found");
+        return;
+      }
+      const ext = path.extname(safeName).toLowerCase();
+      const mime =
+        ext === ".mp4" ? "video/mp4" :
+        ext === ".webm" ? "video/webm" :
+        ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" :
+        ext === ".webp" ? "image/webp" : "image/png";
+      const stat = fs.statSync(fullPath);
+      const isDownload = url.searchParams.get("download") === "1";
+      const customName = String(url.searchParams.get("name") || safeName).replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 80) || safeName;
+      const baseHeaders = {
+        "Content-Type": mime,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=86400",
+      };
+      if (isDownload) {
+        const dlName = customName.endsWith(ext) ? customName : `${customName}${ext}`;
+        baseHeaders["Content-Disposition"] = `attachment; filename="${dlName}"`;
+      }
+      const range = req.headers.range;
+      if (range && !isDownload) {
+        const m = String(range).match(/bytes=(\d*)-(\d*)/);
+        if (m) {
+          const start = m[1] ? Number(m[1]) : 0;
+          const end = m[2] ? Math.min(Number(m[2]), stat.size - 1) : stat.size - 1;
+          if (start <= end && start < stat.size) {
+            res.writeHead(206, {
+              ...baseHeaders,
+              "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+              "Content-Length": end - start + 1,
+            });
+            fs.createReadStream(fullPath, { start, end }).pipe(res);
+            return;
+          }
+        }
+      }
+      res.writeHead(200, { ...baseHeaders, "Content-Length": stat.size });
+      fs.createReadStream(fullPath).pipe(res);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/download-media") {
+      const targetUrl = String(url.searchParams.get("url") || "").trim();
+      const rawName = String(url.searchParams.get("name") || "media").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 72) || "media";
+      if (targetUrl.startsWith("/api/generated/")) {
+        const safeName = path.basename(targetUrl.slice("/api/generated/".length));
+        const fullPath = path.join(GENERATED_DIR, safeName);
+        if (!fs.existsSync(fullPath)) { res.writeHead(404); res.end("Not found"); return; }
+        const ext = path.extname(safeName).toLowerCase() || ".bin";
+        const dlName = rawName.toLowerCase().endsWith(ext) ? rawName : `${rawName}${ext}`;
+        const mime = ext === ".mp4" ? "video/mp4" : ext === ".webm" ? "video/webm" : ext === ".jpg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : "image/png";
+        res.writeHead(200, { "Content-Type": mime, "Content-Disposition": `attachment; filename="${dlName}"` });
+        fs.createReadStream(fullPath).pipe(res);
+        return;
+      }
+      let parsed = null;
+      try { parsed = new URL(targetUrl); } catch {}
+      if (!parsed || parsed.protocol !== "https:" || /^(localhost|127\.|10\.|192\.168\.|169\.254\.|::1)/i.test(parsed.hostname)) {
+        res.writeHead(400);
+        res.end("Invalid media URL");
+        return;
+      }
+      const upstream = await fetch(targetUrl, {
+        headers: { "User-Agent": "ModelCollabStudio/4.2" },
+        signal: AbortSignal.timeout(30000),
+      }).catch(() => null);
+      if (!upstream || !upstream.ok) {
+        res.writeHead(502);
+        res.end("Could not fetch media");
+        return;
+      }
+      const ct = (upstream.headers.get("content-type") || "application/octet-stream").split(";")[0].trim();
+      const ext =
+        ct.includes("mp4") ? ".mp4" :
+        ct.includes("webm") ? ".webm" :
+        ct.includes("ogg") ? ".ogv" :
+        ct.includes("jpeg") || ct.includes("jpg") ? ".jpg" :
+        ct.includes("webp") ? ".webp" :
+        ct.includes("gif") ? ".gif" :
+        ct.includes("png") ? ".png" : (path.extname(parsed.pathname) || ".bin");
+      const dlName = rawName.toLowerCase().endsWith(ext) ? rawName : `${rawName}${ext}`;
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.writeHead(200, {
+        "Content-Type": ct,
+        "Content-Length": buf.length,
+        "Content-Disposition": `attachment; filename="${dlName}"`,
+      });
+      res.end(buf);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/media-search") {
+      const q = String(url.searchParams.get("q") || "").trim();
+      const type = String(url.searchParams.get("type") || "all").toLowerCase();
+      if (!q) {
+        sendJson(res, 200, { query: "", images: [], videos: [], audio: [], files: [] });
+        return;
+      }
+      const wantImages = type === "all" || type === "both" || type === "images";
+      const wantVideos = type === "all" || type === "both" || type === "videos";
+      const wantAudio = type === "all" || type === "audio";
+      const wantFiles = type === "all" || type === "files";
+      const [images, videos, audio, files] = await Promise.all([
+        wantImages ? fetchWebImages(q, 6).catch(() => []) : Promise.resolve([]),
+        wantVideos ? fetchWebVideos(q, 4).catch(() => []) : Promise.resolve([]),
+        wantAudio ? fetchWebAudio(q, 4).catch(() => []) : Promise.resolve([]),
+        wantFiles ? fetchWebFiles(q, 4).catch(() => []) : Promise.resolve([]),
+      ]);
+      sendJson(res, 200, { query: q, images, videos, audio, files });
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/run") {
       const authCtx = resolveAuthRunContext(reqUser);
       if (!authCtx.ok) {
@@ -3909,6 +4966,55 @@ const server = http.createServer(async (req, res) => {
       const filename = slugifyFilename(found.chat.title);
       const outPath = path.join(os.tmpdir(), filename);
       fs.writeFileSync(outPath, pdfBuf);
+      if (target === "mail") {
+        spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        sendJson(res, 200, { ok: true, target: "mail", filename });
+        return;
+      }
+      if (target === "messages") {
+        const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
+        spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        sendJson(res, 200, { ok: true, target: "messages", filename });
+        return;
+      }
+      sendJson(res, 400, { error: "Unsupported share target." });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/share-media-mac") {
+      const remote = req.socket?.remoteAddress || "";
+      const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+      if (!isLoopback) {
+        sendJson(res, 403, { error: "Local Mac share helper is only available on this Mac." });
+        return;
+      }
+      const body = await readBody(req);
+      const mediaUrl = String(body.url || "").trim();
+      const title = String(body.title || "Model_Collab_Media").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 64) || "Model_Collab_Media";
+      const target = String(body.target || "mail");
+      let outPath = "";
+      let filename = "";
+      if (mediaUrl.startsWith("/api/generated/")) {
+        const safeName = path.basename(mediaUrl.slice("/api/generated/".length));
+        const src = path.join(GENERATED_DIR, safeName);
+        if (!fs.existsSync(src)) { sendJson(res, 404, { error: "Media file not found." }); return; }
+        const ext = path.extname(safeName) || ".png";
+        filename = title.toLowerCase().endsWith(ext.toLowerCase()) ? title : `${title}${ext}`;
+        outPath = path.join(os.tmpdir(), filename);
+        fs.copyFileSync(src, outPath);
+      } else if (/^https:\/\//i.test(mediaUrl)) {
+        const resp = await fetch(mediaUrl, { headers: { "User-Agent": "ModelCollabStudio/4.2" }, signal: AbortSignal.timeout(25000) }).catch(() => null);
+        if (!resp || !resp.ok) { sendJson(res, 502, { error: "Could not download media for sharing." }); return; }
+        const ct = (resp.headers.get("content-type") || "").toLowerCase();
+        const ext = ct.includes("mp4") ? ".mp4" : ct.includes("webm") ? ".webm" : ct.includes("jpeg") ? ".jpg" : ct.includes("webp") ? ".webp" : ".png";
+        filename = title.toLowerCase().endsWith(ext) ? title : `${title}${ext}`;
+        outPath = path.join(os.tmpdir(), filename);
+        fs.writeFileSync(outPath, Buffer.from(await resp.arrayBuffer()));
+      } else {
+        sendJson(res, 400, { error: "Unsupported media URL." });
+        return;
+      }
       if (target === "mail") {
         spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
         sendJson(res, 200, { ok: true, target: "mail", filename });
