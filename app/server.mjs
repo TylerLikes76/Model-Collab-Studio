@@ -2656,7 +2656,17 @@ const server = http.createServer(async (req, res) => {
           if (typeof body.name === "string" && body.name.trim()) {
             guest.name = body.name.trim().slice(0, 80);
           }
-          if (isSubGuest(guest)) {
+          if (body.promoteToFullGuest === true && isSubGuest(guest)) {
+            guest.role = "guest";
+            guest.hostApiDailyLimit =
+              "hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))
+                ? Math.max(-1, Math.floor(Number(body.hostApiDailyLimit)))
+                : DEFAULT_HOST_API_DAILY_LIMIT;
+            guest.apiMode = guest.guestOpenrouterApiKey ? "guest" : "host";
+            delete guest.invitedByGuestId;
+            delete guest.invitedByName;
+            delete guest.invitedByEmail;
+          } else if (isSubGuest(guest)) {
             guest.hostApiDailyLimit = 0;
             guest.apiMode = "guest";
           } else if ("hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))) {

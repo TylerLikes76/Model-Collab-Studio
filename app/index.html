@@ -5300,11 +5300,16 @@
         box.innerHTML = `<div class="archive-empty">No Guests invited yet.<br />Use the form above to invite someone by email and set their daily Host API limit.</div>`;
         return;
       }
-      for (const g of guests) {
+
+      const buildGuestCard = (g, isNestedSub = false) => {
         const u = g.usage || {};
         const isSub = g.role === "subguest";
         const card = document.createElement("div");
         card.className = "host-guest-card";
+        if (isNestedSub) {
+          card.style.background = "var(--muted-bg)";
+          card.style.borderStyle = "dashed";
+        }
         const roleBadge = isSub ? `<span class="host-badge neutral">Sub-Guest</span>` : "";
         const statusBadge = g.status === "active"
           ? `<span class="host-badge ok">Active</span>`
@@ -5394,8 +5399,35 @@
         } else {
           const priv = document.createElement("span");
           priv.className = "host-privacy-note";
-          priv.textContent = "Work hidden (Guest private)";
+          priv.textContent = isSub ? "Work hidden (Sub-Guest private)" : "Work hidden (Guest private)";
           actions.appendChild(priv);
+        }
+
+        if (isSub) {
+          const promoteBtn = document.createElement("button");
+          promoteBtn.type = "button";
+          promoteBtn.className = "share-btn";
+          promoteBtn.style.borderColor = "var(--accent)";
+          promoteBtn.style.background = "var(--accent-soft)";
+          promoteBtn.style.color = "var(--accent)";
+          promoteBtn.textContent = "Make full Guest";
+          promoteBtn.title = "Promote this Sub-Guest to a full Guest with Host API allowance and ability to invite Sub-Guests";
+          promoteBtn.onclick = async () => {
+            if (!confirm(`Make "${g.name || g.email}" a full Guest? They will gain access to the Host API (default 25/day limit, adjustable) and be able to invite their own Sub-Guests.`)) return;
+            const res = await fetch(`/api/host/guests/${encodeURIComponent(g.id)}`, {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ promoteToFullGuest: true }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) {
+              renderHostGuests(data.guests || []);
+              showToast(`${g.name || g.email} is now a full Guest!`, 3500);
+            } else {
+              showToast(data.error || "Could not promote Sub-Guest.");
+            }
+          };
+          actions.appendChild(promoteBtn);
         }
 
         const rmBtn = document.createElement("button");
@@ -5403,19 +5435,63 @@
         rmBtn.className = "cancel-btn";
         rmBtn.textContent = "Remove";
         rmBtn.onclick = async () => {
-          if (!confirm(`Remove Guest "${g.email}"? They will no longer be able to sign in.`)) return;
+          const label = isSub ? "Sub-Guest" : "Guest";
+          if (!confirm(`Remove ${label} "${g.email}"? They will no longer be able to sign in.`)) return;
           const res = await fetch(`/api/host/guests/${encodeURIComponent(g.id)}`, { method: "DELETE" });
           const data = await res.json().catch(() => ({}));
           if (res.ok) {
             renderHostGuests(data.guests || []);
             showToast(`Removed ${g.email}.`);
           } else {
-            showToast(data.error || "Could not remove Guest.");
+            showToast(data.error || `Could not remove ${label}.`);
           }
         };
         actions.appendChild(rmBtn);
+        return card;
+      };
 
-        box.appendChild(card);
+      const fullGuests = guests.filter((g) => g.role !== "subguest");
+      const subGuests = guests.filter((g) => g.role === "subguest");
+      const fullGuestIds = new Set(fullGuests.map((g) => g.id));
+      const subsByInviter = new Map();
+      const orphanSubs = [];
+
+      for (const sg of subGuests) {
+        if (sg.invitedByGuestId && fullGuestIds.has(sg.invitedByGuestId)) {
+          if (!subsByInviter.has(sg.invitedByGuestId)) subsByInviter.set(sg.invitedByGuestId, []);
+          subsByInviter.get(sg.invitedByGuestId).push(sg);
+        } else {
+          orphanSubs.push(sg);
+        }
+      }
+
+      for (const g of fullGuests) {
+        box.appendChild(buildGuestCard(g, false));
+        const invitedSubs = subsByInviter.get(g.id) || [];
+        if (invitedSubs.length) {
+          const subWrap = document.createElement("div");
+          subWrap.style.cssText = "margin:-4px 0 6px 22px; padding-left:14px; border-left:2px solid var(--border); display:flex; flex-direction:column; gap:10px;";
+          const subHeader = document.createElement("div");
+          subHeader.className = "host-muted";
+          subHeader.style.cssText = "font-size:11.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; padding-top:2px;";
+          subHeader.textContent = `Sub-Guests invited by ${g.name || g.email} (${invitedSubs.length})`;
+          subWrap.appendChild(subHeader);
+          for (const sg of invitedSubs) {
+            subWrap.appendChild(buildGuestCard(sg, true));
+          }
+          box.appendChild(subWrap);
+        }
+      }
+
+      if (orphanSubs.length) {
+        const orphanHeader = document.createElement("div");
+        orphanHeader.className = "host-muted";
+        orphanHeader.style.cssText = "font-size:11.5px; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; margin-top:6px;";
+        orphanHeader.textContent = `Other Sub-Guests (${orphanSubs.length})`;
+        box.appendChild(orphanHeader);
+        for (const sg of orphanSubs) {
+          box.appendChild(buildGuestCard(sg, true));
+        }
       }
     }
 
