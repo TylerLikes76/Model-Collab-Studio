@@ -1106,8 +1106,13 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const lengthNote = depthInstruction(depth);
   const isExhaustive = depth === "exhaustive";
 
-  const directorName = director === "gemini" ? "Gemini" : "Claude";
-  const corePeers = director === "gemini" ? ["claude", "codex"] : ["codex", "gemini"];
+  const directorName = director === "gemini" ? "Gemini" : director === "claude" ? "Claude" : "ChatGPT";
+  const corePeers =
+    director === "gemini"
+      ? ["claude", "codex"]
+      : director === "claude"
+      ? ["codex", "gemini"]
+      : ["gemini", "claude"];
   if (includeMistral) corePeers.push("mistral");
 
   const secondaryKeys = [];
@@ -1405,7 +1410,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const directorLabelInit =
         director === "gemini"
           ? `Gemini · ${dirSubInit.label} (Director)`
-          : `Claude · ${dirSubInit.label} (Director)`;
+          : director === "claude"
+          ? `Claude · ${dirSubInit.label} (Director)`
+          : `ChatGPT · ${dirSubInit.label} (Director)`;
       const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
       emit("plan", {
         chatId: chat.id,
@@ -1498,7 +1505,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const directorLabel =
         director === "gemini"
           ? `Gemini · ${dirSub.label} (Director)`
-          : `Claude · ${dirSub.label} (Director)`;
+          : director === "claude"
+          ? `Claude · ${dirSub.label} (Director)`
+          : `ChatGPT · ${dirSub.label} (Director)`;
       const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length;
       const primaryTeamWord = includeMistral ? "Primary 4" : "Primary 3";
       const synthNote = secCount
@@ -2816,7 +2825,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       const mode = String(body.mode || "ask");
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
-      const director = body.director === "claude" ? "claude" : "gemini";
+      const director = body.director === "claude" ? "claude" : body.director === "codex" ? "codex" : "gemini";
       const scope = String(body.scope || "all3");
       const prompt = String(body.prompt || "").trim();
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
