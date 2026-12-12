@@ -966,6 +966,27 @@
       border-color: var(--accent);
       color: var(--accent);
     }
+    .mode-tooltip {
+      position: fixed;
+      z-index: 120;
+      pointer-events: none;
+      max-width: 290px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 12.5px;
+      line-height: 1.42;
+      font-weight: 500;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.24);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+    .mode-tooltip.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
 
     .input-row {
       display: flex;
@@ -1951,10 +1972,10 @@
     <div class="composer-wrap">
       <div class="composer">
         <div class="mode-pills">
-          <button class="mode-pill active" data-mode="ask" title="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask Team</button>
-          <button class="mode-pill" data-mode="debate" title="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
-          <button class="mode-pill" data-mode="review" title="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
-          <button class="mode-pill" data-mode="brainstorm" title="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
+          <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask Team</button>
+          <button class="mode-pill" data-mode="debate" data-tooltip="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
+          <button class="mode-pill" data-mode="review" data-tooltip="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
+          <button class="mode-pill" data-mode="brainstorm" data-tooltip="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
           <div class="segmented" id="depthToggle" title="Answer length & depth" style="margin-left:auto;">
             <button class="active" data-depth="auto">Auto</button>
             <button data-depth="brief">Brief</button>
@@ -2188,8 +2209,32 @@
     };
     backdrop.onclick = closeSidebar;
 
+    const modeTooltipEl = document.createElement("div");
+    modeTooltipEl.className = "mode-tooltip";
+    modeTooltipEl.setAttribute("role", "tooltip");
+    document.body.appendChild(modeTooltipEl);
+    function showModeTooltip(btn) {
+      const text = btn.dataset.tooltip;
+      if (!text) return;
+      modeTooltipEl.textContent = text;
+      modeTooltipEl.classList.add("show");
+      const r = btn.getBoundingClientRect();
+      const tr = modeTooltipEl.getBoundingClientRect();
+      const left = Math.min(window.innerWidth - tr.width - 10, Math.max(10, r.left + r.width / 2 - tr.width / 2));
+      const top = Math.max(10, r.top - tr.height - 9);
+      modeTooltipEl.style.left = `${left}px`;
+      modeTooltipEl.style.top = `${top}px`;
+    }
+    function hideModeTooltip() {
+      modeTooltipEl.classList.remove("show");
+    }
     document.querySelectorAll(".mode-pill").forEach((btn) => {
+      btn.addEventListener("mouseenter", () => showModeTooltip(btn));
+      btn.addEventListener("mouseleave", hideModeTooltip);
+      btn.addEventListener("focus", () => showModeTooltip(btn));
+      btn.addEventListener("blur", hideModeTooltip);
       btn.onclick = () => {
+        hideModeTooltip();
         document.querySelectorAll(".mode-pill").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
