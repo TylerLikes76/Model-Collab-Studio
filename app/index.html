@@ -72,7 +72,8 @@
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 0;
+      margin-right: -20px;
       padding: 3px 0;
       overflow-x: auto;
       scrollbar-width: none;
@@ -92,6 +93,8 @@
       line-height: 1.15;
       white-space: nowrap;
       flex-shrink: 0;
+      margin: 0 auto;
+      padding: 0 12px;
     }
     .mobile-brand-bar {
       display: none;
@@ -1873,12 +1876,12 @@
       left: 50%;
       top: 50%;
       transform: translate(-50%, -53%);
-      width: min(780px, 96vw);
-      height: min(780px, 96vw);
+      width: min(820px, 98vw);
+      height: min(820px, 98vw);
       pointer-events: none;
       user-select: none;
       z-index: 0;
-      opacity: 0.082;
+      opacity: 0.088;
     }
     .mode-pills {
       display: flex;
@@ -2260,11 +2263,11 @@
       <div class="model-row">
         <span class="model-label" id="dockCodexHead"><span class="dot"></span>ChatGPT</span>
         <select id="codexSubmodel" class="submodel-select" title="Choose ChatGPT model">
-          <option value="gpt-6.3-astra" selected>GPT-6.3 Astra (default)</option>
-          <option value="gpt-6.2-astra">GPT-6.2 Astra</option>
-          <option value="gpt-6.2-sol">GPT-6.2 Sol</option>
-          <option value="gpt-6.1-terra">GPT-6.1 Terra</option>
-          <option value="gpt-5.4-mini">GPT-5.4 Mini</option>
+          <option value="gpt-6.3-astra" selected>6.3 Astra (default)</option>
+          <option value="gpt-6.2-astra">6.2 Astra</option>
+          <option value="gpt-6.2-sol">6.2 Sol</option>
+          <option value="gpt-6.1-terra">6.1 Terra</option>
+          <option value="gpt-5.4-mini">5.4 Mini</option>
         </select>
       </div>
       <div class="model-row">
@@ -3471,6 +3474,14 @@
       const cx = 400, cy = 400;
       const rand = (min, max) => min + Math.random() * (max - min);
       const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const shuffle = (arr) => {
+        const copy = arr.slice();
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
       const pt = (r, deg) => {
         const rad = (deg - 90) * Math.PI / 180;
         return [+(cx + r * Math.cos(rad)).toFixed(2), +(cy + r * Math.sin(rad)).toFixed(2)];
@@ -3505,19 +3516,70 @@
         }
         return `<path d="${pts.join(" ")} Z"/>`;
       };
+      const hypotrochoid = (R, r, d, phaseDeg, loops) => {
+        const steps = 420;
+        const pts = [];
+        const pRad = phaseDeg * Math.PI / 180;
+        const k = (R - r) / r;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2 * loops;
+          const x0 = (R - r) * Math.cos(t) + d * Math.cos(k * t);
+          const y0 = (R - r) * Math.sin(t) - d * Math.sin(k * t);
+          const x = +(cx + x0 * Math.cos(pRad) - y0 * Math.sin(pRad)).toFixed(2);
+          const y = +(cy + x0 * Math.sin(pRad) + y0 * Math.cos(pRad)).toFixed(2);
+          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+        }
+        return `<path d="${pts.join(" ")}"/>`;
+      };
+      const lissajous = (A, B, fx, fy, delta, rotDeg) => {
+        const steps = 360;
+        const pts = [];
+        const rRad = rotDeg * Math.PI / 180;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2;
+          const x0 = A * Math.sin(fx * t + delta);
+          const y0 = B * Math.sin(fy * t);
+          const x = +(cx + x0 * Math.cos(rRad) - y0 * Math.sin(rRad)).toFixed(2);
+          const y = +(cy + x0 * Math.sin(rRad) + y0 * Math.cos(rRad)).toFixed(2);
+          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+        }
+        return `<path d="${pts.join(" ")} Z"/>`;
+      };
+      const logSpiral = (rStart, rEnd, turns, phaseDeg, dir = 1) => {
+        const steps = 180;
+        const pts = [];
+        const b = Math.log(rEnd / rStart) / (turns * Math.PI * 2);
+        const pRad = phaseDeg * Math.PI / 180;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * turns * Math.PI * 2;
+          const r = rStart * Math.exp(b * t);
+          const ang = dir * t + pRad;
+          const x = +(cx + r * Math.cos(ang)).toFixed(2);
+          const y = +(cy + r * Math.sin(ang)).toFixed(2);
+          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+        }
+        return `<path d="${pts.join(" ")}"/>`;
+      };
+      const circleArcPath = (r, startDeg) => {
+        const [x1, y1] = pt(r, startDeg);
+        const [x2, y2] = pt(r, startDeg + 180);
+        return `M ${x1} ${y1} A ${r} ${r} 0 1 1 ${x2} ${y2} A ${r} ${r} 0 1 1 ${x1} ${y1}`;
+      };
 
-      const N = pick([8, 9, 10, 12, 14, 15, 16, 18, 20, 24]);
+      // Include Gauss's constructible 17-gon alongside classical symmetries
+      const N = pick([8, 9, 10, 12, 14, 15, 16, 17, 18, 20, 24]);
       const rot = rand(0, 360 / N);
       const halfStep = 180 / N;
       const g = [];
+      const defsExtra = [];
 
       // 1. Concentric golden-ratio & musical-interval rings
-      const rInner = Math.round(rand(58, 76));
-      const rMid1 = Math.round(rand(112, 138));
-      const rMid2 = Math.round(rand(172, 204));
-      const rOuter1 = Math.round(rand(238, 272));
-      const rOuter2 = Math.round(rand(304, 336));
-      const rRim = Math.round(rand(352, 374));
+      const rInner = Math.round(rand(56, 72));
+      const rMid1 = Math.round(rand(110, 134));
+      const rMid2 = Math.round(rand(170, 198));
+      const rOuter1 = Math.round(rand(238, 266));
+      const rOuter2 = Math.round(rand(304, 330));
+      const rRim = Math.round(rand(356, 376));
       const dashPatterns = ["2 4.5", "5 4 1.2 4", "1.5 4", "3.5 5", "7 4 1.5 4 1.5 4"];
 
       [rInner, rMid1, rMid2, rOuter1, rOuter2, rRim].forEach((r, idx) => {
@@ -3527,95 +3589,171 @@
           g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.72" opacity="0.82"/>`);
         }
       });
-      // Extra fine companion orbit rings
       const rExtra1 = Math.round((rMid1 + rMid2) / 2);
       const rExtra2 = Math.round((rOuter1 + rOuter2) / 2);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.5" stroke-dasharray="${pick(dashPatterns)}" opacity="0.55"/>`);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.5" stroke-dasharray="${pick(dashPatterns)}" opacity="0.52"/>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.48" stroke-dasharray="${pick(dashPatterns)}" opacity="0.54"/>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.48" stroke-dasharray="${pick(dashPatterns)}" opacity="0.52"/>`);
 
       // 2. Astrolabe degree tick ring
       const tickMult = pick([3, 4, 6]);
       const totalTicks = Math.min(120, N * tickMult);
-      const tickInner = rOuter2;
-      const tickOuter = rRim;
       for (let i = 0; i < totalTicks; i++) {
         const deg = rot + (i * 360) / totalTicks;
         const isMajor = i % tickMult === 0;
         const isMed = tickMult >= 4 && i % (tickMult / 2) === 0;
-        const r1 = isMajor ? tickInner : isMed ? tickInner + 6 : tickInner + 11;
-        const r2 = isMajor ? tickOuter : isMed ? tickOuter - 3 : tickOuter - 7;
+        const r1 = isMajor ? rOuter2 : isMed ? rOuter2 + 6 : rOuter2 + 12;
+        const r2 = isMajor ? rRim : isMed ? rRim - 3 : rRim - 7;
         const [x1, y1] = pt(r1, deg);
         const [x2, y2] = pt(r2, deg);
-        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 0.85 : 0.5}" opacity="${isMajor ? 0.8 : 0.52}"/>`);
+        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 0.85 : 0.48}" opacity="${isMajor ? 0.8 : 0.5}"/>`);
       }
 
       // 3. Interlocking orbital rosette circles (Flower-of-Life & planetary rings)
-      const petalCount = N > 16 ? N / 2 : N;
-      const orbitR1 = Math.round(rand(64, 92));
-      const petalR1 = Math.round(orbitR1 * rand(0.88, 1.18));
-      const orbitR2 = Math.round(rand(128, 168));
-      const petalR2 = Math.round(rand(68, 108));
+      const petalCount = N > 16 ? Math.round(N / 2) : N;
+      const orbitR1 = Math.round(rand(62, 90));
+      const petalR1 = Math.round(orbitR1 * rand(0.88, 1.16));
+      const orbitR2 = Math.round(rand(126, 166));
+      const petalR2 = Math.round(rand(66, 104));
       const phase2 = Math.random() > 0.5 ? 180 / petalCount : 0;
       for (let i = 0; i < petalCount; i++) {
         const deg1 = rot + (i * 360) / petalCount;
         const [x1, y1] = pt(orbitR1, deg1);
-        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.58" opacity="0.58"/>`);
+        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.55" opacity="0.56"/>`);
         const [x2, y2] = pt(orbitR2, deg1 + phase2);
-        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.52" opacity="0.48"/>`);
+        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.5" opacity="0.46"/>`);
       }
 
       // 4. Procedural Mozartian guilloché / harmonic rose curves
       const waveCount = pick([2, 3]);
       for (let w = 0; w < waveCount; w++) {
         const baseR = w === 0 ? rMid2 : w === 1 ? rOuter1 : rOuter2 - 14;
-        const amp1 = rand(14, 34);
-        const amp2 = rand(6, 18);
+        const amp1 = rand(14, 32);
+        const amp2 = rand(6, 16);
         const k1 = N;
-        const k2 = pick([N / 2, N * 2, Math.max(3, N - 2)]).toFixed ? pick([Math.round(N / 2), N * 2]) : N * 2;
+        const k2 = pick([Math.max(3, Math.round(N / 2)), N * 2]);
         const ph = rot + w * halfStep;
-        g.push(`<g stroke-width="0.65" opacity="${(0.68 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
+        g.push(`<g stroke-width="0.62" opacity="${(0.66 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
       }
 
-      // 5. Nested sacred star polygons {N/k}
+      // 5. Mathematical Spirograph (Hypotrochoid) & Mozartian Musical-Interval Lissajous
+      const hypoPreset = pick([
+        [240, 72, 92, 3],
+        [250, 75, 110, 3],
+        [235, 94, 88, 2],
+        [260, 65, 105, 1],
+        [248, 93, 76, 3],
+      ]);
+      g.push(`<g stroke-width="0.54" opacity="0.48">${hypotrochoid(hypoPreset[0], hypoPreset[1], hypoPreset[2], rot, hypoPreset[3])}</g>`);
+
+      const interval = pick([
+        [3, 2], // Perfect fifth
+        [4, 3], // Perfect fourth
+        [5, 4], // Major third
+        [5, 3], // Major sixth
+        [7, 5], // Harmonic tritone
+      ]);
+      const lissA = rand(180, 235);
+      const lissB = rand(180, 235);
+      const lissDelta = pick([Math.PI / 2, Math.PI / 3, Math.PI / 4]);
+      g.push(`<g stroke-width="0.52" opacity="0.44">${lissajous(lissA, lissB, interval[0], interval[1], lissDelta, rot)}</g>`);
+
+      // 6. Dual Golden-Ratio (φ) Fibonacci Logarithmic Spirals
+      const spiralArms = pick([2, 3, 4]);
+      const spiralTurns = rand(1.15, 1.65);
+      for (let s = 0; s < spiralArms; s++) {
+        const pDeg = rot + (s * 360) / spiralArms;
+        g.push(`<g stroke-width="0.5" stroke-dasharray="3 4" opacity="0.42">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg, 1)}</g>`);
+        if (s < 2) {
+          g.push(`<g stroke-width="0.46" stroke-dasharray="1.5 4.5" opacity="0.34">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg + 180 / spiralArms, -1)}</g>`);
+        }
+      }
+
+      // 7. Vogel Phyllotaxis Golden-Angle (137.507764°) Micro-Node Lattice
+      const goldenAngle = 137.50776405003785;
+      const phylloCount = pick([55, 72, 89]);
+      const phylloScale = rand(29, 34);
+      for (let i = 8; i < phylloCount; i++) {
+        const rr = phylloScale * Math.sqrt(i);
+        if (rr > rOuter2 - 6) break;
+        const [px, py] = pt(rr, rot + i * goldenAngle);
+        g.push(`<circle cx="${px}" cy="${py}" r="1.45" stroke-width="0.55" opacity="0.56"/>`);
+      }
+
+      // 8. Nested sacred star polygons {N/k}
       const maxStep = Math.floor((N - 1) / 2);
       const candidateSteps = [];
       for (let s = 2; s <= maxStep; s++) candidateSteps.push(s);
       const stepA = candidateSteps.length ? pick(candidateSteps) : 2;
       const stepB = candidateSteps.length > 1 ? pick(candidateSteps.filter((s) => s !== stepA)) : stepA;
-      g.push(`<g stroke-width="0.65" opacity="0.7">${poly(rMid2, N, rot, stepA)}</g>`);
-      g.push(`<g stroke-width="0.58" opacity="0.56">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
-      g.push(`<g stroke-width="0.55" opacity="0.46">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
+      g.push(`<g stroke-width="0.62" opacity="0.66">${poly(rMid2, N, rot, stepA)}</g>`);
+      g.push(`<g stroke-width="0.56" opacity="0.54">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
+      g.push(`<g stroke-width="0.52" opacity="0.44">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
       if (N % 2 === 0 && Math.random() > 0.3) {
         const subN = N / 2;
         const subStep = Math.max(1, Math.floor((subN - 1) / 2));
-        g.push(`<g stroke-width="0.55" opacity="0.5">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
+        g.push(`<g stroke-width="0.52" opacity="0.48">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
       }
 
-      // 6. Harmonic radial spokes & delicate vertex ornaments
-      const spokeCount = N > 18 ? N / 2 : N;
+      // 9. Harmonic radial spokes & delicate vertex ornaments
+      const spokeCount = N > 18 ? Math.round(N / 2) : N;
       const nodeRadii = [rMid1, rMid2, rOuter1, rOuter2];
       const useDiamonds = Math.random() > 0.5;
       for (let i = 0; i < spokeCount; i++) {
         const deg = rot + (i * 360) / spokeCount;
         const [a1, b1] = pt(rInner, deg);
         const [a2, b2] = pt(rRim, deg);
-        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.5" opacity="0.46"/>`);
+        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.48" opacity="0.44"/>`);
         const degMid = deg + 180 / spokeCount;
         const [c1, d1] = pt(rMid1, degMid);
         const [c2, d2] = pt(rOuter2, degMid);
-        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.45" stroke-dasharray="2.5 5" opacity="0.38"/>`);
+        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.42" stroke-dasharray="2.5 5" opacity="0.36"/>`);
         nodeRadii.forEach((rr, idx) => {
           const [vx, vy] = pt(rr, deg);
           if (useDiamonds && idx % 2 === 1) {
-            const sz = 3.2;
-            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.65" opacity="0.72"/>`);
+            const sz = 3.1;
+            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.62" opacity="0.7"/>`);
           } else {
-            g.push(`<circle cx="${vx}" cy="${vy}" r="2.2" stroke-width="0.65" opacity="0.72"/>`);
+            g.push(`<circle cx="${vx}" cy="${vy}" r="2.1" stroke-width="0.62" opacity="0.7"/>`);
           }
         });
       }
 
-      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="56%" stop-color="#fff" stop-opacity="0.88"/><stop offset="84%" stop-color="#fff" stop-opacity="0.32"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask></defs><g mask="url(#mozartMask${uid})" stroke="#6c6963" fill="none">${g.join("")}</g></svg>`;
+      // 10. Whisper-subtle engraved mathematical jokes & Mozartian marginalia along circular arcs
+      const mathJokes = [
+        "e^(iπ) + 1 = 0  ·  Euler’s quiet mic drop",
+        "1729 = 1³ + 12³ = 9³ + 10³  ·  a rather dull taxicab",
+        "“I have a truly marvelous proof, which this margin is too narrow to contain.” — Fermat",
+        "0! = 1  ·  unreasonably excited about nothing",
+        "∀ε &gt; 0 ∃δ &gt; 0  ·  still searching for δ",
+        "1 + 2 + 3 + … = −1/12  ·  do not try this at home",
+        "2 + 2 = 5  ·  for sufficiently large values of 2",
+        "√−1   2³   Σ   π  …  and it was delicious",
+        "Proof left as an exercise for the reader",
+        "Let ε &lt; 0  ·  here be dragons",
+        "Q.E.D.  (mostly)",
+        "π ≈ 3.14159265…  ·  exact enough for engineers: 3",
+        "Parallel lines have so much in common — a shame they’ll never meet",
+        "Möbius strip: one side, zero escape",
+        "ζ(2) = π²/6  ·  Euler’s Basel triumph",
+        "There are 10 types of people in this world…",
+        "K. 525 · 3:2 · 4:3 · 5:4  ·  Mozartian proportions",
+        "φ = (1 + √5)/2  ·  nature’s favorite irrationality",
+      ];
+      const chosen = shuffle(mathJokes).slice(0, 4);
+      const rTextOuter = Math.round((rOuter2 + rRim) / 2) - 2;
+      const rTextInner = Math.round((rMid2 + rOuter1) / 2);
+      const outerArcId = `mozartTextOuter${uid}`;
+      const innerArcId = `mozartTextInner${uid}`;
+      defsExtra.push(`<path id="${outerArcId}" d="${circleArcPath(rTextOuter, rot + rand(10, 80))}"/>`);
+      defsExtra.push(`<path id="${innerArcId}" d="${circleArcPath(rTextInner, rot + rand(120, 220))}"/>`);
+      const outerInscription = `${chosen[0]}     ✦     ${chosen[1]}`;
+      const innerInscription = `${chosen[2]}     ✦     ${chosen[3]}`;
+      g.push(
+        `<text fill="#6c6963" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.5" letter-spacing="0.06em" opacity="0.82"><textPath href="#${outerArcId}" startOffset="4%">${outerInscription}</textPath></text>`,
+        `<text fill="#6c6963" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="8.6" letter-spacing="0.05em" opacity="0.72"><textPath href="#${innerArcId}" startOffset="7%">${innerInscription}</textPath></text>`
+      );
+
+      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="58%" stop-color="#fff" stop-opacity="0.9"/><stop offset="86%" stop-color="#fff" stop-opacity="0.38"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="#6c6963" fill="none">${g.join("")}</g></svg>`;
     }
 
     function renderMessages() {
@@ -3624,8 +3762,8 @@
       if (!state.messages.length) {
         const proj = state.projects.find((p) => p.id === state.projectId);
         const sub = proj
-          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
-          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
+          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT 6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
+          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT 6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
         const inviteNoteHtml =
           state.user && state.user.role === "guest" && state.user.inviteMessage
             ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">Note from your Host</div>${escapeHtml(state.user.inviteMessage)}</div>`

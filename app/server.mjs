@@ -83,11 +83,11 @@ const SUBMODELS = {
     "haiku-5-5": { cliArg: "claude-haiku-5-5", openrouterId: "anthropic/claude-haiku-5.5", label: "Haiku 5.5" },
   },
   codex: {
-    "gpt-6.3-astra": { cliArg: "gpt-6.3-astra", openrouterId: "openai/gpt-6.3-astra", label: "GPT-6.3 Astra" },
-    "gpt-6.2-astra": { cliArg: "gpt-6.2-astra", openrouterId: "openai/gpt-6.2-astra", label: "GPT-6.2 Astra" },
-    "gpt-6.2-sol": { cliArg: "gpt-6.2-sol", openrouterId: "openai/gpt-6.2-sol", label: "GPT-6.2 Sol" },
-    "gpt-6.1-terra": { cliArg: "gpt-6.1-terra", openrouterId: "openai/gpt-6.1-terra", label: "GPT-6.1 Terra" },
-    "gpt-5.4-mini": { cliArg: "gpt-5.4-mini", openrouterId: "openai/gpt-5.4-mini", label: "GPT-5.4 Mini" },
+    "gpt-6.3-astra": { cliArg: "gpt-6.3-astra", openrouterId: "openai/gpt-6.3-astra", label: "6.3 Astra" },
+    "gpt-6.2-astra": { cliArg: "gpt-6.2-astra", openrouterId: "openai/gpt-6.2-astra", label: "6.2 Astra" },
+    "gpt-6.2-sol": { cliArg: "gpt-6.2-sol", openrouterId: "openai/gpt-6.2-sol", label: "6.2 Sol" },
+    "gpt-6.1-terra": { cliArg: "gpt-6.1-terra", openrouterId: "openai/gpt-6.1-terra", label: "6.1 Terra" },
+    "gpt-5.4-mini": { cliArg: "gpt-5.4-mini", openrouterId: "openai/gpt-5.4-mini", label: "5.4 Mini" },
   },
   mistral: {
     "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
@@ -869,7 +869,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, 
     const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds);
     return {
       ...fallback,
-      label: "ChatGPT · GPT-6.2 Astra (6.3 not yet enabled in CLI)",
+      label: "ChatGPT · 6.2 Astra (6.3 not yet enabled in CLI)",
     };
   }
   return res;
