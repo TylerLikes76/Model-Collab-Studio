@@ -36,6 +36,7 @@
       --warn: #b45309;
       --warn-bg: #fef3c7;
       --danger: #b91c1c;
+      --answer-scale: 1;
     }
 
     * { box-sizing: border-box; }
@@ -622,6 +623,126 @@
     }
     .share-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
     .share-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .share-item-icon { width: 14px; height: 14px; stroke: #4b4842; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .share-email-panel {
+      display: none;
+      padding: 8px 10px 9px;
+      margin: 2px 6px 6px;
+      border-radius: 8px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+    }
+    .share-email-panel.open { display: block; }
+    .share-email-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .share-email-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .share-email-input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+    .share-email-input:focus { border-color: #9e9788; }
+    .share-email-send {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--text);
+      background: var(--text);
+      color: var(--surface);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .share-email-send:hover { opacity: 0.88; }
+    .view-wrap { position: relative; flex-shrink: 0; }
+    .view-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 204px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(20, 20, 20, 0.14);
+      padding: 10px 12px;
+      display: none;
+      z-index: 40;
+    }
+    .view-menu.open { display: block; }
+    .view-menu-head {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .view-size-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .view-step-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .view-step-btn:hover:not(:disabled) { background: #e8e4db; border-color: #cfc9bc; }
+    .view-step-btn:disabled { opacity: 0.4; cursor: default; }
+    .view-size-readout {
+      flex: 1;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .view-reset-btn {
+      margin-top: 8px;
+      width: 100%;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .view-reset-btn:hover:not(:disabled) { background: var(--muted-bg); color: var(--text); }
+    .view-reset-btn:disabled { opacity: 0.45; cursor: default; }
+    .msg-row.assistant .md-body { font-size: calc(16.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h1 { font-size: calc(22px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h2 { font-size: calc(18.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h3 { font-size: calc(16.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body code, .msg-row.assistant .md-body pre code { font-size: calc(13px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body table { font-size: calc(13.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant details .peer-body { font-size: calc(15.5px * var(--answer-scale, 1)); }
     .prompt-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 5px; padding-right: 4px; font-family: var(--font-ui); }
     .prompt-action-btn { background: transparent; border: none; font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--muted); padding: 2px 6px; border-radius: 5px; cursor: pointer; transition: color 0.14s ease, background 0.14s ease; }
     .prompt-action-btn:hover { color: var(--text); background: var(--muted-bg); }
@@ -3959,10 +4080,10 @@
     }
 
     function closeAllShareMenus() {
-      document.querySelectorAll(".share-menu.open").forEach((el) => el.classList.remove("open"));
+      document.querySelectorAll(".share-menu.open, .view-menu.open, .share-email-panel.open").forEach((el) => el.classList.remove("open"));
     }
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".share-wrap")) closeAllShareMenus();
+      if (!e.target.closest(".share-wrap") && !e.target.closest(".view-wrap")) closeAllShareMenus();
       if (!e.target.closest(".row-menu") && !e.target.closest(".more-btn")) closeRowMenu();
     });
     document.addEventListener("keydown", (e) => {
@@ -4157,8 +4278,10 @@
       showToast("Could not export PDF right now.");
     };
 
-    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target) {
+    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target, recipientEmail = "") {
       const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      const isEmailTarget = target === "email" || target === "gmail";
+      const toEmail = String(recipientEmail || (state.user && state.user.email) || "").trim();
       const pdfUrl = buildPdfUrl(msg, msgIndex, includePanelists, false);
 
       if (target === "download") {
@@ -4171,7 +4294,7 @@
       }
 
       // First: try native Apple/OS Share Sheet with the PDF file attached
-      // (works on iPhone AND Mac Safari — directly attaches the PDF into Messages or Mail/Gmail!)
+      // (works on iPhone AND Mac Safari — directly attaches the PDF into Messages or Mail!)
       showToast("Preparing PDF…");
       let blob = null;
       let file = null;
@@ -4185,19 +4308,22 @@
       } catch {}
 
       if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        if (isEmailTarget && toEmail) {
+          try { await navigator.clipboard.writeText(toEmail); } catch {}
+        }
         try {
           await navigator.share({ title: getCurrentChatTitle(), files: [file] });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
           // Safari/iOS expires the user click while generating the PDF — offer a 1-tap Share button
-          const destHint = target === "messages" ? "Messages" : target === "gmail" ? "Email" : "Share";
+          const destHint = target === "messages" ? "Messages" : isEmailTarget ? "Email" : "Share";
           showInteractiveToast(`PDF ready for ${destHint}`, "Tap to Share", async () => {
             try {
               await navigator.share({ title: getCurrentChatTitle(), files: [file] });
             } catch (e2) {
               if (!e2 || e2.name !== "AbortError") {
-                if (isLocalMac && target === "gmail") {
+                if (isLocalMac && isEmailTarget) {
                   await fetch("/api/share-mac", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
@@ -4220,14 +4346,17 @@
       }
 
       // Desktop browsers without native file Share Sheet (e.g. Mac Chrome):
-      if (isLocalMac && target === "gmail") {
+      if (isLocalMac && isEmailTarget) {
+        if (toEmail) {
+          try { await navigator.clipboard.writeText(toEmail); } catch {}
+        }
         const res = await fetch("/api/share-mac", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "mail" }),
         }).catch(() => null);
         if (res && res.ok) {
-          showToast("Email opened with the PDF attached.", 5000);
+          showToast(toEmail ? `Email opened with PDF attached (${toEmail} copied to clipboard).` : "Email opened with the PDF attached.", 5200);
           return;
         }
       }
@@ -4257,11 +4386,134 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
-        showToast("PDF saved to your device.");
+        if (isEmailTarget) {
+          const subj = encodeURIComponent(getCurrentChatTitle() || "Model Collab Studio Response");
+          const mailBody = encodeURIComponent(`Please see the attached PDF (${file.name}).`);
+          window.location.href = `mailto:${encodeURIComponent(toEmail)}?subject=${subj}&body=${mailBody}`;
+          showToast(toEmail ? `PDF downloaded & email draft opened for ${toEmail} — attach the PDF to send.` : "PDF downloaded & email draft opened — attach the PDF to send.", 6000);
+        } else {
+          showToast("PDF saved to your device.");
+        }
       } else {
         showToast("Could not create PDF right now.");
       }
     }
+
+    const ANSWER_SCALE_MIN = 0.8;
+    const ANSWER_SCALE_MAX = 1.6;
+    const ANSWER_SCALE_STEP = 0.1;
+    const ANSWER_SCALE_KEY = "mc_answer_font_scale";
+    const SHARE_EMAIL_KEY = "mc_share_email";
+
+    function getAnswerFontScale() {
+      try {
+        const raw = parseFloat(localStorage.getItem(ANSWER_SCALE_KEY));
+        if (Number.isFinite(raw)) {
+          return Math.min(ANSWER_SCALE_MAX, Math.max(ANSWER_SCALE_MIN, Math.round(raw * 10) / 10));
+        }
+      } catch {}
+      return 1;
+    }
+
+    function syncViewMenuControls(scale) {
+      const pct = `${Math.round(scale * 100)}%`;
+      document.querySelectorAll(".view-size-readout").forEach((el) => { el.textContent = pct; });
+      document.querySelectorAll(".view-dec-btn").forEach((el) => { el.disabled = scale <= ANSWER_SCALE_MIN + 0.001; });
+      document.querySelectorAll(".view-inc-btn").forEach((el) => { el.disabled = scale >= ANSWER_SCALE_MAX - 0.001; });
+      document.querySelectorAll(".view-reset-btn").forEach((el) => { el.disabled = Math.abs(scale - 1) < 0.001; });
+    }
+
+    function applyAnswerFontScale(scale, persist = true) {
+      const clamped = Math.min(ANSWER_SCALE_MAX, Math.max(ANSWER_SCALE_MIN, Math.round(scale * 10) / 10));
+      document.documentElement.style.setProperty("--answer-scale", String(clamped));
+      if (persist) {
+        try { localStorage.setItem(ANSWER_SCALE_KEY, String(clamped)); } catch {}
+      }
+      syncViewMenuControls(clamped);
+    }
+
+    applyAnswerFontScale(getAnswerFontScale(), false);
+
+    function buildViewControl() {
+      const wrap = document.createElement("div");
+      wrap.className = "view-wrap";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "share-btn";
+      btn.title = "Adjust response text size";
+      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19L9 5l5 14"/><line x1="6" y1="14" x2="12" y2="14"/><path d="M16 12h6"/><path d="M19 9v6"/></svg><span>View</span>`;
+
+      const menu = document.createElement("div");
+      menu.className = "view-menu";
+      menu.onclick = (e) => e.stopPropagation();
+
+      const head = document.createElement("div");
+      head.className = "view-menu-head";
+      head.textContent = "Text size";
+      menu.appendChild(head);
+
+      const row = document.createElement("div");
+      row.className = "view-size-row";
+
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.className = "view-step-btn view-dec-btn";
+      decBtn.title = "Decrease text size";
+      decBtn.textContent = "A−";
+      decBtn.onclick = () => applyAnswerFontScale(getAnswerFontScale() - ANSWER_SCALE_STEP);
+
+      const readout = document.createElement("span");
+      readout.className = "view-size-readout";
+
+      const incBtn = document.createElement("button");
+      incBtn.type = "button";
+      incBtn.className = "view-step-btn view-inc-btn";
+      incBtn.title = "Increase text size";
+      incBtn.textContent = "A+";
+      incBtn.onclick = () => applyAnswerFontScale(getAnswerFontScale() + ANSWER_SCALE_STEP);
+
+      row.appendChild(decBtn);
+      row.appendChild(readout);
+      row.appendChild(incBtn);
+      menu.appendChild(row);
+
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "view-reset-btn";
+      resetBtn.textContent = "Reset to default";
+      resetBtn.onclick = () => applyAnswerFontScale(1);
+      menu.appendChild(resetBtn);
+
+      const currentScale = getAnswerFontScale();
+      readout.textContent = `${Math.round(currentScale * 100)}%`;
+      decBtn.disabled = currentScale <= ANSWER_SCALE_MIN + 0.001;
+      incBtn.disabled = currentScale >= ANSWER_SCALE_MAX - 0.001;
+      resetBtn.disabled = Math.abs(currentScale - 1) < 0.001;
+
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const wasOpen = menu.classList.contains("open");
+        closeAllShareMenus();
+        if (!wasOpen) {
+          syncViewMenuControls(getAnswerFontScale());
+          menu.classList.add("open");
+        }
+      };
+
+      wrap.appendChild(btn);
+      wrap.appendChild(menu);
+      return wrap;
+    }
+
+    const SHARE_MENU_ICONS = {
+      copy: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+      print: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>`,
+      copyThread: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>`,
+      mail: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>`,
+      message: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
+      file: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`
+    };
 
     function buildShareControl(m, msgIndex) {
       const wrap = document.createElement("div");
@@ -4270,38 +4522,98 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "share-btn";
-      btn.title = "Print, email, or text this response as a PDF";
+      btn.title = "Copy, print, email, or text this response";
       btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Share</span>`;
 
       const menu = document.createElement("div");
       menu.className = "share-menu";
 
       let includePanelists = false;
-      const addAction = (label, handler) => {
+      const addAction = (iconSvg, label, handler, keepOpen = false) => {
         const item = document.createElement("button");
         item.type = "button";
         item.className = "share-item";
-        item.textContent = label;
+        item.style.display = "flex";
+        item.style.alignItems = "center";
+        item.style.gap = "8px";
+        item.innerHTML = `${iconSvg}<span></span>`;
+        item.querySelector("span").textContent = label;
         item.onclick = async (e) => {
           e.stopPropagation();
-          closeAllShareMenus();
+          if (!keepOpen) closeAllShareMenus();
           await handler();
         };
         menu.appendChild(item);
+        return item;
       };
 
-      addAction("📋 Copy answer", async () => {
+      addAction(SHARE_MENU_ICONS.copy, "Copy answer", async () => {
         try {
           await navigator.clipboard.writeText(m.text || "");
           showToast("Answer copied to clipboard!", 2400);
         } catch { showToast("Could not copy text."); }
       });
-      addAction("🖨️ Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
-      addAction("🖨️ Print / Save full thread (PDF)", () => printFullChat());
-      addAction("📋 Copy full conversation", () => copyFullChatText());
-      addAction("✉️ Email as PDF (Gmail)", () => shareResponseAsPdf(m, msgIndex, includePanelists, "gmail"));
-      addAction("💬 Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
-      addAction("📄 Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
+      addAction(SHARE_MENU_ICONS.print, "Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
+      addAction(SHARE_MENU_ICONS.print, "Print / Save full thread (PDF)", () => printFullChat());
+      addAction(SHARE_MENU_ICONS.copyThread, "Copy full conversation", () => copyFullChatText());
+
+      const emailPanel = document.createElement("div");
+      emailPanel.className = "share-email-panel";
+      emailPanel.onclick = (e) => e.stopPropagation();
+      const emailLabel = document.createElement("label");
+      emailLabel.className = "share-email-label";
+      emailLabel.textContent = "Recipient email";
+      const emailRow = document.createElement("div");
+      emailRow.className = "share-email-row";
+      const emailInput = document.createElement("input");
+      emailInput.type = "email";
+      emailInput.className = "share-email-input";
+      emailInput.placeholder = "name@example.com";
+      const getDefaultShareEmail = () => {
+        const loginEmail = (state.user && state.user.email) ? String(state.user.email).trim() : "";
+        try {
+          const saved = localStorage.getItem(SHARE_EMAIL_KEY);
+          if (saved && saved.trim()) return saved.trim();
+        } catch {}
+        return loginEmail;
+      };
+      emailInput.value = getDefaultShareEmail();
+      const emailSendBtn = document.createElement("button");
+      emailSendBtn.type = "button";
+      emailSendBtn.className = "share-email-send";
+      emailSendBtn.textContent = "Send";
+      const triggerEmailShare = () => {
+        const chosen = emailInput.value.trim() || ((state.user && state.user.email) ? String(state.user.email).trim() : "");
+        if (chosen) {
+          try { localStorage.setItem(SHARE_EMAIL_KEY, chosen); } catch {}
+        }
+        closeAllShareMenus();
+        shareResponseAsPdf(m, msgIndex, includePanelists, "email", chosen);
+      };
+      emailSendBtn.onclick = triggerEmailShare;
+      emailInput.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          triggerEmailShare();
+        }
+      };
+      emailRow.appendChild(emailInput);
+      emailRow.appendChild(emailSendBtn);
+      emailPanel.appendChild(emailLabel);
+      emailPanel.appendChild(emailRow);
+
+      addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
+        const willOpen = !emailPanel.classList.contains("open");
+        emailPanel.classList.toggle("open", willOpen);
+        if (willOpen) {
+          if (!emailInput.value.trim()) emailInput.value = getDefaultShareEmail();
+          setTimeout(() => { emailInput.focus(); emailInput.select(); }, 0);
+        }
+      }, true);
+      menu.appendChild(emailPanel);
+
+      addAction(SHARE_MENU_ICONS.message, "Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
+      addAction(SHARE_MENU_ICONS.file, "Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
 
       if (Array.isArray(m.panelists) && m.panelists.length) {
         const opt = document.createElement("label");
@@ -5036,19 +5348,7 @@
           meta.innerHTML = `<span>${escapeHtml(m.directorLabel || "AI Team")}</span> ${modeBadge} ${depthBadge}`;
           const metaActions = document.createElement("div");
           metaActions.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin-left:auto;";
-          const copyBtn = document.createElement("button");
-          copyBtn.type = "button";
-          copyBtn.className = "share-btn";
-          copyBtn.textContent = "Copy";
-          copyBtn.title = "Copy this answer to clipboard";
-          copyBtn.onclick = async () => {
-            try {
-              await navigator.clipboard.writeText(m.text || "");
-              copyBtn.textContent = "Copied ✓";
-              setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
-            } catch { showToast("Could not copy text."); }
-          };
-          metaActions.appendChild(copyBtn);
+          metaActions.appendChild(buildViewControl());
           if (state.chatId) {
             metaActions.appendChild(buildShareControl(m, msgIndex));
           }
