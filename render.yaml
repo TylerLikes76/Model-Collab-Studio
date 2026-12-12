@@ -19,10 +19,6 @@ services:
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
-      - key: DEEPSEEK_API_KEY
-        sync: false
-      - key: GROK_API_KEY
-        sync: false
       - key: SESSION_SECRET
         generateValue: true
       - key: DEFAULT_HOST_API_DAILY_LIMIT
