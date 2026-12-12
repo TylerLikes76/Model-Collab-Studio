@@ -2335,8 +2335,37 @@ const FALLBACK_VIDEO_MODELS = [
   { id: "openai/sora-2", label: "OpenAI Sora" },
 ];
 
+const FALLBACK_AUDIO_MODELS = [
+  { id: "openai/gpt-audio-mini", label: "OpenAI Audio" },
+  { id: "openai/gpt-4o-audio-preview", label: "OpenAI Audio Studio" },
+];
+
 let cachedImageModels = { ts: 0, models: [] };
 let cachedVideoModels = { ts: 0, models: [] };
+let cachedAudioModels = { ts: 0, models: [] };
+
+function cleanAutoMediaQuery(prompt) {
+  const text = String(prompt || "").trim();
+  if (!text) return "";
+  return text
+    .replace(/\b(please|can you|could you|would you|tell me|explain|describe|write|help me|what is|what are|who is|who was|how do|how does|why is|why are|give me|show me)\b/gi, " ")
+    .replace(/[^a-zA-Z0-9\s'-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 90) || text.slice(0, 90);
+}
+
+function buildAutoMediaVisualPrompt(prompt, variantIndex = 0) {
+  const topic = String(prompt || "").trim().slice(0, 260);
+  const angles = [
+    "Create a tasteful, high-craft editorial still illustration visually inspired by this topic",
+    "Create an atmospheric cinematic photograph visually interpreting this topic from a fresh perspective",
+    "Create an artistic studio-lit visual composition capturing the mood and subject of this topic",
+    "Create a detailed fine-art visual scene evoking the setting and ideas of this topic",
+  ];
+  const lead = angles[Math.abs(Number(variantIndex || 0)) % angles.length];
+  return `${lead}: ${topic}. No watermarks or overlaid text.`;
+}
 
 function detectImageGenRequest(prompt) {
   const text = String(prompt || "").trim();
@@ -2437,6 +2466,10 @@ async function saveGeneratedMediaAsset(rawUrlOrDataUri, extHint = "png", useOrKe
     else if (mime.includes("png")) ext = "png";
     else if (mime.includes("mp4")) ext = "mp4";
     else if (mime.includes("webm")) ext = "webm";
+    else if (mime.includes("mpeg") || mime.includes("mp3")) ext = "mp3";
+    else if (mime.includes("wav")) ext = "wav";
+    else if (mime.includes("ogg")) ext = "ogg";
+    else if (mime.includes("m4a") || mime.includes("audio/mp4")) ext = "m4a";
     buf = Buffer.from(m[2], "base64");
   } else if (/^https?:\/\//i.test(rawUrlOrDataUri)) {
     let parsedUrl = null;
@@ -2453,6 +2486,9 @@ async function saveGeneratedMediaAsset(rawUrlOrDataUri, extHint = "png", useOrKe
     else if (ct.includes("png")) ext = "png";
     else if (ct.includes("mp4")) ext = "mp4";
     else if (ct.includes("webm")) ext = "webm";
+    else if (ct.includes("mpeg") || ct.includes("mp3")) ext = "mp3";
+    else if (ct.includes("wav")) ext = "wav";
+    else if (ct.includes("ogg")) ext = "ogg";
     buf = Buffer.from(await resp.arrayBuffer());
   }
   if (!buf || buf.length < 256) return null;
@@ -2466,6 +2502,10 @@ async function saveGeneratedMediaAsset(rawUrlOrDataUri, extHint = "png", useOrKe
     mimeType:
       ext === "mp4" ? "video/mp4" :
       ext === "webm" ? "video/webm" :
+      ext === "mp3" ? "audio/mpeg" :
+      ext === "wav" ? "audio/wav" :
+      ext === "ogg" ? "audio/ogg" :
+      ext === "m4a" ? "audio/mp4" :
       ext === "jpg" ? "image/jpeg" :
       ext === "webp" ? "image/webp" : "image/png",
   };
@@ -2604,11 +2644,16 @@ async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], 
   return null;
 }
 
-async function generateLineupImages(prompt, apiKey, imageParts = []) {
+async function generateLineupImages(prompt, apiKey, imageParts = [], opts = {}) {
   if (!apiKey) return { images: [], totalCostUsd: 0 };
-  const models = await getLineupImageModels(apiKey);
+  const allModels = await getLineupImageModels(apiKey);
+  const offset = Math.max(0, Number(opts.offset || 0));
+  const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : allModels.length;
+  const timeoutMs = Number(opts.timeoutMs || 48000);
+  const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
+  const models = rotated.slice(0, limit);
   const settled = await Promise.allSettled(
-    models.map((entry) => generateSingleModelImage(entry, prompt, apiKey, imageParts, 48000))
+    models.map((entry) => generateSingleModelImage(entry, prompt, apiKey, imageParts, timeoutMs))
   );
   const images = [];
   let totalCostUsd = 0;
@@ -2733,11 +2778,16 @@ async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000
   }
 }
 
-async function generateLineupVideos(prompt, apiKey) {
+async function generateLineupVideos(prompt, apiKey, opts = {}) {
   if (!apiKey) return { videos: [], totalCostUsd: 0 };
-  const models = await getLineupVideoModels(apiKey);
+  const allModels = await getLineupVideoModels(apiKey);
+  const offset = Math.max(0, Number(opts.offset || 0));
+  const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : allModels.length;
+  const timeoutMs = Number(opts.timeoutMs || 95000);
+  const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
+  const models = rotated.slice(0, limit);
   const settled = await Promise.allSettled(
-    models.map((entry) => generateSingleModelVideo(entry, prompt, apiKey, 95000))
+    models.map((entry) => generateSingleModelVideo(entry, prompt, apiKey, timeoutMs))
   );
   const videos = [];
   let totalCostUsd = 0;
@@ -2749,6 +2799,155 @@ async function generateLineupVideos(prompt, apiKey) {
     }
   }
   return { videos, totalCostUsd };
+}
+
+async function getLineupAudioModels(apiKey) {
+  const now = Date.now();
+  if (cachedAudioModels.models.length && now - cachedAudioModels.ts < 6 * 60 * 60 * 1000) {
+    return cachedAudioModels.models;
+  }
+  const headers = { Accept: "application/json" };
+  if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const collected = [];
+  try {
+    const resp = await fetch(`${OR_API_BASE}/models?output_modalities=audio`, { headers, signal: AbortSignal.timeout(8000) });
+    if (resp.ok) {
+      const data = await resp.json().catch(() => null);
+      const list = Array.isArray(data?.data) ? data.data : Array.isArray(data) ? data : [];
+      for (const m of list) {
+        if (m && typeof m.id === "string" && !m.id.includes(":free")) collected.push(m);
+      }
+    }
+  } catch {}
+  const selected = [];
+  const seen = new Set();
+  for (const prefix of LINEUP_MEDIA_PREFIXES) {
+    const match = collected
+      .filter((m) => m.id.toLowerCase().startsWith(prefix))
+      .sort((a, b) => Number(b.created || 0) - Number(a.created || 0))[0];
+    if (match && !seen.has(match.id)) {
+      seen.add(match.id);
+      selected.push({ id: match.id, label: friendlyGenModelLabel(match.id, match.name) });
+    }
+  }
+  for (const fb of FALLBACK_AUDIO_MODELS) {
+    if (!seen.has(fb.id) && selected.length < 3) {
+      seen.add(fb.id);
+      selected.push(fb);
+    }
+  }
+  const result = selected.length ? selected.slice(0, 3) : FALLBACK_AUDIO_MODELS.slice(0, 2);
+  cachedAudioModels = { ts: now, models: result };
+  return result;
+}
+
+async function generateSingleModelAudio(entry, prompt, apiKey, timeoutMs = 28000) {
+  if (!apiKey || !entry?.id) return null;
+  const headers = openrouterHeaders(apiKey);
+  const audioPrompt = `Create a short, expressive 10-second musical or atmospheric audio vignette (humming a brief motif or evocative musical narration) inspired by: ${String(prompt || "").slice(0, 220)}`;
+  try {
+    const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        model: entry.id,
+        modalities: ["text", "audio"],
+        audio: { voice: "alloy", format: "mp3" },
+        messages: [{ role: "user", content: audioPrompt }],
+      }),
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json().catch(() => null);
+    const msg = data?.choices?.[0]?.message;
+    const b64 = msg?.audio?.data || "";
+    if (!b64 || typeof b64 !== "string" || b64.length < 200) return null;
+    const saved = await saveGeneratedMediaAsset(`data:audio/mpeg;base64,${b64}`, "mp3", apiKey);
+    if (!saved) return null;
+    return {
+      title: `Audio: ${String(prompt).slice(0, 72)}`,
+      url: saved.localUrl,
+      mimeType: saved.mimeType,
+      chosenBy: entry.label,
+      credit: `Generated by ${entry.label}`,
+      generated: true,
+      costUsd: Number(data?.usage?.cost || 0),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function generateLineupAudio(prompt, apiKey, opts = {}) {
+  if (!apiKey) return { audio: [], totalCostUsd: 0 };
+  const allModels = await getLineupAudioModels(apiKey);
+  const offset = Math.max(0, Number(opts.offset || 0));
+  const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : 1;
+  const timeoutMs = Number(opts.timeoutMs || 28000);
+  const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
+  const models = rotated.slice(0, limit);
+  const settled = await Promise.allSettled(
+    models.map((entry) => generateSingleModelAudio(entry, prompt, apiKey, timeoutMs))
+  );
+  const audio = [];
+  let totalCostUsd = 0;
+  for (const s of settled) {
+    if (s.status === "fulfilled" && s.value) {
+      totalCostUsd += Number(s.value.costUsd || 0);
+      const { costUsd, ...clean } = s.value;
+      audio.push(clean);
+    }
+  }
+  return { audio, totalCostUsd };
+}
+
+function settleWithBudget(promise, fallbackVal, budgetMs) {
+  return Promise.race([
+    Promise.resolve(promise).catch(() => fallbackVal),
+    new Promise((resolve) => setTimeout(() => resolve(fallbackVal), budgetMs)),
+  ]);
+}
+
+async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null) {
+  const cleanQ = cleanAutoMediaQuery(prompt);
+  const existingCount = (existingMedia?.images?.length || 0) + (existingMedia?.videos?.length || 0) + (existingMedia?.audio?.length || 0);
+  const variantIdx = Math.floor(existingCount / 2) + 1;
+  const visualPrompt = buildAutoMediaVisualPrompt(prompt, variantIdx);
+  const [imgRes, vidRes, audRes, webImgs, webVids, webAuds] = await Promise.all([
+    apiKey ? generateLineupImages(visualPrompt, apiKey, [], { limit: 3, offset: existingCount, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 })) : Promise.resolve({ images: [], totalCostUsd: 0 }),
+    apiKey ? generateLineupVideos(visualPrompt, apiKey, { limit: 1, offset: existingCount, timeoutMs: 45000 }).catch(() => ({ videos: [], totalCostUsd: 0 })) : Promise.resolve({ videos: [], totalCostUsd: 0 }),
+    apiKey ? generateLineupAudio(prompt, apiKey, { limit: 1, offset: existingCount, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 })) : Promise.resolve({ audio: [], totalCostUsd: 0 }),
+    cleanQ ? fetchWebImages(cleanQ, 4).catch(() => []) : Promise.resolve([]),
+    cleanQ ? fetchWebVideos(cleanQ, 3).catch(() => []) : Promise.resolve([]),
+    cleanQ ? fetchWebAudio(cleanQ, 3).catch(() => []) : Promise.resolve([]),
+  ]);
+  const seen = new Set();
+  for (const k of ["images", "videos", "audio", "files"]) {
+    for (const it of existingMedia?.[k] || []) {
+      const u = it?.url || it?.videoUrl || it?.embedUrl || "";
+      if (u) seen.add(u);
+    }
+  }
+  const pickNew = (arr, cap) => {
+    const out = [];
+    for (const it of arr || []) {
+      if (out.length >= cap) break;
+      const u = it?.url || it?.videoUrl || it?.embedUrl || "";
+      if (!u || seen.has(u)) continue;
+      seen.add(u);
+      out.push(it);
+    }
+    return out;
+  };
+  const newImages = pickNew([...(imgRes.images || []), ...(webImgs || [])], 3);
+  const newVideos = pickNew([...(vidRes.videos || []), ...(webVids || [])], 1);
+  const newAudio = pickNew([...(audRes.audio || []), ...(webAuds || [])], 1);
+  return {
+    images: newImages,
+    videos: newVideos,
+    audio: newAudio,
+    totalCostUsd: Number(imgRes.totalCostUsd || 0) + Number(vidRes.totalCostUsd || 0) + Number(audRes.totalCostUsd || 0),
+  };
 }
 
 function depthInstruction(depth) {
@@ -3028,14 +3227,32 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const dirMediaHint = mediaCurationHint(mediaReq, true);
     const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-    const imageGenPromise = wantImageGen && mediaOrKey
-      ? generateLineupImages(prompt, mediaOrKey, fileImages).catch(() => ({ images: [], totalCostUsd: 0 }))
+    const autoMediaEligible = String(prompt || "").trim().length >= 3;
+    const autoMediaQuery = cleanAutoMediaQuery(prompt);
+    const autoVisualPrompt = buildAutoMediaVisualPrompt(prompt, 0);
+    const imageGenPromise = mediaOrKey && (wantImageGen || autoMediaEligible)
+      ? generateLineupImages(
+          wantImageGen ? prompt : autoVisualPrompt,
+          mediaOrKey,
+          fileImages,
+          wantImageGen ? { timeoutMs: 48000 } : { limit: 3, timeoutMs: 32000 }
+        ).catch(() => ({ images: [], totalCostUsd: 0 }))
       : Promise.resolve({ images: [], totalCostUsd: 0 });
-    const videoGenPromise = videoGenReq.needed && mediaOrKey
-      ? generateLineupVideos(prompt, mediaOrKey).catch(() => ({ videos: [], totalCostUsd: 0 }))
+    const videoGenPromise = mediaOrKey && (videoGenReq.needed || autoMediaEligible)
+      ? generateLineupVideos(
+          videoGenReq.needed ? prompt : autoVisualPrompt,
+          mediaOrKey,
+          videoGenReq.needed ? { timeoutMs: 95000 } : { limit: 1, timeoutMs: 42000 }
+        ).catch(() => ({ videos: [], totalCostUsd: 0 }))
       : Promise.resolve({ videos: [], totalCostUsd: 0 });
-    const warrantedVideosPromise = videoGenReq.warranted
-      ? fetchWebVideos(videoGenReq.query, 4).catch(() => [])
+    const audioGenPromise = mediaOrKey && autoMediaEligible
+      ? generateLineupAudio(prompt, mediaOrKey, { limit: 1, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 }))
+      : Promise.resolve({ audio: [], totalCostUsd: 0 });
+    const warrantedVideosPromise = (videoGenReq.warranted || autoMediaEligible) && (videoGenReq.query || autoMediaQuery)
+      ? fetchWebVideos(videoGenReq.query || autoMediaQuery, videoGenReq.warranted ? 4 : 2).catch(() => [])
+      : Promise.resolve([]);
+    const autoWebAudioPromise = autoMediaEligible && autoMediaQuery
+      ? fetchWebAudio(autoMediaQuery, 2).catch(() => [])
       : Promise.resolve([]);
     let curatedMedia = null;
     let assistantMsg;
@@ -3317,28 +3534,36 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       return;
     }
 
-    const [fallbackMedia, genImgRes, genVidRes, warrantedVideos] = await Promise.all([
-      mediaPromise,
-      imageGenPromise,
-      videoGenPromise,
-      warrantedVideosPromise,
+    const explicitMediaWait = wantImageGen || videoGenReq.needed;
+    const autoBudgetMs = 10000;
+    const [fallbackMedia, genImgRes, genVidRes, genAudRes, warrantedVideos, autoWebAudio] = await Promise.all([
+      settleWithBudget(mediaPromise, null, explicitMediaWait ? 30000 : autoBudgetMs),
+      explicitMediaWait ? imageGenPromise : settleWithBudget(imageGenPromise, { images: [], totalCostUsd: 0 }, autoBudgetMs),
+      explicitMediaWait ? videoGenPromise : settleWithBudget(videoGenPromise, { videos: [], totalCostUsd: 0 }, autoBudgetMs),
+      settleWithBudget(audioGenPromise, { audio: [], totalCostUsd: 0 }, autoBudgetMs),
+      settleWithBudget(warrantedVideosPromise, [], autoBudgetMs),
+      settleWithBudget(autoWebAudioPromise, [], autoBudgetMs),
     ]);
-    runCostUsd += Number(genImgRes?.totalCostUsd || 0) + Number(genVidRes?.totalCostUsd || 0);
+    runCostUsd += Number(genImgRes?.totalCostUsd || 0) + Number(genVidRes?.totalCostUsd || 0) + Number(genAudRes?.totalCostUsd || 0);
 
     if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
       recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt, runCostUsd);
     }
 
     const generatedBundle =
-      (genImgRes?.images?.length || genVidRes?.videos?.length)
-        ? { query: prompt.slice(0, 100), images: genImgRes.images || [], videos: genVidRes.videos || [], audio: [], files: [] }
+      (genImgRes?.images?.length || genVidRes?.videos?.length || genAudRes?.audio?.length)
+        ? { query: prompt.slice(0, 140), images: genImgRes.images || [], videos: genVidRes.videos || [], audio: genAudRes.audio || [], files: [] }
         : null;
-    const fallbackWithWarranted = warrantedVideos.length
-      ? mergeMediaBundles(fallbackMedia, { query: videoGenReq.query, images: [], videos: warrantedVideos, audio: [], files: [] })
+    const extraFallback = (warrantedVideos.length || autoWebAudio.length)
+      ? { query: videoGenReq.query || autoMediaQuery || prompt.slice(0, 140), images: [], videos: warrantedVideos, audio: autoWebAudio, files: [] }
+      : null;
+    const fallbackWithWarranted = extraFallback
+      ? mergeMediaBundles(fallbackMedia, extraFallback)
       : fallbackMedia;
     const combinedCurated = generatedBundle ? mergeMediaBundles(generatedBundle, curatedMedia) : curatedMedia;
     const finalMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
     if (finalMedia) {
+      if (!finalMedia.query) finalMedia.query = prompt.slice(0, 140);
       assistantMsg.media = finalMedia;
     }
     const latestStore = loadStore(user);
@@ -4970,6 +5195,69 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const mediaUpdateMatch = url.pathname.match(/^\/api\/chats\/([^/]+)\/messages\/(\d+)\/media$/);
+    if (req.method === "PATCH" && mediaUpdateMatch) {
+      const id = decodeURIComponent(mediaUpdateMatch[1]);
+      const msgIdx = Number(mediaUpdateMatch[2]);
+      const body = await readBody(req);
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === id);
+      if (!chat || !chat.messages[msgIdx]) {
+        sendJson(res, 404, { error: "Message not found" });
+        return;
+      }
+      const msg = chat.messages[msgIdx];
+      if (body.action === "hide") {
+        msg.mediaHidden = Boolean(body.hidden);
+      } else if (body.action === "delete" && msg.media) {
+        const kind = String(body.kind || "");
+        const targetUrl = String(body.url || "");
+        if (["images", "videos", "audio", "files"].includes(kind) && Array.isArray(msg.media[kind])) {
+          msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || "") !== targetUrl);
+        }
+      }
+      chat.updatedAt = new Date().toISOString();
+      saveStore(store, reqUser);
+      sendJson(res, 200, { ok: true, media: msg.media || null, mediaHidden: Boolean(msg.mediaHidden) });
+      return;
+    }
+
+    const mediaMoreMatch = url.pathname.match(/^\/api\/chats\/([^/]+)\/messages\/(\d+)\/media\/more$/);
+    if (req.method === "POST" && mediaMoreMatch) {
+      const id = decodeURIComponent(mediaMoreMatch[1]);
+      const msgIdx = Number(mediaMoreMatch[2]);
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === id);
+      if (!chat || !chat.messages[msgIdx]) {
+        sendJson(res, 404, { error: "Message not found" });
+        return;
+      }
+      const msg = chat.messages[msgIdx];
+      let promptText = String(msg.media?.query || "").trim();
+      for (let i = msgIdx - 1; i >= 0; i--) {
+        if (chat.messages[i]?.role === "user" && chat.messages[i]?.text) {
+          promptText = String(chat.messages[i].text).trim();
+          break;
+        }
+      }
+      if (!promptText) promptText = String(chat.title || "creative inspiration");
+      const runAuthCtx = resolveRunAuthContext(reqUser);
+      const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
+      const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media || null);
+      if (!msg.media) {
+        msg.media = { query: promptText.slice(0, 140), images: [], videos: [], audio: [], files: [] };
+      }
+      msg.media.images = [...(msg.media.images || []), ...(more.images || [])];
+      msg.media.videos = [...(msg.media.videos || []), ...(more.videos || [])];
+      msg.media.audio = [...(msg.media.audio || []), ...(more.audio || [])];
+      msg.mediaHidden = false;
+      chat.updatedAt = new Date().toISOString();
+      saveStore(store, reqUser);
+      const addedCount = (more.images?.length || 0) + (more.videos?.length || 0) + (more.audio?.length || 0);
+      sendJson(res, 200, { ok: true, media: msg.media, mediaHidden: false, addedCount });
+      return;
+    }
+
     if (req.method === "GET" && url.pathname.startsWith("/api/chats/")) {
       const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
       const store = loadStore(reqUser);
@@ -5085,6 +5373,10 @@ const server = http.createServer(async (req, res) => {
       const mime =
         ext === ".mp4" ? "video/mp4" :
         ext === ".webm" ? "video/webm" :
+        ext === ".mp3" ? "audio/mpeg" :
+        ext === ".wav" ? "audio/wav" :
+        ext === ".ogg" ? "audio/ogg" :
+        ext === ".m4a" ? "audio/mp4" :
         ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" :
         ext === ".webp" ? "image/webp" : "image/png";
       const stat = fs.statSync(fullPath);
@@ -5130,7 +5422,7 @@ const server = http.createServer(async (req, res) => {
         if (!fs.existsSync(fullPath)) { res.writeHead(404); res.end("Not found"); return; }
         const ext = path.extname(safeName).toLowerCase() || ".bin";
         const dlName = rawName.toLowerCase().endsWith(ext) ? rawName : `${rawName}${ext}`;
-        const mime = ext === ".mp4" ? "video/mp4" : ext === ".webm" ? "video/webm" : ext === ".jpg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : "image/png";
+        const mime = ext === ".mp4" ? "video/mp4" : ext === ".webm" ? "video/webm" : ext === ".mp3" ? "audio/mpeg" : ext === ".wav" ? "audio/wav" : ext === ".ogg" ? "audio/ogg" : ext === ".m4a" ? "audio/mp4" : ext === ".jpg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : "image/png";
         res.writeHead(200, { "Content-Type": mime, "Content-Disposition": `attachment; filename="${dlName}"` });
         fs.createReadStream(fullPath).pipe(res);
         return;

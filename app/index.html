@@ -778,29 +778,36 @@
     .prompt-action-btn.primary:hover { background: #e8f0fe; color: #1749b0; }
     .inline-prompt-editor { width: 100%; min-width: min(520px, 72vw); min-height: 60px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.38); border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: inherit; line-height: 1.5; resize: vertical; outline: none; }
     .inline-prompt-editor:focus { border-color: rgba(255,255,255,0.75); background: rgba(255,255,255,0.14); }
-    .media-gallery { margin: 4px 0 16px; display: flex; flex-direction: column; gap: 14px; font-family: var(--font-ui); }
-    .media-section-lbl { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
-    .media-grid-images { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
-    .media-img-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; transition: transform 0.14s ease, box-shadow 0.14s ease; }
-    .media-img-card:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(28,27,24,0.09); }
-    .media-img-card img { width: 100%; height: 156px; object-fit: cover; display: block; background: #e8e4db; }
-    .media-card-body { padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
-    .media-pick-badge { display: inline-block; align-self: flex-start; font-size: 10.5px; font-weight: 700; color: #2a4770; background: #e8f0fa; border-radius: 5px; padding: 1px 6px; }
-    .media-card-title { font-size: 12.5px; font-weight: 600; color: var(--text); line-height: 1.3; }
-    .media-card-note { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
-    .media-card-link { font-size: 11px; color: var(--accent); text-decoration: none; font-weight: 600; margin-top: 2px; }
+    .media-gallery { margin: 2px 0 12px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-ui); }
+    .media-strip-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .media-strip-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .media-strip-controls { display: inline-flex; align-items: center; gap: 6px; }
+    .media-ctrl-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
+    .media-ctrl-btn:hover { background: var(--panel); border-color: rgba(27, 54, 93, 0.35); color: #1b365d; }
+    .media-ctrl-btn:disabled { opacity: 0.55; cursor: wait; }
+    .media-strip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
+    .media-img-card, .media-video-card, .media-audio-card, .media-file-card { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.14s ease, box-shadow 0.14s ease; }
+    .media-img-card { cursor: pointer; }
+    .media-img-card:hover, .media-video-card:hover, .media-audio-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(28,27,24,0.08); }
+    .media-img-card img { width: 100%; height: 102px; object-fit: cover; display: block; background: #e8e4db; }
+    .media-card-overlay-btns { position: absolute; top: 5px; right: 5px; z-index: 4; display: inline-flex; align-items: center; gap: 4px; }
+    .media-card-share, .media-card-del { width: 21px; height: 21px; border-radius: 999px; border: none; background: rgba(20, 22, 26, 0.72); color: #fff; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background 0.14s ease, transform 0.12s ease; }
+    .media-card-share:hover { background: #1b365d; transform: scale(1.08); }
+    .media-card-del:hover { background: #b91c1c; transform: scale(1.08); }
+    .media-card-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
+    .media-pick-badge { display: inline-block; align-self: flex-start; font-size: 9.5px; font-weight: 700; color: #2a4770; background: #e8f0fa; border-radius: 4px; padding: 1px 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .media-card-title { font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .media-card-note { font-size: 10.5px; color: var(--muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+    .media-card-link { font-size: 10.5px; color: var(--accent); text-decoration: none; font-weight: 600; }
     .media-card-link:hover { text-decoration: underline; }
-    .media-grid-videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-    .media-video-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-    .media-video-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #14181f; overflow: hidden; cursor: pointer; }
+    .media-video-stage { position: relative; width: 100%; height: 102px; background: #14181f; overflow: hidden; cursor: pointer; }
     .media-video-stage img, .media-video-stage video, .media-video-stage iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
     .media-play-pill { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.28); }
-    .media-play-pill span { width: 46px; height: 46px; border-radius: 999px; background: rgba(28,27,24,0.86); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; padding-left: 3px; box-shadow: 0 3px 12px rgba(0,0,0,0.35); }
-    .media-list-audio, .media-list-files { display: flex; flex-direction: column; gap: 8px; }
-    .media-audio-card, .media-file-card { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
-    .media-audio-card audio { width: 100%; height: 34px; }
-    .media-file-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-    .media-file-type { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: #242c37; color: #fff; letter-spacing: 0.04em; }
+    .media-play-pill span { width: 32px; height: 32px; border-radius: 999px; background: rgba(28,27,24,0.86); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; padding-left: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+    .media-audio-stage { height: 58px; background: linear-gradient(135deg, rgba(27,54,93,0.12), rgba(145,112,72,0.14)); display: flex; align-items: flex-end; justify-content: center; padding: 26px 8px 6px 8px; }
+    .media-audio-stage audio { width: 100%; height: 28px; }
+    .media-file-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 48px; }
+    .media-file-type { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #242c37; color: #fff; letter-spacing: 0.04em; }
     .media-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(16, 18, 22, 0.88); display: none; align-items: center; justify-content: center; padding: 24px; }
     .media-lightbox.open { display: flex; }
     .media-lightbox-inner { max-width: min(960px, 94vw); max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
@@ -808,28 +815,32 @@
     .media-lightbox-cap { color: #f5f3ee; font-family: var(--font-ui); font-size: 13.5px; text-align: center; max-width: 720px; }
     .media-lightbox-cap a { color: #9ec5ff; margin-left: 8px; }
     @keyframes mediaPopIn {
-      from { opacity: 0; transform: translateY(8px) scale(0.97); }
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .media-gen-card {
-      animation: mediaPopIn 0.28s ease-out both;
-      border-color: rgba(27, 54, 93, 0.28);
-      box-shadow: 0 4px 16px rgba(27, 54, 93, 0.08);
+      animation: mediaPopIn 0.24s ease-out both;
+      border-color: rgba(27, 54, 93, 0.24);
+      box-shadow: 0 2px 10px rgba(27, 54, 93, 0.06);
     }
     .media-gen-card img {
-      height: 210px;
+      height: 102px;
     }
     .media-gen-badge {
       display: inline-block;
+      align-self: flex-start;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       color: #ffffff;
       background: #1b365d;
-      padding: 2px 7px;
+      padding: 1px 6px;
       border-radius: 999px;
-      margin-bottom: 5px;
       letter-spacing: 0.01em;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .media-action-row {
       display: flex;
@@ -6056,8 +6067,9 @@
           meta.appendChild(metaActions);
           bubble.appendChild(meta);
 
-          if (m.media && ((m.media.images && m.media.images.length) || (m.media.videos && m.media.videos.length) || (m.media.audio && m.media.audio.length) || (m.media.files && m.media.files.length))) {
-            bubble.appendChild(renderMediaGallery(m.media));
+          if (m.media || m.mediaHidden) {
+            const galleryEl = renderMediaGallery(m, msgIndex);
+            if (galleryEl) bubble.appendChild(galleryEl);
           }
 
           const body = document.createElement("div");
@@ -7260,97 +7272,299 @@
       return row;
     }
 
-    function renderMediaGallery(media) {
+    async function copyMediaAsset(url, title, mimeHint) {
+      if (!url) return;
+      const absUrl = url.startsWith("/") ? `${window.location.origin}${url}` : url;
+      try {
+        if ((mimeHint || "").startsWith("image/") && navigator.clipboard && window.ClipboardItem) {
+          const fetchUrl = url.startsWith("/") ? url : `/api/media-download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(title || "image")}`;
+          const resp = await fetch(fetchUrl);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/png";
+            await navigator.clipboard.write([new ClipboardItem({ [type]: blob })]);
+            if (typeof showToast === "function") showToast("Copied to clipboard");
+            return;
+          }
+        }
+      } catch {}
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(absUrl);
+          if (typeof showToast === "function") showToast("Media link copied to clipboard");
+          return;
+        }
+      } catch {}
+      if (typeof showToast === "function") showToast("Could not copy on this browser — try Save / Download");
+    }
+
+    function openMediaShareMenu(anchorBtn, url, title, mimeHint) {
+      closeMediaSendMenu();
+      const menu = document.createElement("div");
+      menu.id = "mediaSendMenu";
+      menu.className = "media-send-menu";
+      const rect = anchorBtn.getBoundingClientRect();
+      menu.style.left = `${Math.min(window.innerWidth - 185, Math.max(8, rect.left - 110))}px`;
+      menu.style.top = `${Math.min(window.innerHeight - 175, rect.bottom + 6)}px`;
+      const items = [
+        { label: "Save / Download", fn: () => saveMediaAsset(url, title) },
+        { label: "Copy", fn: () => copyMediaAsset(url, title, mimeHint) },
+      ];
+      if (isLocalMacSession()) {
+        items.push({ label: "Send via Mail", fn: () => shareMediaViaMac(url, title, "mail") });
+        items.push({ label: "Send via Messages", fn: () => shareMediaViaMac(url, title, "messages") });
+      } else {
+        items.push({ label: "Share…", fn: () => shareMediaViaWeb(url, title, mimeHint) });
+      }
+      for (const it of items) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = it.label;
+        b.onclick = (e) => {
+          e.stopPropagation();
+          closeMediaSendMenu();
+          it.fn();
+        };
+        menu.appendChild(b);
+      }
+      document.body.appendChild(menu);
+      setTimeout(() => {
+        const dismiss = () => { closeMediaSendMenu(); document.removeEventListener("click", dismiss); };
+        document.addEventListener("click", dismiss);
+      }, 0);
+    }
+
+    function buildBalancedMediaItems(media) {
+      if (!media) return [];
+      const imgs = (media.images || []).map((item) => ({ kind: "images", item, key: item.url || item.thumbUrl || "" })).filter((x) => x.key);
+      const vids = (media.videos || []).map((item) => ({ kind: "videos", item, key: item.videoUrl || item.embedUrl || item.url || "" })).filter((x) => x.key);
+      const auds = (media.audio || []).map((item) => ({ kind: "audio", item, key: item.url || "" })).filter((x) => x.key);
+      const files = (media.files || []).map((item) => ({ kind: "files", item, key: item.url || "" })).filter((x) => x.key);
+      const ordered = [];
+      let ii = 0, vi = 0, ai = 0, fi = 0;
+      while (ii < imgs.length || vi < vids.length || ai < auds.length || fi < files.length) {
+        if (ii < imgs.length) ordered.push(imgs[ii++]);
+        if (ii < imgs.length) ordered.push(imgs[ii++]);
+        if (vi < vids.length) ordered.push(vids[vi++]);
+        if (ai < auds.length) ordered.push(auds[ai++]);
+        if (fi < files.length) ordered.push(files[fi++]);
+      }
+      return ordered;
+    }
+
+    async function persistMediaUpdate(msgIndex, payload) {
+      if (!state.chatId || typeof msgIndex !== "number" || msgIndex < 0) return;
+      try {
+        await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch {}
+    }
+
+    function renderMediaGallery(msg, msgIndex) {
       const wrap = document.createElement("div");
       wrap.className = "media-gallery";
-      if (media.images && media.images.length) {
-        const sec = document.createElement("div");
-        const hasGenImg = media.images.some((i) => i.generated);
-        sec.innerHTML = `<div class="media-section-lbl">${hasGenImg ? "Generated & Curated Images" : "Images"}</div>`;
-        const grid = document.createElement("div");
-        grid.className = "media-grid-images";
-        for (const img of media.images) {
-          const imgUrl = img.url || img.thumbUrl;
-          const card = document.createElement("div");
-          card.className = img.generated ? "media-img-card media-gen-card" : "media-img-card";
-          card.onclick = () => openMediaLightbox(imgUrl, img.title, img.sourceUrl);
-          const badgeHtml = img.generated
-            ? `<span class="media-gen-badge">Generated by ${escapeHtml(img.chosenBy || "AI")}</span>`
-            : (img.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(img.chosenBy)}</span>` : "");
-          card.innerHTML = `<img src="${escapeHtml(img.thumbUrl || img.url)}" alt="${escapeHtml(img.title || "Image")}" loading="lazy" /><div class="media-card-body">${badgeHtml}<div class="media-card-title">${escapeHtml(img.title || "Image")}</div>${img.note || img.description ? `<div class="media-card-note">${escapeHtml(img.note || img.description)}</div>` : ""}${img.sourceUrl ? `<a class="media-card-link" href="${escapeHtml(img.sourceUrl)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHtml(img.credit || "Source")} ↗</a>` : ""}</div>`;
-          if (imgUrl) {
-            card.querySelector(".media-card-body").appendChild(buildMediaActionRow(imgUrl, img.title || "Image", img.mimeType || "image/png"));
-          }
-          grid.appendChild(card);
+      if (!msg._mediaVisibleCount) msg._mediaVisibleCount = 4;
+
+      const shareIconSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`;
+
+      const makeOverlayBtns = (kind, key, shareUrl, shareTitle, mimeHint) => {
+        const box = document.createElement("div");
+        box.className = "media-card-overlay-btns";
+        if (shareUrl) {
+          const shareBtn = document.createElement("button");
+          shareBtn.type = "button";
+          shareBtn.className = "media-card-share";
+          shareBtn.title = "Save, Copy, or Share";
+          shareBtn.setAttribute("aria-label", "Save, copy, or share media");
+          shareBtn.innerHTML = shareIconSvg;
+          shareBtn.onclick = (e) => {
+            e.stopPropagation();
+            openMediaShareMenu(shareBtn, shareUrl, shareTitle, mimeHint);
+          };
+          box.appendChild(shareBtn);
         }
-        sec.appendChild(grid);
-        wrap.appendChild(sec);
-      }
-      if (media.videos && media.videos.length) {
-        const sec = document.createElement("div");
-        const hasGenVid = media.videos.some((v) => v.generated);
-        sec.innerHTML = `<div class="media-section-lbl">${hasGenVid ? "Generated & Curated Videos" : "Videos & Films"}</div>`;
-        const grid = document.createElement("div");
-        grid.className = "media-grid-videos";
-        for (const vid of media.videos) {
-          const card = document.createElement("div");
-          card.className = vid.generated ? "media-video-card media-gen-card" : "media-video-card";
-          const stage = document.createElement("div");
-          stage.className = "media-video-stage";
-          if (vid.videoUrl) {
-            stage.innerHTML = `<video controls playsinline preload="metadata" ${vid.thumbUrl ? `poster="${escapeHtml(vid.thumbUrl)}"` : ""}><source src="${escapeHtml(vid.videoUrl)}" type="${escapeHtml(vid.mimeType || "video/mp4")}" /></video>`;
-          } else if (vid.embedUrl) {
-            stage.innerHTML = `${vid.thumbUrl ? `<img src="${escapeHtml(vid.thumbUrl)}" alt="${escapeHtml(vid.title || "Video")}" loading="lazy" />` : ""}<div class="media-play-pill"><span>▶</span></div>`;
-            stage.onclick = () => {
-              stage.innerHTML = `<iframe src="${escapeHtml(vid.embedUrl)}" allowfullscreen loading="lazy"></iframe>`;
-              stage.onclick = null;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "media-card-del";
+        delBtn.title = "Remove item";
+        delBtn.setAttribute("aria-label", "Remove media item");
+        delBtn.textContent = "×";
+        delBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (msg.media && Array.isArray(msg.media[kind])) {
+            msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || "") !== key);
+          }
+          persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
+          rerender();
+        };
+        box.appendChild(delBtn);
+        return box;
+      };
+
+      const makeMoreBtn = (hasBuffered = false) => {
+        const moreBtn = document.createElement("button");
+        moreBtn.type = "button";
+        moreBtn.className = "media-ctrl-btn";
+        moreBtn.textContent = "More Media";
+        moreBtn.onclick = async () => {
+          if (hasBuffered) {
+            msg._mediaVisibleCount = (msg._mediaVisibleCount || 4) + 4;
+            rerender();
+            return;
+          }
+          if (!state.chatId || typeof msgIndex !== "number" || msgIndex < 0) return;
+          moreBtn.disabled = true;
+          moreBtn.textContent = "Generating…";
+          try {
+            const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: "{}",
+            });
+            const data = await resp.json().catch(() => null);
+            if (resp.ok && data && data.media) {
+              msg.media = data.media;
+              msg.mediaHidden = false;
+              msg._mediaVisibleCount = (msg._mediaVisibleCount || 4) + 4;
+              if (!data.addedCount && typeof showToast === "function") showToast("No additional media found for this prompt.");
+            } else if (typeof showToast === "function") {
+              showToast(data?.error || "Could not generate more media right now.");
+            }
+          } catch {
+            if (typeof showToast === "function") showToast("Could not generate more media right now.");
+          }
+          rerender();
+        };
+        return moreBtn;
+      };
+
+      const rerender = () => {
+        wrap.innerHTML = "";
+        const media = msg.media || { images: [], videos: [], audio: [], files: [] };
+        const allItems = buildBalancedMediaItems(media);
+
+        if (msg.mediaHidden) {
+          const bar = document.createElement("div");
+          bar.className = "media-strip-bar";
+          bar.innerHTML = `<span class="media-strip-lbl">Media hidden</span>`;
+          const ctrls = document.createElement("div");
+          ctrls.className = "media-strip-controls";
+          if (allItems.length > 0) {
+            const showBtn = document.createElement("button");
+            showBtn.type = "button";
+            showBtn.className = "media-ctrl-btn";
+            showBtn.textContent = "Show Media";
+            showBtn.onclick = () => {
+              msg.mediaHidden = false;
+              persistMediaUpdate(msgIndex, { action: "hide", hidden: false });
+              rerender();
             };
+            ctrls.appendChild(showBtn);
           }
-          card.appendChild(stage);
-          const info = document.createElement("div");
-          info.className = "media-card-body";
-          const vBadge = vid.generated
-            ? `<span class="media-gen-badge">Generated by ${escapeHtml(vid.chosenBy || "AI")}</span>`
-            : (vid.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(vid.chosenBy)}</span>` : "");
-          info.innerHTML = `${vBadge}<div class="media-card-title">${escapeHtml(vid.title || "Video")}</div>${vid.note || vid.channel ? `<div class="media-card-note">${escapeHtml(vid.note || vid.channel)}</div>` : ""}${vid.url && !vid.generated ? `<a class="media-card-link" href="${escapeHtml(vid.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(vid.credit || "Watch")} ↗</a>` : ""}`;
-          const directVidUrl = vid.videoUrl || (vid.url && /\.(mp4|webm|ogv)(\?|$)/i.test(vid.url) ? vid.url : "");
-          if (directVidUrl) {
-            info.appendChild(buildMediaActionRow(directVidUrl, vid.title || "Video", vid.mimeType || "video/mp4"));
+          ctrls.appendChild(makeMoreBtn());
+          bar.appendChild(ctrls);
+          wrap.appendChild(bar);
+          return;
+        }
+
+        if (!allItems.length) {
+          const bar = document.createElement("div");
+          bar.className = "media-strip-bar";
+          bar.innerHTML = `<span class="media-strip-lbl">Media</span>`;
+          const ctrls = document.createElement("div");
+          ctrls.className = "media-strip-controls";
+          ctrls.appendChild(makeMoreBtn());
+          bar.appendChild(ctrls);
+          wrap.appendChild(bar);
+          return;
+        }
+
+        const visibleItems = allItems.slice(0, msg._mediaVisibleCount);
+        const bar = document.createElement("div");
+        bar.className = "media-strip-bar";
+        bar.innerHTML = `<span class="media-strip-lbl">Media (${visibleItems.length}${allItems.length > visibleItems.length ? ` of ${allItems.length}` : ""})</span>`;
+        const ctrls = document.createElement("div");
+        ctrls.className = "media-strip-controls";
+        ctrls.appendChild(makeMoreBtn(allItems.length > visibleItems.length));
+        const hideBtn = document.createElement("button");
+        hideBtn.type = "button";
+        hideBtn.className = "media-ctrl-btn";
+        hideBtn.textContent = "Hide Media";
+        hideBtn.onclick = () => {
+          msg.mediaHidden = true;
+          persistMediaUpdate(msgIndex, { action: "hide", hidden: true });
+          rerender();
+        };
+        ctrls.appendChild(hideBtn);
+        bar.appendChild(ctrls);
+        wrap.appendChild(bar);
+
+        const grid = document.createElement("div");
+        grid.className = "media-strip-grid";
+
+        for (const entry of visibleItems) {
+          const { kind, item, key } = entry;
+          if (kind === "images") {
+            const imgUrl = item.url || item.thumbUrl;
+            const card = document.createElement("div");
+            card.className = item.generated ? "media-img-card media-gen-card" : "media-img-card";
+            card.onclick = () => openMediaLightbox(imgUrl, item.title, item.sourceUrl);
+            const badgeHtml = item.generated
+              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Still")}</span>`
+              : (item.chosenBy ? `<span class="media-pick-badge">${escapeHtml(item.chosenBy)}</span>` : "");
+            card.innerHTML = `<img src="${escapeHtml(item.thumbUrl || item.url)}" alt="${escapeHtml(item.title || "Image")}" loading="lazy" /><div class="media-card-body">${badgeHtml}<div class="media-card-title" title="${escapeHtml(item.title || "Image")}">${escapeHtml(item.title || "Image")}</div></div>`;
+            card.appendChild(makeOverlayBtns(kind, key, imgUrl, item.title || "Image", item.mimeType || "image/png"));
+            grid.appendChild(card);
+          } else if (kind === "videos") {
+            const card = document.createElement("div");
+            card.className = item.generated ? "media-video-card media-gen-card" : "media-video-card";
+            const stage = document.createElement("div");
+            stage.className = "media-video-stage";
+            if (item.videoUrl) {
+              stage.innerHTML = `<video controls playsinline preload="metadata" ${item.thumbUrl ? `poster="${escapeHtml(item.thumbUrl)}"` : ""}><source src="${escapeHtml(item.videoUrl)}" type="${escapeHtml(item.mimeType || "video/mp4")}" /></video>`;
+            } else if (item.embedUrl) {
+              stage.innerHTML = `${item.thumbUrl ? `<img src="${escapeHtml(item.thumbUrl)}" alt="${escapeHtml(item.title || "Video")}" loading="lazy" />` : ""}<div class="media-play-pill"><span>▶</span></div>`;
+              stage.onclick = () => {
+                stage.innerHTML = `<iframe src="${escapeHtml(item.embedUrl)}" allowfullscreen loading="lazy"></iframe>`;
+                stage.onclick = null;
+              };
+            }
+            card.appendChild(stage);
+            const info = document.createElement("div");
+            info.className = "media-card-body";
+            const vBadge = item.generated
+              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Video")}</span>`
+              : `<span class="media-pick-badge">${escapeHtml(item.chosenBy || "Video")}</span>`;
+            info.innerHTML = `${vBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Video")}">${escapeHtml(item.title || "Video")}</div>`;
+            card.appendChild(info);
+            const shareVidUrl = item.videoUrl || item.url || item.embedUrl || "";
+            card.appendChild(makeOverlayBtns(kind, key, shareVidUrl, item.title || "Video", item.mimeType || "video/mp4"));
+            grid.appendChild(card);
+          } else if (kind === "audio") {
+            const card = document.createElement("div");
+            card.className = item.generated ? "media-audio-card media-gen-card" : "media-audio-card";
+            const aBadge = item.generated
+              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Audio")}</span>`
+              : `<span class="media-pick-badge">${escapeHtml(item.chosenBy || "Music / Audio")}</span>`;
+            card.innerHTML = `<div class="media-audio-stage"><audio controls preload="none"><source src="${escapeHtml(item.url)}" type="${escapeHtml(item.mimeType || "audio/mpeg")}" /></audio></div><div class="media-card-body">${aBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Music & Audio")}">${escapeHtml(item.title || "Music & Audio")}</div></div>`;
+            card.appendChild(makeOverlayBtns(kind, key, item.url || "", item.title || "Audio", item.mimeType || "audio/mpeg"));
+            grid.appendChild(card);
+          } else if (kind === "files") {
+            const card = document.createElement("div");
+            card.className = "media-file-card";
+            card.style.padding = "7px 8px";
+            card.innerHTML = `<div class="media-file-head"><span class="media-file-type">${escapeHtml(item.fileType || "FILE")}</span></div><div class="media-card-title" title="${escapeHtml(item.title || "Document")}">${escapeHtml(item.title || "Document")}</div>${item.url ? `<a class="media-card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}`;
+            card.appendChild(makeOverlayBtns(kind, key, item.url || "", item.title || "Document", "application/octet-stream"));
+            grid.appendChild(card);
           }
-          card.appendChild(info);
-          grid.appendChild(card);
         }
-        sec.appendChild(grid);
-        wrap.appendChild(sec);
-      }
-      if (media.audio && media.audio.length) {
-        const sec = document.createElement("div");
-        sec.innerHTML = `<div class="media-section-lbl">Audio</div>`;
-        const list = document.createElement("div");
-        list.className = "media-list-audio";
-        for (const aud of media.audio) {
-          const card = document.createElement("div");
-          card.className = "media-audio-card";
-          card.innerHTML = `${aud.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(aud.chosenBy)}</span>` : ""}<div class="media-card-title">${escapeHtml(aud.title || "Audio recording")}</div>${aud.note || aud.description ? `<div class="media-card-note">${escapeHtml(aud.note || aud.description)}</div>` : ""}<audio controls preload="none"><source src="${escapeHtml(aud.url)}" type="${escapeHtml(aud.mimeType || "audio/ogg")}" /></audio>${aud.sourceUrl ? `<a class="media-card-link" href="${escapeHtml(aud.sourceUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(aud.credit || "Open audio")} ↗</a>` : ""}`;
-          list.appendChild(card);
-        }
-        sec.appendChild(list);
-        wrap.appendChild(sec);
-      }
-      if (media.files && media.files.length) {
-        const sec = document.createElement("div");
-        sec.innerHTML = `<div class="media-section-lbl">Files & Documents</div>`;
-        const list = document.createElement("div");
-        list.className = "media-list-files";
-        for (const fl of media.files) {
-          const card = document.createElement("div");
-          card.className = "media-file-card";
-          card.innerHTML = `<div class="media-file-head">${fl.chosenBy ? `<span class="media-pick-badge">Picked by ${escapeHtml(fl.chosenBy)}</span>` : ""}<span class="media-file-type">${escapeHtml(fl.fileType || "FILE")}</span></div><div class="media-card-title">${escapeHtml(fl.title || "Document")}</div>${fl.note || fl.description ? `<div class="media-card-note">${escapeHtml(fl.note || fl.description)}</div>` : ""}${fl.url ? `<a class="media-card-link" href="${escapeHtml(fl.url)}" target="_blank" rel="noopener noreferrer">Open / Download (${escapeHtml(fl.credit || "Source")}) ↗</a>` : ""}`;
-          list.appendChild(card);
-        }
-        sec.appendChild(list);
-        wrap.appendChild(sec);
-      }
+        wrap.appendChild(grid);
+      };
+
+      rerender();
       return wrap;
     }
 
