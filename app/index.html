@@ -9,6 +9,7 @@
   <meta name="theme-color" content="#ffffff" />
   <meta name="apple-mobile-web-app-title" content="Model Collab" />
   <link rel="apple-touch-icon" sizes="512x512" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/png" href="/icon.png" />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.bunny.net" />
@@ -2151,6 +2152,170 @@
         flex-shrink: 0;
       }
     }
+    .add-shortcut-fab {
+      display: none;
+      position: absolute;
+      right: 16px;
+      bottom: 14px;
+      z-index: 5;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(210, 204, 192, 0.9);
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      color: #5b574f;
+      font-family: var(--font-ui);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(28, 27, 24, 0.05);
+      transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+    }
+    .messages:has(.empty-state) .add-shortcut-fab {
+      display: inline-flex;
+    }
+    .add-shortcut-fab:hover {
+      background: #ffffff;
+      border-color: #bfb8a8;
+      color: #2f2d28;
+      box-shadow: 0 2px 8px rgba(28, 27, 24, 0.09);
+    }
+    .add-shortcut-fab svg {
+      width: 12.5px;
+      height: 12.5px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
+    }
+    .add-shortcut-fab.hidden {
+      display: none !important;
+    }
+    .shortcut-card {
+      width: min(420px, calc(100vw - 32px));
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px 20px;
+      box-shadow: 0 20px 50px rgba(28, 27, 24, 0.18);
+      position: relative;
+    }
+    .shortcut-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-right: 28px;
+    }
+    .shortcut-head img {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      flex-shrink: 0;
+    }
+    .shortcut-head h3 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .shortcut-head p {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .shortcut-close-btn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .shortcut-close-btn:hover {
+      background: var(--muted-bg);
+      color: var(--text);
+    }
+    .shortcut-steps {
+      margin: 0 0 18px;
+      padding-left: 20px;
+      color: #2f2d28;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .shortcut-steps li {
+      margin-bottom: 8px;
+    }
+    .shortcut-note {
+      margin: 0 0 16px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--muted-bg);
+      color: #423f3a;
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+    .shortcut-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .shortcut-btn-secondary {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .shortcut-btn-secondary:hover {
+      background: var(--muted-bg);
+    }
+    .shortcut-btn-primary {
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 9px;
+      border: none;
+      background: var(--accent);
+      color: #ffffff;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .shortcut-btn-primary:hover {
+      filter: brightness(0.95);
+    }
+    @media (max-width: 760px) {
+      .add-shortcut-fab {
+        right: 12px;
+        bottom: 10px;
+        height: 27px;
+        padding: 0 9px;
+        font-size: 11px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -2182,6 +2347,21 @@
     </div>
     <div class="archive-body">
       <div class="archive-inner" id="archiveList"></div>
+    </div>
+  </div>
+
+  <div class="auth-overlay" id="shortcutModal">
+    <div class="shortcut-card" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+      <button type="button" class="shortcut-close-btn" id="shortcutCloseBtn" aria-label="Close" title="Close">✕</button>
+      <div class="shortcut-head">
+        <img src="/icon.png" alt="Model Collab Studio icon" />
+        <div>
+          <h3 id="shortcutModalTitle">Add Shortcut</h3>
+          <p>Launch Model Collab Studio in one tap with its own icon.</p>
+        </div>
+      </div>
+      <div id="shortcutModalBody"></div>
+      <div class="shortcut-actions" id="shortcutModalActions"></div>
     </div>
   </div>
 
@@ -2457,6 +2637,10 @@
 
     <div class="messages" id="messagesScroll">
       <div class="messages-inner" id="messagesInner"></div>
+      <button type="button" class="add-shortcut-fab" id="addShortcutBtn" title="Add a shortcut icon to your desktop or iPhone Home Screen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8"/><path d="M8 12h8"/></svg>
+        <span>Add Shortcut</span>
+      </button>
     </div>
 
     <div class="task-history" id="taskHistoryBox">
@@ -6013,6 +6197,156 @@
         showToast("Could not load Guest work right now.");
       }
     }
+
+    // --- Add Shortcut (Desktop & iPhone) ---
+    let deferredInstallPrompt = null;
+    const SHORTCUT_ADDED_KEY = "mc_shortcut_added";
+
+    function isRunningAsInstalledShortcut() {
+      return Boolean(
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+        window.navigator.standalone === true
+      );
+    }
+
+    function updateShortcutButtonVisibility() {
+      const btn = document.getElementById("addShortcutBtn");
+      if (!btn) return;
+      let alreadyAdded = false;
+      try { alreadyAdded = localStorage.getItem(SHORTCUT_ADDED_KEY) === "1"; } catch {}
+      if (isRunningAsInstalledShortcut() || alreadyAdded) {
+        btn.classList.add("hidden");
+      } else {
+        btn.classList.remove("hidden");
+      }
+    }
+
+    function markShortcutAdded(showMsg) {
+      try { localStorage.setItem(SHORTCUT_ADDED_KEY, "1"); } catch {}
+      closeShortcutModal();
+      updateShortcutButtonVisibility();
+      if (showMsg) showToast("Shortcut added!");
+    }
+
+    function closeShortcutModal() {
+      const modal = document.getElementById("shortcutModal");
+      if (modal) modal.classList.remove("open");
+    }
+
+    function openShortcutModal() {
+      const modal = document.getElementById("shortcutModal");
+      const body = document.getElementById("shortcutModalBody");
+      const actions = document.getElementById("shortcutModalActions");
+      if (!modal || !body || !actions) return;
+
+      const ua = navigator.userAgent || "";
+      const isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const isSafari = /Safari/i.test(ua) && !/Chrome|CriOS|Edg|EdgiOS|FxiOS|Firefox/i.test(ua);
+      const isMac = /Macintosh|Mac OS X/i.test(ua) && !isIOS;
+
+      body.innerHTML = "";
+      actions.innerHTML = "";
+
+      if (isIOS && isSafari) {
+        body.innerHTML = `
+          <ol class="shortcut-steps">
+            <li>Tap the <strong>Share</strong> button (square with an upward arrow) at the bottom of Safari.</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+            <li>Tap <strong>Add</strong> in the top-right corner.</li>
+          </ol>
+        `;
+      } else if (isIOS) {
+        body.innerHTML = `
+          <p class="shortcut-note">On iPhone and iPad, Apple only allows Home Screen shortcuts to be added from <strong>Safari</strong>.</p>
+          <ol class="shortcut-steps">
+            <li>Copy the link below and open it in <strong>Safari</strong>.</li>
+            <li>Tap the <strong>Share</strong> button, then tap <strong>Add to Home Screen</strong>.</li>
+            <li>Tap <strong>Add</strong> in the top-right corner.</li>
+          </ol>
+        `;
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "shortcut-btn-secondary";
+        copyBtn.textContent = "Copy Link";
+        copyBtn.onclick = async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.origin);
+            showToast("Link copied — paste it into Safari.");
+          } catch {
+            showToast("Copy " + window.location.origin);
+          }
+        };
+        actions.appendChild(copyBtn);
+      } else if (isMac && isSafari) {
+        body.innerHTML = `
+          <ol class="shortcut-steps">
+            <li>In Safari's top menu bar, click <strong>File &rarr; Add to Dock&hellip;</strong></li>
+            <li>Click <strong>Add</strong> to place the Model Collab Studio icon in your Dock and Applications folder.</li>
+          </ol>
+        `;
+      } else {
+        body.innerHTML = `
+          <ol class="shortcut-steps">
+            <li>Click the <strong>install icon</strong> on the right side of your browser's address bar, or open the browser menu (<strong>&#8942;</strong>).</li>
+            <li>Choose <strong>Cast, save, and share &rarr; Install page as app&hellip;</strong> (in Edge: <strong>Apps &rarr; Install this site as an app</strong>).</li>
+            <li>Click <strong>Install</strong> to create a desktop shortcut icon.</li>
+          </ol>
+        `;
+      }
+
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "shortcut-btn-primary";
+      doneBtn.textContent = "I've Added It";
+      doneBtn.onclick = () => markShortcutAdded(true);
+      actions.appendChild(doneBtn);
+
+      modal.classList.add("open");
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateShortcutButtonVisibility();
+    });
+
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      markShortcutAdded(true);
+    });
+
+    const addShortcutBtnEl = document.getElementById("addShortcutBtn");
+    if (addShortcutBtnEl) {
+      addShortcutBtnEl.onclick = async () => {
+        if (deferredInstallPrompt) {
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            if (choice && choice.outcome === "accepted") {
+              markShortcutAdded(true);
+            }
+            return;
+          } catch {
+            deferredInstallPrompt = null;
+          }
+        }
+        openShortcutModal();
+      };
+    }
+
+    const shortcutCloseBtnEl = document.getElementById("shortcutCloseBtn");
+    if (shortcutCloseBtnEl) shortcutCloseBtnEl.onclick = closeShortcutModal;
+    const shortcutModalEl = document.getElementById("shortcutModal");
+    if (shortcutModalEl) {
+      shortcutModalEl.addEventListener("click", (e) => {
+        if (e.target === shortcutModalEl) closeShortcutModal();
+      });
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+    updateShortcutButtonVisibility();
 
     loadInitial();
     watchForAppUpdates();

@@ -2289,6 +2289,33 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    if (req.method === "GET" && url.pathname === "/manifest.json") {
+      const manifest = {
+        name: "Model Collab Studio",
+        short_name: "Model Collab",
+        description: "Multi-AI research and collaboration studio",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: "#f7f6f2",
+        theme_color: "#f7f6f2",
+        icons: [
+          { src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
+          { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
+        ]
+      };
+      res.writeHead(200, { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+      res.end(JSON.stringify(manifest, null, 2));
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/sw.js") {
+      const sw = `self.addEventListener("install", () => self.skipWaiting());\nself.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));\nself.addEventListener("fetch", () => {});\n`;
+      res.writeHead(200, { "Content-Type": "application/javascript; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(sw);
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/health") {
       sendJson(res, 200, { ok: true, version: APP_VERSION, cloudMode: CLOUD_MODE });
       return;
