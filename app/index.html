@@ -324,8 +324,9 @@
     }
     .menu-btn {
       display: none;
-      border: 1px solid var(--border);
-      background: var(--muted-bg);
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
       border-radius: 8px;
       padding: 6px 10px;
       font-size: 14px;
@@ -2091,9 +2092,11 @@
         height: 34px;
         padding: 0 11px;
         border-radius: 9px;
+        border: 1px solid var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
         font-size: 12px;
         font-weight: 600;
-        color: var(--text);
         white-space: nowrap;
         flex-shrink: 0;
       }
@@ -2439,7 +2442,7 @@
           <span>Task history</span>
         </div>
         <div class="task-meta-pills">
-          <span class="task-pill" id="taskModePill">Ask Team</span>
+          <span class="task-pill" id="taskModePill">Ask team</span>
           <span class="task-pill" id="taskTimerPill">0:00</span>
         </div>
       </div>
@@ -2464,7 +2467,7 @@
       <div class="composer">
         <div class="mode-pills">
           <div class="mode-pills-group">
-          <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask Team</button>
+          <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask team</button>
           <button class="mode-pill" data-mode="debate" data-tooltip="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
           <button class="mode-pill" data-mode="review" data-tooltip="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
           <button class="mode-pill" data-mode="brainstorm" data-tooltip="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
@@ -4227,9 +4230,9 @@
       box.classList.add("show");
       box.classList.toggle("complete", taskState.status === "complete");
 
-      const modeNames = { ask: "Ask Team", debate: "Debate", review: "Review", brainstorm: "Brainstorm" };
+      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
-      const metaParts = [modeNames[taskState.mode] || "Ask Team", depthNames[taskState.depth] || "Auto"];
+      const metaParts = [modeNames[taskState.mode] || "Ask team", depthNames[taskState.depth] || "Auto"];
       if (taskState.fileCount > 0) metaParts.push(`${taskState.fileCount} file${taskState.fileCount === 1 ? "" : "s"}`);
       document.getElementById("taskModePill").textContent = metaParts.join(" · ");
 
