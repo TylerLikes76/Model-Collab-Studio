@@ -1082,6 +1082,7 @@
     }
     textarea {
       flex: 1;
+      min-width: 0;
       min-height: 46px;
       max-height: 180px;
       padding: 11px 14px;
@@ -1967,15 +1968,12 @@
     /* Mobile / Narrow Window (<= 860px): Symmetrical editorial composition with scroll-safe rows */
     @media (max-width: 860px) {
       .mobile-brand-bar {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
+        display: flex;
         align-items: center;
+        justify-content: center;
         width: 100%;
         padding: 2px 4px 6px;
-        gap: 8px;
       }
-      .mobile-brand-left { justify-content: flex-start; }
-      .mobile-brand-spacer { justify-content: flex-end; }
       .topbar {
         padding: max(10px, calc(env(safe-area-inset-top) + 8px)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
         gap: 9px;
@@ -2061,6 +2059,33 @@
         font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
+      }
+      .input-row {
+        align-items: flex-end;
+        gap: 7px;
+      }
+      textarea {
+        min-height: 44px;
+        padding: 9px 12px;
+        line-height: 1.4;
+      }
+      .menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        padding: 0 11px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .send-btn {
+        height: 44px;
+        padding: 0 14px;
+        font-size: 14px;
       }
     }
   </style>
@@ -2286,12 +2311,10 @@
   <main class="main">
     <div class="topbar">
       <div class="mobile-brand-bar">
-        <div class="mobile-brand-left"><button class="menu-btn" id="menuBtn">☰ Chats</button></div>
         <div class="mobile-brand-lockup">
           <img src="/icon.png" alt="" />
           <strong>Model Collab Studio</strong>
         </div>
-        <div class="mobile-brand-spacer" aria-hidden="true"></div>
       </div>
       <div class="topbar-left">
         <div class="segmented" id="scopeToggle">
@@ -2391,6 +2414,7 @@
         </div>
 
         <div class="input-row">
+          <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats">☰ Chats</button>
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
@@ -2618,7 +2642,7 @@
         const isGuest = !!(state.user && state.user.role === "guest");
         if (btn.dataset.scope === "mistral" && !state.mistralHasKey) {
           if (isGuest) {
-            showToast("Switch to Host API or paste your Guest OpenRouter key in the bottom-left panel.", 4500);
+            showToast("Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
             return;
           }
           const saved = await promptOpenRouterKey();
@@ -2643,7 +2667,7 @@
       if (!state[keyMap[picked]]) {
         if (isGuest) {
           e.target.value = "";
-          showToast("Switch to Host API or paste your Guest OpenRouter key in the bottom-left panel.", 4500);
+          showToast("Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
           return;
         }
         const saved = await promptOpenRouterKey();
@@ -3410,8 +3434,8 @@
       if (!state.messages.length) {
         const proj = state.projects.find((p) => p.id === state.projectId);
         const sub = proj
-          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.`
-          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong> — switch any model in the bottom-left corner anytime. Add or subtract secondary models from the collab as you wish. Don’t forget to pick your director. Feel free to use a solo model if you choose.";
+          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT GPT-6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
+          : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT GPT-6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
         const inviteNoteHtml =
           state.user && state.user.role === "guest" && state.user.inviteMessage
             ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">Note from your Host</div>${escapeHtml(state.user.inviteMessage)}</div>`
