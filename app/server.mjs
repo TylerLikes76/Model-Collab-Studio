@@ -331,8 +331,20 @@ function recordGuestUsage(guestId, billingSource, modelKeys = [], elapsedMs = 0)
   saveUsers(users);
 }
 
+function isGuestLike(user) {
+  return Boolean(user && (user.role === "guest" || user.role === "subguest"));
+}
+
+function isSubGuest(user) {
+  return Boolean(user && user.role === "subguest");
+}
+
+function getGuestRole(g) {
+  return g && g.role === "subguest" ? "subguest" : "guest";
+}
+
 function getStorePathForUser(user) {
-  if (user && user.role === "guest" && user.id) {
+  if (isGuestLike(user) && user.id) {
     const safeId = String(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
     return path.join(GUEST_CHATS_DIR, `${safeId}.json`);
   }
@@ -352,17 +364,21 @@ function getGuestChatCount(guestId) {
 
 function summarizeGuestForHost(g) {
   const stats = getGuestTodayStats(g);
+  const sub = isSubGuest(g);
   return {
     id: g.id,
     email: g.email,
     name: g.name || g.email.split("@")[0],
-    role: "guest",
+    role: getGuestRole(g),
     status: g.passwordHash ? "active" : "invited",
-    apiMode: g.apiMode === "guest" ? "guest" : "host",
+    apiMode: sub ? "guest" : (g.apiMode === "guest" ? "guest" : "host"),
     hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
-    hostApiDailyLimit: Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
+    hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
     grantHostWorkAccess: Boolean(g.grantHostWorkAccess),
     inviteMessage: g.inviteMessage || "",
+    invitedByGuestId: g.invitedByGuestId || null,
+    invitedByName: g.invitedByName || "",
+    invitedByEmail: g.invitedByEmail || "",
     chatCount: getGuestChatCount(g.id),
     invitedAt: g.invitedAt || null,
     lastActiveAt: g.lastActiveAt || null,
@@ -382,16 +398,20 @@ function summarizeUserSelf(user) {
     };
   }
   const stats = getGuestTodayStats(user);
+  const sub = isSubGuest(user);
   return {
     id: user.id,
     email: user.email,
     name: user.name || user.email.split("@")[0],
-    role: "guest",
-    apiMode: user.apiMode === "guest" ? "guest" : "host",
+    role: getGuestRole(user),
+    apiMode: sub ? "guest" : (user.apiMode === "guest" ? "guest" : "host"),
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
-    hostApiDailyLimit: Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT,
+    hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
     inviteMessage: user.inviteMessage || "",
+    invitedByGuestId: user.invitedByGuestId || null,
+    invitedByName: user.invitedByName || "",
+    invitedByEmail: user.invitedByEmail || "",
     usage: stats,
   };
 }
@@ -409,10 +429,10 @@ function getRequestUser(req) {
     if (payload.email && users.host.email !== payload.email) return null;
     return { ...users.host, role: "host", id: "host" };
   }
-  if (payload.role === "guest" && payload.id) {
+  if ((payload.role === "guest" || payload.role === "subguest") && payload.id) {
     const g = users.guests.find((x) => x.id === payload.id);
     if (!g || !g.passwordHash) return null;
-    return { ...g, role: "guest" };
+    return { ...g, role: getGuestRole(g) };
   }
   return null;
 }
@@ -430,6 +450,24 @@ function resolveAuthRunContext(user) {
   }
   const users = loadUsers();
   const freshGuest = users.guests.find((g) => g.id === user.id) || user;
+  if (isSubGuest(freshGuest)) {
+    if (!freshGuest.guestOpenrouterApiKey) {
+      return {
+        ok: false,
+        status: 400,
+        error: "Sub-Guests can only use their own OpenRouter API key and cannot use the Host's API. Paste your OpenRouter API key in the sidebar to continue.",
+      };
+    }
+    return {
+      ok: true,
+      role: "subguest",
+      guestId: freshGuest.id,
+      useOpenRouterForPrimary: true,
+      allowDirectDeepSeekGrok: false,
+      openrouterApiKeyOverride: freshGuest.guestOpenrouterApiKey,
+      billingSource: "guest",
+    };
+  }
   const apiMode = freshGuest.apiMode === "guest" ? "guest" : "host";
   if (apiMode === "guest") {
     if (!freshGuest.guestOpenrouterApiKey) {
@@ -970,7 +1008,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 240) {
 }
 
 function getUploadsDirForUser(user) {
-  if (user && user.role === "guest" && user.id) {
+  if (isGuestLike(user) && user.id) {
     const safeId = String(user.id).replace(/[^a-zA-Z0-9_-]/g, "");
     const dir = path.join(UPLOADS_DIR, `guest_${safeId}`);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -981,7 +1019,7 @@ function getUploadsDirForUser(user) {
 
 function listWorkspaceFiles(user = null) {
   const files = [];
-  if (user && user.role === "guest") {
+  if (isGuestLike(user)) {
     const { dir, relPrefix } = getUploadsDirForUser(user);
     if (!fs.existsSync(dir)) return [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -1047,7 +1085,7 @@ function listWorkspaceFiles(user = null) {
 function readAttachedText(relPaths, user = null) {
   if (!Array.isArray(relPaths) || relPaths.length === 0) return "";
   const parts = [];
-  const guestScope = user && user.role === "guest" ? getUploadsDirForUser(user) : null;
+  const guestScope = isGuestLike(user) ? getUploadsDirForUser(user) : null;
   for (const rel of relPaths.slice(0, 5)) {
     let safe;
     if (guestScope) {
@@ -1577,7 +1615,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       return;
     }
 
-    if (runAuthCtx.role === "guest" && runAuthCtx.guestId) {
+    if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
       recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt);
     }
 
@@ -1591,10 +1629,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     let updatedGuestSelf = null;
-    if (runAuthCtx.role === "guest" && runAuthCtx.guestId) {
+    if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
       const freshUsers = loadUsers();
       const g = freshUsers.guests.find((x) => x.id === runAuthCtx.guestId);
-      if (g) updatedGuestSelf = summarizeUserSelf({ ...g, role: "guest" });
+      if (g) updatedGuestSelf = summarizeUserSelf({ ...g, role: getGuestRole(g) });
     }
 
     emit("done", {
@@ -2313,7 +2351,7 @@ const server = http.createServer(async (req, res) => {
 
       const guest = users.guests.find((g) => g.email.toLowerCase() === email);
       if (!guest) {
-        sendJson(res, 403, { error: "This circle is invite-only. Ask the Host to invite your email address first." });
+        sendJson(res, 403, { error: "This circle is invite-only. Ask the Host or a Guest to invite your email address first." });
         return;
       }
       if (guest.passwordHash) {
@@ -2324,13 +2362,14 @@ const server = http.createServer(async (req, res) => {
       if (name) guest.name = name;
       guest.lastActiveAt = new Date().toISOString();
       saveUsers(users);
-      const token = createSessionToken({ role: "guest", id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
+      const gRole = getGuestRole(guest);
+      const token = createSessionToken({ role: gRole, id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
       res.writeHead(200, {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
         "Set-Cookie": makeSessionCookie(req, token),
       });
-      res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) }));
+      res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: gRole }) }));
       return;
     }
 
@@ -2357,13 +2396,14 @@ const server = http.createServer(async (req, res) => {
       if (guest && verifyPassword(password, guest.passwordHash)) {
         guest.lastActiveAt = new Date().toISOString();
         saveUsers(users);
-        const token = createSessionToken({ role: "guest", id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
+        const gRole = getGuestRole(guest);
+        const token = createSessionToken({ role: gRole, id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
           "Set-Cookie": makeSessionCookie(req, token),
         });
-        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) }));
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: gRole }) }));
         return;
       }
       sendJson(res, 401, { error: "Incorrect email or password." });
@@ -2387,7 +2427,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/api/guest/api") {
-      if (!reqUser || reqUser.role !== "guest") {
+      if (!isGuestLike(reqUser)) {
         sendJson(res, 403, { error: "Guest account required." });
         return;
       }
@@ -2398,27 +2438,122 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: "Guest account not found." });
         return;
       }
+      const sub = isSubGuest(guest);
+      if (sub && body.apiMode === "host") {
+        sendJson(res, 403, { error: "Sub-Guests can only use their own OpenRouter API key and cannot use the Host's API." });
+        return;
+      }
       if (typeof body.apiKey === "string") {
         guest.guestOpenrouterApiKey = body.apiKey.trim();
-        if (guest.guestOpenrouterApiKey && !body.apiMode) {
+        if (sub) {
           guest.apiMode = "guest";
-        }
-        if (!guest.guestOpenrouterApiKey && guest.apiMode === "guest") {
-          guest.apiMode = "host";
+          guest.hostApiDailyLimit = 0;
+        } else {
+          if (guest.guestOpenrouterApiKey && !body.apiMode) {
+            guest.apiMode = "guest";
+          }
+          if (!guest.guestOpenrouterApiKey && guest.apiMode === "guest") {
+            guest.apiMode = "host";
+          }
         }
       }
-      if (body.apiMode === "host" || body.apiMode === "guest") {
+      if (!sub && (body.apiMode === "host" || body.apiMode === "guest")) {
         if (body.apiMode === "guest" && !guest.guestOpenrouterApiKey) {
           sendJson(res, 400, { error: "Please paste your OpenRouter API key before switching to Guest API." });
           return;
         }
         guest.apiMode = body.apiMode;
       }
+      if (sub) {
+        guest.apiMode = "guest";
+        guest.hostApiDailyLimit = 0;
+      }
       if (typeof body.grantHostWorkAccess === "boolean") {
         guest.grantHostWorkAccess = body.grantHostWorkAccess;
       }
       saveUsers(users);
-      sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...guest, role: "guest" }) });
+      sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...guest, role: getGuestRole(guest) }) });
+      return;
+    }
+
+    if (url.pathname === "/api/guest/subguests" || url.pathname.startsWith("/api/guest/subguests/")) {
+      if (!reqUser || reqUser.role !== "guest") {
+        sendJson(res, 403, { error: "Only Guests invited by the Host can invite Sub-Guests." });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/guest/subguests") {
+        const users = loadUsers();
+        const list = users.guests
+          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
+          .map(summarizeGuestForHost);
+        sendJson(res, 200, { ok: true, subguests: list });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/guest/subguests") {
+        const body = await readBody(req);
+        const email = String(body.email || "").trim().toLowerCase();
+        const name = String(body.name || "").trim().slice(0, 80);
+        const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
+        if (!email || !email.includes("@")) {
+          sendJson(res, 400, { error: "Please enter a valid email address." });
+          return;
+        }
+        const users = loadUsers();
+        if (users.host && users.host.email.toLowerCase() === email) {
+          sendJson(res, 400, { error: "That email already belongs to the Host." });
+          return;
+        }
+        if (users.guests.some((g) => g.email.toLowerCase() === email)) {
+          sendJson(res, 409, { error: "That email is already invited." });
+          return;
+        }
+        const subguest = {
+          id: "sub_" + crypto.randomBytes(6).toString("hex"),
+          email,
+          name: name || email.split("@")[0],
+          role: "subguest",
+          passwordHash: "",
+          apiMode: "guest",
+          guestOpenrouterApiKey: "",
+          hostApiDailyLimit: 0,
+          grantHostWorkAccess: false,
+          inviteMessage,
+          invitedByGuestId: reqUser.id,
+          invitedByName: reqUser.name || reqUser.email,
+          invitedByEmail: reqUser.email,
+          usage: {
+            hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+            guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+          },
+          invitedAt: new Date().toISOString(),
+          lastActiveAt: null,
+        };
+        users.guests.unshift(subguest);
+        saveUsers(users);
+        const list = users.guests
+          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
+          .map(summarizeGuestForHost);
+        sendJson(res, 200, { ok: true, subguest: summarizeGuestForHost(subguest), subguests: list });
+        return;
+      }
+      const subMatch = url.pathname.match(/^\/api\/guest\/subguests\/([^/]+)$/);
+      if (req.method === "DELETE" && subMatch) {
+        const subId = decodeURIComponent(subMatch[1]);
+        const users = loadUsers();
+        const idx = users.guests.findIndex((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        if (idx < 0) {
+          sendJson(res, 404, { error: "Sub-Guest not found." });
+          return;
+        }
+        users.guests.splice(idx, 1);
+        saveUsers(users);
+        const list = users.guests
+          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
+          .map(summarizeGuestForHost);
+        sendJson(res, 200, { ok: true, subguests: list });
+        return;
+      }
+      sendJson(res, 404, { error: "Not found" });
       return;
     }
 
@@ -2521,12 +2656,15 @@ const server = http.createServer(async (req, res) => {
           if (typeof body.name === "string" && body.name.trim()) {
             guest.name = body.name.trim().slice(0, 80);
           }
-          if ("hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))) {
+          if (isSubGuest(guest)) {
+            guest.hostApiDailyLimit = 0;
+            guest.apiMode = "guest";
+          } else if ("hostApiDailyLimit" in body && Number.isFinite(Number(body.hostApiDailyLimit))) {
             guest.hostApiDailyLimit = Math.max(-1, Math.floor(Number(body.hostApiDailyLimit)));
           }
-      if (typeof body.inviteMessage === "string") {
-        guest.inviteMessage = body.inviteMessage.trim().slice(0, 1000);
-      }
+          if (typeof body.inviteMessage === "string") {
+            guest.inviteMessage = body.inviteMessage.trim().slice(0, 1000);
+          }
           saveUsers(users);
           sendJson(res, 200, {
             ok: true,
@@ -2551,10 +2689,13 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname === "/api/status") {
       const settings = loadSettings();
-      const isGuest = reqUser && reqUser.role === "guest";
-      const effectiveOR = isGuest
-        ? Boolean(reqUser.apiMode === "guest" ? reqUser.guestOpenrouterApiKey : settings.openrouterApiKey)
-        : Boolean(settings.openrouterApiKey);
+      const isGuest = isGuestLike(reqUser);
+      const isSub = isSubGuest(reqUser);
+      const effectiveOR = isSub
+        ? Boolean(reqUser.guestOpenrouterApiKey)
+        : isGuest
+          ? Boolean(reqUser.apiMode === "guest" ? reqUser.guestOpenrouterApiKey : settings.openrouterApiKey)
+          : Boolean(settings.openrouterApiKey);
       let gemini, claude, codex;
       if (CLOUD_MODE || isGuest) {
         gemini = { available: effectiveOR, version: "OpenRouter" };
@@ -2830,8 +2971,11 @@ const server = http.createServer(async (req, res) => {
       const prompt = String(body.prompt || "").trim();
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const settings = loadSettings();
-      const isGuest = reqUser && reqUser.role === "guest";
-      const hasOR = Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
+      const isGuest = isGuestLike(reqUser);
+      const isSub = isSubGuest(reqUser);
+      const hasOR = isSub
+        ? Boolean(authCtx.openrouterApiKeyOverride)
+        : Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
       const includeMistral = Boolean(
         hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
       );

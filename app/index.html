@@ -70,9 +70,9 @@
       gap: 13px;
     }
     .brand-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: auto minmax(5px, 41fr) auto minmax(9px, 59fr);
       align-items: center;
-      gap: 0;
       margin-right: -20px;
       padding: 3px 0;
       overflow-x: auto;
@@ -80,12 +80,14 @@
     }
     .brand-row::-webkit-scrollbar { display: none; }
     .brand-row img {
+      grid-column: 1;
       width: 40px;
       height: 40px;
       border-radius: 10px;
       flex-shrink: 0;
     }
     .brand-row strong {
+      grid-column: 3;
       font-family: var(--font-brand);
       font-size: 22.5px;
       font-weight: 800;
@@ -93,8 +95,6 @@
       line-height: 1.15;
       white-space: nowrap;
       flex-shrink: 0;
-      margin: 0 auto;
-      padding: 0 12px;
     }
     .mobile-brand-bar {
       display: none;
@@ -1852,7 +1852,7 @@
     .messages:has(.empty-state) {
       position: relative;
       overflow-x: hidden;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2378756e' stroke-width='0.5' opacity='0.032'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%233d3a35' stroke-width='0.72' opacity='0.115'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
       background-size: 120px 120px;
       background-position: center;
     }
@@ -1881,7 +1881,7 @@
       pointer-events: none;
       user-select: none;
       z-index: 0;
-      opacity: 0.088;
+      opacity: 0.34;
     }
     .mode-pills {
       display: flex;
@@ -2167,7 +2167,7 @@
         <button type="button" class="active" data-authmode="login">Sign In</button>
         <button type="button" data-authmode="register">Create Account</button>
       </div>
-      <p class="auth-hint" id="authHint">Sign in with your Host or invited Guest email and password.</p>
+      <p class="auth-hint" id="authHint">Sign in with your Host, Guest, or Sub-Guest email and password.</p>
       <form id="authForm" class="auth-form">
         <div id="authNameWrap" class="hidden">
           <label class="auth-lbl" for="authName">Your Name</label>
@@ -2210,6 +2210,32 @@
         </form>
         <div class="archive-section-title">Invited Guests &amp; Metrics</div>
         <div id="hostGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay-modal" id="subGuestModal">
+    <div class="overlay-head">
+      <div class="overlay-title">Invite Sub-Guests</div>
+      <div class="overlay-head-actions">
+        <button type="button" class="overlay-close-btn" id="subGuestCloseBtn" aria-label="Close Sub-Guest Panel" title="Close Sub-Guest Panel">✕</button>
+      </div>
+    </div>
+    <div class="archive-body">
+      <div class="archive-inner">
+        <form class="host-invite-card" id="subGuestInviteForm">
+          <div class="host-invite-title">Invite a Sub-Guest</div>
+          <div class="host-invite-sub">Invite anyone to join Model Collab Studio as a <strong>Sub-Guest</strong>. Sub-Guests can see and use everything a Guest can — <strong>except they can only use the app with their own OpenRouter API key and cannot use any of the Host&rsquo;s API or daily allowance.</strong></div>
+          <div class="host-invite-row">
+            <input type="email" id="subGuestEmailInput" class="auth-input" placeholder="subguest@example.com" required />
+            <input type="text" id="subGuestNameInput" class="auth-input" placeholder="Name (optional)" />
+            <button type="submit" class="send-btn" style="padding:9px 15px;">Invite Sub-Guest</button>
+          </div>
+          <textarea id="subGuestMessageInput" class="auth-input host-invite-msg" rows="3" maxlength="1000" placeholder="Personal message (optional) — shown to your Sub-Guest when they sign in…"></textarea>
+          <div class="host-muted" style="font-size:11.5px; margin-top:4px;">After you invite them, they can visit this site, choose <strong>Create Account</strong> with their invited email, and paste their own OpenRouter API key in the sidebar.</div>
+        </form>
+        <div class="archive-section-title">Your Invited Sub-Guests</div>
+        <div id="subGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
       </div>
     </div>
   </div>
@@ -2319,7 +2345,7 @@
       </button>
       <div class="guest-box hidden" id="guestAccountBox">
         <div class="guest-box-head">
-          <span class="guest-box-title">Guest Account</span>
+          <span class="guest-box-title" id="guestBoxTitle">Guest Account</span>
           <span class="guest-box-email" id="guestAccountEmail"></span>
         </div>
         <div class="guest-usage-pill" id="guestUsagePill">Host API: 0 / 25 today</div>
@@ -2335,6 +2361,7 @@
             <button type="button" class="cancel-btn hidden" id="guestOrKeyClearBtn" title="Remove saved key">✕</button>
           </div>
         </div>
+        <button type="button" class="side-btn hidden" id="guestInviteSubBtn" style="width:100%; justify-content:center; margin-top:2px;" title="Invite someone as a Sub-Guest (uses their own API key only)">+ Invite Sub-Guest</button>
         <label class="guest-privacy-row" title="Your chats are private by default. Check this box only if you want the Host to view your work.">
           <input type="checkbox" id="guestWorkAccessCheck" class="model-check" />
           <span>Grant Host access to all work</span>
@@ -2385,6 +2412,10 @@
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg>
           <span id="guestUserBadgeLabel">Guest</span>
         </span>
+        <button type="button" class="archive-tab-btn hidden" id="inviteSubGuestTabBtn" title="Invite someone as a Sub-Guest (own OpenRouter API key only)">
+          <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
+          <span>Invite Sub-Guest</span>
+        </button>
         <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
           <span>Archive</span>
           <span class="archive-badge" id="archiveCountBadge">0</span>
@@ -2679,10 +2710,11 @@
 
     document.querySelectorAll("#scopeToggle button").forEach((btn) => {
       btn.onclick = async () => {
-        const isGuest = !!(state.user && state.user.role === "guest");
+        const isSub = !!(state.user && state.user.role === "subguest");
+        const isGuest = !!(state.user && (state.user.role === "guest" || state.user.role === "subguest"));
         if (btn.dataset.scope === "mistral" && !state.mistralHasKey) {
           if (isGuest) {
-            showToast("Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
+            showToast(isSub ? "Sub-Guests can only use their own OpenRouter API key. Paste your key in the Chats sidebar." : "Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
             return;
           }
           const saved = await promptOpenRouterKey();
@@ -2702,12 +2734,13 @@
         document.getElementById("allScopeBtn").click();
         return;
       }
-      const isGuest = !!(state.user && state.user.role === "guest");
+      const isSub = !!(state.user && state.user.role === "subguest");
+      const isGuest = !!(state.user && (state.user.role === "guest" || state.user.role === "subguest"));
       const keyMap = { deepseek: "deepseekHasKey", grok: "grokHasKey", perplexity: "perplexityHasKey", kimi: "kimiHasKey", ergo: "ergoHasKey" };
       if (!state[keyMap[picked]]) {
         if (isGuest) {
           e.target.value = "";
-          showToast("Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
+          showToast(isSub ? "Sub-Guests can only use their own OpenRouter API key. Paste your key in the Chats sidebar." : "Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
           return;
         }
         const saved = await promptOpenRouterKey();
@@ -3584,15 +3617,15 @@
 
       [rInner, rMid1, rMid2, rOuter1, rOuter2, rRim].forEach((r, idx) => {
         if (idx % 2 === 1 && Math.random() > 0.35) {
-          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.6" stroke-dasharray="${pick(dashPatterns)}" opacity="0.68"/>`);
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.85" stroke-dasharray="${pick(dashPatterns)}" opacity="0.78"/>`);
         } else {
-          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.72" opacity="0.82"/>`);
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="1.05" opacity="0.92"/>`);
         }
       });
       const rExtra1 = Math.round((rMid1 + rMid2) / 2);
       const rExtra2 = Math.round((rOuter1 + rOuter2) / 2);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.48" stroke-dasharray="${pick(dashPatterns)}" opacity="0.54"/>`);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.48" stroke-dasharray="${pick(dashPatterns)}" opacity="0.52"/>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.68" stroke-dasharray="${pick(dashPatterns)}" opacity="0.68"/>`);
+      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.68" stroke-dasharray="${pick(dashPatterns)}" opacity="0.64"/>`);
 
       // 2. Astrolabe degree tick ring
       const tickMult = pick([3, 4, 6]);
@@ -3605,7 +3638,7 @@
         const r2 = isMajor ? rRim : isMed ? rRim - 3 : rRim - 7;
         const [x1, y1] = pt(r1, deg);
         const [x2, y2] = pt(r2, deg);
-        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 0.85 : 0.48}" opacity="${isMajor ? 0.8 : 0.5}"/>`);
+        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 1.1 : 0.65}" opacity="${isMajor ? 0.9 : 0.64}"/>`);
       }
 
       // 3. Interlocking orbital rosette circles (Flower-of-Life & planetary rings)
@@ -3618,9 +3651,9 @@
       for (let i = 0; i < petalCount; i++) {
         const deg1 = rot + (i * 360) / petalCount;
         const [x1, y1] = pt(orbitR1, deg1);
-        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.55" opacity="0.56"/>`);
+        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.78" opacity="0.7"/>`);
         const [x2, y2] = pt(orbitR2, deg1 + phase2);
-        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.5" opacity="0.46"/>`);
+        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.7" opacity="0.6"/>`);
       }
 
       // 4. Procedural Mozartian guilloché / harmonic rose curves
@@ -3632,7 +3665,7 @@
         const k1 = N;
         const k2 = pick([Math.max(3, Math.round(N / 2)), N * 2]);
         const ph = rot + w * halfStep;
-        g.push(`<g stroke-width="0.62" opacity="${(0.66 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
+        g.push(`<g stroke-width="0.86" opacity="${(0.8 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
       }
 
       // 5. Mathematical Spirograph (Hypotrochoid) & Mozartian Musical-Interval Lissajous
@@ -3643,7 +3676,7 @@
         [260, 65, 105, 1],
         [248, 93, 76, 3],
       ]);
-      g.push(`<g stroke-width="0.54" opacity="0.48">${hypotrochoid(hypoPreset[0], hypoPreset[1], hypoPreset[2], rot, hypoPreset[3])}</g>`);
+      g.push(`<g stroke-width="0.78" opacity="0.66">${hypotrochoid(hypoPreset[0], hypoPreset[1], hypoPreset[2], rot, hypoPreset[3])}</g>`);
 
       const interval = pick([
         [3, 2], // Perfect fifth
@@ -3655,16 +3688,16 @@
       const lissA = rand(180, 235);
       const lissB = rand(180, 235);
       const lissDelta = pick([Math.PI / 2, Math.PI / 3, Math.PI / 4]);
-      g.push(`<g stroke-width="0.52" opacity="0.44">${lissajous(lissA, lissB, interval[0], interval[1], lissDelta, rot)}</g>`);
+      g.push(`<g stroke-width="0.74" opacity="0.62">${lissajous(lissA, lissB, interval[0], interval[1], lissDelta, rot)}</g>`);
 
       // 6. Dual Golden-Ratio (φ) Fibonacci Logarithmic Spirals
       const spiralArms = pick([2, 3, 4]);
       const spiralTurns = rand(1.15, 1.65);
       for (let s = 0; s < spiralArms; s++) {
         const pDeg = rot + (s * 360) / spiralArms;
-        g.push(`<g stroke-width="0.5" stroke-dasharray="3 4" opacity="0.42">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg, 1)}</g>`);
+        g.push(`<g stroke-width="0.72" stroke-dasharray="3 4" opacity="0.58">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg, 1)}</g>`);
         if (s < 2) {
-          g.push(`<g stroke-width="0.46" stroke-dasharray="1.5 4.5" opacity="0.34">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg + 180 / spiralArms, -1)}</g>`);
+          g.push(`<g stroke-width="0.64" stroke-dasharray="1.5 4.5" opacity="0.48">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg + 180 / spiralArms, -1)}</g>`);
         }
       }
 
@@ -3676,7 +3709,7 @@
         const rr = phylloScale * Math.sqrt(i);
         if (rr > rOuter2 - 6) break;
         const [px, py] = pt(rr, rot + i * goldenAngle);
-        g.push(`<circle cx="${px}" cy="${py}" r="1.45" stroke-width="0.55" opacity="0.56"/>`);
+        g.push(`<circle cx="${px}" cy="${py}" r="1.7" stroke-width="0.75" opacity="0.72"/>`);
       }
 
       // 8. Nested sacred star polygons {N/k}
@@ -3685,13 +3718,13 @@
       for (let s = 2; s <= maxStep; s++) candidateSteps.push(s);
       const stepA = candidateSteps.length ? pick(candidateSteps) : 2;
       const stepB = candidateSteps.length > 1 ? pick(candidateSteps.filter((s) => s !== stepA)) : stepA;
-      g.push(`<g stroke-width="0.62" opacity="0.66">${poly(rMid2, N, rot, stepA)}</g>`);
-      g.push(`<g stroke-width="0.56" opacity="0.54">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
-      g.push(`<g stroke-width="0.52" opacity="0.44">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
+      g.push(`<g stroke-width="0.92" opacity="0.8">${poly(rMid2, N, rot, stepA)}</g>`);
+      g.push(`<g stroke-width="0.82" opacity="0.7">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
+      g.push(`<g stroke-width="0.74" opacity="0.58">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
       if (N % 2 === 0 && Math.random() > 0.3) {
         const subN = N / 2;
         const subStep = Math.max(1, Math.floor((subN - 1) / 2));
-        g.push(`<g stroke-width="0.52" opacity="0.48">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
+        g.push(`<g stroke-width="0.74" opacity="0.64">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
       }
 
       // 9. Harmonic radial spokes & delicate vertex ornaments
@@ -3702,18 +3735,18 @@
         const deg = rot + (i * 360) / spokeCount;
         const [a1, b1] = pt(rInner, deg);
         const [a2, b2] = pt(rRim, deg);
-        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.48" opacity="0.44"/>`);
+        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.68" opacity="0.58"/>`);
         const degMid = deg + 180 / spokeCount;
         const [c1, d1] = pt(rMid1, degMid);
         const [c2, d2] = pt(rOuter2, degMid);
-        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.42" stroke-dasharray="2.5 5" opacity="0.36"/>`);
+        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.58" stroke-dasharray="2.5 5" opacity="0.48"/>`);
         nodeRadii.forEach((rr, idx) => {
           const [vx, vy] = pt(rr, deg);
           if (useDiamonds && idx % 2 === 1) {
-            const sz = 3.1;
-            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.62" opacity="0.7"/>`);
+            const sz = 3.4;
+            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.85" opacity="0.82"/>`);
           } else {
-            g.push(`<circle cx="${vx}" cy="${vy}" r="2.1" stroke-width="0.62" opacity="0.7"/>`);
+            g.push(`<circle cx="${vx}" cy="${vy}" r="2.4" stroke-width="0.85" opacity="0.82"/>`);
           }
         });
       }
@@ -3749,11 +3782,11 @@
       const outerInscription = `${chosen[0]}     ✦     ${chosen[1]}`;
       const innerInscription = `${chosen[2]}     ✦     ${chosen[3]}`;
       g.push(
-        `<text fill="#6c6963" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.5" letter-spacing="0.06em" opacity="0.82"><textPath href="#${outerArcId}" startOffset="4%">${outerInscription}</textPath></text>`,
-        `<text fill="#6c6963" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="8.6" letter-spacing="0.05em" opacity="0.72"><textPath href="#${innerArcId}" startOffset="7%">${innerInscription}</textPath></text>`
+        `<text fill="#363430" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.5" letter-spacing="0.06em" opacity="0.96"><textPath href="#${outerArcId}" startOffset="4%">${outerInscription}</textPath></text>`,
+        `<text fill="#363430" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.5" letter-spacing="0.05em" opacity="0.9"><textPath href="#${innerArcId}" startOffset="7%">${innerInscription}</textPath></text>`
       );
 
-      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="58%" stop-color="#fff" stop-opacity="0.9"/><stop offset="86%" stop-color="#fff" stop-opacity="0.38"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="#6c6963" fill="none">${g.join("")}</g></svg>`;
+      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="68%" stop-color="#fff" stop-opacity="0.97"/><stop offset="90%" stop-color="#fff" stop-opacity="0.64"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="#363430" fill="none">${g.join("")}</g></svg>`;
     }
 
     function renderMessages() {
@@ -3764,9 +3797,11 @@
         const sub = proj
           ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT 6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
           : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT 6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
+        const isSubNote = !!(state.user && state.user.role === "subguest");
+        const noteFrom = isSubNote && state.user.invitedByName ? `Note from ${escapeHtml(state.user.invitedByName)}` : "Note from your Host";
         const inviteNoteHtml =
-          state.user && state.user.role === "guest" && state.user.inviteMessage
-            ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">Note from your Host</div>${escapeHtml(state.user.inviteMessage)}</div>`
+          state.user && (state.user.role === "guest" || state.user.role === "subguest") && state.user.inviteMessage
+            ? `<div class="empty-invite-note"><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
             : "";
         box.innerHTML = `
           <div class="empty-state">
@@ -4851,9 +4886,19 @@
       }
     }
 
+    function isGuestLikeUser(u) {
+      return Boolean(u && (u.role === "guest" || u.role === "subguest"));
+    }
+
+    function isSubGuestUser(u) {
+      return Boolean(u && u.role === "subguest");
+    }
+
     function applyRoleUi() {
-      const isGuest = !!(state.cloudMode && state.user && state.user.role === "guest");
-      const isHost = !!(state.cloudMode && !isGuest);
+      const isGuestLike = !!(state.cloudMode && isGuestLikeUser(state.user));
+      const isSub = !!(state.cloudMode && isSubGuestUser(state.user));
+      const isRegularGuest = isGuestLike && !isSub;
+      const isHost = !!(state.cloudMode && !isGuestLike);
       const displayName = state.user && typeof state.user.name === "string" ? state.user.name.trim() : "";
       const hostBtn = document.getElementById("hostTabBtn");
       if (hostBtn) hostBtn.classList.toggle("hidden", !isHost);
@@ -4864,65 +4909,188 @@
       const guestBadge = document.getElementById("guestUserBadge");
       const guestBadgeLbl = document.getElementById("guestUserBadgeLabel");
       if (guestBadge) {
-        guestBadge.classList.toggle("hidden", !isGuest);
-        if (isGuest) {
+        guestBadge.classList.toggle("hidden", !isGuestLike);
+        if (isGuestLike) {
           const gName = displayName || (state.user && state.user.email) || "";
-          const txt = gName ? `Guest - ${gName}` : "Guest";
+          const prefix = isSub ? "Sub-Guest" : "Guest";
+          const txt = gName ? `${prefix} - ${gName}` : prefix;
+          guestBadge.title = isSub ? "Signed-in Sub-Guest account (own API key only)" : "Signed-in Guest account";
           if (guestBadgeLbl) guestBadgeLbl.textContent = txt;
           else guestBadge.textContent = txt;
         }
       }
+      const inviteSubTabBtn = document.getElementById("inviteSubGuestTabBtn");
+      if (inviteSubTabBtn) inviteSubTabBtn.classList.toggle("hidden", !isRegularGuest);
       const signOutBtn = document.getElementById("signOutBtn");
       if (signOutBtn) signOutBtn.classList.toggle("hidden", !(state.cloudMode && state.user));
       const orBtn = document.getElementById("openrouterKeyBtn");
       if (orBtn) {
-        orBtn.classList.toggle("hidden", isGuest);
+        orBtn.classList.toggle("hidden", isGuestLike);
         if (state.cloudMode) {
           orBtn.title = "Paste one OpenRouter API key to power all models (Gemini, Claude, ChatGPT, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo)";
         }
       }
       const dsKey = document.getElementById("deepseekKeyBtn");
-      if (dsKey) dsKey.classList.toggle("hidden", isGuest || state.cloudMode);
+      if (dsKey) dsKey.classList.toggle("hidden", isGuestLike || state.cloudMode);
       const gkKey = document.getElementById("grokKeyBtn");
-      if (gkKey) gkKey.classList.toggle("hidden", isGuest || state.cloudMode);
+      if (gkKey) gkKey.classList.toggle("hidden", isGuestLike || state.cloudMode);
       const guestBox = document.getElementById("guestAccountBox");
-      if (guestBox) guestBox.classList.toggle("hidden", !isGuest);
-      if (isGuest) renderGuestAccountBox();
+      if (guestBox) guestBox.classList.toggle("hidden", !isGuestLike);
+      if (isGuestLike) renderGuestAccountBox();
     }
 
     function renderGuestAccountBox() {
       const u = state.user;
-      if (!u || u.role !== "guest") return;
+      if (!isGuestLikeUser(u)) return;
+      const isSub = isSubGuestUser(u);
+      const titleEl = document.getElementById("guestBoxTitle");
+      if (titleEl) titleEl.textContent = isSub ? "Sub-Guest Account" : "Guest Account";
       const emailEl = document.getElementById("guestAccountEmail");
-      if (emailEl) emailEl.textContent = u.email || "Guest";
+      if (emailEl) emailEl.textContent = u.email || (isSub ? "Sub-Guest" : "Guest");
       const usageEl = document.getElementById("guestUsagePill");
       if (usageEl) {
-        const usedToday = (u.usage && u.usage.hostApiTodayPrompts) || 0;
-        const limit = typeof u.hostApiDailyLimit === "number" ? u.hostApiDailyLimit : 25;
-        if (limit === 0) {
-          usageEl.textContent = "Host API disabled (use your Guest API key)";
-        } else if (limit < 0) {
-          usageEl.textContent = `Host API: ${usedToday} today (unlimited)`;
+        if (isSub) {
+          usageEl.textContent = "Own API Only — Host API unavailable";
         } else {
-          usageEl.textContent = `Host API: ${usedToday} / ${limit} today`;
+          const usedToday = (u.usage && u.usage.hostApiTodayPrompts) || 0;
+          const limit = typeof u.hostApiDailyLimit === "number" ? u.hostApiDailyLimit : 25;
+          if (limit === 0) {
+            usageEl.textContent = "Host API disabled (use your Guest API key)";
+          } else if (limit < 0) {
+            usageEl.textContent = `Host API: ${usedToday} today (unlimited)`;
+          } else {
+            usageEl.textContent = `Host API: ${usedToday} / ${limit} today`;
+          }
         }
       }
-      const mode = u.apiMode === "guest" ? "guest" : "host";
+      const apiToggle = document.getElementById("guestApiToggle");
+      if (apiToggle) apiToggle.classList.toggle("hidden", isSub);
+      const mode = isSub ? "guest" : (u.apiMode === "guest" ? "guest" : "host");
       document.querySelectorAll("#guestApiToggle button").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.apimode === mode);
       });
       const keyWrap = document.getElementById("guestOrKeyWrap");
-      if (keyWrap) keyWrap.classList.toggle("hidden", mode !== "guest");
+      if (keyWrap) keyWrap.classList.toggle("hidden", !isSub && mode !== "guest");
       const keyStatus = document.getElementById("guestOrKeyStatus");
       if (keyStatus) {
         keyStatus.textContent = u.hasGuestApiKey
           ? "Personal OpenRouter key saved"
-          : "Paste your OpenRouter key to use Guest API";
+          : (isSub ? "Paste your OpenRouter key to start chatting" : "Paste your OpenRouter key to use Guest API");
       }
       const clearBtn = document.getElementById("guestOrKeyClearBtn");
       if (clearBtn) clearBtn.classList.toggle("hidden", !u.hasGuestApiKey);
+      const inviteSubBtn = document.getElementById("guestInviteSubBtn");
+      if (inviteSubBtn) inviteSubBtn.classList.toggle("hidden", isSub);
       const grantCb = document.getElementById("guestWorkAccessCheck");
       if (grantCb) grantCb.checked = Boolean(u.grantHostWorkAccess);
+    }
+
+    function renderSubGuests(subguests) {
+      const box = document.getElementById("subGuestsList");
+      if (!box) return;
+      box.innerHTML = "";
+      if (!subguests || !subguests.length) {
+        box.innerHTML = `<div class="archive-empty">No Sub-Guests invited yet.<br />Use the form above to invite someone — they&rsquo;ll get full Guest access using their own OpenRouter API key.</div>`;
+        return;
+      }
+      for (const sg of subguests) {
+        const card = document.createElement("div");
+        card.className = "host-guest-card";
+        const statusBadge = sg.status === "active"
+          ? `<span class="host-badge ok">Active</span>`
+          : `<span class="host-badge warn">Invited</span>`;
+        const keyBadge = sg.hasGuestApiKey
+          ? `<span class="host-badge neutral">Own API Key Saved</span>`
+          : `<span class="host-badge neutral">Own API Only</span>`;
+        const msgHtml = sg.inviteMessage
+          ? `<div class="host-guest-msg"><div class="host-guest-msg-lbl">Personal Message</div>${escapeHtml(sg.inviteMessage)}</div>`
+          : "";
+        card.innerHTML = `
+          <div class="host-guest-top">
+            <div>
+              <div class="host-guest-name">${escapeHtml(sg.name || sg.email)}</div>
+              <div class="host-guest-email">${escapeHtml(sg.email)}</div>
+            </div>
+            <div class="host-badges">${statusBadge}${keyBadge}</div>
+          </div>
+          ${msgHtml}
+          <div class="host-guest-foot">
+            <div class="host-muted" style="font-size:11.5px;">Sub-Guest · Uses own OpenRouter API key only (no Host API access)</div>
+            <div class="host-guest-actions">
+              <button type="button" class="cancel-btn subguest-remove-btn">Remove</button>
+            </div>
+          </div>
+        `;
+        card.querySelector(".subguest-remove-btn").onclick = async () => {
+          if (!confirm(`Remove Sub-Guest ${sg.email}? They will no longer be able to sign in.`)) return;
+          const res = await fetch(`/api/guest/subguests/${encodeURIComponent(sg.id)}`, { method: "DELETE" });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            renderSubGuests(data.subguests || []);
+            showToast(`Removed Sub-Guest ${sg.email}.`);
+          } else {
+            showToast(data.error || "Could not remove Sub-Guest.");
+          }
+        };
+        box.appendChild(card);
+      }
+    }
+
+    async function openSubGuestModal() {
+      const modal = document.getElementById("subGuestModal");
+      if (!modal) return;
+      modal.classList.add("open");
+      const list = document.getElementById("subGuestsList");
+      if (list) list.innerHTML = `<div class="archive-empty">Loading Sub-Guests…</div>`;
+      try {
+        const res = await fetch("/api/guest/subguests");
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not load Sub-Guests");
+        renderSubGuests(data.subguests || []);
+      } catch (err) {
+        if (list) list.innerHTML = `<div class="archive-empty">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function closeSubGuestModal() {
+      const modal = document.getElementById("subGuestModal");
+      if (modal) modal.classList.remove("open");
+    }
+
+    const inviteSubTabBtnEl = document.getElementById("inviteSubGuestTabBtn");
+    if (inviteSubTabBtnEl) inviteSubTabBtnEl.onclick = openSubGuestModal;
+    const guestInviteSubBtnEl = document.getElementById("guestInviteSubBtn");
+    if (guestInviteSubBtnEl) guestInviteSubBtnEl.onclick = openSubGuestModal;
+    const subGuestCloseBtnEl = document.getElementById("subGuestCloseBtn");
+    if (subGuestCloseBtnEl) subGuestCloseBtnEl.onclick = closeSubGuestModal;
+    const subGuestInviteFormEl = document.getElementById("subGuestInviteForm");
+    if (subGuestInviteFormEl) {
+      subGuestInviteFormEl.onsubmit = async (e) => {
+        e.preventDefault();
+        const emailInput = document.getElementById("subGuestEmailInput");
+        const nameInput = document.getElementById("subGuestNameInput");
+        const msgInput = document.getElementById("subGuestMessageInput");
+        const email = emailInput.value.trim();
+        const name = nameInput.value.trim();
+        const inviteMessage = msgInput.value.trim();
+        if (!email) return;
+        try {
+          const res = await fetch("/api/guest/subguests", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, name, inviteMessage }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Could not invite Sub-Guest");
+          emailInput.value = "";
+          nameInput.value = "";
+          msgInput.value = "";
+          renderSubGuests(data.subguests || []);
+          showToast(`Invited ${email} as a Sub-Guest!`, 3500);
+        } catch (err) {
+          showToast(err.message, 4000);
+        }
+      };
     }
 
     async function updateGuestSettings(patch, refreshStatus = false) {
@@ -5016,9 +5184,9 @@
         if (hostSetupNeeded && state.authMode === "register") {
           hint.textContent = "First-time setup: create your Host account using your configured Host email.";
         } else if (state.authMode === "register") {
-          hint.textContent = "Invited Guests: enter your invited email and choose a password to activate your account.";
+          hint.textContent = "Invited Guests & Sub-Guests: enter your invited email and choose a password to activate your account.";
         } else {
-          hint.textContent = "Sign in with your Host or invited Guest email and password.";
+          hint.textContent = "Sign in with your Host, Guest, or Sub-Guest email and password.";
         }
       }
       const errEl = document.getElementById("authError");
@@ -5126,38 +5294,54 @@
       }
       for (const g of guests) {
         const u = g.usage || {};
+        const isSub = g.role === "subguest";
         const card = document.createElement("div");
         card.className = "host-guest-card";
+        const roleBadge = isSub ? `<span class="host-badge neutral">Sub-Guest</span>` : "";
         const statusBadge = g.status === "active"
           ? `<span class="host-badge ok">Active</span>`
           : `<span class="host-badge warn">Invited</span>`;
-        const apiBadge = g.apiMode === "guest"
-          ? `<span class="host-badge neutral">Using Guest API${g.hasGuestApiKey ? " (Key Saved)" : ""}</span>`
-          : `<span class="host-badge blue">Using Host API</span>`;
+        const apiBadge = isSub
+          ? `<span class="host-badge neutral">Own API Only${g.hasGuestApiKey ? " (Key Saved)" : ""}</span>`
+          : g.apiMode === "guest"
+            ? `<span class="host-badge neutral">Using Guest API${g.hasGuestApiKey ? " (Key Saved)" : ""}</span>`
+            : `<span class="host-badge blue">Using Host API</span>`;
         const lastActive = g.lastActiveAt
           ? new Date(g.lastActiveAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
           : "Never";
+        const invitedByHtml = isSub && (g.invitedByName || g.invitedByEmail)
+          ? `<div class="host-muted" style="font-size:11.5px; margin-top:2px;">Invited by ${escapeHtml(g.invitedByName || g.invitedByEmail)}</div>`
+          : "";
 
         const msgHtml = g.inviteMessage
           ? `<div class="host-guest-msg"><div class="host-guest-msg-lbl">Personal Message</div>${escapeHtml(g.inviteMessage)}</div>`
           : "";
+        const limitAreaHtml = isSub
+          ? `<div class="host-limit-wrap"><span class="host-muted" style="font-size:12px;">Sub-Guest · Own API only (no Host API access) · ${g.chatCount || 0} chats · Last active: ${escapeHtml(lastActive)}</span></div>`
+          : `<div class="host-limit-wrap">
+              <label>Host API daily limit:</label>
+              <input type="number" class="host-limit-input" value="${typeof g.hostApiDailyLimit === "number" ? g.hostApiDailyLimit : 25}" min="-1" max="10000" title="-1 = unlimited, 0 = Guest API only" />
+              <button type="button" class="share-btn host-save-limit-btn">Save</button>
+              <span class="host-muted" style="font-size:11.5px;">(${g.chatCount || 0} chats · Last active: ${escapeHtml(lastActive)})</span>
+            </div>`;
         card.innerHTML = `
           <div class="host-guest-top">
             <div>
               <div class="host-guest-name">${escapeHtml(g.name || g.email)}</div>
               <div class="host-guest-email">${escapeHtml(g.email)}</div>
+              ${invitedByHtml}
             </div>
-            <div class="host-badges">${statusBadge}${apiBadge}</div>
+            <div class="host-badges">${roleBadge}${statusBadge}${apiBadge}</div>
           </div>
           ${msgHtml}
           <div class="host-metrics-grid">
             <div class="host-metric-box">
               <div class="host-metric-lbl">Host API Usage</div>
-              <div class="host-metric-val">Today: <strong>${u.hostApiTodayPrompts || 0}</strong> prompts · ${u.hostApiTodayModels || 0} runs · ${formatDurationHuman(u.hostApiTodayElapsedMs)}</div>
-              <div class="host-metric-sub">All-time: ${u.hostApiTotalPrompts || 0} prompts · ${u.hostApiTotalModels || 0} runs · ${formatDurationHuman(u.hostApiTotalElapsedMs)}</div>
+              <div class="host-metric-val">${isSub ? "Not permitted (Sub-Guest)" : `Today: <strong>${u.hostApiTodayPrompts || 0}</strong> prompts · ${u.hostApiTodayModels || 0} runs · ${formatDurationHuman(u.hostApiTodayElapsedMs)}`}</div>
+              <div class="host-metric-sub">${isSub ? "Sub-Guests can only use their own API key" : `All-time: ${u.hostApiTotalPrompts || 0} prompts · ${u.hostApiTotalModels || 0} runs · ${formatDurationHuman(u.hostApiTotalElapsedMs)}`}</div>
             </div>
             <div class="host-metric-box">
-              <div class="host-metric-lbl">Guest API Usage</div>
+              <div class="host-metric-lbl">${isSub ? "Sub-Guest Own API Usage" : "Guest API Usage"}</div>
               <div class="host-metric-val">Today: <strong>${u.guestApiTodayPrompts || 0}</strong> prompts · ${u.guestApiTodayModels || 0} runs · ${formatDurationHuman(u.guestApiTodayElapsedMs)}</div>
               <div class="host-metric-sub">All-time: ${u.guestApiTotalPrompts || 0} prompts · ${u.guestApiTotalModels || 0} runs · ${formatDurationHuman(u.guestApiTotalElapsedMs)}</div>
             </div>
@@ -5167,18 +5351,14 @@
             <div class="host-model-pills">${formatModelUsageHtml(u.modelCounts)}</div>
           </div>
           <div class="host-guest-foot">
-            <div class="host-limit-wrap">
-              <label>Host API daily limit:</label>
-              <input type="number" class="host-limit-input" value="${typeof g.hostApiDailyLimit === "number" ? g.hostApiDailyLimit : 25}" min="-1" max="10000" title="-1 = unlimited, 0 = Guest API only" />
-              <button type="button" class="share-btn host-save-limit-btn">Save</button>
-              <span class="host-muted" style="font-size:11.5px;">(${g.chatCount || 0} chats · Last active: ${escapeHtml(lastActive)})</span>
-            </div>
+            ${limitAreaHtml}
             <div class="host-guest-actions"></div>
           </div>
         `;
 
         const limitInput = card.querySelector(".host-limit-input");
-        card.querySelector(".host-save-limit-btn").onclick = async () => {
+        const saveLimitBtn = card.querySelector(".host-save-limit-btn");
+        if (limitInput && saveLimitBtn) saveLimitBtn.onclick = async () => {
           const val = parseInt(limitInput.value, 10);
           if (Number.isNaN(val)) { showToast("Enter a valid number (-1 for unlimited, 0 for Guest API only)."); return; }
           const res = await fetch(`/api/host/guests/${encodeURIComponent(g.id)}`, {
