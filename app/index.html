@@ -139,18 +139,67 @@
     html[data-theme="obsidian"] textarea,
     html[data-theme="midnight"] .auth-input,
     html[data-theme="obsidian"] .auth-input { background: var(--card); color: var(--text); border-color: var(--border); }
+    .essay-title-block {
+      text-align: center;
+      margin: 26px auto 30px;
+      padding: 6px 18px 22px;
+      max-width: 92%;
+    }
+    .essay-title-block::after {
+      content: "";
+      display: block;
+      width: 56px;
+      height: 1.5px;
+      background: var(--accent);
+      opacity: 0.36;
+      margin: 18px auto 0;
+      border-radius: 2px;
+    }
+    .essay-main-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.62em;
+      font-weight: 700;
+      line-height: 1.24;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      text-wrap: balance;
+    }
+    .essay-subtitle {
+      margin: 9px auto 0;
+      font-family: var(--font-display);
+      font-size: 1.04em;
+      font-weight: 400;
+      font-style: italic;
+      line-height: 1.42;
+      color: var(--muted);
+      max-width: 88%;
+      text-wrap: balance;
+    }
     html[data-output-font="editorial"] .bubble.user,
-    html[data-output-font="editorial"] .bubble.assistant .md-body { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
+    html[data-output-font="editorial"] .bubble.assistant .md-body,
+    html[data-output-font="editorial"] .bubble.assistant .essay-main-title,
+    html[data-output-font="editorial"] .bubble.assistant .essay-subtitle { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
     html[data-output-font="sans"] .bubble.user,
-    html[data-output-font="sans"] .bubble.assistant .md-body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html[data-output-font="sans"] .bubble.assistant .md-body,
+    html[data-output-font="sans"] .bubble.assistant .essay-main-title,
+    html[data-output-font="sans"] .bubble.assistant .essay-subtitle { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     html[data-output-font="book"] .bubble.user,
-    html[data-output-font="book"] .bubble.assistant .md-body { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
+    html[data-output-font="book"] .bubble.assistant .md-body,
+    html[data-output-font="book"] .bubble.assistant .essay-main-title,
+    html[data-output-font="book"] .bubble.assistant .essay-subtitle { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
     html[data-output-font="palatino"] .bubble.user,
-    html[data-output-font="palatino"] .bubble.assistant .md-body { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
+    html[data-output-font="palatino"] .bubble.assistant .md-body,
+    html[data-output-font="palatino"] .bubble.assistant .essay-main-title,
+    html[data-output-font="palatino"] .bubble.assistant .essay-subtitle { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
     html[data-output-font="humanist"] .bubble.user,
-    html[data-output-font="humanist"] .bubble.assistant .md-body { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
+    html[data-output-font="humanist"] .bubble.assistant .md-body,
+    html[data-output-font="humanist"] .bubble.assistant .essay-main-title,
+    html[data-output-font="humanist"] .bubble.assistant .essay-subtitle { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
     html[data-output-font="mono"] .bubble.user,
-    html[data-output-font="mono"] .bubble.assistant .md-body { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
+    html[data-output-font="mono"] .bubble.assistant .md-body,
+    html[data-output-font="mono"] .bubble.assistant .essay-main-title,
+    html[data-output-font="mono"] .bubble.assistant .essay-subtitle { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
     html[data-line-spacing="tight"] .bubble.assistant .md-body { line-height: 1.42; }
     html[data-line-spacing="standard"] .bubble.assistant .md-body { line-height: 1.64; }
     html[data-line-spacing="relaxed"] .bubble.assistant .md-body { line-height: 1.86; }
@@ -6510,9 +6559,43 @@
             if (galleryEl) bubble.appendChild(galleryEl);
           }
 
+          const isBriefMsg = m.depth === "brief";
+          let essayTitle = isBriefMsg ? "" : (m.essayTitle || "").trim();
+          let essaySubtitle = isBriefMsg ? "" : (m.essaySubtitle || "").trim();
+          let essayBodyText = m.text || "";
+          if (!isBriefMsg && !essayTitle && typeof essayBodyText === "string") {
+            const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+            if (hm) {
+              const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+              const ci = fullT.indexOf(": ");
+              if (ci >= 3 && fullT.length - ci - 2 >= 3) {
+                essayTitle = fullT.slice(0, ci).trim();
+                essaySubtitle = fullT.slice(ci + 2).trim();
+              } else {
+                essayTitle = fullT;
+              }
+              essayBodyText = essayBodyText.slice(hm[0].length).replace(/^\s+/, "");
+            }
+          }
+          if (essayTitle) {
+            const titleBlock = document.createElement("header");
+            titleBlock.className = "essay-title-block";
+            const h1 = document.createElement("h1");
+            h1.className = "essay-main-title";
+            h1.textContent = essayTitle;
+            titleBlock.appendChild(h1);
+            if (essaySubtitle) {
+              const sub = document.createElement("p");
+              sub.className = "essay-subtitle";
+              sub.textContent = essaySubtitle;
+              titleBlock.appendChild(sub);
+            }
+            bubble.appendChild(titleBlock);
+          }
+
           const body = document.createElement("div");
           body.className = "md-body";
-          body.innerHTML = renderMarkdown(m.text || "");
+          body.innerHTML = renderMarkdown(essayBodyText);
           bubble.appendChild(body);
 
           for (const p of m.panelists || []) {

@@ -3306,7 +3306,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const dirMediaHint = mediaCurationHint(mediaReq, true);
     const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-    const autoMediaEligible = !disableAutoMedia && String(prompt || "").trim().length >= 3;
+    const isBrief = depth === "brief";
+    const autoMediaEligible = !disableAutoMedia && !isBrief && String(prompt || "").trim().length >= 3;
     const autoMediaQuery = cleanAutoMediaQuery(prompt);
     const autoVisualPrompt = buildAutoMediaVisualPrompt(prompt, 0);
     const imageGenPromise = mediaOrKey && (wantImageGen || autoMediaEligible)
@@ -3333,6 +3334,24 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const autoWebAudioPromise = autoMediaEligible && autoMediaQuery
       ? fetchWebAudio(autoMediaQuery, 2).catch(() => [])
       : Promise.resolve([]);
+    const ESSAY_TITLE_INSTRUCTION = isBrief
+      ? ""
+      : "\n\nFormatting requirement for the final answer: On the very first line of your response, write a concise, publication-worthy title for the entire piece as a single level-1 Markdown heading (`# Title`). When appropriate, include a colon and a brief subtitle (`# Title: Subtitle`), e.g. `# The History of Islamic Toilet Etiquette: Making Sense of the Hadith in a Modern Context`. Follow it with a blank line and then the full body of your answer. Do not use `#` (level-1 heading) anywhere else in the body (use `##` or `###` for internal sections).";
+    function extractEssayTitleAndBody(rawText) {
+      const str = String(rawText || "");
+      const m = str.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+      if (!m) return { essayTitle: "", essaySubtitle: "", bodyText: str };
+      let full = m[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+      let essayTitle = full;
+      let essaySubtitle = "";
+      const colonIdx = full.indexOf(": ");
+      if (colonIdx >= 3 && full.length - colonIdx - 2 >= 3) {
+        essayTitle = full.slice(0, colonIdx).trim();
+        essaySubtitle = full.slice(colonIdx + 2).trim();
+      }
+      const bodyText = str.slice(m[0].length).replace(/^\s+/, "");
+      return { essayTitle, essaySubtitle, bodyText };
+    }
     let curatedMedia = null;
     let assistantMsg;
     if (scope !== "all3") {
@@ -3349,7 +3368,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: `Asking ${singleLabel}...` });
       const fullPrompt = `${historyContext}Current user message:\n${prompt}${
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
-      }${depthInstruction(depth)}${peerMediaHint}`;
+      }${depthInstruction(depth)}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}`;
       modelsUsedKeys = [scope];
       const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null);
       runCostUsd = Number(result?.costUsd || 0);
@@ -3379,7 +3398,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           curatedMedia = await resolveModelMediaPicks(soloPicks, mediaReq.query).catch(() => null);
         }
       }
-      const soloCleanText = mediaReq.needed ? stripMediaTags(result.text) : result.text;
+      const soloCleanRaw = mediaReq.needed ? stripMediaTags(result.text) : result.text;
+      const soloParsed = isBrief ? { essayTitle: "", essaySubtitle: "", bodyText: soloCleanRaw } : extractEssayTitleAndBody(soloCleanRaw);
       const soloElapsed = Date.now() - runStartedAt;
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -3390,7 +3410,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         director: scope,
         directorLabel: singleLabel,
         billingSource: runAuthCtx.billingSource,
-        text: soloCleanText,
+        essayTitle: soloParsed.essayTitle,
+        essaySubtitle: soloParsed.essaySubtitle,
+        text: soloParsed.bodyText,
         ok: result.ok,
         panelists: [],
         taskHistory: {
@@ -3539,7 +3561,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}`, submodels[director], timeoutSec, runAuthCtx, fileImages);
+      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[director], timeoutSec, runAuthCtx, fileImages);
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
       runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
@@ -3572,7 +3594,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       } else if (peerMediaBundle) {
         curatedMedia = peerMediaBundle;
       }
-      const finalCleanText = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
+      const finalCleanRaw = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
+      const finalParsed = isBrief ? { essayTitle: "", essaySubtitle: "", bodyText: finalCleanRaw } : extractEssayTitleAndBody(finalCleanRaw);
 
       if (runAuthCtx.billingSource === "host" && (finalResult?.creditsExhausted || peerResults.some((r) => r?.creditsExhausted))) {
         hostCreditsExhausted = true;
@@ -3587,7 +3610,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         director,
         directorLabel,
         billingSource: runAuthCtx.billingSource,
-        text: finalCleanText,
+        essayTitle: finalParsed.essayTitle,
+        essaySubtitle: finalParsed.essaySubtitle,
+        text: finalParsed.bodyText,
         ok: finalResult.ok,
         panelists: peerResults,
         taskHistory: {
