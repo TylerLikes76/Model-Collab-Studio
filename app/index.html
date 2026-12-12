@@ -3560,6 +3560,7 @@
     }
 
     async function openChat(id) {
+      const isDifferentChat = state.chatId !== id;
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
@@ -3578,7 +3579,7 @@
       state.attachedFiles = [];
       renderAttachedChips();
       renderSidebar();
-      renderMessages();
+      renderMessages(isDifferentChat ? { scrollToTop: true } : { preserveScroll: true });
     }
 
     document.getElementById("newChatBtn").onclick = () => {
@@ -4561,6 +4562,8 @@
     }
 
     function renderMessages(opts = {}) {
+      const scroller = document.getElementById("messagesScroll");
+      const prevScrollTop = scroller ? scroller.scrollTop : 0;
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
       const activeProj = state.projects.find((p) => p.id === state.projectId);
@@ -4743,20 +4746,26 @@
         box.appendChild(row);
       }
 
-      const scroller = document.getElementById("messagesScroll");
-      if (opts && opts.scrollToLastAssistantTop) {
-        const assistantRows = box.querySelectorAll(".msg-row.assistant");
-        const lastAssistant = assistantRows[assistantRows.length - 1];
-        if (lastAssistant) {
-          requestAnimationFrame(() => {
-            const targetTop = Math.max(0, lastAssistant.offsetTop - 16);
-            scroller.scrollTo({ top: targetTop, behavior: "smooth" });
-          });
+      if (scroller) {
+        if (opts && opts.scrollToTop) {
+          scroller.scrollTop = 0;
+          requestAnimationFrame(() => { scroller.scrollTop = 0; });
+        } else if (opts && opts.preserveScroll) {
+          scroller.scrollTop = prevScrollTop;
+        } else if (opts && opts.scrollToLastAssistantTop) {
+          const assistantRows = box.querySelectorAll(".msg-row.assistant");
+          const lastAssistant = assistantRows[assistantRows.length - 1];
+          if (lastAssistant) {
+            requestAnimationFrame(() => {
+              const targetTop = Math.max(0, lastAssistant.offsetTop - 16);
+              scroller.scrollTo({ top: targetTop, behavior: "smooth" });
+            });
+          } else {
+            scroller.scrollTop = scroller.scrollHeight;
+          }
         } else {
           scroller.scrollTop = scroller.scrollHeight;
         }
-      } else {
-        scroller.scrollTop = scroller.scrollHeight;
       }
     }
 
