@@ -2298,6 +2298,16 @@
       color: #ffffff;
       border-color: var(--text);
     }
+    .host-nav-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 4px 4px;
+    }
+    .host-nav-signout { color: var(--muted); }
+    .host-nav-signout:hover { background: #fdecec; color: var(--danger); }
+    @media (max-width: 820px) {
+      .host-nav-divider { width: 1px; height: auto; margin: 4px 2px; flex-shrink: 0; }
+    }
     .host-stage {
       min-width: 0;
       display: flex;
@@ -2353,7 +2363,7 @@
       border-radius: 999px;
     }
     .host-badge.ok { background: var(--ok-bg); color: var(--ok); }
-    .host-badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .host-badge.warn { background: var(--muted-bg); color: var(--text); border: 1px solid var(--border); }
     .host-badge.blue { background: var(--accent-soft); color: var(--accent); }
     .host-badge.neutral { background: var(--muted-bg); color: var(--text); }
     .host-metrics-grid {
@@ -3167,6 +3177,11 @@
           <button type="button" class="host-nav-btn" data-host-section="desktop">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <span>Desktop Mode</span>
+          </button>
+          <div class="host-nav-divider" id="hostSignOutDivider"></div>
+          <button type="button" class="host-nav-btn host-nav-signout" id="hostSignOutBtn">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span>Sign Out</span>
           </button>
         </nav>
         <div class="host-stage">
@@ -8416,13 +8431,26 @@
       const body = document.querySelector("#hostModal .host-body");
       if (body) body.scrollTop = 0;
     }
-    document.querySelectorAll("#hostNav .host-nav-btn").forEach((btn) => {
+    document.querySelectorAll("#hostNav .host-nav-btn[data-host-section]").forEach((btn) => {
       btn.onclick = () => setHostSection(btn.dataset.hostSection || "usage");
     });
+    const hostSignOutBtnEl = document.getElementById("hostSignOutBtn");
+    if (hostSignOutBtnEl) {
+      hostSignOutBtnEl.onclick = () => {
+        closeHostModal();
+        const mainSignOut = document.getElementById("signOutBtn");
+        if (mainSignOut) mainSignOut.click();
+      };
+    }
 
     function openHostModal(initialSection = "usage") {
       closeRowMenu();
       closeAllShareMenus();
+      const showSignOut = Boolean(state.cloudMode && state.user);
+      const soBtn = document.getElementById("hostSignOutBtn");
+      const soDiv = document.getElementById("hostSignOutDivider");
+      if (soBtn) soBtn.classList.toggle("hidden", !showSignOut);
+      if (soDiv) soDiv.classList.toggle("hidden", !showSignOut);
       const geoEl = document.getElementById("hostGeoBg");
       if (geoEl && typeof buildMozartGeometrySvg === "function") {
         geoEl.innerHTML = buildMozartGeometrySvg();
