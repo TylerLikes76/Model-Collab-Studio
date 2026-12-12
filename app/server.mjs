@@ -2830,7 +2830,7 @@ const server = http.createServer(async (req, res) => {
         scope: "/",
         display: "standalone",
         background_color: "#f7f6f2",
-        theme_color: "#f7f6f2",
+        theme_color: "#1c1b18",
         icons: [
           { src: "/icon.png", sizes: "512x512", type: "image/png", purpose: "any maskable" },
           { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
