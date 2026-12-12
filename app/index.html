@@ -37,7 +37,184 @@
       --warn-bg: #fef3c7;
       --danger: #b91c1c;
       --answer-scale: 1;
+      --reading-max-w: 860px;
     }
+
+    /* Customizable Color Schemes */
+    html[data-theme="midnight"] {
+      --bg: #12151a;
+      --sidebar: #181c23;
+      --card: #1d222b;
+      --muted-bg: #232936;
+      --text: #ecebe6;
+      --muted: #9da4b2;
+      --border: #2c3342;
+      --accent: #60a5fa;
+      --accent-soft: #1e2f4d;
+      --user-bubble: #2b4c7e;
+      --user-text: #ffffff;
+      --ok: #4ade80;
+      --ok-bg: #143321;
+      --warn: #fbbf24;
+      --warn-bg: #3b2d12;
+      --danger: #f87171;
+    }
+    html[data-theme="oxford"] {
+      --bg: #f5f0e6;
+      --sidebar: #ebe3d3;
+      --card: #fdfbf7;
+      --muted-bg: #efe8da;
+      --text: #241914;
+      --muted: #6e5c52;
+      --border: #ddd2be;
+      --accent: #7c2d12;
+      --accent-soft: #f6e4dc;
+      --user-bubble: #3b1d14;
+      --user-text: #ffffff;
+    }
+    html[data-theme="sage"] {
+      --bg: #f1f5f1;
+      --sidebar: #e5ede6;
+      --card: #fbfdfb;
+      --muted-bg: #e9f0ea;
+      --text: #18261f;
+      --muted: #566b60;
+      --border: #d2dfd4;
+      --accent: #1f5c44;
+      --accent-soft: #dcf0e7;
+      --user-bubble: #1d3a2f;
+      --user-text: #ffffff;
+    }
+    html[data-theme="slate"] {
+      --bg: #eef2f7;
+      --sidebar: #e2e8f0;
+      --card: #ffffff;
+      --muted-bg: #e8eef5;
+      --text: #141c2b;
+      --muted: #55637a;
+      --border: #cfd9e6;
+      --accent: #334e8c;
+      --accent-soft: #e0e8f9;
+      --user-bubble: #1e293b;
+      --user-text: #ffffff;
+    }
+    html[data-theme="terracotta"] {
+      --bg: #f8f2ea;
+      --sidebar: #efe5d8;
+      --card: #fffcf8;
+      --muted-bg: #f2e8dc;
+      --text: #291e17;
+      --muted: #756051;
+      --border: #e3d4c2;
+      --accent: #b45309;
+      --accent-soft: #fae8d4;
+      --user-bubble: #422618;
+      --user-text: #ffffff;
+    }
+    html[data-theme="obsidian"] {
+      --bg: #141210;
+      --sidebar: #1b1815;
+      --card: #211e1a;
+      --muted-bg: #2a2520;
+      --text: #f1ece2;
+      --muted: #a69c8e;
+      --border: #363029;
+      --accent: #d4a853;
+      --accent-soft: #332a1a;
+      --user-bubble: #3c3121;
+      --user-text: #fff8eb;
+      --ok: #4ade80;
+      --ok-bg: #16301f;
+      --warn: #fbbf24;
+      --warn-bg: #3b2d12;
+      --danger: #f87171;
+    }
+    html[data-theme="midnight"] .overlay-modal,
+    html[data-theme="obsidian"] .overlay-modal { background: var(--bg); color: var(--text); }
+    html[data-theme="midnight"] .bubble.assistant,
+    html[data-theme="obsidian"] .bubble.assistant { background: var(--card); color: var(--text); border-color: var(--border); }
+    html[data-theme="midnight"] .composer,
+    html[data-theme="obsidian"] .composer { background: var(--sidebar); border-color: var(--border); }
+    html[data-theme="midnight"] textarea,
+    html[data-theme="obsidian"] textarea,
+    html[data-theme="midnight"] .auth-input,
+    html[data-theme="obsidian"] .auth-input { background: var(--card); color: var(--text); border-color: var(--border); }
+    html[data-output-font="editorial"] .bubble.user,
+    html[data-output-font="editorial"] .bubble.assistant .md-body { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
+    html[data-output-font="sans"] .bubble.user,
+    html[data-output-font="sans"] .bubble.assistant .md-body { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html[data-output-font="book"] .bubble.user,
+    html[data-output-font="book"] .bubble.assistant .md-body { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
+    html[data-output-font="palatino"] .bubble.user,
+    html[data-output-font="palatino"] .bubble.assistant .md-body { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
+    html[data-output-font="humanist"] .bubble.user,
+    html[data-output-font="humanist"] .bubble.assistant .md-body { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
+    html[data-output-font="mono"] .bubble.user,
+    html[data-output-font="mono"] .bubble.assistant .md-body { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
+    html[data-line-spacing="tight"] .bubble.assistant .md-body { line-height: 1.42; }
+    html[data-line-spacing="standard"] .bubble.assistant .md-body { line-height: 1.64; }
+    html[data-line-spacing="relaxed"] .bubble.assistant .md-body { line-height: 1.86; }
+    html[data-line-spacing="double"] .bubble.assistant .md-body { line-height: 2.08; }
+    html[data-justify="left"] .bubble.assistant .md-body p,
+    html[data-justify="left"] .bubble.assistant .md-body li { text-align: left; }
+    html[data-justify="justify"] .bubble.assistant .md-body p,
+    html[data-justify="justify"] .bubble.assistant .md-body li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+    html[data-justify="center"] .bubble.assistant .md-body p,
+    html[data-justify="center"] .bubble.assistant .md-body li { text-align: center; }
+    html[data-width="focused"] { --reading-max-w: 720px; }
+    html[data-width="wide"] { --reading-max-w: 1080px; }
+    .messages-inner { max-width: var(--reading-max-w); }
+    html[data-pattern="off"] .messages,
+    html[data-pattern="off"] .archive-body,
+    html[data-pattern="off"] .host-geo-bg { background-image: none !important; }
+    html[data-density="compact"] .messages-inner { gap: 10px; }
+    html[data-density="compact"] .bubble { padding: 12px 15px; }
+
+    /* Options Submenu UI */
+    .opt-group { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    .opt-group-title { font-size: 13px; font-weight: 800; color: var(--text); margin: 0 0 4px; letter-spacing: -0.01em; }
+    .opt-group-sub { font-size: 12px; color: var(--muted); margin: 0 0 12px; line-height: 1.4; }
+    .opt-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; }
+    .opt-theme-card { appearance: none; text-align: left; border: 1.5px solid var(--border); background: var(--bg); border-radius: 10px; padding: 9px 10px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease; }
+    .opt-theme-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(0,0,0,0.07); }
+    .opt-theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .opt-swatches { display: flex; align-items: center; gap: 5px; }
+    .opt-swatch { width: 18px; height: 18px; border-radius: 999px; border: 1px solid rgba(128,128,128,0.28); display: inline-block; }
+    .opt-theme-name { font-size: 12px; font-weight: 700; color: var(--text); }
+    .opt-theme-tag { font-size: 10.5px; color: var(--muted); }
+    .opt-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--border); }
+    .opt-row:first-of-type { border-top: none; padding-top: 2px; }
+    .opt-row:last-of-type { padding-bottom: 2px; }
+    .opt-row-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .opt-row-label { font-size: 13px; font-weight: 700; color: var(--text); }
+    .opt-row-desc { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+    .opt-switch { position: relative; width: 42px; height: 24px; flex-shrink: 0; }
+    .opt-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .opt-slider { position: absolute; inset: 0; border-radius: 999px; background: var(--border); cursor: pointer; transition: background 0.16s ease; }
+    .opt-slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.16s ease; }
+    .opt-switch input:checked + .opt-slider { background: var(--accent); }
+    .opt-switch input:checked + .opt-slider::before { transform: translateX(18px); }
+    .opt-seg { display: inline-flex; align-items: center; gap: 3px; background: var(--muted-bg); border: 1px solid var(--border); border-radius: 8px; padding: 2px; flex-shrink: 0; flex-wrap: wrap; }
+    .opt-seg button { appearance: none; border: none; background: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 5px 9px; border-radius: 6px; cursor: pointer; transition: background 0.14s ease, color 0.14s ease; }
+    .opt-seg button.active { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+    .opt-reset-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+    .opt-reset-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 8px; cursor: pointer; }
+    .opt-reset-btn:hover { color: var(--danger); border-color: var(--danger); }
+    .mode-pill-ico { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1.5px; display: inline-block; flex-shrink: 0; }
+    .streamline-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    .streamline-bar.hidden { display: none; }
+    .streamline-bar-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .streamline-bar select { appearance: auto; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 7px; cursor: pointer; }
+    .streamline-card { padding: 11px 13px; margin-bottom: 8px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--accent); box-shadow: 0 3px 12px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 6px; }
+    .streamline-card.hidden { display: none; }
+    .streamline-card-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--accent); }
+    .streamline-card-pick { font-size: 13.5px; font-weight: 700; color: var(--text); }
+    .streamline-card-reason { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    .streamline-card-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+    .streamline-proceed-btn { appearance: none; border: none; background: var(--accent); color: #ffffff; font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+    .streamline-proceed-btn:hover { opacity: 0.92; }
+    .streamline-cancel-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+    .streamline-cancel-btn:hover { border-color: var(--danger); color: var(--danger); }
 
     * { box-sizing: border-box; }
     html, body { height: 100%; height: 100dvh; margin: 0; }
@@ -778,14 +955,15 @@
     .prompt-action-btn.primary:hover { background: #e8f0fe; color: #1749b0; }
     .inline-prompt-editor { width: 100%; min-width: min(520px, 72vw); min-height: 60px; background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.38); border-radius: 9px; padding: 8px 10px; font-family: inherit; font-size: inherit; line-height: 1.5; resize: vertical; outline: none; }
     .inline-prompt-editor:focus { border-color: rgba(255,255,255,0.75); background: rgba(255,255,255,0.14); }
-    .media-gallery { margin: 2px 0 12px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-ui); }
+    .media-gallery { margin: 4px 0 22px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-ui); }
     .media-strip-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .media-strip-lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
     .media-strip-controls { display: inline-flex; align-items: center; gap: 6px; }
     .media-ctrl-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease; }
     .media-ctrl-btn:hover { background: var(--panel); border-color: rgba(27, 54, 93, 0.35); color: #1b365d; }
     .media-ctrl-btn:disabled { opacity: 0.55; cursor: wait; }
-    .media-strip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 8px; }
+    .media-strip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 540px) { .media-strip-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); } }
     .media-img-card, .media-video-card, .media-audio-card, .media-file-card { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.14s ease, box-shadow 0.14s ease; }
     .media-img-card { cursor: pointer; }
     .media-img-card:hover, .media-video-card:hover, .media-audio-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(28,27,24,0.08); }
@@ -3334,6 +3512,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <span>Desktop Mode</span>
           </button>
+          <button type="button" class="host-nav-btn" data-host-section="options">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>Options</span>
+          </button>
           <div class="host-nav-divider" id="hostSignOutDivider"></div>
           <button type="button" class="host-nav-btn host-nav-signout" id="hostSignOutBtn">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -3425,6 +3607,9 @@
               <div class="host-muted" style="font-size:11.5px; margin-top:2px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models (Mistral, DeepSeek, Grok, Perplexity, Kimi, Amazon) remain optional via OpenRouter.</div>
             </div>
           </section>
+          <section class="host-pane" data-host-pane="options">
+            <div id="hostOptionsPaneRoot"></div>
+          </section>
         </div>
       </div>
     </div>
@@ -3455,6 +3640,10 @@
           <button type="button" class="host-nav-btn hidden" id="managerSubGuestsNavBtn" data-mgr-section="subguests">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
             <span>Sub-Guests</span>
+          </button>
+          <button type="button" class="host-nav-btn" data-mgr-section="options">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            <span>Options</span>
           </button>
           <div class="host-nav-divider" id="managerSignOutDivider"></div>
           <button type="button" class="host-nav-btn host-nav-signout" id="managerSignOutBtn">
@@ -3518,6 +3707,9 @@
             </form>
             <div class="archive-section-title">Your Sub-Guests</div>
             <div id="mgrSubGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+          </section>
+          <section class="host-pane" data-mgr-pane="options">
+            <div id="mgrOptionsPaneRoot"></div>
           </section>
         </div>
       </div>
@@ -3797,6 +3989,7 @@
           <button class="mode-pill" data-mode="debate" data-tooltip="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
           <button class="mode-pill" data-mode="review" data-tooltip="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
           <button class="mode-pill" data-mode="brainstorm" data-tooltip="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
+          <button class="mode-pill" data-mode="streamline" data-tooltip="Econo-mode: sends your prompt to one chosen model to pick the single best-suited model, then lets you Proceed or Cancel before running the full prompt."><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Streamline</button>
           </div>
           <div class="mode-pills-tools"><div class="segmented" id="depthToggle" title="Answer length & depth">
             <button class="active" data-depth="auto">Auto</button>
@@ -3809,6 +4002,21 @@
           </label>
           <span id="attachedChips" style="display:inline-flex; flex-wrap:wrap; gap:5px;"></span>
         </div>
+        </div>
+
+        <div class="streamline-bar hidden" id="streamlineBar">
+          <span class="streamline-bar-left"><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Streamline — Router model:</span>
+          <select id="streamlineRouterSelect" aria-label="Choose one model to select the best-suited model"></select>
+        </div>
+
+        <div class="streamline-card hidden" id="streamlineCard" role="region" aria-label="Streamline model recommendation">
+          <div class="streamline-card-head"><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span id="streamlineCardHead">Streamline Recommendation</span></div>
+          <div class="streamline-card-pick" id="streamlineCardPick"></div>
+          <div class="streamline-card-reason" id="streamlineCardReason"></div>
+          <div class="streamline-card-actions">
+            <button type="button" class="streamline-proceed-btn" id="streamlineProceedBtn">Proceed</button>
+            <button type="button" class="streamline-cancel-btn" id="streamlineCancelBtn">Cancel</button>
+          </div>
         </div>
 
         <div class="followup-banner hidden" id="followUpBanner">
@@ -3882,6 +4090,7 @@
       debate: "Enter prompt",
       review: "Enter prompt",
       brainstorm: "Enter prompt",
+      streamline: "Enter prompt — Streamline will pick the single best model first…",
     };
 
     const SUBMODEL_SELECT_IDS = {
@@ -4106,9 +4315,150 @@
         document.querySelectorAll(".mode-pill").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
-        document.getElementById("promptInput").placeholder = placeholders[state.mode];
+        document.getElementById("promptInput").placeholder = placeholders[state.mode] || "Enter prompt";
+        syncStreamlineUi();
       };
     });
+
+    let pendingStreamlinePlan = null;
+
+    function getStreamlineCandidates() {
+      const list = [
+        { key: "gemini", label: "Gemini (Primary)" },
+        { key: "claude", label: "Claude (Primary)" },
+        { key: "codex", label: "ChatGPT (Primary)" },
+        { key: "mistral", label: "Mistral (Primary 4)" },
+        { key: "deepseek", label: "DeepSeek (Secondary)" },
+        { key: "grok", label: "Grok (Secondary)" },
+        { key: "perplexity", label: "Perplexity (Secondary)" },
+        { key: "kimi", label: "Kimi (Secondary)" },
+        { key: "ergo", label: "Amazon Ergo (Secondary)" },
+      ];
+      const custom = state.secondaryModels && Array.isArray(state.secondaryModels.custom) ? state.secondaryModels.custom : [];
+      for (const c of custom) {
+        if (c && c.key) list.push({ key: c.key, label: `${c.label || c.modelId || c.key} (Custom)` });
+      }
+      return list;
+    }
+
+    function syncStreamlineUi() {
+      const bar = document.getElementById("streamlineBar");
+      const sel = document.getElementById("streamlineRouterSelect");
+      const card = document.getElementById("streamlineCard");
+      if (!bar || !sel) return;
+      const isStreamline = state.mode === "streamline";
+      bar.classList.toggle("hidden", !isStreamline);
+      if (!isStreamline && card) {
+        card.classList.add("hidden");
+        pendingStreamlinePlan = null;
+        return;
+      }
+      const candidates = getStreamlineCandidates();
+      const savedKey = (() => { try { return localStorage.getItem("mcs_streamline_router") || ""; } catch { return ""; } })();
+      const currentVal = sel.value || savedKey || state.director || "gemini";
+      sel.innerHTML = candidates.map((c) => `<option value="${escapeHtml(c.key)}">${escapeHtml(c.label)}</option>`).join("");
+      if (candidates.some((c) => c.key === currentVal)) sel.value = currentVal;
+      sel.onchange = () => {
+        try { localStorage.setItem("mcs_streamline_router", sel.value); } catch {}
+      };
+    }
+
+    async function runStreamlineRoute(promptText, activeFiles) {
+      const card = document.getElementById("streamlineCard");
+      const headEl = document.getElementById("streamlineCardHead");
+      const pickEl = document.getElementById("streamlineCardPick");
+      const reasonEl = document.getElementById("streamlineCardReason");
+      const proceedBtn = document.getElementById("streamlineProceedBtn");
+      const cancelBtn = document.getElementById("streamlineCancelBtn");
+      const sel = document.getElementById("streamlineRouterSelect");
+      const sendBtn = document.getElementById("sendBtn");
+      const candidates = getStreamlineCandidates();
+      const routerKey = (sel && sel.value) || state.director || "gemini";
+      const routerObj = candidates.find((c) => c.key === routerKey) || candidates[0];
+
+      state.busy = true;
+      if (sendBtn) sendBtn.disabled = true;
+      if (card) {
+        card.classList.remove("hidden");
+        headEl.textContent = "Streamline Routing…";
+        pickEl.textContent = `Asking ${routerObj.label} which single model best fits your prompt…`;
+        reasonEl.textContent = "";
+        proceedBtn.disabled = true;
+        cancelBtn.disabled = true;
+      }
+
+      try {
+        const resp = await fetch("/api/streamline-route", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: promptText,
+            routerKey,
+            candidates: candidates.map((c) => ({ key: c.key, label: c.label.replace(/\s*\((Primary|Primary 4|Secondary|Custom)\)\s*$/i, "") })),
+            submodels: state.submodels,
+            customSecondaries: (state.secondaryModels && Array.isArray(state.secondaryModels.custom)) ? state.secondaryModels.custom : [],
+          }),
+        });
+        const data = await resp.json().catch(() => null);
+        if (!resp.ok || !data || !data.ok) {
+          if (card) card.classList.add("hidden");
+          if (typeof showToast === "function") showToast(data?.error || "Could not route prompt in Streamline mode.");
+          return;
+        }
+        pendingStreamlinePlan = {
+          prompt: promptText,
+          files: Array.isArray(activeFiles) ? [...activeFiles] : [],
+          bestKey: data.bestKey,
+          bestLabel: data.bestLabel,
+          routerLabel: data.routerLabel,
+        };
+        if (card) {
+          headEl.textContent = `Streamline Recommendation (via ${data.routerLabel})`;
+          pickEl.textContent = `Best-suited model: ${data.bestLabel}`;
+          reasonEl.textContent = data.reason || "";
+          proceedBtn.textContent = `Proceed with ${data.bestLabel}`;
+          proceedBtn.disabled = false;
+          cancelBtn.disabled = false;
+        }
+      } catch {
+        if (card) card.classList.add("hidden");
+        if (typeof showToast === "function") showToast("Connection error during Streamline routing.");
+      } finally {
+        state.busy = false;
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    }
+
+    const streamlineProceedEl = document.getElementById("streamlineProceedBtn");
+    if (streamlineProceedEl) {
+      streamlineProceedEl.onclick = () => {
+        if (!pendingStreamlinePlan) return;
+        const plan = pendingStreamlinePlan;
+        pendingStreamlinePlan = null;
+        const card = document.getElementById("streamlineCard");
+        if (card) card.classList.add("hidden");
+        const input = document.getElementById("promptInput");
+        if (input) input.value = "";
+        sendMessage({
+          directPrompt: plan.prompt,
+          directFiles: plan.files,
+          overrideScope: plan.bestKey,
+          overrideMode: "streamline",
+          skipStreamline: true,
+        });
+      };
+    }
+
+    const streamlineCancelEl = document.getElementById("streamlineCancelBtn");
+    if (streamlineCancelEl) {
+      streamlineCancelEl.onclick = () => {
+        pendingStreamlinePlan = null;
+        const card = document.getElementById("streamlineCard");
+        if (card) card.classList.add("hidden");
+        if (typeof showToast === "function") showToast("Streamline cancelled — no full prompt sent.");
+      };
+    }
 
     document.querySelectorAll("#depthToggle button").forEach((btn) => {
       btn.onclick = () => {
@@ -6068,6 +6418,9 @@
           bubble.appendChild(meta);
 
           if (m.media || m.mediaHidden) {
+            if (typeof userOptions !== "undefined" && userOptions.hideMediaByDefault && typeof m._userToggledMedia === "undefined" && !m.mediaHidden) {
+              m.mediaHidden = true;
+            }
             const galleryEl = renderMediaGallery(m, msgIndex);
             if (galleryEl) bubble.appendChild(galleryEl);
           }
@@ -6079,6 +6432,7 @@
 
           for (const p of m.panelists || []) {
             const det = document.createElement("details");
+            if (typeof userOptions !== "undefined" && userOptions.autoExpandPanelists) det.open = true;
             const secs = Math.round((p.elapsedMs || 0) / 1000);
             det.innerHTML = `<summary>See ${escapeHtml(p.label || "Model")}'s individual reply (${secs}s)</summary><div class="peer-body md-body"></div>`;
             det.querySelector(".peer-body").innerHTML = renderMarkdown(p.text || "");
@@ -7344,7 +7698,6 @@
       let ii = 0, vi = 0, ai = 0, fi = 0;
       while (ii < imgs.length || vi < vids.length || ai < auds.length || fi < files.length) {
         if (ii < imgs.length) ordered.push(imgs[ii++]);
-        if (ii < imgs.length) ordered.push(imgs[ii++]);
         if (vi < vids.length) ordered.push(vids[vi++]);
         if (ai < auds.length) ordered.push(auds[ai++]);
         if (fi < files.length) ordered.push(files[fi++]);
@@ -7357,6 +7710,7 @@
       try {
         await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media`, {
           method: "PATCH",
+          credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
@@ -7366,7 +7720,7 @@
     function renderMediaGallery(msg, msgIndex) {
       const wrap = document.createElement("div");
       wrap.className = "media-gallery";
-      if (!msg._mediaVisibleCount) msg._mediaVisibleCount = 4;
+      const MAX_SLOTS = 3;
 
       const shareIconSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>`;
 
@@ -7395,7 +7749,7 @@
         delBtn.onclick = (e) => {
           e.stopPropagation();
           if (msg.media && Array.isArray(msg.media[kind])) {
-            msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || "") !== key);
+            msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || it?.thumbUrl || "") !== key);
           }
           persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
           rerender();
@@ -7404,15 +7758,20 @@
         return box;
       };
 
-      const makeMoreBtn = (hasBuffered = false) => {
+      const makeMoreBtn = (currentCount = 0) => {
         const moreBtn = document.createElement("button");
         moreBtn.type = "button";
         moreBtn.className = "media-ctrl-btn";
         moreBtn.textContent = "More Media";
+        if (currentCount >= MAX_SLOTS) {
+          moreBtn.title = "All 3 slots are full — delete an item (×) to generate more";
+        }
         moreBtn.onclick = async () => {
-          if (hasBuffered) {
-            msg._mediaVisibleCount = (msg._mediaVisibleCount || 4) + 4;
-            rerender();
+          const latestCount = buildBalancedMediaItems(msg.media).length;
+          if (latestCount >= MAX_SLOTS) {
+            if (typeof showToast === "function") {
+              showToast("All 3 media slots are full — click × on an item to make room for more.");
+            }
             return;
           }
           if (!state.chatId || typeof msgIndex !== "number" || msgIndex < 0) return;
@@ -7421,6 +7780,7 @@
           try {
             const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
               method: "POST",
+              credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: "{}",
             });
@@ -7428,8 +7788,11 @@
             if (resp.ok && data && data.media) {
               msg.media = data.media;
               msg.mediaHidden = false;
-              msg._mediaVisibleCount = (msg._mediaVisibleCount || 4) + 4;
-              if (!data.addedCount && typeof showToast === "function") showToast("No additional media found for this prompt.");
+              if (data.slotsFull && typeof showToast === "function") {
+                showToast(data.message || "All 3 media slots are full — click × on an item to generate more.");
+              } else if (!data.addedCount && typeof showToast === "function") {
+                showToast("No additional media found for this prompt.");
+              }
             } else if (typeof showToast === "function") {
               showToast(data?.error || "Could not generate more media right now.");
             }
@@ -7464,7 +7827,7 @@
             };
             ctrls.appendChild(showBtn);
           }
-          ctrls.appendChild(makeMoreBtn());
+          ctrls.appendChild(makeMoreBtn(allItems.length));
           bar.appendChild(ctrls);
           wrap.appendChild(bar);
           return;
@@ -7473,22 +7836,22 @@
         if (!allItems.length) {
           const bar = document.createElement("div");
           bar.className = "media-strip-bar";
-          bar.innerHTML = `<span class="media-strip-lbl">Media</span>`;
+          bar.innerHTML = `<span class="media-strip-lbl">Media (0/3)</span>`;
           const ctrls = document.createElement("div");
           ctrls.className = "media-strip-controls";
-          ctrls.appendChild(makeMoreBtn());
+          ctrls.appendChild(makeMoreBtn(0));
           bar.appendChild(ctrls);
           wrap.appendChild(bar);
           return;
         }
 
-        const visibleItems = allItems.slice(0, msg._mediaVisibleCount);
+        const visibleItems = allItems.slice(0, MAX_SLOTS);
         const bar = document.createElement("div");
         bar.className = "media-strip-bar";
-        bar.innerHTML = `<span class="media-strip-lbl">Media (${visibleItems.length}${allItems.length > visibleItems.length ? ` of ${allItems.length}` : ""})</span>`;
+        bar.innerHTML = `<span class="media-strip-lbl">Media (${visibleItems.length}/${MAX_SLOTS})</span>`;
         const ctrls = document.createElement("div");
         ctrls.className = "media-strip-controls";
-        ctrls.appendChild(makeMoreBtn(allItems.length > visibleItems.length));
+        ctrls.appendChild(makeMoreBtn(allItems.length));
         const hideBtn = document.createElement("button");
         hideBtn.type = "button";
         hideBtn.className = "media-ctrl-btn";
@@ -7579,6 +7942,14 @@
       }
       if (!prompt) return;
 
+      if (state.mode === "streamline" && !(opts && opts.skipStreamline)) {
+        await runStreamlineRoute(prompt, activeFiles);
+        return;
+      }
+
+      const effectiveScope = (opts && opts.overrideScope) ? opts.overrideScope : state.scope;
+      const effectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
+
       const isFollowUp = Boolean((opts && opts.followUp) || state.followUpMode || (state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend));
       const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0 && !isFollowUp);
       const startFresh = Boolean((opts && opts.asNewChat) || state.startNewChatOnSend || isStandaloneFinishedChat);
@@ -7607,7 +7978,7 @@
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
       openTaskHistory({
-        mode: state.mode,
+        mode: effectiveMode,
         depth: state.depth,
         fileCount: filesToSend.length,
         step: "Connecting to your AI team…",
@@ -7620,10 +7991,10 @@
           body: JSON.stringify({
             chatId: state.chatId,
             projectId: state.projectId,
-            mode: state.mode,
+            mode: effectiveMode,
             depth: state.depth,
             director: state.director,
-            scope: state.scope,
+            scope: effectiveScope,
             includeMistral: state.includeMistral,
             includeDeepSeek: state.includeDeepSeek,
             includeGrok: state.includeGrok,
@@ -7636,6 +8007,7 @@
             submodels: state.submodels,
             prompt,
             files: filesToSend,
+            disableAutoMedia: Boolean(typeof userOptions !== "undefined" && userOptions.disableAutoMedia),
           }),
           signal: activeFetchController.signal,
         });
@@ -7823,8 +8195,8 @@
       const isGuestLike = !!(state.cloudMode && isGuestLikeUser(state.user));
       const isSub = !!(state.cloudMode && isSubGuestUser(state.user));
       const isRegularGuest = isGuestLike && !isSub;
-      const isHost = !!(state.cloudMode && !isGuestLike);
-      const displayName = state.user && typeof state.user.name === "string" ? state.user.name.trim() : "";
+      const isHost = !isGuestLike;
+      const displayName = (state.user && typeof state.user.name === "string" ? state.user.name.trim() : "") || (!state.cloudMode ? "Tyler Likes" : "");
       const hostBtn = document.getElementById("hostTabBtn");
       if (hostBtn) hostBtn.classList.toggle("hidden", !isHost);
       const hostLbl = document.getElementById("hostTabBtnLabel");
@@ -9591,7 +9963,7 @@
     // ---- Guest Control Panel (Guests & Sub-Guests) ----
     function setManagerSection(section) {
       const isRegularGuest = Boolean(state.user && state.user.role === "guest");
-      const allowed = isRegularGuest ? ["account", "secondary", "subguests"] : ["account", "secondary"];
+      const allowed = isRegularGuest ? ["account", "secondary", "subguests", "options"] : ["account", "secondary", "options"];
       const target = allowed.includes(section) ? section : "account";
       document.querySelectorAll("#managerNav .host-nav-btn[data-mgr-section]").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.mgrSection === target);
@@ -9602,6 +9974,321 @@
       const body = document.querySelector("#managerModal .host-body");
       if (body) body.scrollTop = 0;
     }
+
+    const USER_OPTIONS_KEY = "mcs_user_options_v1";
+    const DEFAULT_USER_OPTIONS = {
+      theme: "ivory",
+      disableAutoMedia: false,
+      hideMediaByDefault: false,
+      outputFont: "editorial",
+      lineSpacing: "standard",
+      justify: "left",
+      textScale: "1",
+      readingWidth: "standard",
+      showGeoPattern: true,
+      compactSpacing: false,
+      autoExpandPanelists: false,
+      enterToSend: true,
+      defaultDepth: "auto",
+      soundOnDone: false,
+    };
+    const COLOR_SCHEMES = [
+      { id: "ivory", name: "Ivory Atelier", tag: "Default warm light", swatches: ["#f7f6f2", "#efede7", "#1d4ed8", "#1e293b"] },
+      { id: "midnight", name: "Midnight Studio", tag: "Deep dark mode", swatches: ["#12151a", "#1d222b", "#60a5fa", "#2b4c7e"] },
+      { id: "oxford", name: "Oxford Library", tag: "Cream & oxblood", swatches: ["#f5f0e6", "#ebe3d3", "#7c2d12", "#3b1d14"] },
+      { id: "sage", name: "Botanical Sage", tag: "Soft mineral green", swatches: ["#f1f5f1", "#e5ede6", "#1f5c44", "#1d3a2f"] },
+      { id: "slate", name: "Nordic Slate", tag: "Crisp cool mist", swatches: ["#eef2f7", "#e2e8f0", "#334e8c", "#1e293b"] },
+      { id: "terracotta", name: "Warm Terracotta", tag: "Sunlit clay & sand", swatches: ["#f8f2ea", "#efe5d8", "#b45309", "#422618"] },
+      { id: "obsidian", name: "Obsidian Gold", tag: "Dark champagne", swatches: ["#141210", "#211e1a", "#d4a853", "#3c3121"] },
+    ];
+
+    function loadUserOptions() {
+      try {
+        const raw = localStorage.getItem(USER_OPTIONS_KEY);
+        if (raw) return { ...DEFAULT_USER_OPTIONS, ...JSON.parse(raw) };
+      } catch {}
+      return { ...DEFAULT_USER_OPTIONS };
+    }
+
+    let userOptions = loadUserOptions();
+
+    function saveUserOptions() {
+      try {
+        localStorage.setItem(USER_OPTIONS_KEY, JSON.stringify(userOptions));
+      } catch {}
+    }
+
+    function playCompletionChime() {
+      if (!userOptions.soundOnDone) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const now = ctx.currentTime;
+        [523.25, 659.25].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, now + i * 0.11);
+          gain.gain.setValueAtTime(0.0001, now + i * 0.11);
+          gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.11 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.11);
+          osc.stop(now + i * 0.11 + 0.3);
+        });
+      } catch {}
+    }
+
+    function applyUserOptions(opts = {}) {
+      const root = document.documentElement;
+      if (userOptions.theme && userOptions.theme !== "ivory") root.setAttribute("data-theme", userOptions.theme);
+      else root.removeAttribute("data-theme");
+      if (userOptions.outputFont) root.setAttribute("data-output-font", userOptions.outputFont);
+      else root.removeAttribute("data-output-font");
+      if (userOptions.lineSpacing) root.setAttribute("data-line-spacing", userOptions.lineSpacing);
+      else root.removeAttribute("data-line-spacing");
+      if (userOptions.justify) root.setAttribute("data-justify", userOptions.justify);
+      else root.removeAttribute("data-justify");
+      root.style.setProperty("--answer-scale", String(userOptions.textScale || "1"));
+      if (userOptions.readingWidth && userOptions.readingWidth !== "standard") root.setAttribute("data-width", userOptions.readingWidth);
+      else root.removeAttribute("data-width");
+      if (userOptions.showGeoPattern === false) root.setAttribute("data-pattern", "off");
+      else root.removeAttribute("data-pattern");
+      if (userOptions.compactSpacing) root.setAttribute("data-density", "compact");
+      else root.removeAttribute("data-density");
+      if (opts.syncDefaultDepth && typeof state !== "undefined" && !state.chatId && ["auto", "brief", "exhaustive"].includes(userOptions.defaultDepth)) {
+        state.depth = userOptions.defaultDepth;
+        document.querySelectorAll("[data-depth]").forEach((b) => {
+          b.classList.toggle("active", b.dataset.depth === state.depth);
+        });
+      }
+      if (opts.rerenderMessages && typeof renderMessages === "function") {
+        renderMessages();
+      }
+      renderAllOptionsPanes();
+    }
+
+    function buildOptionsPaneContent(container) {
+      if (!container) return;
+      container.innerHTML = "";
+
+      const makeGroup = (title, sub) => {
+        const g = document.createElement("div");
+        g.className = "opt-group";
+        g.innerHTML = `<div class="opt-group-title">${escapeHtml(title)}</div>${sub ? `<div class="opt-group-sub">${escapeHtml(sub)}</div>` : ""}`;
+        return g;
+      };
+
+      const makeToggleRow = (label, desc, key, extraOpts = {}) => {
+        const row = document.createElement("div");
+        row.className = "opt-row";
+        row.innerHTML = `<div class="opt-row-text"><div class="opt-row-label">${escapeHtml(label)}</div><div class="opt-row-desc">${escapeHtml(desc)}</div></div><label class="opt-switch"><input type="checkbox" ${userOptions[key] ? "checked" : ""} /><span class="opt-slider"></span></label>`;
+        const cb = row.querySelector("input");
+        cb.onchange = () => {
+          userOptions[key] = Boolean(cb.checked);
+          saveUserOptions();
+          applyUserOptions(extraOpts);
+          if (key === "soundOnDone" && cb.checked) playCompletionChime();
+        };
+        return row;
+      };
+
+      const makeSegRow = (label, desc, key, choices, extraOpts = {}) => {
+        const row = document.createElement("div");
+        row.className = "opt-row";
+        row.style.flexWrap = "wrap";
+        row.innerHTML = `<div class="opt-row-text"><div class="opt-row-label">${escapeHtml(label)}</div><div class="opt-row-desc">${escapeHtml(desc)}</div></div>`;
+        const seg = document.createElement("div");
+        seg.className = "opt-seg";
+        for (const ch of choices) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = ch.label;
+          if (String(userOptions[key]) === String(ch.value)) btn.classList.add("active");
+          btn.onclick = () => {
+            userOptions[key] = ch.value;
+            saveUserOptions();
+            applyUserOptions(extraOpts);
+          };
+          seg.appendChild(btn);
+        }
+        row.appendChild(seg);
+        return row;
+      };
+
+      // 1. Color Schemes
+      const themeGroup = makeGroup("Color Scheme", "Choose a palette for the workspace, sidebar, bubbles, and control panels.");
+      const grid = document.createElement("div");
+      grid.className = "opt-theme-grid";
+      for (const t of COLOR_SCHEMES) {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = `opt-theme-card${userOptions.theme === t.id ? " active" : ""}`;
+        card.innerHTML = `<div class="opt-swatches">${t.swatches.map((c) => `<span class="opt-swatch" style="background:${c}"></span>`).join("")}</div><div class="opt-theme-name">${escapeHtml(t.name)}</div><div class="opt-theme-tag">${escapeHtml(t.tag)}</div>`;
+        card.onclick = () => {
+          userOptions.theme = t.id;
+          saveUserOptions();
+          applyUserOptions();
+        };
+        grid.appendChild(card);
+      }
+      themeGroup.appendChild(grid);
+      container.appendChild(themeGroup);
+
+      // 2. Media & Generation
+      const mediaGroup = makeGroup("Media & Generation", "Control automatic still, video, and music/audio generation on each prompt.");
+      mediaGroup.appendChild(makeToggleRow(
+        "Disable Automatic Media Generation",
+        "Turn off automatic 3-slot media generation on prompts to save time and API credits. Explicit media requests and More Media still work.",
+        "disableAutoMedia"
+      ));
+      mediaGroup.appendChild(makeToggleRow(
+        "Hide Media Strips by Default",
+        "Start answers with media collapsed to a quiet bar until you click Show Media.",
+        "hideMediaByDefault",
+        { rerenderMessages: true }
+      ));
+      container.appendChild(mediaGroup);
+
+      // 3. Output Font & Essay Typography
+      const typoGroup = makeGroup("Output Font & Essay Typography", "Customize the typeface of your completed prompt bubble and essay answer, plus essay line spacing and alignment.");
+      typoGroup.appendChild(makeSegRow(
+        "Change Output Font",
+        "Applies only to the completed prompt bubble and the essay answer.",
+        "outputFont",
+        [
+          { label: "Editorial", value: "editorial" },
+          { label: "Clean Sans", value: "sans" },
+          { label: "Classic Book", value: "book" },
+          { label: "Palatino", value: "palatino" },
+          { label: "Humanist", value: "humanist" },
+          { label: "Typewriter", value: "mono" },
+        ]
+      ));
+      typoGroup.appendChild(makeSegRow(
+        "Essay Line Spacing",
+        "Adjust vertical breathing room between lines of the answer.",
+        "lineSpacing",
+        [
+          { label: "Tight", value: "tight" },
+          { label: "Standard", value: "standard" },
+          { label: "Relaxed", value: "relaxed" },
+          { label: "Double", value: "double" },
+        ]
+      ));
+      typoGroup.appendChild(makeSegRow(
+        "Essay Justification",
+        "Choose left-aligned, full book justification, or centered essay paragraphs.",
+        "justify",
+        [
+          { label: "Left", value: "left" },
+          { label: "Justified", value: "justify" },
+          { label: "Centered", value: "center" },
+        ]
+      ));
+      typoGroup.appendChild(makeSegRow(
+        "Answer Text Size",
+        "Scale the essay text size for comfortable reading.",
+        "textScale",
+        [
+          { label: "90%", value: "0.9" },
+          { label: "100%", value: "1" },
+          { label: "112%", value: "1.12" },
+          { label: "125%", value: "1.25" },
+        ]
+      ));
+      typoGroup.appendChild(makeSegRow(
+        "Reading Column Width",
+        "Control how wide prompts and answers span on larger screens.",
+        "readingWidth",
+        [
+          { label: "Focused", value: "focused" },
+          { label: "Standard", value: "standard" },
+          { label: "Wide", value: "wide" },
+        ]
+      ));
+      container.appendChild(typoGroup);
+
+      // 4. Workspace & Workflow
+      const workGroup = makeGroup("Workspace & Workflow", "Fine-tune background texture, spacing, keyboard behavior, and alerts.");
+      workGroup.appendChild(makeToggleRow(
+        "Geometric Background Pattern",
+        "Show the subtle geometric lattice behind the chat screen and control panel.",
+        "showGeoPattern"
+      ));
+      workGroup.appendChild(makeToggleRow(
+        "Compact Message Spacing",
+        "Use tighter vertical spacing between prompt and answer bubbles.",
+        "compactSpacing"
+      ));
+      workGroup.appendChild(makeToggleRow(
+        "Auto-Expand Individual Model Replies",
+        "Automatically open each panelist's individual reply beneath the synthesized answer.",
+        "autoExpandPanelists",
+        { rerenderMessages: true }
+      ));
+      workGroup.appendChild(makeToggleRow(
+        "Press Enter to Send",
+        "When off, Enter inserts a new line and Cmd/Ctrl + Enter sends your prompt.",
+        "enterToSend"
+      ));
+      workGroup.appendChild(makeSegRow(
+        "Default Answer Depth",
+        "Preferred depth when starting a new conversation.",
+        "defaultDepth",
+        [
+          { label: "Auto", value: "auto" },
+          { label: "Brief", value: "brief" },
+          { label: "Exhaustive", value: "exhaustive" },
+        ],
+        { syncDefaultDepth: true }
+      ));
+      workGroup.appendChild(makeToggleRow(
+        "Chime When Answer Completes",
+        "Play a soft two-note chime when the AI team finishes generating an answer.",
+        "soundOnDone"
+      ));
+      container.appendChild(workGroup);
+
+      const resetRow = document.createElement("div");
+      resetRow.className = "opt-reset-row";
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "opt-reset-btn";
+      resetBtn.textContent = "Reset All Options to Defaults";
+      resetBtn.onclick = () => {
+        userOptions = { ...DEFAULT_USER_OPTIONS };
+        saveUserOptions();
+        applyUserOptions({ rerenderMessages: true, syncDefaultDepth: true });
+        if (typeof showToast === "function") showToast("Options reset to defaults");
+      };
+      resetRow.appendChild(resetBtn);
+      container.appendChild(resetRow);
+    }
+
+    function renderAllOptionsPanes() {
+      buildOptionsPaneContent(document.getElementById("hostOptionsPaneRoot"));
+      buildOptionsPaneContent(document.getElementById("mgrOptionsPaneRoot"));
+    }
+
+    const promptInputForOpt = document.getElementById("promptInput");
+    if (promptInputForOpt) {
+      promptInputForOpt.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !userOptions.enterToSend) {
+          if (e.metaKey || e.ctrlKey) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (typeof sendMessage === "function") sendMessage();
+          } else {
+            e.stopImmediatePropagation();
+          }
+        }
+      }, true);
+    }
+
+    applyUserOptions({ syncDefaultDepth: true });
 
     function syncManagerAccountPane() {
       const u = state.user;

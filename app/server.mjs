@@ -2908,44 +2908,106 @@ function settleWithBudget(promise, fallbackVal, budgetMs) {
   ]);
 }
 
-async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null) {
+function mediaItemUrl(item) {
+  return String(item?.url || item?.videoUrl || item?.embedUrl || item?.thumbUrl || "").trim();
+}
+
+function pickDiverseMediaSlots(candidates, maxCount = 3, seenSet = new Set(), existingCounts = { images: 0, videos: 0, audio: 0 }) {
+  const out = { images: [], videos: [], audio: [] };
+  if (maxCount <= 0) return out;
+  const pools = {
+    images: Array.isArray(candidates?.images) ? candidates.images : [],
+    videos: Array.isArray(candidates?.videos) ? candidates.videos : [],
+    audio: Array.isArray(candidates?.audio) ? candidates.audio : [],
+  };
+  const cursors = { images: 0, videos: 0, audio: 0 };
+  let total = 0;
+
+  const takeOne = (kind) => {
+    const arr = pools[kind];
+    while (cursors[kind] < arr.length) {
+      const it = arr[cursors[kind]++];
+      const u = mediaItemUrl(it);
+      if (!u || seenSet.has(u)) continue;
+      seenSet.add(u);
+      out[kind].push(it);
+      total++;
+      return true;
+    }
+    return false;
+  };
+
+  // Pass 1: prioritize whichever of the 3 diverse modalities (still, movie, audio) is missing
+  const priorityOrder = ["images", "videos", "audio"].sort((a, b) => (existingCounts[a] || 0) - (existingCounts[b] || 0));
+  for (const kind of priorityOrder) {
+    if (total >= maxCount) break;
+    if ((existingCounts[kind] || 0) === 0) {
+      takeOne(kind);
+    }
+  }
+
+  // Pass 2: round-robin backfill so we fill all requested slots (e.g. 3) whenever possible
+  let progress = true;
+  while (total < maxCount && progress) {
+    progress = false;
+    for (const kind of ["images", "videos", "audio"]) {
+      if (total >= maxCount) break;
+      if (takeOne(kind)) progress = true;
+    }
+  }
+  return out;
+}
+
+async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, opts = {}) {
   const cleanQ = cleanAutoMediaQuery(prompt);
-  const existingCount = (existingMedia?.images?.length || 0) + (existingMedia?.videos?.length || 0) + (existingMedia?.audio?.length || 0);
-  const variantIdx = Math.floor(existingCount / 2) + 1;
-  const visualPrompt = buildAutoMediaVisualPrompt(prompt, variantIdx);
-  const [imgRes, vidRes, audRes, webImgs, webVids, webAuds] = await Promise.all([
-    apiKey ? generateLineupImages(visualPrompt, apiKey, [], { limit: 3, offset: existingCount, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 })) : Promise.resolve({ images: [], totalCostUsd: 0 }),
-    apiKey ? generateLineupVideos(visualPrompt, apiKey, { limit: 1, offset: existingCount, timeoutMs: 45000 }).catch(() => ({ videos: [], totalCostUsd: 0 })) : Promise.resolve({ videos: [], totalCostUsd: 0 }),
-    apiKey ? generateLineupAudio(prompt, apiKey, { limit: 1, offset: existingCount, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 })) : Promise.resolve({ audio: [], totalCostUsd: 0 }),
-    cleanQ ? fetchWebImages(cleanQ, 4).catch(() => []) : Promise.resolve([]),
-    cleanQ ? fetchWebVideos(cleanQ, 3).catch(() => []) : Promise.resolve([]),
-    cleanQ ? fetchWebAudio(cleanQ, 3).catch(() => []) : Promise.resolve([]),
-  ]);
-  const seen = new Set();
+  const openSlots = Math.max(1, Math.min(3, Number(opts.openSlots || 3)));
+  const roundOffset = Math.max(1, Number(opts.roundOffset || 1));
+  const seen = new Set(Array.isArray(opts.seenUrls) ? opts.seenUrls : []);
+  const existingCounts = {
+    images: existingMedia?.images?.length || 0,
+    videos: existingMedia?.videos?.length || 0,
+    audio: existingMedia?.audio?.length || 0,
+  };
   for (const k of ["images", "videos", "audio", "files"]) {
     for (const it of existingMedia?.[k] || []) {
-      const u = it?.url || it?.videoUrl || it?.embedUrl || "";
+      const u = mediaItemUrl(it);
       if (u) seen.add(u);
     }
   }
-  const pickNew = (arr, cap) => {
-    const out = [];
-    for (const it of arr || []) {
-      if (out.length >= cap) break;
-      const u = it?.url || it?.videoUrl || it?.embedUrl || "";
-      if (!u || seen.has(u)) continue;
-      seen.add(u);
-      out.push(it);
-    }
-    return out;
-  };
-  const newImages = pickNew([...(imgRes.images || []), ...(webImgs || [])], 3);
-  const newVideos = pickNew([...(vidRes.videos || []), ...(webVids || [])], 1);
-  const newAudio = pickNew([...(audRes.audio || []), ...(webAuds || [])], 1);
+  const visualPrompt = buildAutoMediaVisualPrompt(prompt, roundOffset);
+  const needImg = existingCounts.images === 0 || openSlots > 1;
+  const needVid = existingCounts.videos === 0 || openSlots > 1;
+  const needAud = existingCounts.audio === 0 || openSlots > 1;
+
+  const [imgRes, vidRes, audRes, webImgs, webVids, webAuds] = await Promise.all([
+    apiKey && needImg
+      ? generateLineupImages(visualPrompt, apiKey, [], { limit: Math.min(3, openSlots + 1), offset: roundOffset, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 }))
+      : Promise.resolve({ images: [], totalCostUsd: 0 }),
+    apiKey && needVid
+      ? generateLineupVideos(visualPrompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 45000 }).catch(() => ({ videos: [], totalCostUsd: 0 }))
+      : Promise.resolve({ videos: [], totalCostUsd: 0 }),
+    apiKey && needAud
+      ? generateLineupAudio(prompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 }))
+      : Promise.resolve({ audio: [], totalCostUsd: 0 }),
+    cleanQ && needImg ? fetchWebImages(cleanQ, 8).catch(() => []) : Promise.resolve([]),
+    cleanQ && needVid ? fetchWebVideos(cleanQ, 8).catch(() => []) : Promise.resolve([]),
+    cleanQ && needAud ? fetchWebAudio(cleanQ, 8).catch(() => []) : Promise.resolve([]),
+  ]);
+
+  const picked = pickDiverseMediaSlots(
+    {
+      images: [...(imgRes.images || []), ...(webImgs || [])],
+      videos: [...(vidRes.videos || []), ...(webVids || [])],
+      audio: [...(audRes.audio || []), ...(webAuds || [])],
+    },
+    openSlots,
+    seen,
+    existingCounts
+  );
   return {
-    images: newImages,
-    videos: newVideos,
-    audio: newAudio,
+    images: picked.images,
+    videos: picked.videos,
+    audio: picked.audio,
     totalCostUsd: Number(imgRes.totalCostUsd || 0) + Number(vidRes.totalCostUsd || 0) + Number(audRes.totalCostUsd || 0),
   };
 }
@@ -3183,7 +3245,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const run = chat.pendingRun;
-    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = run;
+    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [], disableAutoMedia = false } = run;
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -3227,7 +3289,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const dirMediaHint = mediaCurationHint(mediaReq, true);
     const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-    const autoMediaEligible = String(prompt || "").trim().length >= 3;
+    const autoMediaEligible = !disableAutoMedia && String(prompt || "").trim().length >= 3;
     const autoMediaQuery = cleanAutoMediaQuery(prompt);
     const autoVisualPrompt = buildAutoMediaVisualPrompt(prompt, 0);
     const imageGenPromise = mediaOrKey && (wantImageGen || autoMediaEligible)
@@ -3561,10 +3623,32 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       ? mergeMediaBundles(fallbackMedia, extraFallback)
       : fallbackMedia;
     const combinedCurated = generatedBundle ? mergeMediaBundles(generatedBundle, curatedMedia) : curatedMedia;
-    const finalMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
-    if (finalMedia) {
-      if (!finalMedia.query) finalMedia.query = prompt.slice(0, 140);
-      assistantMsg.media = finalMedia;
+    const rawMergedMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
+    if (rawMergedMedia) {
+      const seenInit = new Set();
+      const diverseThree = pickDiverseMediaSlots(
+        {
+          images: rawMergedMedia.images || [],
+          videos: rawMergedMedia.videos || [],
+          audio: rawMergedMedia.audio || [],
+        },
+        3,
+        seenInit,
+        { images: 0, videos: 0, audio: 0 }
+      );
+      const finalMedia = {
+        query: rawMergedMedia.query || prompt.slice(0, 140),
+        images: diverseThree.images,
+        videos: diverseThree.videos,
+        audio: diverseThree.audio,
+        files: Array.isArray(rawMergedMedia.files) ? rawMergedMedia.files.slice(0, 3) : [],
+      };
+      const totalItems = finalMedia.images.length + finalMedia.videos.length + finalMedia.audio.length + finalMedia.files.length;
+      if (totalItems > 0) {
+        assistantMsg.media = finalMedia;
+        assistantMsg.mediaSeenUrls = [...seenInit];
+        assistantMsg.mediaGenRound = 1;
+      }
     }
     const latestStore = loadStore(user);
     const targetChat = latestStore.chats.find((c) => c.id === chatId);
@@ -5213,7 +5297,11 @@ const server = http.createServer(async (req, res) => {
         const kind = String(body.kind || "");
         const targetUrl = String(body.url || "");
         if (["images", "videos", "audio", "files"].includes(kind) && Array.isArray(msg.media[kind])) {
-          msg.media[kind] = msg.media[kind].filter((it) => (it?.url || it?.videoUrl || it?.embedUrl || "") !== targetUrl);
+          msg.media[kind] = msg.media[kind].filter((it) => mediaItemUrl(it) !== targetUrl);
+        }
+        if (targetUrl) {
+          if (!Array.isArray(msg.mediaSeenUrls)) msg.mediaSeenUrls = [];
+          if (!msg.mediaSeenUrls.includes(targetUrl)) msg.mediaSeenUrls.push(targetUrl);
         }
       }
       chat.updatedAt = new Date().toISOString();
@@ -5233,6 +5321,26 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const msg = chat.messages[msgIdx];
+      if (!msg.media) {
+        msg.media = { query: "", images: [], videos: [], audio: [], files: [] };
+      }
+      const currentCount =
+        (msg.media.images?.length || 0) +
+        (msg.media.videos?.length || 0) +
+        (msg.media.audio?.length || 0) +
+        (msg.media.files?.length || 0);
+      const openSlots = Math.max(0, 3 - currentCount);
+      if (openSlots === 0) {
+        sendJson(res, 200, {
+          ok: true,
+          slotsFull: true,
+          media: msg.media,
+          mediaHidden: Boolean(msg.mediaHidden),
+          addedCount: 0,
+          message: "All 3 media slots are full. Delete an item (×) first to generate more.",
+        });
+        return;
+      }
       let promptText = String(msg.media?.query || "").trim();
       for (let i = msgIdx - 1; i >= 0; i--) {
         if (chat.messages[i]?.role === "user" && chat.messages[i]?.text) {
@@ -5241,15 +5349,28 @@ const server = http.createServer(async (req, res) => {
         }
       }
       if (!promptText) promptText = String(chat.title || "creative inspiration");
-      const runAuthCtx = resolveRunAuthContext(reqUser);
-      const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-      const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media || null);
-      if (!msg.media) {
-        msg.media = { query: promptText.slice(0, 140), images: [], videos: [], audio: [], files: [] };
+      const runAuthCtx = resolveAuthRunContext(reqUser);
+      if (!runAuthCtx.ok) {
+        sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error || "Not authorized to generate media." });
+        return;
       }
+      const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
+      const nextRound = Math.max(1, Number(msg.mediaGenRound || 1)) + 1;
+      const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media, {
+        openSlots,
+        roundOffset: nextRound,
+        seenUrls: Array.isArray(msg.mediaSeenUrls) ? msg.mediaSeenUrls : [],
+      });
+      if (!msg.media.query) msg.media.query = promptText.slice(0, 140);
       msg.media.images = [...(msg.media.images || []), ...(more.images || [])];
       msg.media.videos = [...(msg.media.videos || []), ...(more.videos || [])];
       msg.media.audio = [...(msg.media.audio || []), ...(more.audio || [])];
+      if (!Array.isArray(msg.mediaSeenUrls)) msg.mediaSeenUrls = [];
+      for (const it of [...(more.images || []), ...(more.videos || []), ...(more.audio || [])]) {
+        const u = mediaItemUrl(it);
+        if (u && !msg.mediaSeenUrls.includes(u)) msg.mediaSeenUrls.push(u);
+      }
+      msg.mediaGenRound = nextRound;
       msg.mediaHidden = false;
       chat.updatedAt = new Date().toISOString();
       saveStore(store, reqUser);
@@ -5484,6 +5605,77 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/streamline-route") {
+      const authCtx = resolveAuthRunContext(reqUser);
+      if (!authCtx.ok) {
+        sendJson(res, authCtx.status || 403, { error: authCtx.error, code: authCtx.code || "" });
+        return;
+      }
+      const body = await readBody(req);
+      const prompt = String(body.prompt || "").trim();
+      if (!prompt) {
+        sendJson(res, 400, { error: "Please enter a prompt first." });
+        return;
+      }
+      const routerKey = String(body.routerKey || "gemini").trim();
+      const rawCandidates = Array.isArray(body.candidates) ? body.candidates : [];
+      const candidates = rawCandidates
+        .filter((c) => c && typeof c.key === "string" && c.key.trim())
+        .map((c) => ({ key: c.key.trim(), label: String(c.label || c.key).trim() }));
+      if (!candidates.length) {
+        candidates.push(
+          { key: "gemini", label: "Gemini" },
+          { key: "claude", label: "Claude" },
+          { key: "codex", label: "ChatGPT" }
+        );
+      }
+      const customSecondaries = Array.isArray(body.customSecondaries) ? body.customSecondaries : [];
+      const customSecObj = customSecondaries.find((c) => c && c.key === routerKey) || null;
+      const submodels = body.submodels && typeof body.submodels === "object" ? body.submodels : {};
+      const subKey = submodels[routerKey] ? resolveSubmodel(routerKey, submodels[routerKey]).key : undefined;
+      const routerEntry = candidates.find((c) => c.key === routerKey);
+      const routerLabel = routerEntry ? routerEntry.label : (customSecObj?.label || routerKey);
+      const listLines = candidates.map((c) => `- key: "${c.key}" (${c.label})`).join("\n");
+      const routingPrompt = `You are a cost-conscious AI model router. Your ONLY job is to pick the single best-suited model from the available list below to answer the user's prompt. Do NOT answer the user's prompt itself.\n\nAvailable models:\n${listLines}\n\nUser prompt:\n${prompt.slice(0, 1200)}\n\nReply with ONLY valid JSON in this exact format:\n{"bestKey":"<one key from the list above>","reason":"<1-2 concise sentences explaining why this model is best suited for this specific prompt>"}`;
+      const started = Date.now();
+      const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj);
+      if ((authCtx.role === "guest" || authCtx.role === "subguest") && authCtx.guestId) {
+        recordGuestUsage(authCtx.guestId, authCtx.billingSource, [routerKey], Date.now() - started, Number(result?.costUsd || 0));
+      }
+      if (!result || !result.ok) {
+        sendJson(res, 502, { error: result?.text || "Router model could not complete the recommendation." });
+        return;
+      }
+      let bestKey = "";
+      let reason = "";
+      const rawText = String(result.text || "").trim();
+      const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        try {
+          const parsed = JSON.parse(jsonMatch[0]);
+          if (parsed && typeof parsed.bestKey === "string") bestKey = parsed.bestKey.trim();
+          if (parsed && typeof parsed.reason === "string") reason = parsed.reason.trim();
+        } catch {}
+      }
+      let matched = candidates.find((c) => c.key.toLowerCase() === bestKey.toLowerCase());
+      if (!matched) {
+        const lower = rawText.toLowerCase();
+        matched = candidates.find((c) => lower.includes(c.key.toLowerCase()) || lower.includes(c.label.toLowerCase())) || candidates[0];
+      }
+      if (!reason) {
+        reason = `${matched.label} is the strongest single-model match for this prompt.`;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        routerKey,
+        routerLabel,
+        bestKey: matched.key,
+        bestLabel: matched.label,
+        reason,
+      });
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/run") {
       const authCtx = resolveAuthRunContext(reqUser);
       if (!authCtx.ok) {
@@ -5592,6 +5784,7 @@ const server = http.createServer(async (req, res) => {
         submodels,
         prompt,
         files: attachedFiles,
+        disableAutoMedia: Boolean(body.disableAutoMedia),
         completedPeers: {},
         status: "running",
         pauseReason: "",
