@@ -2267,7 +2267,7 @@
         <strong>Model Collab Studio</strong>
       </div>
       <div class="head-actions">
-        <button class="side-btn" id="newChatBtn">+ New Chat</button>
+        <button class="side-btn" id="newChatBtn">+ Chat</button>
         <button class="side-btn" id="newProjectBtn">+ Project</button>
       </div>
     </div>
@@ -2412,6 +2412,10 @@
       </div>
       <div class="topbar-right">
         <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats">☰ Chats</button>
+        <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
+          <span>Archive</span>
+          <span class="archive-badge" id="archiveCountBadge">0</span>
+        </button>
         <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/></svg>
           <span id="hostTabBtnLabel">Host</span>
@@ -2423,10 +2427,6 @@
         <button type="button" class="archive-tab-btn hidden" id="inviteSubGuestTabBtn" title="Invite someone as a Sub-Guest (own OpenRouter API key only)">
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
           <span>Invite Sub-Guest</span>
-        </button>
-        <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
-          <span>Archive</span>
-          <span class="archive-badge" id="archiveCountBadge">0</span>
         </button>
         <button type="button" class="archive-tab-btn hidden" id="signOutBtn" title="Sign out of Model Collab Studio">
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -2852,7 +2852,7 @@
     }
 
     async function deleteProjectById(p) {
-      if (!confirm(`Delete project "${p.name}"? (Its chats will move back to General Chats.)`)) return;
+      if (!confirm(`Delete project "${p.name}"? (Its chats will move back to Chats.)`)) return;
       const res = await fetch(`/api/projects/${encodeURIComponent(p.id)}`, { method: "DELETE" });
       const data = await res.json();
       state.projects = data.projects || [];
@@ -2914,7 +2914,7 @@
           const pChats = state.chats.filter((c) => c.projectId === p.id);
           const card = document.createElement("div");
           card.className = "archive-card";
-          card.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">📁 ${escapeHtml(p.name)}</div><div class="archive-card-sub">${pChats.length} chat${pChats.length === 1 ? "" : "s"}</div></div><div class="archive-card-actions"></div>`;
+          card.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${escapeHtml(p.name)}</div><div class="archive-card-sub">${pChats.length} chat${pChats.length === 1 ? "" : "s"}</div></div><div class="archive-card-actions"></div>`;
           const actions = card.querySelector(".archive-card-actions");
           const restoreBtn = document.createElement("button");
           restoreBtn.type = "button";
@@ -3046,7 +3046,7 @@
 
           const nameSpan = document.createElement("span");
           nameSpan.className = "project-name";
-          nameSpan.textContent = `${collapsed ? "▸" : "▾"} 📁 ${p.name}`;
+          nameSpan.textContent = `${collapsed ? "▸" : "▾"} ${p.name}`;
           nameSpan.onclick = () => {
             state.collapsedProjects[p.id] = !collapsed;
             renderSidebar();
@@ -3105,7 +3105,7 @@
       const generalChats = activeChats.filter((c) => !c.projectId);
       const genLbl = document.createElement("div");
       genLbl.className = "side-section-label";
-      genLbl.textContent = activeProjects.length ? "General Chats" : "Chats";
+      genLbl.textContent = "Chats";
       box.appendChild(genLbl);
 
       if (!generalChats.length) {
