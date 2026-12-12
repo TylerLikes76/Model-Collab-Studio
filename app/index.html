@@ -192,12 +192,14 @@
       border: none;
       background: transparent;
       color: var(--muted);
-      font-size: 13px;
+      font-size: 16px;
+      font-weight: 700;
       line-height: 1;
-      padding: 3px 5px;
+      padding: 3px 7px;
       border-radius: 6px;
       cursor: pointer;
-      opacity: 0.6;
+      opacity: 0.75;
+      flex-shrink: 0;
     }
     .icon-btn:hover { opacity: 1; background: rgba(0,0,0,0.06); color: var(--text); }
     .icon-btn.del:hover { color: var(--danger); background: #fee2e2; }
@@ -3054,19 +3056,30 @@
           head.appendChild(nameSpan);
 
           const addChatBtn = document.createElement("button");
+          addChatBtn.type = "button";
           addChatBtn.className = "icon-btn";
           addChatBtn.title = `New chat in ${p.name}`;
+          addChatBtn.setAttribute("aria-label", `New chat in ${p.name}`);
           addChatBtn.textContent = "+";
           addChatBtn.onclick = (e) => {
             e.stopPropagation();
+            closeRowMenu();
             state.chatId = null;
             state.projectId = p.id;
             state.messages = [];
+            state.attachedFiles = [];
+            state.partialPeers = {};
+            state.showPartialResults = false;
             state.collapsedProjects[p.id] = false;
+            hidePauseBanner();
+            closeTaskHistory();
+            renderAttachedChips();
             renderSidebar();
             renderMessages();
             closeSidebar();
-            document.getElementById("promptInput").focus();
+            const inp = document.getElementById("promptInput");
+            if (inp) inp.focus();
+            showToast(`New chat in "${p.name}"`, 2200);
           };
           head.appendChild(addChatBtn);
 
@@ -3088,9 +3101,25 @@
 
           if (!collapsed) {
             const pChats = activeChats.filter((c) => c.projectId === p.id);
+            const isDraftHere = !state.chatId && state.projectId === p.id;
             const list = document.createElement("div");
             list.className = "project-chats";
-            if (!pChats.length) {
+            if (isDraftHere) {
+              const draft = document.createElement("div");
+              draft.className = "chat-item active";
+              const draftTitle = document.createElement("span");
+              draftTitle.className = "chat-title";
+              draftTitle.style.fontStyle = "italic";
+              draftTitle.textContent = "New chat";
+              draft.appendChild(draftTitle);
+              draft.onclick = () => {
+                closeSidebar();
+                const inp = document.getElementById("promptInput");
+                if (inp) inp.focus();
+              };
+              list.appendChild(draft);
+            }
+            if (!pChats.length && !isDraftHere) {
               list.innerHTML = '<div style="padding:4px 8px; font-size:12px; color:var(--muted);">No chats yet — click + above</div>';
             } else {
               for (const c of pChats) list.appendChild(createChatRow(c));
@@ -4051,10 +4080,17 @@
     function renderMessages() {
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
+      const activeProj = state.projects.find((p) => p.id === state.projectId);
+      const promptInputEl = document.getElementById("promptInput");
+      if (promptInputEl) {
+        promptInputEl.placeholder = !state.chatId && activeProj
+          ? `New chat in ${activeProj.name} — enter prompt`
+          : placeholders[state.mode];
+      }
       if (!state.messages.length) {
-        const proj = state.projects.find((p) => p.id === state.projectId);
+        const proj = activeProj;
         const sub = proj
-          ? `New chat inside project <strong>${proj.name}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT 6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
+          ? `New chat inside project <strong>${escapeHtml(proj.name)}</strong>. Active team: Gemini Carbon, Claude Fable 5.2, and ChatGPT 6.3 Astra. Pick your director, or choose any primary or secondary model solo.`
           : "Active team: <strong>Gemini Carbon</strong>, <strong>Claude Fable 5.2</strong>, and <strong>ChatGPT 6.3 Astra</strong>. Pick your director, or choose any primary or secondary model solo.";
         const isSubNote = !!(state.user && state.user.role === "subguest");
         const noteFrom = isSubNote && state.user.invitedByName ? `Note from ${escapeHtml(state.user.invitedByName)}` : "Note from your Host";
