@@ -4050,7 +4050,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname === "/manifest.json") {
       const manifest = {
-        name: "Model Collab Studio",
+        name: "Model Collab",
         short_name: "Model Collab",
         description: "Multi-AI research and collaboration studio",
         start_url: "/",

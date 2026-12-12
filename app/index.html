@@ -3208,14 +3208,14 @@
     </div>
   </div>
 
-  <div class="auth-overlay" id="shortcutModal">
+  <div class="auth-overlay" id="shortcutModal" style="z-index:120;">
     <div class="shortcut-card" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
       <button type="button" class="shortcut-close-btn" id="shortcutCloseBtn" aria-label="Close" title="Close">✕</button>
       <div class="shortcut-head">
-        <img src="/icon.png" alt="Model Collab Studio icon" />
+        <img src="/icon.png" alt="Model Collab icon" />
         <div>
-          <h3 id="shortcutModalTitle">Add Shortcut</h3>
-          <p>Launch Model Collab Studio in one tap with its own icon.</p>
+          <h3 id="shortcutModalTitle">Add &ldquo;Model Collab&rdquo; Shortcut</h3>
+          <p>Places the Model Collab logo icon on your desktop or phone Home Screen.</p>
         </div>
       </div>
       <div id="shortcutModalBody"></div>
@@ -7838,9 +7838,10 @@
 
     function buildInviteSharePayload(guest) {
       const siteUrl = location.origin;
+      const shortcutUrl = `${siteUrl}/?shortcut=1`;
       const inviter = (state.user && (state.user.name || state.user.email)) || "Your Host";
       const isSub = guest.role === "subguest";
-      const title = "Model Collab Studio Invitation";
+      const title = "Model Collab Invitation";
       const lines = [
         `${inviter} has invited you to Model Collab Studio.`,
       ];
@@ -7851,11 +7852,12 @@
         "",
         `Open: ${siteUrl}`,
         `Sign up under Create Account using: ${guest.email}`,
+        `Add the "Model Collab" icon to your phone or desktop: ${shortcutUrl}`,
         isSub
-          ? "Note: Sub-Guest accounts use their own OpenRouter API key."
+          ? "Note: Sub-Guest accounts use their own OpenRouter API key (or credits donated by your inviting Guest)."
           : "You can use the Host API allowance or your own OpenRouter API key."
       );
-      return { title, text: lines.join("\n"), url: siteUrl };
+      return { title, text: lines.join("\n"), url: siteUrl, shortcutUrl };
     }
 
     function createInviteSendBox(guest, onMarkSent, isResend = false) {
@@ -7865,12 +7867,13 @@
       wrap.innerHTML = `
         <div class="host-invite-send-title">${isResend ? "Resend Invitation" : "Step 2: Send Invitation"}</div>
         <div class="host-invite-send-desc">${isResend
-          ? `Share a fresh invitation with <strong>${escapeHtml(guest.email)}</strong> via Mail, Messages, or any app.`
-          : `Tap <strong>Share Invitation</strong> to send this invite to <strong>${escapeHtml(guest.email)}</strong> via Mail or Messages. Status switches to &ldquo;Invited&rdquo; once sent.`
+          ? `Share a fresh invitation (including the <strong>Model Collab</strong> shortcut link) with <strong>${escapeHtml(guest.email)}</strong>.`
+          : `Tap <strong>Share Invitation</strong> to send this invite (with a link to add the <strong>Model Collab</strong> icon to their phone or desktop) to <strong>${escapeHtml(guest.email)}</strong>.`
         }</div>
         <div class="host-invite-send-actions">
           <button type="button" class="send-btn invite-share-btn" style="padding:7px 14px; font-size:12.5px; touch-action:manipulation;">Share Invitation</button>
           <button type="button" class="share-btn invite-copy-text-btn" style="touch-action:manipulation;">Copy Text</button>
+          <button type="button" class="share-btn invite-shortcut-btn" style="touch-action:manipulation;">Shortcut Link</button>
           ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn" style="touch-action:manipulation;">I Sent It ✓</button>`}
         </div>
         <div class="invite-send-status host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
@@ -7932,6 +7935,37 @@
         showBoxStatus("Tap and hold the box below to copy the invitation text:", false, true);
         showToast("Invitation text ready to copy below.", 3500);
       };
+      const shortcutBtn = wrap.querySelector(".invite-shortcut-btn");
+      if (shortcutBtn) {
+        shortcutBtn.onclick = async () => {
+          const shortcutMsg = `Add the "Model Collab" icon to your phone or desktop:\n${payload.shortcutUrl}`;
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: "Add Model Collab Shortcut", text: `Add the "Model Collab" icon to your phone or desktop:`, url: payload.shortcutUrl });
+              showBoxStatus("Shared Model Collab shortcut link.");
+              showToast("Shared Model Collab shortcut link.", 3000);
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.shortcutUrl);
+              showBoxStatus(`Copied shortcut link: ${payload.shortcutUrl}`);
+              showToast("Copied Model Collab shortcut link.", 3000);
+              return;
+            } catch {}
+          }
+          if (fallbackBox) {
+            fallbackBox.value = shortcutMsg;
+            fallbackBox.style.display = "block";
+            fallbackBox.focus();
+            fallbackBox.select();
+          }
+          showBoxStatus("Tap and hold the box below to copy the shortcut link:", false, false);
+        };
+      }
       const markBtn = wrap.querySelector(".invite-mark-sent-btn");
       if (markBtn && onMarkSent) {
         markBtn.onclick = async () => {
@@ -9748,22 +9782,42 @@
         body.innerHTML = `
           <ol class="shortcut-steps">
             <li>In Safari's top menu bar, click <strong>File &rarr; Add to Dock&hellip;</strong></li>
-            <li>Click <strong>Add</strong> to place the Model Collab Studio icon in your Dock and Applications folder.</li>
+            <li>Confirm the name <strong>Model Collab</strong> and click <strong>Add</strong> to place its logo icon in your Dock and Applications folder.</li>
           </ol>
         `;
+      } else if (deferredInstallPrompt) {
+        body.innerHTML = `
+          <p class="shortcut-note">Click <strong>Install &ldquo;Model Collab&rdquo;</strong> below to add the logo icon directly to your desktop or Home Screen.</p>
+        `;
+        const installNowBtn = document.createElement("button");
+        installNowBtn.type = "button";
+        installNowBtn.className = "shortcut-btn-primary";
+        installNowBtn.textContent = 'Install "Model Collab"';
+        installNowBtn.onclick = async () => {
+          if (!deferredInstallPrompt) return;
+          try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            if (choice && choice.outcome === "accepted") markShortcutAdded(true);
+          } catch {
+            deferredInstallPrompt = null;
+          }
+        };
+        actions.appendChild(installNowBtn);
       } else {
         body.innerHTML = `
           <ol class="shortcut-steps">
             <li>Click the <strong>install icon</strong> on the right side of your browser's address bar, or open the browser menu (<strong>&#8942;</strong>).</li>
             <li>Choose <strong>Cast, save, and share &rarr; Install page as app&hellip;</strong> (in Edge: <strong>Apps &rarr; Install this site as an app</strong>).</li>
-            <li>Click <strong>Install</strong> to create a desktop shortcut icon.</li>
+            <li>Click <strong>Install</strong> to add the <strong>Model Collab</strong> logo icon to your desktop or Home Screen.</li>
           </ol>
         `;
       }
 
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
-      doneBtn.className = "shortcut-btn-primary";
+      doneBtn.className = deferredInstallPrompt ? "shortcut-btn-secondary" : "shortcut-btn-primary";
       doneBtn.textContent = "I've Added It";
       doneBtn.onclick = () => markShortcutAdded(true);
       actions.appendChild(doneBtn);
@@ -9775,6 +9829,8 @@
       e.preventDefault();
       deferredInstallPrompt = e;
       updateShortcutButtonVisibility();
+      const modal = document.getElementById("shortcutModal");
+      if (modal && modal.classList.contains("open")) openShortcutModal();
     });
 
     window.addEventListener("appinstalled", () => {
@@ -9814,6 +9870,15 @@
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
     updateShortcutButtonVisibility();
+    try {
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get("shortcut") === "1" && !isRunningAsInstalledShortcut()) {
+        openShortcutModal();
+        urlParams.delete("shortcut");
+        const cleanUrl = window.location.pathname + (urlParams.toString() ? "?" + urlParams.toString() : "") + window.location.hash;
+        window.history.replaceState({}, "", cleanUrl);
+      }
+    } catch {}
 
     loadInitial();
     watchForAppUpdates();
