@@ -3514,6 +3514,10 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
             <span>Local Version</span>
           </button>
+          <button type="button" class="host-nav-btn" data-host-section="cloud">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
+            <span>Cloud Version</span>
+          </button>
           <button type="button" class="host-nav-btn" data-host-section="options">
             <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
             <span>Options</span>
@@ -3571,23 +3575,43 @@
           <section class="host-pane" data-host-pane="desktop">
             <div class="host-invite-card" id="hostDesktopCard">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div class="host-invite-title" style="margin:0;">Local Version (Use Your Own AI Subscriptions)</div>
+                <div class="host-invite-title" id="hostLocalPaneTitle" style="margin:0;">Local Version (Use Your Own AI Subscriptions)</div>
                 <span id="hostDesktopModeBadge" class="host-desktop-badge">Cloud Version (OpenRouter API)</span>
               </div>
-              <div class="host-invite-sub">Run the Local Version of Model Collab Studio directly on your Mac, Windows, or Linux computer (laptop or desktop) so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through the OpenRouter API. Guests can continue using the Cloud Version while you run locally at zero API cost.</div>
-              <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
-                <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
-                <button type="button" class="host-os-tab" data-os="windows">Windows</button>
-                <button type="button" class="host-os-tab" data-os="linux">Linux</button>
+              <div id="hostLocalFeaturesBlock" class="hidden">
+                <div class="host-invite-sub">You are currently running the <strong>Local Version</strong> of Model Collab Studio directly on your computer. Here is what sets the Local Version apart:</div>
+                <div class="host-sub-grid" style="margin-bottom:10px;">
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">Zero-API Primary Subscriptions</div>
+                    <div class="host-sub-desc">Claude, ChatGPT, and Gemini route straight through your own local CLI subscriptions instead of per-token API billing.</div>
+                  </div>
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">Private On-Device Storage</div>
+                    <div class="host-sub-desc">All chats, projects, archives, and uploaded files stay stored privately on your own drive.</div>
+                  </div>
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">Direct Keys &amp; Local Sharing</div>
+                    <div class="host-sub-desc">Supports optional direct DeepSeek and Grok API keys, native local sharing, and full Host &harr; Guest switching via Sign Out.</div>
+                  </div>
+                </div>
               </div>
-              <div class="host-desktop-actions">
-                <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
-                <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local Version (port 3847)</button>
-              </div>
-              <div class="host-desktop-steps">
-                <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
-                <ol id="hostDesktopStepsList"></ol>
-                <pre class="host-desktop-cmd" id="hostDesktopCmdPreview"></pre>
+              <div id="hostLocalInstallBlock">
+                <div class="host-invite-sub">Install and run the <strong>Local Version</strong> directly on your macOS, Windows, or Linux computer (laptop or desktop) so your own usage runs on your existing <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> subscriptions instead of paying per-token through OpenRouter. Guests can continue using the Cloud Version while you run locally at zero API cost.</div>
+                <div class="host-os-tabs" id="hostOsTabs" role="tablist" aria-label="Choose computer operating system">
+                  <button type="button" class="host-os-tab active" data-os="mac">macOS</button>
+                  <button type="button" class="host-os-tab" data-os="windows">Windows</button>
+                  <button type="button" class="host-os-tab" data-os="linux">Linux</button>
+                </div>
+                <div class="host-desktop-actions">
+                  <button type="button" class="host-desktop-btn primary" id="hostCopyStartCmdBtn">Copy Start Command</button>
+                  <button type="button" class="host-desktop-btn" id="hostOpenLocalBtn">Open Local Version (port 3847)</button>
+                </div>
+                <div class="host-desktop-steps">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);" id="hostDesktopStepsTitle">Quick Start for macOS</div>
+                  <ol id="hostDesktopStepsList"></ol>
+                  <pre class="host-desktop-cmd" id="hostDesktopCmdPreview"></pre>
+                </div>
+                <div class="host-muted" style="font-size:11.5px; margin:8px 0 10px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models remain optional via OpenRouter.</div>
               </div>
               <div class="host-sub-grid">
                 <div class="host-sub-item">
@@ -3606,7 +3630,46 @@
                   <code class="host-sub-code">agy</code>
                 </div>
               </div>
-              <div class="host-muted" style="font-size:11.5px; margin-top:2px;">Requires <strong>Node.js 20+</strong>. Once running locally on port <code>3847</code>, Primary models automatically route through your local subscriptions, while secondary models (Mistral, DeepSeek, Grok, Perplexity, Kimi, Amazon) remain optional via OpenRouter.</div>
+            </div>
+          </section>
+          <section class="host-pane" data-host-pane="cloud">
+            <div class="host-invite-card" id="hostCloudCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="host-invite-title" id="hostCloudPaneTitle" style="margin:0;">Cloud Version</div>
+                <span id="hostCloudModeBadge" class="host-desktop-badge">Cloud Version</span>
+              </div>
+              <div id="hostCloudFeaturesBlock" class="hidden">
+                <div class="host-invite-sub">You are currently running the <strong>Cloud Version</strong> of Model Collab Studio. Here is what sets the Cloud Version apart:</div>
+                <div class="host-sub-grid">
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">Access From Any Device</div>
+                    <div class="host-sub-desc">Use your studio from any phone, tablet, laptop, or desktop browser with zero local setup or terminal commands.</div>
+                  </div>
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">Multi-User Circle</div>
+                    <div class="host-sub-desc">Invite Guests and Sub-Guests with individual accounts, daily Host API allowances, or their own OpenRouter keys.</div>
+                  </div>
+                  <div class="host-sub-item">
+                    <div class="host-sub-name">One Key Powers Everything</div>
+                    <div class="host-sub-desc">A single OpenRouter API key powers all primary and secondary models, Streamline routing, and automatic media generation — with automatic cloud updates.</div>
+                  </div>
+                </div>
+              </div>
+              <div id="hostCloudInstallBlock">
+                <div class="host-invite-sub">Use the hosted <strong>Cloud Version</strong> online from any phone, tablet, or computer — or deploy your own private Cloud Version for yourself and invited Guests.</div>
+                <div class="host-desktop-actions">
+                  <a class="host-desktop-btn primary" href="https://www.modelcollabstudio.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none; display:inline-flex; align-items:center;">Open Cloud Version (www.modelcollabstudio.com)</a>
+                </div>
+                <div class="host-desktop-steps">
+                  <div style="font-weight:700; font-size:12px; color:var(--text);">How to Use or Deploy the Cloud Version</div>
+                  <ol>
+                    <li><strong>Use it right away:</strong> Click <strong>Open Cloud Version</strong> above to sign in at <code>www.modelcollabstudio.com</code> from any device.</li>
+                    <li><strong>Deploy your own instance (optional):</strong> Clone or fork <code>TylerLikes76/Model-Collab-Studio</code> on GitHub and connect it to Render (or any Node.js 20+ host using the included <code>render.yaml</code> or <code>Dockerfile</code>).</li>
+                    <li><strong>Add your environment variables:</strong> Set <code>CLOUD_MODE=1</code>, <code>HOST_EMAIL</code> (your Host email), and <code>OPENROUTER_API_KEY</code> in your hosting dashboard.</li>
+                    <li><strong>Sign in &amp; invite Guests:</strong> Open your deployed URL, create your Host password, and invite Guests or Sub-Guests from the Host Control Panel.</li>
+                  </ol>
+                </div>
+              </div>
             </div>
           </section>
           <section class="host-pane" data-host-pane="options">
@@ -9634,12 +9697,34 @@
     let hostDesktopOs = /Win/i.test(navigator.platform || "") ? "windows" : /Linux/i.test(navigator.platform || "") ? "linux" : "mac";
 
     function updateHostDesktopPanel() {
+      const isLocal = !state.cloudMode;
       const badge = document.getElementById("hostDesktopModeBadge");
       if (badge) {
-        const isLocal = !state.cloudMode;
-        badge.textContent = isLocal ? "Local Version (Subscription Mode)" : "Cloud Version (OpenRouter API)";
+        badge.textContent = isLocal ? "Active · Local Version" : "Install on Your Computer";
         badge.classList.toggle("local", isLocal);
       }
+      const localTitle = document.getElementById("hostLocalPaneTitle");
+      if (localTitle) {
+        localTitle.textContent = isLocal ? "Local Version — Special Features" : "Install & Run the Local Version";
+      }
+      const localFeatures = document.getElementById("hostLocalFeaturesBlock");
+      const localInstall = document.getElementById("hostLocalInstallBlock");
+      if (localFeatures) localFeatures.classList.toggle("hidden", !isLocal);
+      if (localInstall) localInstall.classList.toggle("hidden", isLocal);
+
+      const cloudBadge = document.getElementById("hostCloudModeBadge");
+      if (cloudBadge) {
+        cloudBadge.textContent = !isLocal ? "Active · Cloud Version" : "Use or Deploy Online";
+        cloudBadge.classList.toggle("local", !isLocal);
+      }
+      const cloudTitle = document.getElementById("hostCloudPaneTitle");
+      if (cloudTitle) {
+        cloudTitle.textContent = !isLocal ? "Cloud Version — Special Features" : "Use or Deploy the Cloud Version";
+      }
+      const cloudFeatures = document.getElementById("hostCloudFeaturesBlock");
+      const cloudInstall = document.getElementById("hostCloudInstallBlock");
+      if (cloudFeatures) cloudFeatures.classList.toggle("hidden", isLocal);
+      if (cloudInstall) cloudInstall.classList.toggle("hidden", !isLocal);
       const cfg = HOST_DESKTOP_GUIDES[hostDesktopOs] || HOST_DESKTOP_GUIDES.mac;
       const titleEl = document.getElementById("hostDesktopStepsTitle");
       if (titleEl) titleEl.textContent = cfg.title;
