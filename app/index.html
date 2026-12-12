@@ -5497,7 +5497,9 @@
       if (hostBtn) hostBtn.classList.toggle("hidden", !isHost);
       const hostLbl = document.getElementById("hostTabBtnLabel");
       if (hostLbl) {
-        hostLbl.textContent = displayName && displayName.toLowerCase() !== "host" ? `Host - ${displayName}` : "Host";
+        hostLbl.innerHTML = displayName && displayName.toLowerCase() !== "host"
+          ? `${escapeHtml(displayName)}<span style="opacity:0.45;font-weight:400;margin:0 3px;">~</span>Host`
+          : "Host";
       }
       const guestBadge = document.getElementById("guestUserBadge");
       const guestBadgeLbl = document.getElementById("guestUserBadgeLabel");
@@ -5505,11 +5507,13 @@
         guestBadge.classList.toggle("hidden", !isGuestLike);
         if (isGuestLike) {
           const gName = displayName || (state.user && state.user.email) || "";
-          const prefix = isSub ? "Sub-Guest" : "Guest";
-          const txt = gName ? `${prefix} - ${gName}` : prefix;
+          const roleLbl = isSub ? "Sub-Guest" : "Guest";
+          const html = gName
+            ? `${escapeHtml(gName)}<span style="opacity:0.45;font-weight:400;margin:0 3px;">~</span>${roleLbl}`
+            : roleLbl;
           guestBadge.title = isSub ? "Signed-in Sub-Guest account (own API key only)" : "Signed-in Guest account";
-          if (guestBadgeLbl) guestBadgeLbl.textContent = txt;
-          else guestBadge.textContent = txt;
+          if (guestBadgeLbl) guestBadgeLbl.innerHTML = html;
+          else guestBadge.innerHTML = html;
         }
       }
       const inviteSubTabBtn = document.getElementById("inviteSubGuestTabBtn");
