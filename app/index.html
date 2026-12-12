@@ -1853,7 +1853,7 @@
     .messages:has(.empty-state) {
       position: relative;
       overflow-x: hidden;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%233d3a35' stroke-width='0.72' opacity='0.115'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.7' opacity='0.098'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
       background-size: 120px 120px;
       background-position: center;
     }
@@ -1877,12 +1877,12 @@
       left: 50%;
       top: 50%;
       transform: translate(-50%, -53%);
-      width: min(820px, 98vw);
-      height: min(820px, 98vw);
+      width: min(860px, 98vw);
+      height: min(860px, 98vw);
       pointer-events: none;
       user-select: none;
       z-index: 0;
-      opacity: 0.34;
+      opacity: 0.31;
     }
     .mode-pills {
       display: flex;
@@ -3510,9 +3510,11 @@
     }
 
     let mozartGeoUid = 0;
+    let lastMozartArchetype = "";
     function buildMozartGeometrySvg() {
       const uid = ++mozartGeoUid;
       const cx = 400, cy = 400;
+      const ink = "#423f3b";
       const rand = (min, max) => min + Math.random() * (max - min);
       const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
       const shuffle = (arr) => {
@@ -3523,11 +3525,13 @@
         }
         return copy;
       };
-      const pt = (r, deg) => {
+      const f = (n) => +n.toFixed(2);
+      const ptAt = (ox, oy, r, deg) => {
         const rad = (deg - 90) * Math.PI / 180;
-        return [+(cx + r * Math.cos(rad)).toFixed(2), +(cy + r * Math.sin(rad)).toFixed(2)];
+        return [f(ox + r * Math.cos(rad)), f(oy + r * Math.sin(rad))];
       };
-      const poly = (r, n, offsetDeg = 0, step = 1) => {
+      const pt = (r, deg) => ptAt(cx, cy, r, deg);
+      const polyAt = (ox, oy, r, n, offsetDeg = 0, step = 1) => {
         const parts = [];
         const visited = new Set();
         for (let start = 0; start < n; start++) {
@@ -3536,7 +3540,7 @@
           let idx = start;
           while (!visited.has(idx)) {
             visited.add(idx);
-            const [x, y] = pt(r, offsetDeg + (idx * 360) / n);
+            const [x, y] = ptAt(ox, oy, r, offsetDeg + (idx * 360) / n);
             pts.push(`${x},${y}`);
             idx = (idx + step) % n;
           }
@@ -3544,6 +3548,7 @@
         }
         return parts.join("");
       };
+      const poly = (r, n, offsetDeg = 0, step = 1) => polyAt(cx, cy, r, n, offsetDeg, step);
       const guilloche = (baseR, a1, k1, a2, k2, phaseDeg) => {
         const steps = 360;
         const pts = [];
@@ -3551,13 +3556,11 @@
         for (let i = 0; i <= steps; i++) {
           const t = (i / steps) * Math.PI * 2;
           const r = baseR + a1 * Math.cos(k1 * t + pRad) + a2 * Math.cos(k2 * t - pRad * 0.5);
-          const x = +(cx + r * Math.cos(t - Math.PI / 2)).toFixed(2);
-          const y = +(cy + r * Math.sin(t - Math.PI / 2)).toFixed(2);
-          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+          pts.push(`${i === 0 ? "M" : "L"}${f(cx + r * Math.cos(t - Math.PI / 2))} ${f(cy + r * Math.sin(t - Math.PI / 2))}`);
         }
         return `<path d="${pts.join(" ")} Z"/>`;
       };
-      const hypotrochoid = (R, r, d, phaseDeg, loops) => {
+      const hypotrochoid = (ox, oy, R, r, d, phaseDeg, loops) => {
         const steps = 420;
         const pts = [];
         const pRad = phaseDeg * Math.PI / 180;
@@ -3566,13 +3569,38 @@
           const t = (i / steps) * Math.PI * 2 * loops;
           const x0 = (R - r) * Math.cos(t) + d * Math.cos(k * t);
           const y0 = (R - r) * Math.sin(t) - d * Math.sin(k * t);
-          const x = +(cx + x0 * Math.cos(pRad) - y0 * Math.sin(pRad)).toFixed(2);
-          const y = +(cy + x0 * Math.sin(pRad) + y0 * Math.cos(pRad)).toFixed(2);
-          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+          pts.push(`${i === 0 ? "M" : "L"}${f(ox + x0 * Math.cos(pRad) - y0 * Math.sin(pRad))} ${f(oy + x0 * Math.sin(pRad) + y0 * Math.cos(pRad))}`);
         }
         return `<path d="${pts.join(" ")}"/>`;
       };
-      const lissajous = (A, B, fx, fy, delta, rotDeg) => {
+      const epitrochoid = (ox, oy, R, r, d, phaseDeg, loops) => {
+        const steps = 420;
+        const pts = [];
+        const pRad = phaseDeg * Math.PI / 180;
+        const k = (R + r) / r;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * Math.PI * 2 * loops;
+          const x0 = (R + r) * Math.cos(t) - d * Math.cos(k * t);
+          const y0 = (R + r) * Math.sin(t) - d * Math.sin(k * t);
+          pts.push(`${i === 0 ? "M" : "L"}${f(ox + x0 * Math.cos(pRad) - y0 * Math.sin(pRad))} ${f(oy + x0 * Math.sin(pRad) + y0 * Math.cos(pRad))}`);
+        }
+        return `<path d="${pts.join(" ")}"/>`;
+      };
+      const rhodonea = (ox, oy, A, kNum, kDen, rotDeg) => {
+        const steps = 420;
+        const pts = [];
+        const rRad = rotDeg * Math.PI / 180;
+        const maxT = Math.PI * 2 * kDen;
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * maxT;
+          const r = A * Math.cos((kNum / kDen) * t);
+          const x0 = r * Math.cos(t);
+          const y0 = r * Math.sin(t);
+          pts.push(`${i === 0 ? "M" : "L"}${f(ox + x0 * Math.cos(rRad) - y0 * Math.sin(rRad))} ${f(oy + x0 * Math.sin(rRad) + y0 * Math.cos(rRad))}`);
+        }
+        return `<path d="${pts.join(" ")}"/>`;
+      };
+      const lissajous = (ox, oy, A, B, fx, fy, delta, rotDeg) => {
         const steps = 360;
         const pts = [];
         const rRad = rotDeg * Math.PI / 180;
@@ -3580,186 +3608,32 @@
           const t = (i / steps) * Math.PI * 2;
           const x0 = A * Math.sin(fx * t + delta);
           const y0 = B * Math.sin(fy * t);
-          const x = +(cx + x0 * Math.cos(rRad) - y0 * Math.sin(rRad)).toFixed(2);
-          const y = +(cy + x0 * Math.sin(rRad) + y0 * Math.cos(rRad)).toFixed(2);
-          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
-        }
-        return `<path d="${pts.join(" ")} Z"/>`;
-      };
-      const logSpiral = (rStart, rEnd, turns, phaseDeg, dir = 1) => {
-        const steps = 180;
-        const pts = [];
-        const b = Math.log(rEnd / rStart) / (turns * Math.PI * 2);
-        const pRad = phaseDeg * Math.PI / 180;
-        for (let i = 0; i <= steps; i++) {
-          const t = (i / steps) * turns * Math.PI * 2;
-          const r = rStart * Math.exp(b * t);
-          const ang = dir * t + pRad;
-          const x = +(cx + r * Math.cos(ang)).toFixed(2);
-          const y = +(cy + r * Math.sin(ang)).toFixed(2);
-          pts.push(`${i === 0 ? "M" : "L"}${x} ${y}`);
+          pts.push(`${i === 0 ? "M" : "L"}${f(ox + x0 * Math.cos(rRad) - y0 * Math.sin(rRad))} ${f(oy + x0 * Math.sin(rRad) + y0 * Math.cos(rRad))}`);
         }
         return `<path d="${pts.join(" ")}"/>`;
       };
-      const circleArcPath = (r, startDeg) => {
-        const [x1, y1] = pt(r, startDeg);
-        const [x2, y2] = pt(r, startDeg + 180);
+      const logSpiralAt = (ox, oy, rStart, rEnd, turns, phaseDeg, dir = 1) => {
+        const steps = 150;
+        const pts = [];
+        const pRad = phaseDeg * Math.PI / 180;
+        const b = Math.log(rEnd / rStart) / (turns * Math.PI * 2);
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * turns * Math.PI * 2;
+          const r = rStart * Math.exp(b * t);
+          const ang = pRad + dir * t - Math.PI / 2;
+          pts.push(`${i === 0 ? "M" : "L"}${f(ox + r * Math.cos(ang))} ${f(oy + r * Math.sin(ang))}`);
+        }
+        return `<path d="${pts.join(" ")}"/>`;
+      };
+      const circleArcPath = (ox, oy, r, startDeg) => {
+        const rad = (startDeg - 90) * Math.PI / 180;
+        const x1 = f(ox + r * Math.cos(rad));
+        const y1 = f(oy + r * Math.sin(rad));
+        const x2 = f(ox - r * Math.cos(rad));
+        const y2 = f(oy - r * Math.sin(rad));
         return `M ${x1} ${y1} A ${r} ${r} 0 1 1 ${x2} ${y2} A ${r} ${r} 0 1 1 ${x1} ${y1}`;
       };
 
-      // Include Gauss's constructible 17-gon alongside classical symmetries
-      const N = pick([8, 9, 10, 12, 14, 15, 16, 17, 18, 20, 24]);
-      const rot = rand(0, 360 / N);
-      const halfStep = 180 / N;
-      const g = [];
-      const defsExtra = [];
-
-      // 1. Concentric golden-ratio & musical-interval rings
-      const rInner = Math.round(rand(56, 72));
-      const rMid1 = Math.round(rand(110, 134));
-      const rMid2 = Math.round(rand(170, 198));
-      const rOuter1 = Math.round(rand(238, 266));
-      const rOuter2 = Math.round(rand(304, 330));
-      const rRim = Math.round(rand(356, 376));
-      const dashPatterns = ["2 4.5", "5 4 1.2 4", "1.5 4", "3.5 5", "7 4 1.5 4 1.5 4"];
-
-      [rInner, rMid1, rMid2, rOuter1, rOuter2, rRim].forEach((r, idx) => {
-        if (idx % 2 === 1 && Math.random() > 0.35) {
-          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.85" stroke-dasharray="${pick(dashPatterns)}" opacity="0.78"/>`);
-        } else {
-          g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="1.05" opacity="0.92"/>`);
-        }
-      });
-      const rExtra1 = Math.round((rMid1 + rMid2) / 2);
-      const rExtra2 = Math.round((rOuter1 + rOuter2) / 2);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra1}" stroke-width="0.68" stroke-dasharray="${pick(dashPatterns)}" opacity="0.68"/>`);
-      g.push(`<circle cx="${cx}" cy="${cy}" r="${rExtra2}" stroke-width="0.68" stroke-dasharray="${pick(dashPatterns)}" opacity="0.64"/>`);
-
-      // 2. Astrolabe degree tick ring
-      const tickMult = pick([3, 4, 6]);
-      const totalTicks = Math.min(120, N * tickMult);
-      for (let i = 0; i < totalTicks; i++) {
-        const deg = rot + (i * 360) / totalTicks;
-        const isMajor = i % tickMult === 0;
-        const isMed = tickMult >= 4 && i % (tickMult / 2) === 0;
-        const r1 = isMajor ? rOuter2 : isMed ? rOuter2 + 6 : rOuter2 + 12;
-        const r2 = isMajor ? rRim : isMed ? rRim - 3 : rRim - 7;
-        const [x1, y1] = pt(r1, deg);
-        const [x2, y2] = pt(r2, deg);
-        g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 1.1 : 0.65}" opacity="${isMajor ? 0.9 : 0.64}"/>`);
-      }
-
-      // 3. Interlocking orbital rosette circles (Flower-of-Life & planetary rings)
-      const petalCount = N > 16 ? Math.round(N / 2) : N;
-      const orbitR1 = Math.round(rand(62, 90));
-      const petalR1 = Math.round(orbitR1 * rand(0.88, 1.16));
-      const orbitR2 = Math.round(rand(126, 166));
-      const petalR2 = Math.round(rand(66, 104));
-      const phase2 = Math.random() > 0.5 ? 180 / petalCount : 0;
-      for (let i = 0; i < petalCount; i++) {
-        const deg1 = rot + (i * 360) / petalCount;
-        const [x1, y1] = pt(orbitR1, deg1);
-        g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.78" opacity="0.7"/>`);
-        const [x2, y2] = pt(orbitR2, deg1 + phase2);
-        g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.7" opacity="0.6"/>`);
-      }
-
-      // 4. Procedural Mozartian guilloché / harmonic rose curves
-      const waveCount = pick([2, 3]);
-      for (let w = 0; w < waveCount; w++) {
-        const baseR = w === 0 ? rMid2 : w === 1 ? rOuter1 : rOuter2 - 14;
-        const amp1 = rand(14, 32);
-        const amp2 = rand(6, 16);
-        const k1 = N;
-        const k2 = pick([Math.max(3, Math.round(N / 2)), N * 2]);
-        const ph = rot + w * halfStep;
-        g.push(`<g stroke-width="0.86" opacity="${(0.8 - w * 0.12).toFixed(2)}">${guilloche(baseR, amp1, k1, amp2, k2, ph)}</g>`);
-      }
-
-      // 5. Mathematical Spirograph (Hypotrochoid) & Mozartian Musical-Interval Lissajous
-      const hypoPreset = pick([
-        [240, 72, 92, 3],
-        [250, 75, 110, 3],
-        [235, 94, 88, 2],
-        [260, 65, 105, 1],
-        [248, 93, 76, 3],
-      ]);
-      g.push(`<g stroke-width="0.78" opacity="0.66">${hypotrochoid(hypoPreset[0], hypoPreset[1], hypoPreset[2], rot, hypoPreset[3])}</g>`);
-
-      const interval = pick([
-        [3, 2], // Perfect fifth
-        [4, 3], // Perfect fourth
-        [5, 4], // Major third
-        [5, 3], // Major sixth
-        [7, 5], // Harmonic tritone
-      ]);
-      const lissA = rand(180, 235);
-      const lissB = rand(180, 235);
-      const lissDelta = pick([Math.PI / 2, Math.PI / 3, Math.PI / 4]);
-      g.push(`<g stroke-width="0.74" opacity="0.62">${lissajous(lissA, lissB, interval[0], interval[1], lissDelta, rot)}</g>`);
-
-      // 6. Dual Golden-Ratio (φ) Fibonacci Logarithmic Spirals
-      const spiralArms = pick([2, 3, 4]);
-      const spiralTurns = rand(1.15, 1.65);
-      for (let s = 0; s < spiralArms; s++) {
-        const pDeg = rot + (s * 360) / spiralArms;
-        g.push(`<g stroke-width="0.72" stroke-dasharray="3 4" opacity="0.58">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg, 1)}</g>`);
-        if (s < 2) {
-          g.push(`<g stroke-width="0.64" stroke-dasharray="1.5 4.5" opacity="0.48">${logSpiral(rInner * 0.85, rOuter2, spiralTurns, pDeg + 180 / spiralArms, -1)}</g>`);
-        }
-      }
-
-      // 7. Vogel Phyllotaxis Golden-Angle (137.507764°) Micro-Node Lattice
-      const goldenAngle = 137.50776405003785;
-      const phylloCount = pick([55, 72, 89]);
-      const phylloScale = rand(29, 34);
-      for (let i = 8; i < phylloCount; i++) {
-        const rr = phylloScale * Math.sqrt(i);
-        if (rr > rOuter2 - 6) break;
-        const [px, py] = pt(rr, rot + i * goldenAngle);
-        g.push(`<circle cx="${px}" cy="${py}" r="1.7" stroke-width="0.75" opacity="0.72"/>`);
-      }
-
-      // 8. Nested sacred star polygons {N/k}
-      const maxStep = Math.floor((N - 1) / 2);
-      const candidateSteps = [];
-      for (let s = 2; s <= maxStep; s++) candidateSteps.push(s);
-      const stepA = candidateSteps.length ? pick(candidateSteps) : 2;
-      const stepB = candidateSteps.length > 1 ? pick(candidateSteps.filter((s) => s !== stepA)) : stepA;
-      g.push(`<g stroke-width="0.92" opacity="0.8">${poly(rMid2, N, rot, stepA)}</g>`);
-      g.push(`<g stroke-width="0.82" opacity="0.7">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
-      g.push(`<g stroke-width="0.74" opacity="0.58">${poly(rOuter2, N, rot, 1)}${poly(rMid1, N, rot + halfStep, 1)}</g>`);
-      if (N % 2 === 0 && Math.random() > 0.3) {
-        const subN = N / 2;
-        const subStep = Math.max(1, Math.floor((subN - 1) / 2));
-        g.push(`<g stroke-width="0.74" opacity="0.64">${poly(rOuter2, subN, rot, subStep)}${poly(rOuter2, subN, rot + 180 / subN, subStep)}</g>`);
-      }
-
-      // 9. Harmonic radial spokes & delicate vertex ornaments
-      const spokeCount = N > 18 ? Math.round(N / 2) : N;
-      const nodeRadii = [rMid1, rMid2, rOuter1, rOuter2];
-      const useDiamonds = Math.random() > 0.5;
-      for (let i = 0; i < spokeCount; i++) {
-        const deg = rot + (i * 360) / spokeCount;
-        const [a1, b1] = pt(rInner, deg);
-        const [a2, b2] = pt(rRim, deg);
-        g.push(`<line x1="${a1}" y1="${b1}" x2="${a2}" y2="${b2}" stroke-width="0.68" opacity="0.58"/>`);
-        const degMid = deg + 180 / spokeCount;
-        const [c1, d1] = pt(rMid1, degMid);
-        const [c2, d2] = pt(rOuter2, degMid);
-        g.push(`<line x1="${c1}" y1="${d1}" x2="${c2}" y2="${d2}" stroke-width="0.58" stroke-dasharray="2.5 5" opacity="0.48"/>`);
-        nodeRadii.forEach((rr, idx) => {
-          const [vx, vy] = pt(rr, deg);
-          if (useDiamonds && idx % 2 === 1) {
-            const sz = 3.4;
-            g.push(`<polygon points="${vx},${vy - sz} ${vx + sz},${vy} ${vx},${vy + sz} ${vx - sz},${vy}" stroke-width="0.85" opacity="0.82"/>`);
-          } else {
-            g.push(`<circle cx="${vx}" cy="${vy}" r="2.4" stroke-width="0.85" opacity="0.82"/>`);
-          }
-        });
-      }
-
-      // 10. Whisper-subtle engraved mathematical jokes & Mozartian marginalia along circular arcs
       const mathJokes = [
         "e^(iπ) + 1 = 0  ·  Euler’s quiet mic drop",
         "1729 = 1³ + 12³ = 9³ + 10³  ·  a rather dull taxicab",
@@ -3781,20 +3655,397 @@
         "φ = (1 + √5)/2  ·  nature’s favorite irrationality",
       ];
       const chosen = shuffle(mathJokes).slice(0, 4);
-      const rTextOuter = Math.round((rOuter2 + rRim) / 2) - 2;
-      const rTextInner = Math.round((rMid2 + rOuter1) / 2);
-      const outerArcId = `mozartTextOuter${uid}`;
-      const innerArcId = `mozartTextInner${uid}`;
-      defsExtra.push(`<path id="${outerArcId}" d="${circleArcPath(rTextOuter, rot + rand(10, 80))}"/>`);
-      defsExtra.push(`<path id="${innerArcId}" d="${circleArcPath(rTextInner, rot + rand(120, 220))}"/>`);
-      const outerInscription = `${chosen[0]}     ✦     ${chosen[1]}`;
-      const innerInscription = `${chosen[2]}     ✦     ${chosen[3]}`;
-      g.push(
-        `<text fill="#363430" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.5" letter-spacing="0.06em" opacity="0.96"><textPath href="#${outerArcId}" startOffset="4%">${outerInscription}</textPath></text>`,
-        `<text fill="#363430" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.5" letter-spacing="0.05em" opacity="0.9"><textPath href="#${innerArcId}" startOffset="7%">${innerInscription}</textPath></text>`
-      );
+      const dashPatterns = ["2 4.5", "5 4 1.2 4", "1.5 4", "3.5 5", "7 4 1.5 4 1.5 4"];
 
-      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="68%" stop-color="#fff" stop-opacity="0.97"/><stop offset="90%" stop-color="#fff" stop-opacity="0.64"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="#363430" fill="none">${g.join("")}</g></svg>`;
+      const archetypes = [
+        "flowing-curves",
+        "diagonal-procession",
+        "tessellation",
+        "standing-waves",
+        "constellation",
+        "string-envelope",
+        "astrolabe",
+      ];
+      const pool = archetypes.filter((a) => a !== lastMozartArchetype);
+      const archetype = pick(pool);
+      lastMozartArchetype = archetype;
+
+      const g = [];
+      const defsExtra = [];
+
+      if (archetype === "flowing-curves") {
+        // Graceful Mozartian ribbons, rose petals, epitrochoids, and golden-spiral swells clustered near center
+        const rot0 = rand(0, 360);
+        const ribbonAngle = rand(-34, -14);
+        const rad = ribbonAngle * Math.PI / 180;
+        const ux = Math.cos(rad), uy = Math.sin(rad);
+        const nx = -uy, ny = ux;
+        const ribbonCount = pick([9, 11, 13]);
+        const freq = pick([1.5, 2, 2.5]);
+        const baseAmp = rand(38, 66);
+        for (let r = -Math.floor(ribbonCount / 2); r <= Math.floor(ribbonCount / 2); r++) {
+          const offset = r * rand(15, 20);
+          const phase = r * 0.28;
+          const pts = [];
+          for (let i = 0; i <= 180; i++) {
+            const u = (i / 180 - 0.5) * 700;
+            const env = Math.cos((i / 180 - 0.5) * Math.PI);
+            const v = offset + Math.sin((i / 180) * Math.PI * 2 * freq + phase) * baseAmp * (0.45 + 0.55 * env);
+            pts.push(`${i === 0 ? "M" : "L"}${f(cx + ux * u + nx * v)} ${f(cy + uy * u + ny * v)}`);
+          }
+          const isMain = Math.abs(r) <= 1;
+          g.push(`<path d="${pts.join(" ")}" stroke-width="${isMain ? 1.0 : 0.68}" ${Math.abs(r) % 3 === 2 ? `stroke-dasharray="${pick(dashPatterns)}"` : ""} opacity="${f(Math.max(0.34, 0.86 - Math.abs(r) * 0.08))}"/>`);
+        }
+        // Central blooming rhodonea rose curve + delicate epitrochoid halo
+        const rosePair = pick([[5, 2], [7, 3], [5, 3], [4, 3], [7, 2]]);
+        g.push(`<g stroke-width="0.92" opacity="0.78">${rhodonea(cx, cy, rand(210, 265), rosePair[0], rosePair[1], rot0)}</g>`);
+        const epi = pick([[135, 45, 78, 1], [150, 30, 62, 1], [126, 42, 86, 1], [140, 35, 72, 1]]);
+        g.push(`<g stroke-width="0.74" opacity="0.64">${epitrochoid(cx, cy, epi[0], epi[1], epi[2], rot0 + 18, epi[3])}</g>`);
+        // Swirling golden-ratio twin spirals
+        for (let s = 0; s < 3; s++) {
+          g.push(`<g stroke-width="0.76" stroke-dasharray="3 4" opacity="0.62">${logSpiralAt(cx, cy, 38, 315, 1.45, rot0 + s * 120, 1)}</g>`);
+        }
+        // Curved engraving along a sweeping ribbon
+        const cPathId = `mozartCurveTxt${uid}`;
+        const tPts = [];
+        for (let i = 0; i <= 120; i++) {
+          const u = (i / 120 - 0.5) * 620;
+          const v = -112 + Math.sin((i / 120) * Math.PI * 2 * freq) * (baseAmp * 0.65);
+          tPts.push(`${i === 0 ? "M" : "L"}${f(cx + ux * u + nx * v)} ${f(cy + uy * u + ny * v)}`);
+        }
+        defsExtra.push(`<path id="${cPathId}" d="${tPts.join(" ")}"/>`);
+        g.push(`<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.05em" opacity="0.9"><textPath href="#${cPathId}" startOffset="12%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`);
+      } else if (archetype === "diagonal-procession") {
+        // Ascending diagonal harmonic sweep moving upward from lower-left to upper-right, clustered near center
+        const slopeDeg = rand(-38, -22);
+        const rad = slopeDeg * Math.PI / 180;
+        const ux = Math.cos(rad), uy = Math.sin(rad);
+        const nx = -uy, ny = ux;
+        const staffCount = pick([7, 9, 11]);
+        const staffSpacing = rand(22, 29);
+        for (let i = -Math.floor(staffCount / 2); i <= Math.floor(staffCount / 2); i++) {
+          const off = i * staffSpacing;
+          const halfLen = 360 - Math.abs(i) * 24;
+          const bend = Math.sin(i * 0.7) * rand(18, 34);
+          const x1 = f(cx + nx * off - ux * halfLen);
+          const y1 = f(cy + ny * off - uy * halfLen);
+          const x2 = f(cx + nx * off + ux * halfLen);
+          const y2 = f(cy + ny * off + uy * halfLen);
+          const qx = f(cx + nx * (off + bend));
+          const qy = f(cy + ny * (off + bend));
+          const isMain = i === 0 || Math.abs(i) === 2;
+          g.push(`<path d="M ${x1} ${y1} Q ${qx} ${qy} ${x2} ${y2}" stroke-width="${isMain ? 0.95 : 0.62}" ${!isMain && Math.abs(i) % 2 === 1 ? `stroke-dasharray="${pick(dashPatterns)}"` : ""} opacity="${isMain ? 0.84 : 0.56}"/>`);
+        }
+        // Flowing ascending sine-wave ribbons moving upward diagonally
+        for (let wIdx = 0; wIdx < 2; wIdx++) {
+          const wavePts = [];
+          const wAmp = rand(28, 52);
+          const wFreq = pick([2, 2.5, 3]);
+          const wOff = wIdx === 0 ? -18 : 22;
+          for (let i = 0; i <= 180; i++) {
+            const s = (i / 180 - 0.5) * 680;
+            const w = wOff + Math.sin((i / 180) * Math.PI * 2 * wFreq + wIdx * 1.1) * wAmp;
+            wavePts.push(`${i === 0 ? "M" : "L"}${f(cx + ux * s + nx * w)} ${f(cy + uy * s + ny * w)}`);
+          }
+          g.push(`<path d="${wavePts.join(" ")}" stroke-width="${wIdx === 0 ? 0.92 : 0.7}" opacity="${wIdx === 0 ? 0.76 : 0.58}"/>`);
+        }
+        // Ascending Mozartian geometric & curved marks clustered near center along the diagonal drift
+        const markCount = pick([44, 56, 68]);
+        for (let m = 0; m < markCount; m++) {
+          const u = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 650;
+          const v = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 330;
+          const mx = f(cx + ux * u + nx * v);
+          const my = f(cy + uy * u + ny * v);
+          const dist = Math.hypot(mx - cx, my - cy);
+          if (dist > 355) continue;
+          const falloff = Math.max(0.32, 1 - dist / 410);
+          const kind = m % 6;
+          if (kind === 0) {
+            const r = rand(10, 26) * (0.65 + 0.45 * falloff);
+            g.push(`<circle cx="${mx}" cy="${my}" r="${f(r)}" stroke-width="0.85" opacity="${f(0.76 * falloff)}"/>`);
+            g.push(`<circle cx="${mx}" cy="${my}" r="${f(r * 0.618)}" stroke-width="0.6" stroke-dasharray="2 3" opacity="${f(0.6 * falloff)}"/>`);
+          } else if (kind === 1) {
+            // Graceful curved crescent / musical slur arc
+            const r = rand(12, 24);
+            const [ax, ay] = ptAt(mx, my, r, slopeDeg + 20);
+            const [bx, by] = ptAt(mx, my, r, slopeDeg + 150);
+            g.push(`<path d="M ${ax} ${ay} A ${f(r)} ${f(r)} 0 0 1 ${bx} ${by}" stroke-width="0.92" opacity="${f(0.82 * falloff)}"/>`);
+          } else if (kind === 2) {
+            // Ascending chevron / musical accent mark
+            const sz = rand(6, 13);
+            const p1 = `${f(mx - ux * sz + nx * sz * 0.6)},${f(my - uy * sz + ny * sz * 0.6)}`;
+            const p2 = `${f(mx + ux * sz * 0.7)},${f(my + uy * sz * 0.7)}`;
+            const p3 = `${f(mx - ux * sz - nx * sz * 0.6)},${f(my - uy * sz - ny * sz * 0.6)}`;
+            g.push(`<polyline points="${p1} ${p2} ${p3}" stroke-width="0.95" opacity="${f(0.84 * falloff)}"/>`);
+          } else if (kind === 3) {
+            // Vesica piscis overlapping curves
+            const r = rand(12, 22);
+            g.push(`<circle cx="${f(mx - ux * r * 0.45)}" cy="${f(my - uy * r * 0.45)}" r="${f(r)}" stroke-width="0.68" opacity="${f(0.64 * falloff)}"/>`);
+            g.push(`<circle cx="${f(mx + ux * r * 0.45)}" cy="${f(my + uy * r * 0.45)}" r="${f(r)}" stroke-width="0.68" opacity="${f(0.64 * falloff)}"/>`);
+          } else if (kind === 4) {
+            const r = rand(8, 18);
+            g.push(`<g stroke-width="0.8" opacity="${f(0.76 * falloff)}">${polyAt(mx, my, r, pick([3, 5, 6]), slopeDeg + 90, 1)}</g>`);
+          } else {
+            g.push(`<circle cx="${mx}" cy="${my}" r="2.3" stroke-width="0.85" opacity="${f(0.85 * falloff)}"/>`);
+          }
+        }
+        const d1Id = `mozartDiag1_${uid}`, d2Id = `mozartDiag2_${uid}`;
+        const off1 = staffSpacing * 2.5, off2 = -staffSpacing * 2.5;
+        defsExtra.push(`<path id="${d1Id}" d="M ${f(cx + nx * off1 - ux * 310)} ${f(cy + ny * off1 - uy * 310)} L ${f(cx + nx * off1 + ux * 310)} ${f(cy + ny * off1 + uy * 310)}"/>`);
+        defsExtra.push(`<path id="${d2Id}" d="M ${f(cx + nx * off2 - ux * 310)} ${f(cy + ny * off2 - uy * 310)} L ${f(cx + nx * off2 + ux * 310)} ${f(cy + ny * off2 + uy * 310)}"/>`);
+        g.push(
+          `<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.05em" opacity="0.9"><textPath href="#${d1Id}" startOffset="10%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`,
+          `<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.4" letter-spacing="0.05em" opacity="0.84"><textPath href="#${d2Id}" startOffset="14%">${chosen[2]}</textPath></text>`
+        );
+      } else if (archetype === "tessellation") {
+        // Repeating classical & curving tilings throughout (Seed-of-Life circles, curved ogee scallops, or Girih stars)
+        const mode = pick(["seed-of-life", "curved-ogee", "hex-flower", "girih-oct"]);
+        const rotDeg = rand(-22, 22);
+        const tileG = [];
+        if (mode === "seed-of-life") {
+          const R = rand(44, 58);
+          const dx = R * 1.5;
+          const dy = R * Math.sqrt(3);
+          for (let col = -6; col <= 6; col++) {
+            for (let row = -5; row <= 5; row++) {
+              const tx = cx + col * dx;
+              const ty = cy + row * dy + (Math.abs(col) % 2 === 1 ? dy / 2 : 0);
+              const dist = Math.hypot(tx - cx, ty - cy);
+              if (dist > 375) continue;
+              const falloff = Math.max(0.28, 1 - dist / 415);
+              tileG.push(`<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(R)}" stroke-width="0.82" opacity="${f(0.8 * falloff)}"/>`);
+              tileG.push(`<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(R * 0.5)}" stroke-width="0.62" stroke-dasharray="2 4" opacity="${f(0.62 * falloff)}"/>`);
+            }
+          }
+        } else if (mode === "curved-ogee") {
+          // Graceful repeating classical ogee / quatrefoil curved lattice
+          const S = rand(68, 86);
+          for (let ix = -5; ix <= 5; ix++) {
+            for (let iy = -5; iy <= 5; iy++) {
+              const tx = cx + ix * S + (Math.abs(iy) % 2 === 1 ? S / 2 : 0);
+              const ty = cy + iy * (S * 0.82);
+              const dist = Math.hypot(tx - cx, ty - cy);
+              if (dist > 370) continue;
+              const falloff = Math.max(0.28, 1 - dist / 415);
+              const r = S * 0.52;
+              tileG.push(`<path d="M ${f(tx)} ${f(ty - r)} C ${f(tx + r * 0.6)} ${f(ty - r * 0.45)} ${f(tx + r * 0.6)} ${f(ty + r * 0.45)} ${f(tx)} ${f(ty + r)} C ${f(tx - r * 0.6)} ${f(ty + r * 0.45)} ${f(tx - r * 0.6)} ${f(ty - r * 0.45)} ${f(tx)} ${f(ty - r)} Z" stroke-width="0.84" opacity="${f(0.82 * falloff)}"/>`);
+              tileG.push(`<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(r * 0.28)}" stroke-width="0.66" opacity="${f(0.64 * falloff)}"/>`);
+            }
+          }
+        } else if (mode === "hex-flower") {
+          const R = rand(46, 62);
+          const dx = R * 1.5;
+          const dy = R * Math.sqrt(3);
+          for (let col = -6; col <= 6; col++) {
+            for (let row = -5; row <= 5; row++) {
+              const tx = cx + col * dx;
+              const ty = cy + row * dy + (Math.abs(col) % 2 === 1 ? dy / 2 : 0);
+              const dist = Math.hypot(tx - cx, ty - cy);
+              if (dist > 375) continue;
+              const falloff = Math.max(0.28, 1 - dist / 410);
+              tileG.push(`<g stroke-width="0.84" opacity="${f(0.82 * falloff)}">${polyAt(tx, ty, R, 6, 30, 1)}</g>`);
+              tileG.push(`<circle cx="${f(tx)}" cy="${f(ty)}" r="${f(R * 0.52)}" stroke-width="0.7" opacity="${f(0.68 * falloff)}"/>`);
+            }
+          }
+        } else {
+          const S = rand(74, 94);
+          for (let ix = -4; ix <= 4; ix++) {
+            for (let iy = -4; iy <= 4; iy++) {
+              const tx = cx + ix * S;
+              const ty = cy + iy * S;
+              const dist = Math.hypot(tx - cx, ty - cy);
+              if (dist > 370) continue;
+              const falloff = Math.max(0.28, 1 - dist / 410);
+              tileG.push(`<g stroke-width="0.84" opacity="${f(0.82 * falloff)}">${polyAt(tx, ty, S * 0.46, 8, 22.5, 1)}</g>`);
+              tileG.push(`<g stroke-width="0.72" opacity="${f(0.72 * falloff)}">${polyAt(tx, ty, S * 0.38, 8, 0, 3)}</g>`);
+              tileG.push(`<circle cx="${f(tx + S / 2)}" cy="${f(ty + S / 2)}" r="${f(S * 0.17)}" stroke-width="0.65" opacity="${f(0.62 * falloff)}"/>`);
+            }
+          }
+        }
+        g.push(`<g transform="rotate(${f(rotDeg)} ${cx} ${cy})">${tileG.join("")}</g>`);
+        const arcId = `mozartTessArc${uid}`;
+        defsExtra.push(`<path id="${arcId}" d="${circleArcPath(cx, cy, 318, rand(15, 75))}"/>`);
+        g.push(`<circle cx="${cx}" cy="${cy}" r="308" stroke-width="0.72" stroke-dasharray="4 5" opacity="0.54"/>`);
+        g.push(`<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.06em" opacity="0.9"><textPath href="#${arcId}" startOffset="6%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`);
+      } else if (archetype === "standing-waves") {
+        // Mozartian counterpoint / acoustic wave interference from 2 or 3 offset harmonic centers
+        const sourceCount = pick([2, 3]);
+        const baseAngle = rand(0, 360);
+        const offsetR = sourceCount === 2 ? rand(68, 108) : rand(76, 112);
+        const ringStep = rand(18, 25);
+        const maxRings = 16;
+        const sources = [];
+        for (let s = 0; s < sourceCount; s++) {
+          const [sx, sy] = pt(offsetR, baseAngle + (s * 360) / sourceCount);
+          sources.push([sx, sy]);
+          g.push(`<circle cx="${sx}" cy="${sy}" r="4" stroke-width="1" opacity="0.88"/>`);
+          for (let rIdx = 1; rIdx <= maxRings; rIdx++) {
+            const rr = rIdx * ringStep;
+            const op = Math.max(0.26, 0.84 - rIdx * 0.032);
+            g.push(`<circle cx="${sx}" cy="${sy}" r="${f(rr)}" stroke-width="${rIdx % 3 === 0 ? 0.92 : 0.64}" ${rIdx % 4 === 2 ? `stroke-dasharray="3 4.5"` : ""} opacity="${f(op)}"/>`);
+          }
+        }
+        for (let i = 0; i < sources.length; i++) {
+          const [x1, y1] = sources[i];
+          const [x2, y2] = sources[(i + 1) % sources.length];
+          g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.92" stroke-dasharray="5 4" opacity="0.74"/>`);
+        }
+        const interval = pick([[3, 2], [4, 3], [5, 4], [5, 3]]);
+        g.push(`<g stroke-width="0.85" opacity="0.72">${lissajous(cx, cy, rand(170, 220), rand(170, 220), interval[0], interval[1], Math.PI / 3, baseAngle)}</g>`);
+        const wArc = `mozartWaveArc${uid}`;
+        defsExtra.push(`<path id="${wArc}" d="${circleArcPath(cx, cy, 322, baseAngle + 20)}"/>`);
+        g.push(`<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.06em" opacity="0.9"><textPath href="#${wArc}" startOffset="5%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`);
+      } else if (archetype === "constellation") {
+        // Clustered constellation of 4-5 classically balanced geometric & curved satellites around the center
+        const count = pick([4, 5]);
+        const rot0 = rand(0, 360);
+        const nodes = [[cx, cy, rand(62, 82)]];
+        for (let i = 0; i < count; i++) {
+          const ang = rot0 + (i * 360) / count + rand(-12, 12);
+          const dist = rand(145, 225);
+          const [nx, ny] = pt(dist, ang);
+          nodes.push([nx, ny, rand(36, 62)]);
+        }
+        // Flowing curved sightlines & gentle arcs connecting satellites
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const [x1, y1] = nodes[i], [x2, y2] = nodes[j];
+            const mx = (x1 + x2) / 2 + (y1 - y2) * 0.14;
+            const my = (y1 + y2) / 2 + (x2 - x1) * 0.14;
+            const isSpoke = i === 0;
+            g.push(`<path d="M ${x1} ${y1} Q ${f(mx)} ${f(my)} ${x2} ${y2}" stroke-width="${isSpoke ? 0.84 : 0.58}" ${!isSpoke ? `stroke-dasharray="3 5"` : ""} opacity="${isSpoke ? 0.7 : 0.5}"/>`);
+          }
+        }
+        nodes.forEach(([nx, ny, r], idx) => {
+          const sym = pick([5, 6, 8, 10, 12]);
+          const step = sym >= 8 ? 3 : 2;
+          g.push(`<circle cx="${nx}" cy="${ny}" r="${f(r)}" stroke-width="0.94" opacity="0.84"/>`);
+          g.push(`<circle cx="${nx}" cy="${ny}" r="${f(r * 0.618)}" stroke-width="0.68" stroke-dasharray="2 3.5" opacity="0.68"/>`);
+          g.push(`<g stroke-width="0.78" opacity="0.76">${polyAt(nx, ny, r, sym, rot0 + idx * 19, step)}</g>`);
+          g.push(`<g stroke-width="0.68" opacity="0.64">${logSpiralAt(nx, ny, r * 0.2, r * 1.18, 1.15, rot0 + idx * 45, idx % 2 === 0 ? 1 : -1)}</g>`);
+        });
+        for (let s = 0; s < 26; s++) {
+          const t = ((Math.random() + Math.random()) / 2 - 0.5) * 620;
+          const off = ((Math.random() + Math.random()) / 2 - 0.5) * 380;
+          const sx = f(cx + t * 0.85 - off * 0.5);
+          const sy = f(cy - t * 0.52 - off * 0.85);
+          if (Math.hypot(sx - cx, sy - cy) > 355) continue;
+          const sz = rand(2.2, 4.2);
+          g.push(`<polygon points="${sx},${f(sy - sz)} ${f(sx + sz)},${sy} ${sx},${f(sy + sz)} ${f(sx - sz)},${sy}" stroke-width="0.75" opacity="0.72"/>`);
+        }
+        const cArc = `mozartConstArc${uid}`;
+        defsExtra.push(`<path id="${cArc}" d="${circleArcPath(cx, cy, 315, rot0)}"/>`);
+        g.push(`<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.06em" opacity="0.9"><textPath href="#${cArc}" startOffset="8%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`);
+      } else if (archetype === "string-envelope") {
+        // Classical Dürer / Mozartian string-art caustics (cardioid, nephroid, or parabolic star envelope)
+        const variant = pick(["cardioid", "nephroid", "parabolic-star"]);
+        const rotDeg = rand(0, 90);
+        if (variant === "cardioid" || variant === "nephroid") {
+          const mult = variant === "cardioid" ? 2 : 3;
+          const R = rand(265, 315);
+          const total = pick([72, 90, 108]);
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${f(R)}" stroke-width="0.95" opacity="0.82"/>`);
+          g.push(`<circle cx="${cx}" cy="${cy}" r="${f(R * 1.07)}" stroke-width="0.65" stroke-dasharray="3 4" opacity="0.6"/>`);
+          for (let i = 0; i < total; i++) {
+            const [x1, y1] = pt(R, rotDeg + (i * 360) / total);
+            const [x2, y2] = pt(R, rotDeg + ((i * mult) % total) * 360 / total);
+            g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.68" opacity="0.64"/>`);
+          }
+        } else {
+          const arms = pick([5, 6, 8]);
+          const span = rand(285, 335);
+          const segs = 22;
+          for (let a = 0; a < arms; a++) {
+            const deg1 = rotDeg + (a * 360) / arms;
+            const deg2 = rotDeg + ((a + 1) * 360) / arms;
+            for (let k = 1; k < segs; k++) {
+              const r1 = (k / segs) * span;
+              const r2 = ((segs - k) / segs) * span;
+              const [x1, y1] = pt(r1, deg1);
+              const [x2, y2] = pt(r2, deg2);
+              g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="0.72" opacity="0.68"/>`);
+            }
+          }
+          g.push(`<g stroke-width="0.85" opacity="0.74">${rhodonea(cx, cy, span * 0.56, arms, 2, rotDeg)}</g>`);
+        }
+        const sArc = `mozartStrArc${uid}`;
+        defsExtra.push(`<path id="${sArc}" d="${circleArcPath(cx, cy, 338, rotDeg + 25)}"/>`);
+        g.push(`<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.06em" opacity="0.9"><textPath href="#${sArc}" startOffset="6%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`);
+      } else {
+        // Concentric Mozartian astrolabe, guilloché, spirograph, phyllotaxis & circular math marginalia
+        const N = pick([6, 8, 9, 10, 12, 14, 15, 16, 18, 20, 24]);
+        const rot = rand(0, 360 / N);
+        const halfStep = 180 / N;
+        const rInner = Math.round(rand(52, 68));
+        const rMid1 = Math.round(rand(106, 132));
+        const rMid2 = Math.round(rand(172, 198));
+        const rOuter1 = Math.round(rand(238, 266));
+        const rOuter2 = Math.round(rand(304, 330));
+        const rRim = Math.round(rand(356, 376));
+        [rInner, rMid1, rMid2, rOuter1, rOuter2, rRim].forEach((r, idx) => {
+          if (idx % 2 === 1 && Math.random() > 0.35) {
+            g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="0.85" stroke-dasharray="${pick(dashPatterns)}" opacity="0.78"/>`);
+          } else {
+            g.push(`<circle cx="${cx}" cy="${cy}" r="${r}" stroke-width="1.05" opacity="0.9"/>`);
+          }
+        });
+        const tickMult = pick([3, 4, 6]);
+        const totalTicks = Math.min(120, N * tickMult);
+        for (let i = 0; i < totalTicks; i++) {
+          const deg = rot + (i * 360) / totalTicks;
+          const isMajor = i % tickMult === 0;
+          const isMed = tickMult >= 4 && i % (tickMult / 2) === 0;
+          const [x1, y1] = pt(isMajor ? rOuter2 : isMed ? rOuter2 + 6 : rOuter2 + 12, deg);
+          const [x2, y2] = pt(isMajor ? rRim : isMed ? rRim - 3 : rRim - 7, deg);
+          g.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-width="${isMajor ? 1.1 : 0.65}" opacity="${isMajor ? 0.88 : 0.62}"/>`);
+        }
+        const petalCount = N > 16 ? Math.round(N / 2) : N;
+        const orbitR1 = Math.round(rand(62, 90));
+        const petalR1 = Math.round(orbitR1 * rand(0.88, 1.16));
+        const orbitR2 = Math.round(rand(126, 166));
+        const petalR2 = Math.round(rand(66, 104));
+        const phase2 = Math.random() > 0.5 ? 180 / petalCount : 0;
+        for (let i = 0; i < petalCount; i++) {
+          const deg1 = rot + (i * 360) / petalCount;
+          const [x1, y1] = pt(orbitR1, deg1);
+          g.push(`<circle cx="${x1}" cy="${y1}" r="${petalR1}" stroke-width="0.78" opacity="0.7"/>`);
+          const [x2, y2] = pt(orbitR2, deg1 + phase2);
+          g.push(`<circle cx="${x2}" cy="${y2}" r="${petalR2}" stroke-width="0.7" opacity="0.6"/>`);
+        }
+        const waveCount = pick([2, 3]);
+        for (let w = 0; w < waveCount; w++) {
+          const baseR = w === 0 ? rMid2 : w === 1 ? rOuter1 : rOuter2 - 14;
+          g.push(`<g stroke-width="0.86" opacity="${(0.8 - w * 0.12).toFixed(2)}">${guilloche(baseR, rand(14, 32), N, rand(6, 16), pick([Math.max(3, Math.round(N / 2)), N * 2]), rot + w * halfStep)}</g>`);
+        }
+        const hypoPreset = pick([[240, 72, 92, 3], [250, 75, 110, 3], [235, 94, 88, 2], [260, 65, 105, 1], [248, 93, 76, 3]]);
+        g.push(`<g stroke-width="0.78" opacity="0.66">${hypotrochoid(cx, cy, hypoPreset[0], hypoPreset[1], hypoPreset[2], rot, hypoPreset[3])}</g>`);
+        const interval = pick([[3, 2], [4, 3], [5, 4], [5, 3], [7, 5]]);
+        g.push(`<g stroke-width="0.74" opacity="0.62">${lissajous(cx, cy, rand(180, 235), rand(180, 235), interval[0], interval[1], pick([Math.PI / 2, Math.PI / 3, Math.PI / 4]), rot)}</g>`);
+        const goldenAngle = 137.50776405003785;
+        const phylloScale = rand(29, 34);
+        for (let i = 8; i < pick([55, 72, 89]); i++) {
+          const rr = phylloScale * Math.sqrt(i);
+          if (rr > rOuter2 - 6) break;
+          const [px, py] = pt(rr, rot + i * goldenAngle);
+          g.push(`<circle cx="${px}" cy="${py}" r="1.7" stroke-width="0.75" opacity="0.72"/>`);
+        }
+        const maxStep = Math.floor((N - 1) / 2);
+        const candidateSteps = [];
+        for (let s = 2; s <= maxStep; s++) candidateSteps.push(s);
+        const stepA = candidateSteps.length ? pick(candidateSteps) : 2;
+        const stepB = candidateSteps.length > 1 ? pick(candidateSteps.filter((s) => s !== stepA)) : stepA;
+        g.push(`<g stroke-width="0.92" opacity="0.78">${poly(rMid2, N, rot, stepA)}</g>`);
+        g.push(`<g stroke-width="0.82" opacity="0.68">${poly(rOuter1, N, rot + halfStep, stepB)}</g>`);
+        const outerArcId = `mozartTextOuter${uid}`, innerArcId = `mozartTextInner${uid}`;
+        defsExtra.push(`<path id="${outerArcId}" d="${circleArcPath(cx, cy, Math.round((rOuter2 + rRim) / 2) - 2, rot + rand(10, 80))}"/>`);
+        defsExtra.push(`<path id="${innerArcId}" d="${circleArcPath(cx, cy, Math.round((rMid2 + rOuter1) / 2), rot + rand(120, 220))}"/>`);
+        g.push(
+          `<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="10.2" letter-spacing="0.06em" opacity="0.92"><textPath href="#${outerArcId}" startOffset="4%">${chosen[0]}     ✦     ${chosen[1]}</textPath></text>`,
+          `<text fill="${ink}" stroke="none" font-family="Newsreader, Georgia, serif" font-style="italic" font-size="9.4" letter-spacing="0.05em" opacity="0.84"><textPath href="#${innerArcId}" startOffset="7%">${chosen[2]}     ✦     ${chosen[3]}</textPath></text>`
+        );
+      }
+
+      return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="68%" stop-color="#fff" stop-opacity="0.96"/><stop offset="90%" stop-color="#fff" stop-opacity="0.6"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="${ink}" fill="none">${g.join("")}</g></svg>`;
     }
 
     function renderMessages() {
