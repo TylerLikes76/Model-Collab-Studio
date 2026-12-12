@@ -622,6 +622,13 @@
     }
     .share-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
     .share-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .prompt-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 5px; padding-right: 4px; font-family: var(--font-ui); }
+    .prompt-action-btn { background: transparent; border: none; font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--muted); padding: 2px 6px; border-radius: 5px; cursor: pointer; transition: color 0.14s ease, background 0.14s ease; }
+    .prompt-action-btn:hover { color: var(--text); background: var(--muted-bg); }
+    .prompt-action-btn.danger:hover { color: #a62b2b; background: #fceaea; }
+    .prompt-action-sep { color: var(--border); font-size: 11px; user-select: none; }
+    .brand-row, .mobile-brand-lockup { cursor: pointer; transition: opacity 0.15s ease; }
+    .brand-row:hover, .mobile-brand-lockup:hover { opacity: 0.78; }
     .share-menu {
       display: none;
       position: absolute;
@@ -2594,8 +2601,8 @@
 
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-head">
-      <div class="brand-row">
-        <img src="/icon.png" alt="" />
+      <div class="brand-row" id="homeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
+        <img src="/icon.png" alt="Model Collab Studio" />
         <strong>Model Collab Studio</strong>
       </div>
       <div class="head-actions">
@@ -2714,8 +2721,8 @@
   <main class="main">
     <div class="topbar">
       <div class="mobile-brand-bar">
-        <div class="mobile-brand-lockup">
-          <img src="/icon.png" alt="" />
+        <div class="mobile-brand-lockup" id="mobileHomeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
+          <img src="/icon.png" alt="Model Collab Studio" />
           <strong>Model Collab Studio</strong>
         </div>
       </div>
@@ -3202,8 +3209,8 @@
       menu.style.top = `${top}px`;
     }
 
-    async function deleteChatById(c) {
-      if (!confirm(`Delete "${c.title || "Untitled chat"}"?`)) return;
+    async function deleteChatById(c, opts = {}) {
+      if (!opts.skipConfirm && !confirm(`Delete "${c.title || "Untitled chat"}"?`)) return;
       const res = await fetch(`/api/chats/${encodeURIComponent(c.id)}`, { method: "DELETE" });
       const data = await res.json();
       state.projects = data.projects || state.projects;
@@ -3581,6 +3588,59 @@
       renderSidebar();
       renderMessages(isDifferentChat ? { scrollToTop: true } : { preserveScroll: true });
     }
+
+    function resetToHome() {
+      state.chatId = null;
+      state.projectId = null;
+      state.selectedProjectId = null;
+      state.messages = [];
+      state.attachedFiles = [];
+      state.partialPeers = {};
+      state.showPartialResults = false;
+      state.scope = "all3";
+      state.director = "gemini";
+      state.mode = "ask";
+      state.depth = "auto";
+      document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
+      const secSel = document.getElementById("soloSecondarySelect");
+      if (secSel) secSel.value = "";
+      const dirToggle = document.getElementById("directorToggle");
+      if (dirToggle) {
+        dirToggle.style.opacity = "1";
+        dirToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.director === "gemini"));
+      }
+      document.querySelectorAll("#modeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
+      document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
+      const inp = document.getElementById("promptInput");
+      if (inp) {
+        inp.value = "";
+        inp.style.height = "auto";
+      }
+      ["archiveModal", "shortcutsModal"].forEach((mid) => {
+        const el = document.getElementById(mid);
+        if (el) el.classList.remove("open");
+      });
+      closeRowMenu();
+      hidePauseBanner();
+      closeTaskHistory();
+      renderAttachedChips();
+      renderSidebar();
+      renderMessages({ scrollToTop: true });
+      closeSidebar();
+      if (inp) inp.focus();
+    }
+
+    ["homeBrandBtn", "mobileHomeBrandBtn"].forEach((bid) => {
+      const el = document.getElementById(bid);
+      if (!el) return;
+      el.onclick = () => resetToHome();
+      el.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          resetToHome();
+        }
+      };
+    });
 
     document.getElementById("newChatBtn").onclick = () => {
       state.chatId = null;
@@ -4605,7 +4665,9 @@
         box.appendChild(note);
       }
 
+      const firstUserIdx = state.messages.findIndex((x) => x && x.role === "user");
       const lastAssistantIdx = state.messages.reduce((acc, x, idx) => (x && x.role === "assistant" ? idx : acc), -1);
+      const currentChatObj = state.chatId ? (state.chats.find((c) => c.id === state.chatId) || { id: state.chatId, title: (state.messages[firstUserIdx] && state.messages[firstUserIdx].text) || "Untitled chat" }) : null;
       state.messages.forEach((m, msgIndex) => {
         const row = document.createElement("div");
         row.className = `msg-row ${m.role}`;
@@ -4617,14 +4679,21 @@
           const textDiv = document.createElement("div");
           textDiv.textContent = filesNote + m.text;
           bubble.appendChild(textDiv);
-          const editRow = document.createElement("div");
-          editRow.style.cssText = "display:flex; justify-content:flex-end; margin-top:6px;";
+          row.appendChild(bubble);
+          const actionRow = document.createElement("div");
+          actionRow.className = "prompt-action-row";
+          const addSep = () => {
+            const sep = document.createElement("span");
+            sep.className = "prompt-action-sep";
+            sep.setAttribute("aria-hidden", "true");
+            sep.textContent = "·";
+            actionRow.appendChild(sep);
+          };
           const editBtn = document.createElement("button");
           editBtn.type = "button";
-          editBtn.className = "share-btn";
-          editBtn.style.cssText = "font-size:11px; padding:2px 8px; opacity:0.8;";
-          editBtn.textContent = "Edit & Resend";
-          editBtn.title = "Load this prompt back into the input box to edit and re-send";
+          editBtn.className = "prompt-action-btn";
+          editBtn.textContent = "Edit";
+          editBtn.title = "Edit this prompt and re-send";
           editBtn.onclick = () => {
             const inp = document.getElementById("promptInput");
             if (inp) {
@@ -4639,8 +4708,34 @@
               showToast("Prompt loaded into input box — edit and press Send.", 2600);
             }
           };
-          editRow.appendChild(editBtn);
-          bubble.appendChild(editRow);
+          actionRow.appendChild(editBtn);
+          if (msgIndex === firstUserIdx && lastAssistantIdx >= 0 && currentChatObj) {
+            addSep();
+            const archBtn = document.createElement("button");
+            archBtn.type = "button";
+            archBtn.className = "prompt-action-btn";
+            archBtn.textContent = currentChatObj.archived ? "Restore" : "Archive";
+            archBtn.title = currentChatObj.archived ? "Restore this chat from Archive" : "Send this chat to Archive";
+            archBtn.onclick = async () => {
+              await setChatArchived(currentChatObj, !currentChatObj.archived);
+            };
+            actionRow.appendChild(archBtn);
+
+            addSep();
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "prompt-action-btn danger";
+            delBtn.textContent = "Delete";
+            delBtn.title = "Delete this chat for a clean space";
+            delBtn.onclick = async () => {
+              await deleteChatById(currentChatObj, { skipConfirm: true });
+              showToast("Chat deleted.", 2200);
+            };
+            actionRow.appendChild(delBtn);
+          }
+          row.appendChild(actionRow);
+          box.appendChild(row);
+          return;
         } else {
           const meta = document.createElement("div");
           meta.className = "bubble-meta";
