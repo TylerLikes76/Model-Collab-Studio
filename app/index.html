@@ -205,15 +205,17 @@
     .streamline-bar.hidden { display: none; }
     .streamline-bar-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
     .streamline-bar select { appearance: auto; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 7px; cursor: pointer; }
-    .streamline-card { padding: 11px 13px; margin-bottom: 8px; border-radius: 10px; background: var(--card); border: 1.5px solid var(--accent); box-shadow: 0 3px 12px rgba(0,0,0,0.06); display: flex; flex-direction: column; gap: 6px; }
-    .streamline-card.hidden { display: none; }
-    .streamline-card-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: var(--accent); }
-    .streamline-card-pick { font-size: 13.5px; font-weight: 700; color: var(--text); }
-    .streamline-card-reason { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
-    .streamline-card-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-    .streamline-proceed-btn { appearance: none; border: none; background: var(--accent); color: #ffffff; font-size: 12px; font-weight: 700; padding: 7px 14px; border-radius: 8px; cursor: pointer; }
+    .streamline-modal-backdrop { position: fixed; inset: 0; z-index: 1250; background: rgba(15, 20, 30, 0.48); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .streamline-modal-backdrop.hidden { display: none; }
+    .streamline-modal { width: 100%; max-width: 440px; border-radius: 14px; background: var(--card); border: 1.5px solid var(--accent); box-shadow: 0 18px 48px rgba(0,0,0,0.28); padding: 20px 22px; display: flex; flex-direction: column; gap: 10px; }
+    .streamline-modal-head { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
+    .streamline-modal-text { font-size: 15px; font-weight: 700; color: var(--text); line-height: 1.45; }
+    .streamline-modal-reason { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+    .streamline-modal-reason:empty { display: none; }
+    .streamline-modal-actions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; margin-top: 8px; }
+    .streamline-proceed-btn { appearance: none; border: none; background: var(--accent); color: #ffffff; font-size: 13px; font-weight: 700; padding: 8px 18px; border-radius: 9px; cursor: pointer; }
     .streamline-proceed-btn:hover { opacity: 0.92; }
-    .streamline-cancel-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+    .streamline-cancel-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; padding: 7px 15px; border-radius: 9px; cursor: pointer; }
     .streamline-cancel-btn:hover { border-color: var(--danger); color: var(--danger); }
 
     * { box-sizing: border-box; }
@@ -4009,13 +4011,15 @@
           <select id="streamlineRouterSelect" aria-label="Choose one model to select the best-suited model"></select>
         </div>
 
-        <div class="streamline-card hidden" id="streamlineCard" role="region" aria-label="Streamline model recommendation">
-          <div class="streamline-card-head"><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span id="streamlineCardHead">Streamline Recommendation</span></div>
-          <div class="streamline-card-pick" id="streamlineCardPick"></div>
-          <div class="streamline-card-reason" id="streamlineCardReason"></div>
-          <div class="streamline-card-actions">
-            <button type="button" class="streamline-proceed-btn" id="streamlineProceedBtn">Proceed</button>
-            <button type="button" class="streamline-cancel-btn" id="streamlineCancelBtn">Cancel</button>
+        <div class="streamline-modal-backdrop hidden" id="streamlineModal" role="dialog" aria-modal="true" aria-labelledby="streamlineModalText">
+          <div class="streamline-modal">
+            <div class="streamline-modal-head"><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg><span>Streamline</span></div>
+            <div class="streamline-modal-text" id="streamlineModalText"></div>
+            <div class="streamline-modal-reason" id="streamlineModalReason"></div>
+            <div class="streamline-modal-actions">
+              <button type="button" class="streamline-cancel-btn" id="streamlineCancelBtn">Cancel</button>
+              <button type="button" class="streamline-proceed-btn" id="streamlineProceedBtn">Proceed</button>
+            </div>
           </div>
         </div>
 
@@ -4341,15 +4345,19 @@
       return list;
     }
 
+    function closeStreamlineModal() {
+      const modal = document.getElementById("streamlineModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
     function syncStreamlineUi() {
       const bar = document.getElementById("streamlineBar");
       const sel = document.getElementById("streamlineRouterSelect");
-      const card = document.getElementById("streamlineCard");
       if (!bar || !sel) return;
       const isStreamline = state.mode === "streamline";
       bar.classList.toggle("hidden", !isStreamline);
-      if (!isStreamline && card) {
-        card.classList.add("hidden");
+      if (!isStreamline) {
+        closeStreamlineModal();
         pendingStreamlinePlan = null;
         return;
       }
@@ -4364,34 +4372,35 @@
     }
 
     async function runStreamlineRoute(promptText, activeFiles) {
-      const card = document.getElementById("streamlineCard");
-      const headEl = document.getElementById("streamlineCardHead");
-      const pickEl = document.getElementById("streamlineCardPick");
-      const reasonEl = document.getElementById("streamlineCardReason");
-      const proceedBtn = document.getElementById("streamlineProceedBtn");
-      const cancelBtn = document.getElementById("streamlineCancelBtn");
+      const modal = document.getElementById("streamlineModal");
+      const textEl = document.getElementById("streamlineModalText");
+      const reasonEl = document.getElementById("streamlineModalReason");
       const sel = document.getElementById("streamlineRouterSelect");
       const sendBtn = document.getElementById("sendBtn");
       const candidates = getStreamlineCandidates();
       const routerKey = (sel && sel.value) || state.director || "gemini";
       const routerObj = candidates.find((c) => c.key === routerKey) || candidates[0];
+      const routerCleanLabel = routerObj.label.replace(/\s*\((Primary|Primary 4|Secondary|Custom)\)\s*$/i, "");
 
       state.busy = true;
       if (sendBtn) sendBtn.disabled = true;
-      if (card) {
-        card.classList.remove("hidden");
-        headEl.textContent = "Streamline Routing…";
-        pickEl.textContent = `Asking ${routerObj.label} which single model best fits your prompt…`;
-        reasonEl.textContent = "";
-        proceedBtn.disabled = true;
-        cancelBtn.disabled = true;
-      }
+      activeFetchController = new AbortController();
+      openTaskHistory({
+        mode: "streamline",
+        depth: state.depth,
+        fileCount: Array.isArray(activeFiles) ? activeFiles.length : 0,
+        step: `Asking ${routerCleanLabel} which model is best for this task…`,
+      });
+      taskState.director = { key: routerKey, label: routerCleanLabel, role: "solo", phase: "working" };
+      taskState.models = [];
+      renderTaskHistory();
 
       try {
         const resp = await fetch("/api/streamline-route", {
           method: "POST",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
+          signal: activeFetchController.signal,
           body: JSON.stringify({
             prompt: promptText,
             routerKey,
@@ -4401,30 +4410,34 @@
           }),
         });
         const data = await resp.json().catch(() => null);
+        closeTaskHistory();
         if (!resp.ok || !data || !data.ok) {
-          if (card) card.classList.add("hidden");
           if (typeof showToast === "function") showToast(data?.error || "Could not route prompt in Streamline mode.");
           return;
         }
+        const rLabel = data.routerLabel || routerCleanLabel;
+        const bLabel = data.bestLabel || data.bestKey;
         pendingStreamlinePlan = {
           prompt: promptText,
           files: Array.isArray(activeFiles) ? [...activeFiles] : [],
           bestKey: data.bestKey,
-          bestLabel: data.bestLabel,
-          routerLabel: data.routerLabel,
+          bestLabel: bLabel,
+          routerLabel: rLabel,
         };
-        if (card) {
-          headEl.textContent = `Streamline Recommendation (via ${data.routerLabel})`;
-          pickEl.textContent = `Best-suited model: ${data.bestLabel}`;
-          reasonEl.textContent = data.reason || "";
-          proceedBtn.textContent = `Proceed with ${data.bestLabel}`;
-          proceedBtn.disabled = false;
-          cancelBtn.disabled = false;
+        if (modal && textEl) {
+          textEl.textContent = `${rLabel} thinks that ${bLabel} is the best model for this task. Proceed?`;
+          if (reasonEl) reasonEl.textContent = data.reason || "";
+          modal.classList.remove("hidden");
         }
-      } catch {
-        if (card) card.classList.add("hidden");
-        if (typeof showToast === "function") showToast("Connection error during Streamline routing.");
+      } catch (err) {
+        closeTaskHistory();
+        if (err && err.name === "AbortError") {
+          if (typeof showToast === "function") showToast("Streamline cancelled.");
+        } else if (typeof showToast === "function") {
+          showToast("Connection error during Streamline routing.");
+        }
       } finally {
+        activeFetchController = null;
         state.busy = false;
         if (sendBtn) sendBtn.disabled = false;
       }
@@ -4436,14 +4449,14 @@
         if (!pendingStreamlinePlan) return;
         const plan = pendingStreamlinePlan;
         pendingStreamlinePlan = null;
-        const card = document.getElementById("streamlineCard");
-        if (card) card.classList.add("hidden");
+        closeStreamlineModal();
         const input = document.getElementById("promptInput");
         if (input) input.value = "";
         sendMessage({
           directPrompt: plan.prompt,
           directFiles: plan.files,
           overrideScope: plan.bestKey,
+          overrideLabel: plan.bestLabel,
           overrideMode: "streamline",
           skipStreamline: true,
         });
@@ -4454,10 +4467,19 @@
     if (streamlineCancelEl) {
       streamlineCancelEl.onclick = () => {
         pendingStreamlinePlan = null;
-        const card = document.getElementById("streamlineCard");
-        if (card) card.classList.add("hidden");
+        closeStreamlineModal();
         if (typeof showToast === "function") showToast("Streamline cancelled — no full prompt sent.");
       };
+    }
+
+    const streamlineModalEl = document.getElementById("streamlineModal");
+    if (streamlineModalEl) {
+      streamlineModalEl.addEventListener("click", (e) => {
+        if (e.target === streamlineModalEl) {
+          pendingStreamlinePlan = null;
+          closeStreamlineModal();
+        }
+      });
     }
 
     document.querySelectorAll("#depthToggle button").forEach((btn) => {
@@ -6889,7 +6911,7 @@
       box.classList.add("show");
       box.classList.toggle("complete", taskState.status === "complete");
 
-      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm" };
+      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
       const metaParts = [modeNames[taskState.mode] || "Ask team", depthNames[taskState.depth] || "Auto"];
       if (taskState.fileCount > 0) metaParts.push(`${taskState.fileCount} file${taskState.fileCount === 1 ? "" : "s"}`);
@@ -7977,12 +7999,18 @@
       state.busy = true;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
+      const soloOverrideLabel = (opts && opts.overrideLabel) ? opts.overrideLabel : (effectiveScope !== "all3" ? effectiveScope : "");
       openTaskHistory({
         mode: effectiveMode,
         depth: state.depth,
         fileCount: filesToSend.length,
-        step: "Connecting to your AI team…",
+        step: effectiveScope !== "all3" ? `Asking ${soloOverrideLabel}…` : "Connecting to your AI team…",
       });
+      if (effectiveScope !== "all3") {
+        taskState.director = { key: effectiveScope, label: soloOverrideLabel, role: "solo", phase: "working" };
+        taskState.models = [];
+        renderTaskHistory();
+      }
 
       try {
         const res = await fetch("/api/run", {
