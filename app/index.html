@@ -1465,6 +1465,30 @@
       flex-shrink: 0;
     }
     .task-history.show { display: flex; }
+    .task-history.minimized {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 13px;
+    }
+    .task-history.minimized .task-step-line,
+    .task-history.minimized .task-models,
+    .task-history.minimized .task-summary-text,
+    .task-history.minimized .task-meta-pills {
+      display: none !important;
+    }
+    .task-history.minimized .task-history-foot {
+      margin: 0;
+      padding: 0;
+      border-top: none;
+    }
+    .task-history.minimized .task-history-title {
+      cursor: pointer;
+    }
+    .task-history.minimized .task-history-title:hover {
+      opacity: 0.78;
+    }
     .task-history-head {
       display: flex;
       align-items: center;
@@ -9154,44 +9178,7 @@
         || (currentChatObj && currentChatObj.isRunning)
         || (state.pendingRun && state.pendingRun.status === "running")
       );
-      if (lastMsgObj && lastMsgObj.role === "user" && isThisChatRunning) {
-        const targetId = (state.runningChatId && state.runningChatId !== "__pending__" && (!state.chatId || state.runningChatId === state.chatId))
-          ? state.runningChatId
-          : state.chatId;
-        const note = (state.runCheckNote && (!state.runCheckNote.chatId || state.runCheckNote.chatId === targetId))
-          ? state.runCheckNote
-          : null;
-        const runCard = document.createElement("div");
-        runCard.className = "running-prompt-card";
-        runCard.innerHTML = `
-          <div class="running-prompt-left">
-            <span class="running-prompt-spinner" aria-hidden="true"></span>
-            <div class="running-prompt-copy">
-              <span>Response in progress…</span>
-              ${note ? `<div class="running-prompt-status ${note.tone === "warn" ? "is-warn" : note.tone === "ok" ? "is-ok" : ""}">${escapeHtml(note.text)}</div>` : ""}
-            </div>
-          </div>
-          <div class="running-prompt-actions"></div>
-        `;
-        const runActions = runCard.querySelector(".running-prompt-actions");
-        const checkBtn = document.createElement("button");
-        checkBtn.type = "button";
-        checkBtn.className = "share-btn";
-        checkBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;margin-right:5px;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Check Status</span>`;
-        checkBtn.title = "Verify with the server whether this prompt is still actively working or frozen";
-        checkBtn.onclick = () => checkRunningPromptStatus(targetId, checkBtn);
-        const cancelPromptBtn = document.createElement("button");
-        cancelPromptBtn.type = "button";
-        cancelPromptBtn.className = "cancel-btn";
-        cancelPromptBtn.textContent = "Cancel Prompt";
-        cancelPromptBtn.onclick = () => {
-          const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
-          cancelPendingRun(cid);
-        };
-        runActions.appendChild(checkBtn);
-        runActions.appendChild(cancelPromptBtn);
-        box.appendChild(runCard);
-      } else if (lastMsgObj && lastMsgObj.role === "user") {
+      if (lastMsgObj && lastMsgObj.role === "user" && !isThisChatRunning) {
         const card = document.createElement("div");
         card.className = "interrupted-prompt-card";
         const isPaused = Boolean(state.pendingRun && state.pendingRun.status === "paused");
@@ -9629,11 +9616,15 @@
       const box = document.getElementById("taskHistoryBox");
       if (!box) return;
       if (!taskState.visible) {
-        box.classList.remove("show", "complete");
+        box.classList.remove("show", "complete", "minimized");
         return;
       }
       box.classList.add("show");
       box.classList.toggle("complete", taskState.status === "complete");
+      const isMinimized = Boolean(taskState.minimized && taskState.status !== "complete");
+      box.classList.toggle("minimized", isMinimized);
+      const titleEl = box.querySelector(".task-history-title");
+      if (titleEl) titleEl.title = isMinimized ? "Click to expand task history" : "";
 
       const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
@@ -9736,12 +9727,13 @@
             checkRunningPromptStatus(cid, checkTaskBtn);
           };
         }
-        if (closeBtn) { closeBtn.title = "Cancel"; closeBtn.setAttribute("aria-label", "Cancel task"); }
+        if (closeBtn) { closeBtn.title = "Minimize task history"; closeBtn.setAttribute("aria-label", "Minimize task history"); }
       }
     }
 
     function openTaskHistory({ mode, depth, fileCount, step }) {
       taskState.visible = true;
+      taskState.minimized = false;
       taskState.status = "running";
       taskState.startedAt = Date.now();
       taskState.finishedAt = 0;
@@ -9758,6 +9750,7 @@
     function closeTaskHistory() {
       stopTaskTimer();
       taskState.visible = false;
+      taskState.minimized = false;
       taskState.status = "idle";
       renderTaskHistory();
     }
@@ -9928,6 +9921,10 @@
             tone: isQuietLong ? "warn" : "ok",
             text: statusMsg,
           };
+          if (taskState.visible) {
+            taskState.step = statusMsg;
+            renderTaskHistory();
+          }
           renderMessages();
           showToast(isQuietLong ? `Still active on server, quiet for ${idleSec}s.` : `Confirmed: still working (${elapsedStr} elapsed).`);
           return;
@@ -10332,8 +10329,22 @@
       }
     };
     document.getElementById("taskCloseBtn").onclick = () => {
-      closeTaskHistory();
+      if (taskState.status === "complete") {
+        closeTaskHistory();
+      } else {
+        taskState.minimized = true;
+        renderTaskHistory();
+      }
     };
+    const taskTitleEl = document.querySelector("#taskHistoryBox .task-history-title");
+    if (taskTitleEl) {
+      taskTitleEl.addEventListener("click", () => {
+        if (taskState.minimized) {
+          taskState.minimized = false;
+          renderTaskHistory();
+        }
+      });
+    }
     document.getElementById("showPartialBtn").onclick = () => {
       state.showPartialResults = !state.showPartialResults;
       updatePartialButton();
