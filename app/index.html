@@ -176,27 +176,21 @@
       max-width: 88%;
       text-wrap: balance;
     }
-    html[data-output-font="editorial"] .bubble.user,
     html[data-output-font="editorial"] .bubble.assistant .md-body,
     html[data-output-font="editorial"] .bubble.assistant .essay-main-title,
     html[data-output-font="editorial"] .bubble.assistant .essay-subtitle { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
-    html[data-output-font="sans"] .bubble.user,
     html[data-output-font="sans"] .bubble.assistant .md-body,
     html[data-output-font="sans"] .bubble.assistant .essay-main-title,
     html[data-output-font="sans"] .bubble.assistant .essay-subtitle { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    html[data-output-font="book"] .bubble.user,
     html[data-output-font="book"] .bubble.assistant .md-body,
     html[data-output-font="book"] .bubble.assistant .essay-main-title,
     html[data-output-font="book"] .bubble.assistant .essay-subtitle { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
-    html[data-output-font="palatino"] .bubble.user,
     html[data-output-font="palatino"] .bubble.assistant .md-body,
     html[data-output-font="palatino"] .bubble.assistant .essay-main-title,
     html[data-output-font="palatino"] .bubble.assistant .essay-subtitle { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
-    html[data-output-font="humanist"] .bubble.user,
     html[data-output-font="humanist"] .bubble.assistant .md-body,
     html[data-output-font="humanist"] .bubble.assistant .essay-main-title,
     html[data-output-font="humanist"] .bubble.assistant .essay-subtitle { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
-    html[data-output-font="mono"] .bubble.user,
     html[data-output-font="mono"] .bubble.assistant .md-body,
     html[data-output-font="mono"] .bubble.assistant .essay-main-title,
     html[data-output-font="mono"] .bubble.assistant .essay-subtitle { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
@@ -763,9 +757,9 @@
       word-break: break-word;
     }
     .msg-row.user .bubble {
-      font-family: var(--font-reading);
-      font-size: 18.6px;
-      line-height: 1.58;
+      font-family: var(--font-ui);
+      font-size: 15.5px;
+      line-height: 1.55;
       background: var(--user-bubble);
       color: var(--user-text);
       border-bottom-right-radius: 4px;
@@ -3168,6 +3162,9 @@
         font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
+      }
+      .ask-more-fab, #askMoreFab {
+        display: none !important;
       }
     }
     /* Non-maximized windows: extra bottom scroll room so the floating Ask More button sits cleanly below Task History */
@@ -10300,10 +10297,10 @@
       container.appendChild(mediaGroup);
 
       // 3. Output Font & Essay Typography
-      const typoGroup = makeGroup("Output Font & Essay Typography", "Customize the typeface of your completed prompt bubble and essay answer, plus essay line spacing and alignment.");
+      const typoGroup = makeGroup("Output Font & Essay Typography", "Customize the typeface of your essay answer, plus essay line spacing and alignment.");
       typoGroup.appendChild(makeSegRow(
         "Change Output Font",
-        "Applies only to the completed prompt bubble and the essay answer.",
+        "Applies only to the essay answer (titles and body).",
         "outputFont",
         [
           { label: "Editorial", value: "editorial" },
