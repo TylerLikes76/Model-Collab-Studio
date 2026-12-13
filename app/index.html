@@ -420,6 +420,54 @@
       font-weight: 600;
       box-shadow: 0 1px 3px rgba(0,0,0,0.06);
     }
+    .subchat-list {
+      margin: 1px 0 4px 13px;
+      padding-left: 8px;
+      border-left: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .chat-item.sub-chat {
+      font-size: 12px;
+      padding: 3.5px 8px;
+      color: var(--muted);
+    }
+    .chat-item.sub-chat.active {
+      color: var(--text);
+    }
+    .subchat-arrow {
+      font-size: 11px;
+      color: var(--muted);
+      opacity: 0.78;
+      flex-shrink: 0;
+      margin-right: 2px;
+    }
+    .subchat-parent-crumb {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      max-width: 100%;
+      margin: 0 0 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .subchat-parent-crumb:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .subchat-parent-crumb span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .chat-title {
       flex: 1;
       white-space: nowrap;
@@ -4293,6 +4341,8 @@
       user: null,
       authMode: "login",
       chatId: null,
+      parentChatId: null,
+      followUpParentChatId: null,
       projectId: null,
       messages: [],
       projects: [],
@@ -4736,7 +4786,7 @@
       };
     }
 
-    async function runStreamlineRoute(promptText, activeFiles) {
+    async function runStreamlineRoute(promptText, activeFiles, followUpParentId = null) {
       const modal = document.getElementById("streamlineModal");
       const textEl = document.getElementById("streamlineModalText");
       const reasonEl = document.getElementById("streamlineModalReason");
@@ -4788,6 +4838,7 @@
           bestKey: data.bestKey,
           bestLabel: bLabel,
           routerLabel: rLabel,
+          parentChatId: followUpParentId || null,
         };
         if (modal && textEl) {
           textEl.textContent = `${rLabel} thinks that ${bLabel} is the best model for this task. Proceed?`;
@@ -4824,6 +4875,7 @@
           overrideLabel: plan.bestLabel,
           overrideMode: "streamline",
           skipStreamline: true,
+          parentChatId: plan.parentChatId || null,
         });
       };
     }
@@ -5144,9 +5196,18 @@
     };
     document.getElementById("archiveCloseBtn").onclick = closeArchiveModal;
 
-    function createChatRow(c) {
+    function createChatRow(c, opts = {}) {
+      const isSub = Boolean(opts && opts.isSubchat);
       const item = document.createElement("div");
-      item.className = "chat-item" + (c.id === state.chatId ? " active" : "");
+      item.className = "chat-item" + (isSub ? " sub-chat" : "") + (c.id === state.chatId ? " active" : "");
+
+      if (isSub) {
+        const arrow = document.createElement("span");
+        arrow.className = "subchat-arrow";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = "↳";
+        item.appendChild(arrow);
+      }
 
       const title = document.createElement("span");
       title.className = "chat-title";
@@ -5287,7 +5348,7 @@
             if (!pChats.length && !isDraftHere) {
               list.innerHTML = '<div style="padding:4px 8px; font-size:12px; color:var(--muted);">No chats yet — click + above</div>';
             } else {
-              for (const c of pChats) list.appendChild(createChatRow(c));
+              appendChatsWithSubchats(list, pChats);
             }
             block.appendChild(list);
           }
@@ -5308,7 +5369,32 @@
         empty.textContent = "Start typing below—every new prompt automatically saves as a chat.";
         box.appendChild(empty);
       } else {
-        for (const c of generalChats) box.appendChild(createChatRow(c));
+        appendChatsWithSubchats(box, generalChats);
+      }
+    }
+
+    function appendChatsWithSubchats(container, chatsList) {
+      const visibleIds = new Set(chatsList.map((c) => c.id));
+      const childrenByParent = new Map();
+      const topLevel = [];
+      for (const c of chatsList) {
+        if (c.parentChatId && visibleIds.has(c.parentChatId)) {
+          if (!childrenByParent.has(c.parentChatId)) childrenByParent.set(c.parentChatId, []);
+          childrenByParent.get(c.parentChatId).push(c);
+        } else {
+          topLevel.push(c);
+        }
+      }
+      for (const c of topLevel) {
+        container.appendChild(createChatRow(c));
+        const subs = childrenByParent.get(c.id);
+        if (subs && subs.length) {
+          subs.sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+          const subWrap = document.createElement("div");
+          subWrap.className = "subchat-list";
+          for (const sub of subs) subWrap.appendChild(createChatRow(sub, { isSubchat: true }));
+          container.appendChild(subWrap);
+        }
       }
     }
 
@@ -5319,8 +5405,10 @@
       const data = await res.json();
       state.startNewChatOnSend = false;
       state.followUpMode = false;
+      state.followUpParentChatId = null;
       updateFollowUpUI();
       state.chatId = data.chat.id;
+      state.parentChatId = data.chat.parentChatId || null;
       state.projectId = data.chat.projectId || null;
       state.selectedProjectId = null;
       state.messages = data.chat.messages || [];
@@ -5341,8 +5429,10 @@
     function resetToHome() {
       state.startNewChatOnSend = false;
       state.followUpMode = false;
+      state.followUpParentChatId = null;
       updateFollowUpUI();
       state.chatId = null;
+      state.parentChatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
       state.messages = [];
@@ -5397,8 +5487,10 @@
     document.getElementById("newChatBtn").onclick = () => {
       state.startNewChatOnSend = false;
       state.followUpMode = false;
+      state.followUpParentChatId = null;
       updateFollowUpUI();
       state.chatId = null;
+      state.parentChatId = null;
       state.projectId = null;
       state.selectedProjectId = null;
       state.messages = [];
@@ -6677,6 +6769,18 @@
         return;
       }
 
+      if (state.parentChatId) {
+        const parentChat = state.chats.find((c) => c.id === state.parentChatId);
+        const crumb = document.createElement("button");
+        crumb.type = "button";
+        crumb.className = "subchat-parent-crumb";
+        crumb.title = "Open parent chat";
+        const parentLabel = parentChat && parentChat.title ? parentChat.title : "Previous chat";
+        crumb.innerHTML = `<span aria-hidden="true">↳</span><span>Sub-chat of: <strong>${escapeHtml(parentLabel)}</strong></span>`;
+        crumb.onclick = () => openChat(state.parentChatId);
+        box.appendChild(crumb);
+      }
+
       if (state.messages.length > 12) {
         const note = document.createElement("div");
         note.style.cssText = "font-size:12px; color:var(--muted); background:var(--muted-bg); border:1px solid var(--border); border-radius:10px; padding:8px 12px; margin-bottom:14px; text-align:center;";
@@ -7594,6 +7698,7 @@
         if (eventType === "chat_meta") {
           hidePauseBanner(false);
           state.chatId = payload.chatId;
+          state.parentChatId = payload.parentChatId || null;
           state.projectId = payload.projectId || null;
           state.projects = payload.projects || state.projects;
           state.chats = payload.chats || state.chats;
@@ -7864,25 +7969,36 @@
       const banner = document.getElementById("followUpBanner");
       const inputRow = document.getElementById("composerInputRow");
       const inp = document.getElementById("promptInput");
-      const active = Boolean(state.followUpMode && state.chatId);
-      if (banner) banner.classList.toggle("hidden", !active);
+      const targetId = state.followUpParentChatId || state.chatId;
+      const active = Boolean(state.followUpMode && targetId);
+      if (banner) {
+        banner.classList.toggle("hidden", !active);
+        const spanEl = banner.querySelector("span");
+        if (spanEl && active) {
+          const srcChat = state.chats.find((c) => c.id === targetId);
+          const srcTitle = srcChat && srcChat.title ? ` (“${srcChat.title.slice(0, 38)}${srcChat.title.length > 38 ? "…" : ""}”)` : "";
+          spanEl.textContent = `Ask More sub-chat${srcTitle} — refines the previous post`;
+        }
+      }
       if (inputRow) inputRow.classList.toggle("followup-active", active);
       if (inp) {
         inp.placeholder = active
-          ? "Ask a follow-up question in this chat…"
+          ? "Ask a follow-up about the previous post…"
           : (placeholders[state.mode] || "Enter prompt");
       }
     }
 
     function triggerAskMore() {
       if (state.busy || !state.chatId) return;
+      const targetChatId = state.chatId;
       const inp = document.getElementById("promptInput");
       const hasText = inp && inp.value.trim().length > 0;
       if (hasText || state.attachedFiles.length > 0) {
-        sendMessage({ followUp: true });
+        sendMessage({ followUp: true, parentChatId: targetChatId });
         return;
       }
       state.followUpMode = true;
+      state.followUpParentChatId = targetChatId;
       state.startNewChatOnSend = false;
       updateFollowUpUI();
       if (inp) {
@@ -8333,22 +8449,35 @@
       }
       if (!prompt) return;
 
+      const followUpSourceId = (opts && opts.parentChatId)
+        || (state.followUpMode ? (state.followUpParentChatId || state.chatId) : null)
+        || ((opts && opts.followUp) ? state.chatId : null);
+
       if (state.mode === "streamline" && !(opts && opts.skipStreamline)) {
-        await runStreamlineRoute(prompt, activeFiles);
+        await runStreamlineRoute(prompt, activeFiles, followUpSourceId);
         return;
       }
 
       const effectiveScope = (opts && opts.overrideScope) ? opts.overrideScope : state.scope;
       const effectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
 
-      const isFollowUp = Boolean((opts && opts.followUp) || state.followUpMode || (state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend));
-      const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0 && !isFollowUp);
+      const isSubChatFollowUp = Boolean(followUpSourceId);
+      const isProjectContinue = Boolean(!isSubChatFollowUp && state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend);
+      const isStandaloneFinishedChat = Boolean(!state.projectId && state.chatId && state.messages.length > 0 && !isSubChatFollowUp && !isProjectContinue);
       const startFresh = Boolean((opts && opts.asNewChat) || state.startNewChatOnSend || isStandaloneFinishedChat);
       state.startNewChatOnSend = false;
       state.followUpMode = false;
+      state.followUpParentChatId = null;
       updateFollowUpUI();
-      if (startFresh) {
+      if (isSubChatFollowUp) {
+        const srcChat = state.chats.find((c) => c.id === followUpSourceId);
         state.chatId = null;
+        state.parentChatId = (srcChat && srcChat.parentChatId) || followUpSourceId;
+        state.messages = [];
+        renderSidebar();
+      } else if (startFresh) {
+        state.chatId = null;
+        state.parentChatId = null;
         state.messages = [];
         renderSidebar();
       }
@@ -8363,7 +8492,7 @@
 
       state.messages.push({ role: "user", text: prompt, files: filesToSend });
       const prevCount = state.messages.length;
-      renderMessages(startFresh ? { scrollToTop: true } : {});
+      renderMessages((startFresh || isSubChatFollowUp) ? { scrollToTop: true } : {});
 
       state.busy = true;
       document.getElementById("sendBtn").disabled = true;
@@ -8387,6 +8516,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             chatId: state.chatId,
+            parentChatId: isSubChatFollowUp ? followUpSourceId : null,
             projectId: state.projectId,
             mode: effectiveMode,
             depth: state.depth,
@@ -8463,6 +8593,7 @@
     if (cancelFollowUpBtnEl) {
       cancelFollowUpBtnEl.onclick = () => {
         state.followUpMode = false;
+        state.followUpParentChatId = null;
         updateFollowUpUI();
       };
     }

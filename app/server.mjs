@@ -963,6 +963,7 @@ function summarizeChats(chats) {
       id: c.id,
       title: c.title,
       projectId: c.projectId || null,
+      parentChatId: c.parentChatId || null,
       archived: Boolean(c.archived),
       updatedAt: c.updatedAt,
       createdAt: c.createdAt,
@@ -3288,11 +3289,29 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       chatId: chat.id,
       title: chat.title,
       projectId: chat.projectId,
+      parentChatId: chat.parentChatId || null,
       projects: initialStore.projects,
       chats: summarizeChats(initialStore.chats),
     });
 
-    const historyContext = formatHistory(chat.messages.slice(0, -1));
+    let priorMsgsForContext = [];
+    if (chat.parentChatId) {
+      const rootParentChat = initialStore.chats.find((c) => c.id === chat.parentChatId);
+      if (rootParentChat && Array.isArray(rootParentChat.messages)) {
+        priorMsgsForContext = priorMsgsForContext.concat(rootParentChat.messages);
+      }
+      if (chat.followUpFromChatId && chat.followUpFromChatId !== chat.parentChatId) {
+        const prevSubChat = initialStore.chats.find((c) => c.id === chat.followUpFromChatId);
+        if (prevSubChat && Array.isArray(prevSubChat.messages)) {
+          priorMsgsForContext = priorMsgsForContext.concat(prevSubChat.messages);
+        }
+      }
+    }
+    priorMsgsForContext = priorMsgsForContext.concat(chat.messages.slice(0, -1));
+    const rawHistoryContext = formatHistory(priorMsgsForContext);
+    const historyContext = chat.parentChatId && rawHistoryContext
+      ? `IMPORTANT — FOLLOW-UP REFINEMENT ('Ask More'): The user's current message is a direct follow-up asked strictly in relation to the previous post and answer below. Do NOT treat it as an unrelated standalone question — ground your answer directly in that prior discussion, refine or expand on it specifically, and resolve any implicit references using the previous post.\n\n${rawHistoryContext}`
+      : rawHistoryContext;
     const attachedPayload = extractAttachmentPayload(files || [], user);
     const fileContext = attachedPayload.textContext;
     const fileImages = attachedPayload.imageParts;
@@ -5779,6 +5798,8 @@ const server = http.createServer(async (req, res) => {
       let chatId = typeof body.chatId === "string" && body.chatId.trim() ? body.chatId.trim() : "";
       const requestedProjectId =
         typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : null;
+      const requestedParentChatId =
+        typeof body.parentChatId === "string" && body.parentChatId.trim() ? body.parentChatId.trim() : null;
 
       if (!prompt) {
         sendJson(res, 400, { error: "Please enter a message." });
@@ -5788,6 +5809,31 @@ const server = http.createServer(async (req, res) => {
       const store = loadStore(reqUser);
       let chat = chatId ? store.chats.find((c) => c.id === chatId) : null;
       const nowIso = new Date().toISOString();
+
+      if (!chat && requestedParentChatId) {
+        const sourceChat = store.chats.find((c) => c.id === requestedParentChatId);
+        if (sourceChat) {
+          const rootParentId = sourceChat.parentChatId || sourceChat.id;
+          const rootParent = store.chats.find((c) => c.id === rootParentId) || sourceChat;
+          chatId = crypto.randomUUID();
+          const title = prompt.replace(/\s+/g, " ").slice(0, 52) + (prompt.length > 52 ? "…" : "");
+          const validProjectId =
+            sourceChat.projectId ||
+            (requestedProjectId && store.projects.some((p) => p.id === requestedProjectId) ? requestedProjectId : null);
+          chat = {
+            id: chatId,
+            title,
+            projectId: validProjectId,
+            parentChatId: rootParentId,
+            followUpFromChatId: sourceChat.id,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            messages: [],
+          };
+          rootParent.updatedAt = nowIso;
+          store.chats.unshift(chat);
+        }
+      }
 
       if (!chat) {
         chatId = crypto.randomUUID();
@@ -5800,6 +5846,7 @@ const server = http.createServer(async (req, res) => {
           id: chatId,
           title,
           projectId: validProjectId,
+          parentChatId: null,
           createdAt: nowIso,
           updatedAt: nowIso,
           messages: [],
