@@ -5960,12 +5960,12 @@ const server = http.createServer(async (req, res) => {
       const voice = allowedVoices.includes(reqVoice) ? reqVoice : "alloy";
       const runAuthCtx = resolveAuthRunContext(reqUser);
       if (!runAuthCtx.ok) {
-        sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error || "Not authorized for Studio AI narration." });
+        sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error || "Not authorized for AI Voice narration." });
         return;
       }
       const apiKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
       if (!apiKey) {
-        sendJson(res, 400, { error: "Add an OpenRouter API key to use Studio AI narration, or switch to Instant voice." });
+        sendJson(res, 400, { error: "Add an OpenRouter API key to use AI Voice narration, or switch to Device voice." });
         return;
       }
       const cleanPassage = rawText.slice(0, 3600);
@@ -5983,7 +5983,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const headers = openrouterHeaders(apiKey);
-      let lastErr = "Studio AI voice model did not return audio.";
+      let lastErr = "AI Voice model did not return audio.";
 
       // Tier 1: OpenRouter dedicated Text-to-Speech endpoint (POST /api/v1/audio/speech -> raw MP3 bytes)
       for (const ttsModel of ["openai/gpt-4o-mini-tts", "openai/tts-1"]) {

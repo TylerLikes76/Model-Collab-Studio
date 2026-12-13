@@ -4645,7 +4645,7 @@
         <strong id="archiveReaderHeadTitle">Document</strong>
       </div>
       <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="share-btn listen-answer-btn" id="archiveReaderListenBtn" title="Listen / Read aloud (Instant or Studio AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Listen</span></button>
+        <button type="button" class="share-btn listen-answer-btn" id="archiveReaderListenBtn" title="Listen / Read aloud (AI Voice or Device)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Listen</span></button>
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
         <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
         <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
@@ -5408,9 +5408,9 @@
         <div class="read-aloud-progress-track"><div class="read-aloud-progress-fill" id="raProgressFill"></div></div>
       </div>
       <div class="read-aloud-controls">
-        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Studio AI narration (default) and Instant device voice fallback">
-          <button type="button" data-engine="studio" class="active">Studio AI</button>
-          <button type="button" data-engine="instant">Instant</button>
+        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between AI Voice (default) and Device voice fallback">
+          <button type="button" data-engine="studio" class="active">AI Voice</button>
+          <button type="button" data-engine="instant">Device</button>
         </div>
         <select class="read-aloud-select" id="raVoiceSelect" title="Select narrator voice" aria-label="Narrator voice"></select>
         <select class="read-aloud-select" id="raSpeedSelect" title="Playback speed" aria-label="Playback speed">
@@ -5422,7 +5422,7 @@
           <option value="1.75">1.75×</option>
           <option value="2">2.0×</option>
         </select>
-        <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current Studio AI audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current AI Voice audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
     </div>
@@ -8819,7 +8819,7 @@
             const isPlayingThis = Boolean(window.ReadAloud && window.ReadAloud.isActiveKey(listenKey));
             if (isPlayingThis) listenBtn.classList.add("listen-active");
             listenBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>${isPlayingThis ? "Stop" : "Listen"}</span>`;
-            listenBtn.title = "Read this answer aloud (Instant or Studio AI voice)";
+            listenBtn.title = "Read this answer aloud (AI Voice or Device)";
             listenBtn.onclick = () => {
               if (!window.ReadAloud) return;
               if (window.ReadAloud.isActiveKey(listenKey)) {
@@ -13836,7 +13836,7 @@
     window.addEventListener("pageshow", () => syncWorkspaceFromServer({ force: true }));
     window.addEventListener("online", () => syncWorkspaceFromServer({ force: true }));
 
-    // === Hybrid Read Aloud / Narrate Engine (Instant Browser Voice + Studio AI Narration) ===
+    // === Hybrid Read Aloud / Narrate Engine (AI Voice + Device Voice Fallback) ===
     (function initHybridReadAloud() {
       const bar = document.getElementById("readAloudBar");
       const prevBtn = document.getElementById("raPrevBtn");
@@ -13907,7 +13907,7 @@
             const artUrl = new URL("/icon.png", window.location.origin).href;
             navigator.mediaSession.metadata = new MediaMetadata({
               title: ra.title || "Model Collab Studio",
-              artist: ra.engine === "studio" ? `Studio AI · Part ${ra.idx + 1} of ${Math.max(1, ra.chunks.length)}` : "Instant Voice",
+              artist: ra.engine === "studio" ? `AI Voice · Part ${ra.idx + 1} of ${Math.max(1, ra.chunks.length)}` : "Device Voice",
               album: "Model Collab Studio",
               artwork: [
                 { src: artUrl, sizes: "192x192", type: "image/png" },
@@ -14164,13 +14164,13 @@
 
         if (ra.engine === "instant") {
           if (!("speechSynthesis" in window)) {
-            showToast("Instant device voice is unavailable in this browser — switching to Studio AI.");
+            showToast("Device voice is unavailable in this browser — switching to AI Voice.");
             ra.engine = "studio";
             localStorage.setItem("mcs_ra_engine_v2", "studio");
             rebuildChunksAndPlay(0);
             return;
           }
-          statusEl.textContent = `Instant · Part ${ra.idx + 1} of ${total}`;
+          statusEl.textContent = `Device · Part ${ra.idx + 1} of ${total}`;
           const utt = new SpeechSynthesisUtterance(text);
           utt.rate = ra.speed;
           const voices = getRankedBrowserVoices();
@@ -14196,14 +14196,14 @@
           };
           window.speechSynthesis.speak(utt);
         } else {
-          statusEl.textContent = `Studio AI · Preparing part ${ra.idx + 1} of ${total}…`;
+          statusEl.textContent = `AI Voice · Preparing part ${ra.idx + 1} of ${total}…`;
           ra.currentStudioUrl = "";
           syncButtonsState();
           fetchStudioChunkUrl(text, ra.studioVoice)
             .then((url) => {
               if (token !== ra.sessionToken || !ra.active) return;
               ra.currentStudioUrl = url;
-              statusEl.textContent = `Studio AI · Part ${ra.idx + 1} of ${total}`;
+              statusEl.textContent = `AI Voice · Part ${ra.idx + 1} of ${total}`;
               const audio = ra.audioEl;
               audio.src = url;
               audio.playbackRate = ra.speed;
@@ -14238,7 +14238,7 @@
             })
             .catch((err) => {
               if (token !== ra.sessionToken || !ra.active) return;
-              showToast(`Studio AI voice unavailable (${err.message || "error"}) — falling back to Instant voice.`, 4200);
+              showToast(`AI Voice unavailable (${err.message || "error"}) — falling back to Device voice.`, 4200);
               ra.engine = "instant";
               populateVoiceSelect();
               rebuildChunksAndPlay(0);
