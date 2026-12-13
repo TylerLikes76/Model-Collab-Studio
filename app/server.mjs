@@ -6187,7 +6187,7 @@ const server = http.createServer(async (req, res) => {
       const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
       const includePanelists = Boolean(body.includePanelists);
       const target = String(body.target || "mail");
-      const found = findMessageForExport(chatId, msgId, msgIndex);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
       if (!found) {
         sendJson(res, 404, { error: "Response not found." });
         return;

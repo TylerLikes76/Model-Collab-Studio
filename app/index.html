@@ -20,10 +20,16 @@
       --font-brand: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-reading: "Newsreader", Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+      --font-display: var(--font-reading);
       --bg: #f7f6f2;
       --sidebar: #efede7;
       --card: #ffffff;
       --muted-bg: #f1efe9;
+      --panel: var(--card);
+      --panel-2: var(--card);
+      --panel-3: var(--muted-bg);
+      --surface-2: var(--muted-bg);
+      --hover: rgba(28, 27, 24, 0.055);
       --text: #1c1b18;
       --muted: #656159;
       --border: #e2ded5;
@@ -129,6 +135,14 @@
       --warn-bg: #3b2d12;
       --danger: #f87171;
     }
+    html[data-theme="midnight"],
+    html[data-theme="obsidian"] {
+      --panel: var(--card);
+      --panel-2: var(--card);
+      --panel-3: var(--muted-bg);
+      --surface-2: var(--muted-bg);
+      --hover: rgba(255, 255, 255, 0.07);
+    }
     html[data-theme="midnight"] .overlay-modal,
     html[data-theme="obsidian"] .overlay-modal { background: var(--bg); color: var(--text); }
     html[data-theme="midnight"] .bubble.assistant,
@@ -139,6 +153,76 @@
     html[data-theme="obsidian"] textarea,
     html[data-theme="midnight"] .auth-input,
     html[data-theme="obsidian"] .auth-input { background: var(--card); color: var(--text); border-color: var(--border); }
+    html[data-theme="midnight"] textarea:focus,
+    html[data-theme="obsidian"] textarea:focus,
+    html[data-theme="midnight"] .auth-input:focus,
+    html[data-theme="obsidian"] .auth-input:focus { background: var(--card); }
+    html[data-theme="midnight"] .md-body strong,
+    html[data-theme="obsidian"] .md-body strong { color: var(--text); }
+    html[data-theme="midnight"] .md-body blockquote,
+    html[data-theme="obsidian"] .md-body blockquote,
+    html[data-theme="midnight"] details,
+    html[data-theme="obsidian"] details,
+    html[data-theme="midnight"] .host-desktop-steps,
+    html[data-theme="obsidian"] .host-desktop-steps,
+    html[data-theme="midnight"] .host-sub-item,
+    html[data-theme="obsidian"] .host-sub-item,
+    html[data-theme="midnight"] .host-guest-msg,
+    html[data-theme="obsidian"] .host-guest-msg,
+    html[data-theme="midnight"] .host-invite-send-box,
+    html[data-theme="obsidian"] .host-invite-send-box,
+    html[data-theme="midnight"] .host-metric-box,
+    html[data-theme="obsidian"] .host-metric-box,
+    html[data-theme="midnight"] .gw-ai,
+    html[data-theme="obsidian"] .gw-ai { background: var(--muted-bg); border-color: var(--border); color: var(--text); }
+    html[data-theme="midnight"] .md-body code,
+    html[data-theme="obsidian"] .md-body code,
+    html[data-theme="midnight"] .md-body th,
+    html[data-theme="obsidian"] .md-body th,
+    html[data-theme="midnight"] .gw-user,
+    html[data-theme="obsidian"] .gw-user { background: var(--muted-bg); color: var(--text); }
+    html[data-theme="midnight"] .md-body tr:nth-child(even) td,
+    html[data-theme="obsidian"] .md-body tr:nth-child(even) td { background: rgba(255, 255, 255, 0.03); }
+    html[data-theme="midnight"] .panelist-body,
+    html[data-theme="obsidian"] .panelist-body,
+    html[data-theme="midnight"] .model-label.ok,
+    html[data-theme="obsidian"] .model-label.ok,
+    html[data-theme="midnight"] .sidebar-section-title,
+    html[data-theme="obsidian"] .sidebar-section-title,
+    html[data-theme="midnight"] .shortcut-steps,
+    html[data-theme="obsidian"] .shortcut-steps { color: var(--text); }
+    html[data-theme="midnight"] .row-menu,
+    html[data-theme="obsidian"] .row-menu,
+    html[data-theme="midnight"] .media-send-menu,
+    html[data-theme="obsidian"] .media-send-menu,
+    html[data-theme="midnight"] .shortcut-card,
+    html[data-theme="obsidian"] .shortcut-card,
+    html[data-theme="midnight"] .add-shortcut-fab,
+    html[data-theme="obsidian"] .add-shortcut-fab { background: var(--card); color: var(--text); border-color: var(--border); }
+    html[data-theme="midnight"] .media-send-menu button,
+    html[data-theme="obsidian"] .media-send-menu button { color: var(--text); }
+    html[data-theme="midnight"] .media-send-menu button:hover,
+    html[data-theme="obsidian"] .media-send-menu button:hover,
+    html[data-theme="midnight"] .side-btn:hover,
+    html[data-theme="obsidian"] .side-btn:hover,
+    html[data-theme="midnight"] .key-btn:hover,
+    html[data-theme="obsidian"] .key-btn:hover,
+    html[data-theme="midnight"] .or-btn:hover,
+    html[data-theme="obsidian"] .or-btn:hover { background: var(--muted-bg); border-color: var(--accent); color: var(--text); }
+    html[data-theme="midnight"] .auth-overlay,
+    html[data-theme="obsidian"] .auth-overlay { background: rgba(12, 15, 20, 0.92); }
+    html[data-theme="midnight"] .followup-banner,
+    html[data-theme="obsidian"] .followup-banner { background: var(--accent-soft); border-color: var(--border); color: var(--text); }
+    html[data-theme="midnight"] .followup-banner button,
+    html[data-theme="obsidian"] .followup-banner button { color: var(--muted); }
+    html[data-theme="midnight"] .restart-btn,
+    html[data-theme="obsidian"] .restart-btn { background: var(--card); border-color: var(--border); color: var(--text); }
+    html[data-theme="midnight"] .partial-btn,
+    html[data-theme="obsidian"] .partial-btn { background: var(--warn-bg); border-color: var(--warn); color: var(--warn); }
+    html[data-theme="midnight"] .cancel-btn,
+    html[data-theme="obsidian"] .cancel-btn { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.45); color: var(--danger); }
+    html[data-theme="midnight"] .update-banner,
+    html[data-theme="obsidian"] .update-banner { background: var(--warn-bg); color: var(--text); border-color: var(--warn); }
     .essay-title-block {
       text-align: center;
       margin: 26px auto 30px;
@@ -1300,30 +1384,38 @@
     #printArea { display: none; }
     @media print {
       @page { margin: 0.65in; }
-      html, body { height: auto !important; overflow: visible !important; background: #fff !important; display: block !important; }
-      .sidebar, .main, .backdrop, .toast { display: none !important; }
+      html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #1c1b18 !important; display: block !important; }
+      .sidebar, .main, .backdrop, .toast, .overlay-modal, .auth-overlay, .row-menu, .media-lightbox, .media-send-menu, .streamline-modal-backdrop, .add-shortcut-fab, .update-banner { display: none !important; }
       #printArea {
         display: block !important;
-        color: #1c1b18;
+        color: #1c1b18 !important;
         font-family: var(--font-reading);
         font-size: 11pt;
         line-height: 1.65;
         padding: 0;
       }
-      #printArea .md-body { font-size: 11pt; line-height: 1.65; color: #1c1b18; }
-      #printArea .md-body h1 { font-size: 15.5pt; font-weight: 700; margin: 14pt 0 6pt; page-break-after: avoid; }
-      #printArea .md-body h2 { font-size: 13pt; font-weight: 700; margin: 12pt 0 5pt; page-break-after: avoid; }
-      #printArea .md-body h3 { font-size: 11.5pt; font-weight: 700; margin: 10pt 0 4pt; page-break-after: avoid; }
+      #printArea .md-body { font-size: 11pt; line-height: 1.65; color: #1c1b18 !important; }
+      #printArea .md-body strong { color: #111 !important; }
+      #printArea .md-body h1 { font-size: 15.5pt; font-weight: 700; margin: 14pt 0 6pt; page-break-after: avoid; color: #111 !important; }
+      #printArea .md-body h2 { font-size: 13pt; font-weight: 700; margin: 12pt 0 5pt; page-break-after: avoid; color: #111 !important; }
+      #printArea .md-body h3 { font-size: 11.5pt; font-weight: 700; margin: 10pt 0 4pt; page-break-after: avoid; color: #111 !important; }
       #printArea .md-body p { margin: 0 0 9pt; }
       #printArea .md-body ul, #printArea .md-body ol { margin: 0 0 9pt; padding-left: 18pt; }
       #printArea .md-body li { margin-bottom: 4pt; }
-      #printArea .md-body pre { background: #f4f3ef !important; color: #1c1b18 !important; border: 1px solid #d9d5cc; }
+      #printArea .md-body pre, #printArea .md-body code { background: #f4f3ef !important; color: #1c1b18 !important; border: 1px solid #d9d5cc; }
+      #printArea .md-body blockquote { background: #faf9f6 !important; color: #3a3731 !important; border-left: 3px solid #5f748e !important; }
       #printArea .p-head { border-bottom: 1.5px solid #e2ded5; padding-bottom: 10px; margin-bottom: 16px; }
-      #printArea .p-kicker { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #5f748e; margin-bottom: 3px; }
-      #printArea .p-title { margin: 0 0 4px; font-size: 16pt; line-height: 1.3; color: #111; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-      #printArea .p-meta { font-size: 9.5pt; color: #656159; }
-      #printArea .p-prompt { background: #f7f6f2; border-left: 3px solid #5f748e; padding: 9px 13px; margin-bottom: 16px; font-size: 10pt; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-      #printArea .p-prompt-lbl { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5f748e; margin-bottom: 3px; }
+      #printArea .p-kicker, #printArea .archive-reader-kicker { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #5f748e !important; margin-bottom: 3px; }
+      #printArea .p-title, #printArea .archive-reader-h1 { margin: 0 0 4px; font-size: 16pt; line-height: 1.3; color: #111 !important; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      #printArea .p-meta, #printArea .archive-reader-meta, #printArea .archive-reader-answer-meta { font-size: 9.5pt; color: #656159 !important; }
+      #printArea .archive-reader-meta { border-bottom: 1.5px solid #e2ded5; padding-bottom: 10px; margin-bottom: 16px; }
+      #printArea .archive-folder-tag { background: #f1efe9 !important; color: #3a3731 !important; border: 1px solid #d9d5cc !important; }
+      #printArea .p-prompt, #printArea .archive-reader-prompt { background: #f7f6f2 !important; color: #1c1b18 !important; border-left: 3px solid #5f748e !important; padding: 9px 13px; margin-bottom: 16px; font-size: 10pt; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      #printArea .p-prompt-lbl, #printArea .archive-reader-prompt-lbl { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5f748e !important; margin-bottom: 3px; }
+      #printArea .archive-reader-answer { color: #1c1b18 !important; }
+      #printArea .archive-reader-panelists { border-top: 1px solid #d9d5cc !important; margin-top: 14px; padding-top: 10px; }
+      #printArea .archive-reader-panelists summary { color: #5f748e !important; }
+      #printArea .archive-reader-panelist-item { background: #faf9f6 !important; border: 1px solid #e2ded5 !important; color: #1c1b18 !important; }
       #printArea .p-panel-div { margin-top: 22px; padding-top: 12px; border-top: 1.5px solid #e2ded5; font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #5f748e; }
       #printArea .p-panel { margin-top: 12px; padding-bottom: 10px; border-bottom: 1px solid #ece8df; }
       #printArea .p-panel:last-child { border-bottom: none; }
@@ -2442,9 +2534,30 @@
       flex: 1;
     }
     .archive-folder-card-icon {
-      font-size: 18px;
-      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--muted-bg);
+      color: var(--muted);
       flex-shrink: 0;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .archive-folder-card:hover .archive-folder-card-icon {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .archive-svg-ico {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .archive-active-folder-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
     }
     .archive-folder-card-meta {
       min-width: 0;
@@ -2589,6 +2702,9 @@
     }
     @media (max-width: 640px) {
       .archive-reader-sheet { padding: 18px 16px; border-radius: 11px; }
+      #archiveReaderModal .overlay-head { flex-wrap: wrap; row-gap: 8px; }
+      #archiveReaderModal .overlay-title { flex: 1 1 100%; }
+      #archiveReaderModal .overlay-head-actions { width: 100%; justify-content: flex-end; }
     }
     .archive-reader-kicker {
       font-size: 11.5px;
@@ -2960,14 +3076,25 @@
       margin-top: 2px;
       word-break: break-all;
     }
-    /* Host Control Panel sharp layout, brand header, side menu & dimmed geometric background */
-    #hostModal .overlay-head.host-head {
+    /* Unified Control Panel brand header & dimmed geometric background across Host, Guest, Archive, Reader, PDF, Sub-Guests & Guest Work */
+    .overlay-modal .overlay-head.host-head {
       position: relative;
       z-index: 3;
       background: var(--card);
       border-bottom: 1px solid var(--border);
       padding: max(13px, calc(env(safe-area-inset-top) + 10px)) max(18px, env(safe-area-inset-right)) 13px max(20px, env(safe-area-inset-left));
       box-shadow: 0 1px 0 rgba(20, 20, 20, 0.03);
+    }
+    .archive-body {
+      position: relative;
+      background-color: var(--bg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.7' opacity='0.078'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-position: center;
+    }
+    .archive-inner {
+      position: relative;
+      z-index: 1;
     }
     .host-brand-title {
       display: inline-flex;
@@ -4097,6 +4224,66 @@
       gap: 6px;
       flex-shrink: 0;
     }
+    /* Universal Talk-to-Text Microphone Controls (Mozartian understated SVG) */
+    .mic-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+    .mic-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--muted-bg);
+    }
+    .mic-btn.recording,
+    .voice-field-mic-btn.recording {
+      border-color: var(--danger);
+      color: var(--danger);
+      background: rgba(185, 28, 28, 0.08);
+      box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.14);
+      animation: voiceMicPulse 1.5s ease-in-out infinite;
+    }
+    .voice-field-mic-btn {
+      position: fixed;
+      z-index: 210;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+    }
+    .voice-field-mic-btn.visible { display: inline-flex; }
+    .voice-field-mic-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--muted-bg);
+    }
+    @keyframes voiceMicPulse {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.12); }
+      50% { box-shadow: 0 0 0 5px rgba(185, 28, 28, 0.22); }
+    }
+    @media (max-width: 640px) {
+      .mic-btn { width: 38px; height: 38px; border-radius: 999px; }
+    }
+    @media print {
+      .mic-btn, .voice-field-mic-btn { display: none !important; }
+    }
   </style>
 </head>
 <body>
@@ -4106,10 +4293,13 @@
   <div class="row-menu" id="rowMenu"></div>
 
   <div class="overlay-modal" id="pdfModal">
-    <div class="overlay-head">
-      <div class="overlay-title" id="pdfModalTitle">PDF Preview</div>
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
+        <strong id="pdfModalTitle">PDF Preview</strong>
+      </div>
       <div class="overlay-head-actions">
-        <button type="button" class="share-btn" id="pdfModalPrintBtn">🖨️ Print</button>
+        <button type="button" class="share-btn" id="pdfModalPrintBtn">Print</button>
         <button type="button" class="share-btn" id="pdfModalShareBtn">Save / Share PDF</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
       </div>
@@ -4121,22 +4311,27 @@
   </div>
 
   <div class="overlay-modal" id="archiveModal">
-    <div class="overlay-head">
-      <div class="overlay-title">Archive</div>
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
+        <strong>Archive</strong>
+      </div>
       <div class="overlay-head-actions">
         <button type="button" class="overlay-close-btn" id="archiveCloseBtn" aria-label="Close Archive" title="Close Archive">✕</button>
       </div>
     </div>
     <div class="archive-body">
+      <div class="host-geo-bg" id="archiveGeoBg" aria-hidden="true"></div>
       <div class="archive-inner" id="archiveList"></div>
     </div>
   </div>
 
   <div class="overlay-modal" id="archiveReaderModal">
-    <div class="overlay-head">
-      <div class="overlay-title" style="display:flex; align-items:center; gap:8px; min-width:0;">
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
         <button type="button" class="share-btn" id="archiveReaderBackBtn" title="Back to Archive">← Archive</button>
-        <span id="archiveReaderHeadTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Document</span>
+        <strong id="archiveReaderHeadTitle">Document</strong>
       </div>
       <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
@@ -4163,6 +4358,20 @@
       </div>
       <div id="shortcutModalBody"></div>
       <div class="shortcut-actions" id="shortcutModalActions"></div>
+    </div>
+  </div>
+
+  <div class="auth-overlay" id="signOutConfirmModal" role="dialog" aria-modal="true" aria-labelledby="signOutConfirmTitle" style="z-index:160;">
+    <div class="auth-card" style="max-width:400px;">
+      <div class="auth-brand" style="margin-bottom:14px;">
+        <img src="/icon.png" alt="Model Collab Studio" />
+        <strong id="signOutConfirmTitle">Sign Out</strong>
+      </div>
+      <p style="margin:0 0 20px; font-size:14px; line-height:1.55; color:var(--muted);">Are you sure you want to sign out of Model Collab Studio?</p>
+      <div style="display:flex; justify-content:flex-end; gap:10px;">
+        <button type="button" class="share-btn" id="signOutConfirmNoBtn" style="padding:9px 18px; font-size:13.5px;">No</button>
+        <button type="button" class="send-btn" id="signOutConfirmYesBtn" style="padding:9px 18px; font-size:13.5px;">Yes, Sign Out</button>
+      </div>
     </div>
   </div>
 
@@ -4526,13 +4735,17 @@
   </div>
 
   <div class="overlay-modal" id="subGuestModal">
-    <div class="overlay-head">
-      <div class="overlay-title">Invite Sub-Guests</div>
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
+        <strong>Invite Sub-Guests</strong>
+      </div>
       <div class="overlay-head-actions">
         <button type="button" class="overlay-close-btn" id="subGuestCloseBtn" aria-label="Close Sub-Guest Panel" title="Close Sub-Guest Panel">✕</button>
       </div>
     </div>
     <div class="archive-body">
+      <div class="host-geo-bg" id="subGuestGeoBg" aria-hidden="true"></div>
       <div class="archive-inner">
         <form class="host-invite-card" id="subGuestInviteForm" novalidate>
           <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
@@ -4553,13 +4766,17 @@
   </div>
 
   <div class="overlay-modal" id="guestWorkModal">
-    <div class="overlay-head">
-      <div class="overlay-title" id="guestWorkTitle">Guest Work</div>
+    <div class="overlay-head host-head">
+      <div class="host-brand-title">
+        <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
+        <strong id="guestWorkTitle">Guest Work</strong>
+      </div>
       <div class="overlay-head-actions">
         <button type="button" class="overlay-close-btn" id="guestWorkCloseBtn" aria-label="Close Guest Work" title="Close Guest Work">✕</button>
       </div>
     </div>
     <div class="archive-body">
+      <div class="host-geo-bg" id="guestWorkGeoBg" aria-hidden="true"></div>
       <div class="archive-inner" id="guestWorkList"></div>
     </div>
   </div>
@@ -4852,6 +5069,7 @@
         <div class="input-row" id="composerInputRow">
           <button type="button" class="mobile-attach-icon-btn" id="mobileAttachBtn" title="Attach PDFs, Word docs, Excel, text, or images" aria-label="Attach file">+</button>
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
+          <button type="button" class="mic-btn" id="micBtn" title="Talk to text (dictate prompt or voice commands)" aria-label="Talk to text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
           <button type="button" class="new-chat-inline-btn hidden" id="composerAskMoreBtn" title="Continue this chat with a follow-up question">Ask more</button>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
@@ -5846,12 +6064,8 @@
 
         copyBtn.onclick = async () => {
           const text = buildArchiveReaderPlainText(chat);
-          try {
-            await navigator.clipboard.writeText(text);
-            showToast("Copied document text to clipboard.");
-          } catch {
-            showToast("Could not copy text.");
-          }
+          const ok = await copyTextReliable(text);
+          showToast(ok ? "Copied document text to clipboard." : "Could not copy text.");
         };
         shareBtn.onclick = () => shareChatFromList({ ...c, id: chat.id || c.id, title });
         printBtn.onclick = () => {
@@ -5976,23 +6190,40 @@
           state.archiveFilterFolder = id;
           renderArchiveModal();
         };
+        const ARCHIVE_ICONS = {
+          folder: `<svg class="archive-svg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+          edit: `<svg class="archive-svg-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+          close: `<svg class="archive-svg-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+          pin: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+          pinFilled: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+        };
         if (folderObj) {
           const renBtn = document.createElement("button");
           renBtn.type = "button";
           renBtn.className = "af-mini-btn";
           renBtn.title = "Rename folder";
-          renBtn.textContent = "✎";
+          renBtn.setAttribute("aria-label", "Rename folder");
+          renBtn.innerHTML = ARCHIVE_ICONS.edit;
           renBtn.onclick = (e) => { e.stopPropagation(); renameArchiveFolder(folderObj); };
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "af-mini-btn";
           delBtn.title = "Delete folder";
-          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", "Delete folder");
+          delBtn.innerHTML = ARCHIVE_ICONS.close;
           delBtn.onclick = (e) => { e.stopPropagation(); deleteArchiveFolder(folderObj); };
           pill.appendChild(renBtn);
           pill.appendChild(delBtn);
         }
         return pill;
+      };
+
+      const ARCHIVE_SVG = {
+        folder: `<svg class="archive-svg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+        edit: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+        close: `<svg class="archive-svg-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+        pin: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+        pinFilled: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
       };
 
       const unfiledCount = allItems.filter((x) => !x.folderId || !folderMap.has(x.folderId)).length;
@@ -6037,7 +6268,7 @@
           main.className = "archive-folder-card-main";
           const icon = document.createElement("span");
           icon.className = "archive-folder-card-icon";
-          icon.textContent = "📁";
+          icon.innerHTML = ARCHIVE_SVG.folder;
           const meta = document.createElement("div");
           meta.className = "archive-folder-card-meta";
           const nameEl = document.createElement("div");
@@ -6057,13 +6288,15 @@
           renBtn.type = "button";
           renBtn.className = "af-mini-btn";
           renBtn.title = "Rename folder";
-          renBtn.textContent = "✎";
+          renBtn.setAttribute("aria-label", "Rename folder");
+          renBtn.innerHTML = ARCHIVE_SVG.edit;
           renBtn.onclick = (e) => { e.stopPropagation(); renameArchiveFolder(f); };
           const delBtn = document.createElement("button");
           delBtn.type = "button";
           delBtn.className = "af-mini-btn";
           delBtn.title = "Delete folder";
-          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", "Delete folder");
+          delBtn.innerHTML = ARCHIVE_SVG.close;
           delBtn.onclick = (e) => { e.stopPropagation(); deleteArchiveFolder(f); };
           actions.appendChild(renBtn);
           actions.appendChild(delBtn);
@@ -6092,7 +6325,7 @@
         };
         const titleEl = document.createElement("span");
         titleEl.className = "archive-active-folder-title";
-        titleEl.textContent = `📁 ${activeFolder.name}`;
+        titleEl.innerHTML = `${ARCHIVE_SVG.folder}<span>${escapeHtml(activeFolder.name)}</span>`;
         const countEl = document.createElement("span");
         countEl.className = "archive-active-folder-count";
         countEl.textContent = activeCount === 1 ? "(1 item)" : `(${activeCount} items)`;
@@ -6151,7 +6384,7 @@
 
       const seg = document.createElement("div");
       seg.className = "archive-filter-seg";
-      for (const [val, lbl] of [["all", "All"], ["chats", "Chats"], ["projects", "Projects"], ["pinned", "★ Pinned"]]) {
+      for (const [val, lbl] of [["all", "All"], ["chats", "Chats"], ["projects", "Projects"], ["pinned", "Pinned"]]) {
         const b = document.createElement("button");
         b.type = "button";
         b.textContent = lbl;
@@ -6222,7 +6455,8 @@
         pinBtn.type = "button";
         pinBtn.className = "archive-pin-btn" + (entry.pinned ? " pinned" : "");
         pinBtn.title = entry.pinned ? "Unpin" : "Pin to top";
-        pinBtn.textContent = entry.pinned ? "★" : "☆";
+        pinBtn.setAttribute("aria-label", entry.pinned ? "Unpin" : "Pin to top");
+        pinBtn.innerHTML = entry.pinned ? ARCHIVE_SVG.pinFilled : ARCHIVE_SVG.pin;
         pinBtn.onclick = () => updateArchiveItemMeta(entry.kind, entry.item, { archivePinned: !entry.pinned });
         card.appendChild(pinBtn);
 
@@ -6275,8 +6509,9 @@
         const renBtn = document.createElement("button");
         renBtn.type = "button";
         renBtn.className = "share-btn";
-        renBtn.textContent = "✎";
+        renBtn.innerHTML = ARCHIVE_SVG.edit;
         renBtn.title = "Rename";
+        renBtn.setAttribute("aria-label", "Rename");
         renBtn.onclick = () => renameArchivedItem(entry.kind, entry.item);
         actions.appendChild(renBtn);
 
@@ -6348,6 +6583,8 @@
     function openArchiveModal() {
       closeRowMenu();
       closeAllShareMenus();
+      const geoEl = document.getElementById("archiveGeoBg");
+      if (geoEl && typeof buildMozartGeometrySvg === "function") geoEl.innerHTML = buildMozartGeometrySvg();
       renderArchiveModal();
       document.getElementById("archiveModal").classList.add("open");
       document.getElementById("archiveTabBtn").classList.add("active");
@@ -6638,7 +6875,7 @@
         inp.value = "";
         inp.style.height = "auto";
       }
-      ["archiveModal", "shortcutsModal"].forEach((mid) => {
+      ["archiveModal", "archiveReaderModal", "pdfModal", "shortcutModal"].forEach((mid) => {
         const el = document.getElementById(mid);
         if (el) el.classList.remove("open");
       });
@@ -6747,15 +6984,51 @@
       if (!e.target.closest(".share-wrap") && !e.target.closest(".view-wrap")) closeAllShareMenus();
       if (!e.target.closest(".row-menu") && !e.target.closest(".more-btn")) closeRowMenu();
     });
+    async function copyTextReliable(text) {
+      const str = String(text ?? "");
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(str);
+          return true;
+        }
+      } catch {}
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = str;
+        ta.setAttribute("readonly", "");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        ta.style.top = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, str.length);
+        const ok = document.execCommand("copy");
+        ta.remove();
+        return Boolean(ok);
+      } catch {
+        return false;
+      }
+    }
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        if (typeof closeMediaSendMenu === "function") closeMediaSendMenu();
         closeAllShareMenus();
         closeRowMenu();
-        closePdfViewer();
-        closeArchiveModal();
-        closeHostModal();
-        closeGuestWorkModal();
-        closeGuestCreditsModal(true);
+        const isOpen = (id) => {
+          const el = document.getElementById(id);
+          return Boolean(el && (el.classList.contains("open") || (id === "streamlineModal" && !el.classList.contains("hidden"))));
+        };
+        if (isOpen("signOutConfirmModal")) { if (typeof closeSignOutConfirmModal === "function") closeSignOutConfirmModal(); return; }
+        if (isOpen("streamlineModal")) { const el = document.getElementById("streamlineModal"); if (el) el.classList.add("hidden"); return; }
+        if (isOpen("shortcutModal")) { const el = document.getElementById("shortcutModal"); if (el) el.classList.remove("open"); return; }
+        if (isOpen("guestCreditsModal")) { closeGuestCreditsModal(true); return; }
+        if (isOpen("pdfModal")) { closePdfViewer(); return; }
+        if (isOpen("archiveReaderModal")) { closeArchiveReader(); return; }
+        if (isOpen("archiveModal")) { closeArchiveModal(); return; }
+        if (isOpen("guestWorkModal")) { closeGuestWorkModal(); return; }
+        if (isOpen("subGuestModal")) { if (typeof closeSubGuestModal === "function") closeSubGuestModal(); return; }
+        if (isOpen("managerModal")) { const el = document.getElementById("managerModal"); if (el) el.classList.remove("open"); return; }
+        if (isOpen("hostModal")) { closeHostModal(); return; }
       }
     });
 
@@ -6850,12 +7123,8 @@
         const who = m.role === "user" ? "Prompt" : (m.directorLabel || "AI Team");
         return `## ${who}\n\n${m.text || ""}`;
       }).join("\n\n---\n\n");
-      try {
-        await navigator.clipboard.writeText(txt);
-        showToast("Copied full conversation to clipboard!", 2600);
-      } catch {
-        showToast("Could not access clipboard.");
-      }
+      const ok = await copyTextReliable(txt);
+      showToast(ok ? "Copied full conversation to clipboard!" : "Could not access clipboard.", 2600);
     }
 
     window.addEventListener("beforeprint", () => {
@@ -6863,6 +7132,12 @@
       const pdfModal = document.getElementById("pdfModal");
       if (pdfModal && pdfModal.classList.contains("open")) {
         const sheet = document.getElementById("pdfModalSheet");
+        if (sheet && area) area.innerHTML = sheet.innerHTML;
+        return;
+      }
+      const readerModal = document.getElementById("archiveReaderModal");
+      if (readerModal && readerModal.classList.contains("open")) {
+        const sheet = document.getElementById("archiveReaderSheet");
         if (sheet && area) area.innerHTML = sheet.innerHTML;
         return;
       }
@@ -7226,10 +7501,8 @@
       };
 
       addAction(SHARE_MENU_ICONS.copy, "Copy answer", async () => {
-        try {
-          await navigator.clipboard.writeText(m.text || "");
-          showToast("Answer copied to clipboard!", 2400);
-        } catch { showToast("Could not copy text."); }
+        const ok = await copyTextReliable(m.text || "");
+        showToast(ok ? "Answer copied to clipboard!" : "Could not copy text.", 2400);
       });
       addAction(SHARE_MENU_ICONS.print, "Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
       addAction(SHARE_MENU_ICONS.print, "Print / Save full thread (PDF)", () => printFullChat());
@@ -9417,7 +9690,7 @@
       const absUrl = url.startsWith("/") ? `${window.location.origin}${url}` : url;
       try {
         if ((mimeHint || "").startsWith("image/") && navigator.clipboard && window.ClipboardItem) {
-          const fetchUrl = url.startsWith("/") ? url : `/api/media-download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(title || "image")}`;
+          const fetchUrl = url.startsWith("/") ? url : `/api/download-media?url=${encodeURIComponent(url)}&name=${encodeURIComponent(title || "image")}`;
           const resp = await fetch(fetchUrl);
           if (resp.ok) {
             const blob = await resp.blob();
@@ -9428,13 +9701,10 @@
           }
         }
       } catch {}
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(absUrl);
-          if (typeof showToast === "function") showToast("Media link copied to clipboard");
-          return;
-        }
-      } catch {}
+      if (await copyTextReliable(absUrl)) {
+        if (typeof showToast === "function") showToast("Media link copied to clipboard");
+        return;
+      }
       if (typeof showToast === "function") showToast("Could not copy on this browser — try Save / Download");
     }
 
@@ -9596,7 +9866,7 @@
       };
 
       const rerender = () => {
-        const scroller = document.getElementById("messages");
+        const scroller = document.getElementById("messagesScroll");
         const savedScrollTop = scroller ? scroller.scrollTop : null;
         wrap.innerHTML = "";
         if (!slotEntries.length) {
@@ -10496,6 +10766,8 @@
     async function openSubGuestModal() {
       const modal = document.getElementById("subGuestModal");
       if (!modal) return;
+      const geoEl = document.getElementById("subGuestGeoBg");
+      if (geoEl && typeof buildMozartGeometrySvg === "function") geoEl.innerHTML = buildMozartGeometrySvg();
       modal.classList.add("open");
       const list = document.getElementById("subGuestsList");
       if (list) list.innerHTML = `<div class="archive-empty">Loading Sub-Guests…</div>`;
@@ -10516,7 +10788,7 @@
 
     function openSubGuestsPanel() {
       const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("drawerBackdrop");
+      const bd = document.getElementById("backdrop");
       if (sb) sb.classList.remove("open");
       if (bd) bd.classList.remove("show");
       if (typeof openManagerModal === "function" && isGuestLikeUser(state.user)) {
@@ -10731,7 +11003,19 @@
       }
     };
 
-    document.getElementById("signOutBtn").onclick = async () => {
+    function openSignOutConfirmModal() {
+      const modal = document.getElementById("signOutConfirmModal");
+      if (!modal) return;
+      modal.classList.add("open");
+      const noBtn = document.getElementById("signOutConfirmNoBtn");
+      if (noBtn) setTimeout(() => noBtn.focus(), 0);
+    }
+    function closeSignOutConfirmModal() {
+      const modal = document.getElementById("signOutConfirmModal");
+      if (modal) modal.classList.remove("open");
+    }
+    async function performSignOut() {
+      closeSignOutConfirmModal();
       await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
       state.user = null;
       state.chatId = null;
@@ -10741,13 +11025,31 @@
       state.chats = [];
       state.archiveFolders = [];
       closeHostModal();
+      if (typeof closeManagerModal === "function") closeManagerModal();
+      if (typeof closeArchiveReader === "function") closeArchiveReader();
+      closeArchiveModal();
+      closePdfViewer();
       closeGuestWorkModal();
-      if (!state.cloudMode) {
-        openAuthModal("login", false);
-        return;
+      if (typeof closeSubGuestModal === "function") closeSubGuestModal();
+      if (typeof closeSidebar === "function") closeSidebar();
+      if (typeof renderProjectsAndChats === "function") renderProjectsAndChats();
+      if (typeof renderMessages === "function") renderMessages();
+      openAuthModal("login", false);
+      if (state.cloudMode) {
+        loadInitial().catch(() => {});
       }
-      await loadInitial();
-    };
+    }
+    document.getElementById("signOutBtn").onclick = () => openSignOutConfirmModal();
+    const signOutConfirmModalEl = document.getElementById("signOutConfirmModal");
+    const signOutConfirmNoBtnEl = document.getElementById("signOutConfirmNoBtn");
+    const signOutConfirmYesBtnEl = document.getElementById("signOutConfirmYesBtn");
+    if (signOutConfirmNoBtnEl) signOutConfirmNoBtnEl.onclick = closeSignOutConfirmModal;
+    if (signOutConfirmYesBtnEl) signOutConfirmYesBtnEl.onclick = performSignOut;
+    if (signOutConfirmModalEl) {
+      signOutConfirmModalEl.onclick = (e) => {
+        if (e.target === signOutConfirmModalEl) closeSignOutConfirmModal();
+      };
+    }
 
     function formatDurationHuman(ms) {
       const totalSec = Math.max(0, Math.round((ms || 0) / 1000));
@@ -11472,11 +11774,7 @@
     });
     const hostSignOutBtnEl = document.getElementById("hostSignOutBtn");
     if (hostSignOutBtnEl) {
-      hostSignOutBtnEl.onclick = () => {
-        closeHostModal();
-        const mainSignOut = document.getElementById("signOutBtn");
-        if (mainSignOut) mainSignOut.click();
-      };
+      hostSignOutBtnEl.onclick = () => openSignOutConfirmModal();
     }
 
     function openHostModal(initialSection = "usage") {
@@ -12174,10 +12472,7 @@
     }
     const managerSignOutBtnEl = document.getElementById("managerSignOutBtn");
     if (managerSignOutBtnEl) {
-      managerSignOutBtnEl.onclick = () => {
-        closeManagerModal();
-        document.getElementById("signOutBtn")?.click();
-      };
+      managerSignOutBtnEl.onclick = () => openSignOutConfirmModal();
     }
     const sidebarCustomizeSecBtnEl = document.getElementById("sidebarCustomizeSecBtn");
     if (sidebarCustomizeSecBtnEl) {
@@ -12374,6 +12669,8 @@
         }
         const g = data.guest || {};
         document.getElementById("guestWorkTitle").textContent = `Work: ${g.name || g.email || "Guest"}`;
+        const geoEl = document.getElementById("guestWorkGeoBg");
+        if (geoEl && typeof buildMozartGeometrySvg === "function") geoEl.innerHTML = buildMozartGeometrySvg();
         const box = document.getElementById("guestWorkList");
         box.innerHTML = "";
         const chats = data.chats || [];
@@ -12594,6 +12891,203 @@
     setInterval(watchForAppUpdates, 4000);
     setInterval(() => syncWorkspaceFromServer(), 4000);
     setInterval(() => { if (!isGuestLikeUser(state.user)) checkHostModelUpdates(false); }, 6 * 60 * 60 * 1000);
+    // Universal Talk-to-Text (Cloud Version + Local Version) at every text input level
+    (() => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const MIC_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
+      const mainMicBtn = document.getElementById("micBtn");
+      const mainPromptEl = document.getElementById("promptInput");
+
+      const fieldMicBtn = document.createElement("button");
+      fieldMicBtn.type = "button";
+      fieldMicBtn.className = "voice-field-mic-btn";
+      fieldMicBtn.title = "Talk to text";
+      fieldMicBtn.setAttribute("aria-label", "Talk to text");
+      fieldMicBtn.innerHTML = MIC_SVG;
+      document.body.appendChild(fieldMicBtn);
+
+      let activeRec = null;
+      let activeTarget = null;
+      let activeBtn = null;
+      let focusedField = null;
+      let basePrefix = "";
+      let baseSuffix = "";
+      let committedText = "";
+      let manualStop = false;
+
+      function isDictatableField(el) {
+        if (!el || el === mainPromptEl || el.disabled || el.readOnly) return false;
+        if (el.tagName === "TEXTAREA") return true;
+        if (el.tagName === "INPUT") {
+          const t = (el.type || "text").toLowerCase();
+          return t === "text" || t === "search" || t === "email" || t === "url";
+        }
+        return false;
+      }
+
+      function positionFieldMic(el) {
+        if (!el || !document.body.contains(el)) {
+          fieldMicBtn.classList.remove("visible");
+          return;
+        }
+        const r = el.getBoundingClientRect();
+        if (r.width < 40 || r.height < 18 || r.bottom < 0 || r.top > window.innerHeight) {
+          fieldMicBtn.classList.remove("visible");
+          return;
+        }
+        const top = el.tagName === "TEXTAREA" ? Math.max(6, r.top + 7) : Math.max(6, r.top + (r.height - 28) / 2);
+        const left = Math.min(window.innerWidth - 36, Math.max(6, r.right - 34));
+        fieldMicBtn.style.top = `${Math.round(top)}px`;
+        fieldMicBtn.style.left = `${Math.round(left)}px`;
+        fieldMicBtn.classList.add("visible");
+      }
+
+      function stopDictation() {
+        manualStop = true;
+        if (activeRec) {
+          try { activeRec.stop(); } catch {}
+        }
+        if (activeBtn) activeBtn.classList.remove("recording");
+        activeRec = null;
+        activeTarget = null;
+        activeBtn = null;
+      }
+
+      function applyDictatedValue(target, text) {
+        const sep = basePrefix && !/[\s\n]$/.test(basePrefix) && text ? " " : "";
+        const endSep = baseSuffix && !/^[\s\n]/.test(baseSuffix) && text ? " " : "";
+        target.value = basePrefix + sep + text + endSep + baseSuffix;
+        target.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+
+      function handleVoiceCommandIfMatched(target, finalChunk) {
+        if (target !== mainPromptEl) return false;
+        const norm = finalChunk.trim().toLowerCase().replace(/[.!?]+$/, "");
+        if (norm === "clear prompt" || norm === "clear text") {
+          basePrefix = ""; baseSuffix = ""; committedText = "";
+          target.value = "";
+          target.dispatchEvent(new Event("input", { bubbles: true }));
+          showToast("Prompt cleared.");
+          return true;
+        }
+        if (norm === "send prompt" || norm === "submit prompt") {
+          stopDictation();
+          const sendBtn = document.getElementById("sendBtn");
+          if (sendBtn && target.value.trim()) sendBtn.click();
+          return true;
+        }
+        if (norm === "open archive") {
+          stopDictation();
+          if (typeof openArchiveModal === "function") openArchiveModal();
+          return true;
+        }
+        if (norm === "new chat" || norm === "start new chat") {
+          stopDictation();
+          const nb = document.getElementById("newChatBtn");
+          if (nb) nb.click();
+          return true;
+        }
+        return false;
+      }
+
+      function toggleDictation(target, btn) {
+        if (!target) return;
+        if (activeRec && activeTarget === target) {
+          stopDictation();
+          showToast("Microphone off.", 1600);
+          return;
+        }
+        if (activeRec) stopDictation();
+        if (!SpeechRec) {
+          showToast("Voice dictation requires Chrome, Safari, or Edge.", 3600);
+          return;
+        }
+        try {
+          const rec = new SpeechRec();
+          rec.continuous = true;
+          rec.interimResults = true;
+          rec.lang = navigator.language || "en-US";
+          const startPos = typeof target.selectionStart === "number" ? target.selectionStart : target.value.length;
+          const endPos = typeof target.selectionEnd === "number" ? target.selectionEnd : target.value.length;
+          basePrefix = target.value.slice(0, startPos);
+          baseSuffix = target.value.slice(endPos);
+          committedText = "";
+          manualStop = false;
+          activeRec = rec;
+          activeTarget = target;
+          activeBtn = btn;
+          if (btn) btn.classList.add("recording");
+          target.focus();
+          showToast("Listening… tap mic again to stop.", 2200);
+
+          rec.onresult = (event) => {
+            if (activeTarget !== target) return;
+            let interim = "";
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const piece = (event.results[i][0] && event.results[i][0].transcript) || "";
+              if (event.results[i].isFinal) {
+                if (handleVoiceCommandIfMatched(target, piece)) return;
+                const cleanPiece = piece.replace(/\bnew line\b/gi, "\n").trim();
+                if (cleanPiece) committedText = committedText ? `${committedText} ${cleanPiece}` : cleanPiece;
+              } else {
+                interim += piece;
+              }
+            }
+            const combined = (committedText + (interim ? (committedText ? " " : "") + interim.trim() : "")).trim();
+            applyDictatedValue(target, combined);
+          };
+          rec.onerror = (ev) => {
+            const code = ev && ev.error;
+            if (code === "not-allowed" || code === "service-not-allowed") {
+              showToast("Microphone permission denied — allow mic access in browser settings.", 4200);
+            } else if (code && code !== "aborted" && code !== "no-speech") {
+              showToast("Voice dictation paused — tap mic to retry.", 2600);
+            }
+            stopDictation();
+          };
+          rec.onend = () => {
+            if (!manualStop && activeRec === rec) {
+              if (activeBtn) activeBtn.classList.remove("recording");
+              activeRec = null; activeTarget = null; activeBtn = null;
+            }
+          };
+          rec.start();
+        } catch {
+          stopDictation();
+          showToast("Could not start microphone right now.", 3000);
+        }
+      }
+
+      if (mainMicBtn && mainPromptEl) {
+        mainMicBtn.onclick = () => toggleDictation(mainPromptEl, mainMicBtn);
+      }
+      fieldMicBtn.onmousedown = (e) => e.preventDefault();
+      fieldMicBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (focusedField) toggleDictation(focusedField, fieldMicBtn);
+      };
+
+      document.addEventListener("focusin", (e) => {
+        const el = e.target;
+        if (isDictatableField(el)) {
+          focusedField = el;
+          positionFieldMic(el);
+        } else if (el !== fieldMicBtn) {
+          if (!activeRec || activeTarget === mainPromptEl) {
+            focusedField = null;
+            fieldMicBtn.classList.remove("visible");
+          }
+        }
+      });
+      document.addEventListener("scroll", () => { if (focusedField) positionFieldMic(focusedField); }, true);
+      window.addEventListener("resize", () => { if (focusedField) positionFieldMic(focusedField); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && activeRec) stopDictation();
+      });
+      const sendBtnEl = document.getElementById("sendBtn");
+      if (sendBtnEl) sendBtnEl.addEventListener("click", () => { if (activeTarget === mainPromptEl) stopDictation(); });
+    })();
+
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) syncWorkspaceFromServer({ force: true });
     });
