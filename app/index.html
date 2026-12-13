@@ -2426,16 +2426,30 @@
       border: 1px solid var(--border);
     }
     .archive-pin-btn {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
       line-height: 1;
       cursor: pointer;
-      padding: 2px 4px;
       flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
-    .archive-pin-btn.pinned { color: #d97706; }
+    .archive-pin-btn:hover { background: var(--card); border-color: var(--accent); }
+    .archive-pin-btn.pinned,
+    .archive-pin-btn.pinned:hover {
+      background: var(--text);
+      color: var(--card);
+      border-color: var(--text);
+    }
     .archive-card-main {
       min-width: 160px;
       flex: 1 1 220px;
@@ -4646,6 +4660,7 @@
       </div>
       <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
         <button type="button" class="share-btn listen-answer-btn" id="archiveReaderListenBtn" title="Listen / Read aloud (AI Voice or Device)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Listen</span></button>
+        <button type="button" class="archive-pin-btn" id="archiveReaderPinBtn" title="Pin to top of Archive">Pin</button>
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
         <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
         <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
@@ -6321,6 +6336,14 @@
       state.archiveReaderProject = null;
     }
 
+    const ARCHIVE_SVG = {
+      folder: `<svg class="archive-svg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
+      edit: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
+      close: `<svg class="archive-svg-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      pin: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+      pinFilled: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
+    };
+
     async function openArchiveChatReader(c, fromProject = null) {
       state.archiveReaderProject = fromProject || null;
       const modal = document.getElementById("archiveReaderModal");
@@ -6414,6 +6437,22 @@
           };
           if (window.ReadAloud && window.ReadAloud.sync) window.ReadAloud.sync();
         }
+        const pinBtnArch = document.getElementById("archiveReaderPinBtn");
+        if (pinBtnArch) {
+          const syncReaderPin = (isPinned) => {
+            pinBtnArch.style.display = "";
+            pinBtnArch.classList.toggle("pinned", Boolean(isPinned));
+            pinBtnArch.title = isPinned ? "Unpin from top of Archive" : "Pin to top of Archive";
+            pinBtnArch.innerHTML = `${isPinned ? ARCHIVE_SVG.pinFilled : ARCHIVE_SVG.pin}<span>${isPinned ? "Pinned" : "Pin"}</span>`;
+          };
+          syncReaderPin(Boolean(c.archivePinned));
+          pinBtnArch.onclick = async () => {
+            const nextPinned = !Boolean(c.archivePinned);
+            c.archivePinned = nextPinned;
+            syncReaderPin(nextPinned);
+            await updateArchiveItemMeta("chat", c, { archivePinned: nextPinned });
+          };
+        }
         copyBtn.onclick = async () => {
           const text = buildArchiveReaderPlainText(chat);
           const ok = await copyTextReliable(text);
@@ -6454,6 +6493,22 @@
       shareBtn.style.display = "none";
       printBtn.style.display = "none";
       wsBtn.style.display = "none";
+      const pinBtnProj = document.getElementById("archiveReaderPinBtn");
+      if (pinBtnProj) {
+        const syncProjPin = (isPinned) => {
+          pinBtnProj.style.display = "";
+          pinBtnProj.classList.toggle("pinned", Boolean(isPinned));
+          pinBtnProj.title = isPinned ? "Unpin from top of Archive" : "Pin to top of Archive";
+          pinBtnProj.innerHTML = `${isPinned ? ARCHIVE_SVG.pinFilled : ARCHIVE_SVG.pin}<span>${isPinned ? "Pinned" : "Pin"}</span>`;
+        };
+        syncProjPin(Boolean(p.archivePinned));
+        pinBtnProj.onclick = async () => {
+          const nextPinned = !Boolean(p.archivePinned);
+          p.archivePinned = nextPinned;
+          syncProjPin(nextPinned);
+          await updateArchiveItemMeta("project", p, { archivePinned: nextPinned });
+        };
+      }
 
       const pChats = state.chats.filter((c) => c.projectId === p.id);
       const folderObj = (state.archiveFolders || []).find((f) => f.id === p.archiveFolderId);
@@ -6570,13 +6625,6 @@
         return pill;
       };
 
-      const ARCHIVE_SVG = {
-        folder: `<svg class="archive-svg-ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
-        edit: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>`,
-        close: `<svg class="archive-svg-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-        pin: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
-        pinFilled: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
-      };
 
       const unfiledCount = allItems.filter((x) => !x.folderId || !folderMap.has(x.folderId)).length;
       folderBar.appendChild(makeFolderPill("all", "All", allItems.length));
@@ -6803,14 +6851,6 @@
         const card = document.createElement("div");
         card.className = "archive-card";
         const folderObj = entry.folderId ? folderMap.get(entry.folderId) : null;
-        const pinBtn = document.createElement("button");
-        pinBtn.type = "button";
-        pinBtn.className = "archive-pin-btn" + (entry.pinned ? " pinned" : "");
-        pinBtn.title = entry.pinned ? "Unpin" : "Pin to top";
-        pinBtn.setAttribute("aria-label", entry.pinned ? "Unpin" : "Pin to top");
-        pinBtn.innerHTML = entry.pinned ? ARCHIVE_SVG.pinFilled : ARCHIVE_SVG.pin;
-        pinBtn.onclick = () => updateArchiveItemMeta(entry.kind, entry.item, { archivePinned: !entry.pinned });
-        card.appendChild(pinBtn);
 
         const main = document.createElement("div");
         main.className = "archive-card-main";
@@ -6837,6 +6877,15 @@
         openBtn.title = "Read in independent archive view";
         openBtn.onclick = () => entry.kind === "project" ? openArchiveProjectReader(entry.item) : openArchiveChatReader(entry.item);
         actions.appendChild(openBtn);
+
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "archive-pin-btn" + (entry.pinned ? " pinned" : "");
+        pinBtn.title = entry.pinned ? "Unpin from top of Archive" : "Pin to top of Archive";
+        pinBtn.setAttribute("aria-label", entry.pinned ? "Unpin" : "Pin to top");
+        pinBtn.innerHTML = `${entry.pinned ? ARCHIVE_SVG.pinFilled : ARCHIVE_SVG.pin}<span>${entry.pinned ? "Pinned" : "Pin"}</span>`;
+        pinBtn.onclick = () => updateArchiveItemMeta(entry.kind, entry.item, { archivePinned: !entry.pinned });
+        actions.appendChild(pinBtn);
 
         if (folders.length) {
           const moveSel = document.createElement("select");
