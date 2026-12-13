@@ -1211,6 +1211,119 @@ function triggerThrottledLocalCloudSync(minIntervalMs = 5000) {
   runLocalCloudSync({ reason: "poll" }).catch(() => {});
 }
 
+function postCloudJsonOnce(urlStr, headers, bodyObj, timeoutSeconds = 30, redirectsLeft = 3) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlStr);
+    const mod = parsed.protocol === "http:" ? http : https;
+    const payload = Buffer.from(JSON.stringify(bodyObj), "utf8");
+    const reqHeaders = {
+      "Content-Type": "application/json",
+      "Accept-Encoding": "gzip, deflate",
+      Connection: "close",
+      ...headers,
+      "Content-Length": String(payload.length),
+    };
+    let settled = false;
+    let timedOut = false;
+    let timer = null;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(val);
+    };
+    const req = mod.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === "http:" ? 80 : 443),
+        path: parsed.pathname + parsed.search,
+        method: "POST",
+        agent: false,
+        headers: reqHeaders,
+      },
+      (res) => {
+        const status = Number(res.statusCode || 0);
+        if ([301, 302, 307, 308].includes(status) && res.headers.location && redirectsLeft > 0) {
+          res.resume();
+          try {
+            const nextUrl = new URL(res.headers.location, urlStr).toString();
+            postCloudJsonOnce(nextUrl, headers, bodyObj, timeoutSeconds, redirectsLeft - 1)
+              .then((v) => finish(null, v))
+              .catch((e) => finish(e));
+          } catch (e) {
+            finish(e);
+          }
+          return;
+        }
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const rawBuf = Buffer.concat(chunks);
+          const enc = String(res.headers["content-encoding"] || "").toLowerCase();
+          let rawText = "";
+          try {
+            if (enc.includes("gzip")) rawText = zlib.gunzipSync(rawBuf).toString("utf8");
+            else if (enc.includes("deflate")) rawText = zlib.inflateSync(rawBuf).toString("utf8");
+            else if (enc.includes("br") && typeof zlib.brotliDecompressSync === "function") rawText = zlib.brotliDecompressSync(rawBuf).toString("utf8");
+            else rawText = rawBuf.toString("utf8");
+          } catch {
+            rawText = rawBuf.toString("utf8");
+          }
+          finish(null, {
+            ok: status >= 200 && status < 300,
+            status,
+            text: async () => rawText,
+            json: async () => JSON.parse(rawText),
+          });
+        });
+        res.on("error", (err) => finish(err));
+      }
+    );
+    req.setTimeout(0);
+    if (Number(timeoutSeconds) > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        const abortErr = new Error(`Timed out after ${timeoutSeconds}s`);
+        abortErr.code = "ETIMEDOUT";
+        req.destroy(abortErr);
+      }, Number(timeoutSeconds) * 1000);
+    }
+    req.on("error", (err) => {
+      if (timedOut) {
+        const abortErr = new Error(`Timed out after ${timeoutSeconds}s`);
+        abortErr.code = "ETIMEDOUT";
+        finish(abortErr);
+      } else {
+        finish(err);
+      }
+    });
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function postCloudJson(urlStr, headers, bodyObj, { timeoutSeconds = 30, maxAttempts = 3 } = {}) {
+  let lastErr = null;
+  let lastResp = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const resp = await postCloudJsonOnce(urlStr, headers, bodyObj, timeoutSeconds);
+      if (resp.ok || ![429, 502, 503, 504].includes(resp.status) || attempt === maxAttempts) {
+        return resp;
+      }
+      lastResp = resp;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === maxAttempts) throw err;
+    }
+    await new Promise((r) => setTimeout(r, attempt * 1500));
+  }
+  if (lastResp) return lastResp;
+  throw lastErr || new Error("Network error");
+}
+
 async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
   if (CLOUD_MODE) return { ok: false, error: "Only available in Local Version." };
   if (cloudSyncInFlight && !force) return cloudSyncInFlight;
@@ -1223,20 +1336,17 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
     }
     try {
       const localStore = loadStore(null);
-      const resp = await fetch(`${cs.cloudUrl}/api/sync/merge`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${cs.token}`,
-        },
-        body: JSON.stringify({
+      const resp = await postCloudJson(
+        `${cs.cloudUrl}/api/sync/merge`,
+        { Authorization: `Bearer ${cs.token}` },
+        {
           email: cs.email,
           store: localStore,
           client: "local",
           reason,
-        }),
-        signal: AbortSignal.timeout(30000),
-      });
+        },
+        { timeoutSeconds: 35, maxAttempts: 3 }
+      );
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok || !data.ok || !data.store) {
         const errMsg = resp.status === 401 || resp.status === 403
@@ -1265,7 +1375,8 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
       saveSettings(latestSettings);
       return { ok: true, syncedAt, changed, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
     } catch (err) {
-      const errMsg = err && err.message ? `Could not reach Cloud Version: ${err.message}` : "Could not reach Cloud Version.";
+      const detail = (err && (err.code || (err.cause && err.cause.code) || err.message)) || "network error";
+      const errMsg = `Could not reach Cloud Version: ${detail}`;
       const latestSettings = loadSettings();
       latestSettings.cloudSync = { ...sanitizeCloudSync(latestSettings.cloudSync), lastError: errMsg };
       saveSettings(latestSettings);
@@ -5146,12 +5257,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       try {
-        const loginResp = await fetch(`${rawCloudUrl}/api/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ email, password, includeSyncToken: true }),
-          signal: AbortSignal.timeout(20000),
-        });
+        const loginResp = await postCloudJson(
+          `${rawCloudUrl}/api/auth/login`,
+          {},
+          { email, password, includeSyncToken: true },
+          { timeoutSeconds: 25, maxAttempts: 3 }
+        );
         const loginData = await loginResp.json().catch(() => ({}));
         if (!loginResp.ok || !loginData.ok || !loginData.syncToken || !loginData.user || !loginData.user.email) {
           sendJson(res, loginResp.status === 401 || loginResp.status === 403 ? loginResp.status : 400, {
@@ -5184,7 +5295,8 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       } catch (err) {
-        sendJson(res, 502, { error: `Could not reach Cloud Version: ${err && err.message ? err.message : "network error"}` });
+        const detail = (err && (err.code || (err.cause && err.cause.code) || err.message)) || "network error";
+        sendJson(res, 502, { error: `Could not reach Cloud Version: ${detail}` });
         return;
       }
     }
