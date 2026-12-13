@@ -5770,10 +5770,17 @@ const server = http.createServer(async (req, res) => {
         const fid = body.archiveFolderId ? String(body.archiveFolderId) : null;
         chat.archiveFolderId = fid && (store.archiveFolders || []).some((f) => f.id === fid) ? fid : null;
       }
+      const touchedNonPinField =
+        ("projectId" in body) ||
+        (typeof body.title === "string" && body.title.trim()) ||
+        (typeof body.archived === "boolean") ||
+        ("archiveFolderId" in body);
       if (typeof body.archivePinned === "boolean") {
         chat.archivePinned = body.archivePinned;
       }
-      chat.updatedAt = new Date().toISOString();
+      if (touchedNonPinField) {
+        chat.updatedAt = new Date().toISOString();
+      }
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,

@@ -7048,6 +7048,14 @@
         e.stopPropagation();
         openRowMenu(more, [
           { label: "Share", onClick: () => shareChatFromList(c) },
+          {
+            label: c.archivePinned ? "Unpin" : "Pin",
+            onClick: async () => {
+              const nextPinned = !c.archivePinned;
+              await updateArchiveItemMeta("chat", c, { archivePinned: nextPinned });
+              showToast(nextPinned ? "Pinned (will stay pinned when archived)." : "Unpinned.", 2400);
+            },
+          },
           { label: "Save to Archive", onClick: () => setChatArchived(c, true) },
           { label: "Delete", danger: true, onClick: () => deleteChatById(c) },
         ]);
