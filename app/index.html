@@ -684,11 +684,14 @@
     .segmented {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       height: 34px;
       background: var(--muted-bg);
       padding: 3px;
       border-radius: 9px;
       border: 1px solid var(--border);
+      width: auto;
+      max-width: none;
     }
     .segmented button {
       border: none;
@@ -697,8 +700,12 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex: 0 0 auto;
+      width: auto;
+      min-width: 0;
+      max-width: none;
       gap: 5px;
-      padding: 0 12px;
+      padding: 0 13px;
       border-radius: 7px;
       font-size: 12.5px;
       font-weight: 600;
@@ -2390,12 +2397,176 @@
       max-width: 130px;
       cursor: pointer;
     }
+    .archive-folders-section {
+      margin: 2px 0 16px;
+    }
+    .archive-folders-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 0 0 8px 2px;
+    }
+    .archive-folders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+      gap: 10px;
+    }
+    .archive-folder-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+      min-width: 0;
+    }
+    .archive-folder-card:hover,
+    .archive-folder-card:focus-visible {
+      border-color: var(--accent);
+      background: var(--panel-3, rgba(255,255,255,0.06));
+      transform: translateY(-1px);
+      outline: none;
+    }
+    .archive-folder-card-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+    .archive-folder-card-icon {
+      font-size: 18px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .archive-folder-card-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .archive-folder-card-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .archive-folder-card-count {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .archive-folder-card-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .archive-active-folder-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      margin: 2px 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+    }
+    .archive-active-folder-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .archive-back-btn {
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .archive-back-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .archive-active-folder-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .archive-active-folder-count {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .archive-active-folder-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
     .archive-empty {
       text-align: center;
       color: var(--muted);
       padding: 40px 16px;
       font-size: 14px;
       line-height: 1.55;
+    }
+    /* Interrupted / unanswered prompt indicators */
+    .chat-item.is-interrupted .chat-title {
+      color: var(--muted);
+      font-style: italic;
+    }
+    .chat-interrupted-ico {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: #d97706;
+      font-size: 13px;
+      line-height: 1;
+      margin-right: 4px;
+    }
+    .interrupted-prompt-card {
+      margin: 10px 0 18px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(217, 119, 6, 0.35);
+      background: rgba(245, 158, 11, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .interrupted-prompt-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #b45309;
+    }
+    html[data-theme="midnight"] .interrupted-prompt-head,
+    html[data-theme="obsidian"] .interrupted-prompt-head { color: #fbbf24; }
+    .interrupted-prompt-desc {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+    .interrupted-prompt-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
     }
     /* Independent Archive Reader */
     #archiveReaderModal { z-index: 105; }
@@ -3210,12 +3381,22 @@
     .topbar-left, .topbar-right, .topbar-secondary-pair {
       display: flex;
       align-items: center;
+      justify-content: safe center;
       gap: 10px;
       flex-wrap: nowrap;
       flex-shrink: 0;
     }
     .topbar-left > *, .topbar-right > *, .topbar-secondary-pair > * {
-      flex-shrink: 0;
+      flex: 0 0 auto;
+      width: auto;
+      max-width: none;
+    }
+    #soloSecondarySelect {
+      box-sizing: border-box;
+      width: auto;
+      min-width: 0;
+      max-width: none;
+      padding: 0 34px 0 14px;
     }
     .mobile-brand-left, .mobile-brand-spacer {
       display: flex;
@@ -3502,8 +3683,8 @@
       .mobile-scope-row {
         display: flex;
         align-items: center;
-        justify-content: center;
-        gap: 7px;
+        justify-content: safe center;
+        gap: 8px;
         width: 100%;
         max-width: 100%;
       }
@@ -3518,10 +3699,13 @@
       }
       #scopeToggle::-webkit-scrollbar { display: none; }
       #scopeToggle button {
-        padding: 0 9px;
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 0 11px;
         font-size: 12px;
         white-space: nowrap;
-        flex-shrink: 0;
       }
       .topbar-secondary-pair {
         width: 100%;
@@ -3534,17 +3718,23 @@
         padding: 1px 2px;
       }
       .topbar-secondary-pair::-webkit-scrollbar { display: none; }
-      #directorToggle { flex-shrink: 0; }
+      #directorToggle { flex: 0 0 auto; }
       #directorToggle button {
-        padding: 0 10px;
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+        max-width: none;
+        padding: 0 11px;
         font-size: 12px;
         white-space: nowrap;
-        flex-shrink: 0;
       }
       #soloSecondarySelect {
-        flex-shrink: 0;
+        flex: 0 0 auto;
+        width: auto;
+        min-width: 0;
+        max-width: none;
         font-size: 12px;
-        padding: 0 30px 0 12px;
+        padding: 0 32px 0 13px;
         background-position: right 10px center;
       }
       .topbar-right {
@@ -4691,6 +4881,7 @@
       archiveGroupByFolder: false,
       archiveReaderChat: null,
       archiveReaderProject: null,
+      pendingRun: null,
       collapsedProjects: {},
       selectedProjectId: null,
       mode: "ask",
@@ -5273,13 +5464,52 @@
         }
         document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        document.getElementById("soloSecondarySelect").value = "";
+        const soloResetEl = document.getElementById("soloSecondarySelect");
+        if (soloResetEl) {
+          soloResetEl.value = "";
+          fitSelectWidthToCurrentText(soloResetEl);
+        }
         state.scope = btn.dataset.scope;
         document.getElementById("directorToggle").style.opacity = state.scope === "all3" ? "1" : "0.4";
       };
     });
 
+    let _selectWidthMeasurer = null;
+    function fitSelectWidthToCurrentText(sel) {
+      if (!sel || !sel.options || sel.selectedIndex < 0) return;
+      const opt = sel.options[sel.selectedIndex];
+      const text = (opt && opt.textContent ? opt.textContent : "").trim() || "Secondary solo";
+      if (!_selectWidthMeasurer) {
+        _selectWidthMeasurer = document.createElement("span");
+        _selectWidthMeasurer.style.cssText = "position:fixed; left:-9999px; top:-9999px; visibility:hidden; white-space:pre; pointer-events:none;";
+        document.body.appendChild(_selectWidthMeasurer);
+      }
+      const cs = window.getComputedStyle(sel);
+      _selectWidthMeasurer.style.font = cs.font;
+      _selectWidthMeasurer.style.letterSpacing = cs.letterSpacing;
+      _selectWidthMeasurer.textContent = text;
+      const textW = Math.ceil(_selectWidthMeasurer.getBoundingClientRect().width);
+      const padL = parseFloat(cs.paddingLeft) || 14;
+      const padR = parseFloat(cs.paddingRight) || 34;
+      const bordL = parseFloat(cs.borderLeftWidth) || 1;
+      const bordR = parseFloat(cs.borderRightWidth) || 1;
+      sel.style.width = `${Math.ceil(textW + padL + padR + bordL + bordR + 4)}px`;
+    }
+    (function initTopbarSelectAutoFit() {
+      const soloEl = document.getElementById("soloSecondarySelect");
+      if (!soloEl) return;
+      const refit = () => fitSelectWidthToCurrentText(soloEl);
+      refit();
+      soloEl.addEventListener("change", refit);
+      window.addEventListener("resize", refit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+      if (typeof MutationObserver !== "undefined") {
+        new MutationObserver(refit).observe(soloEl, { childList: true, subtree: true, characterData: true, attributes: true });
+      }
+    })();
+
     document.getElementById("soloSecondarySelect").onchange = async (e) => {
+      fitSelectWidthToCurrentText(e.target);
       const picked = e.target.value;
       if (!picked) {
         document.getElementById("allScopeBtn").click();
@@ -5774,10 +6004,128 @@
       }
       box.appendChild(folderBar);
 
+      if (state.archiveFilterFolder === "all" && folders.length > 0) {
+        const foldersSection = document.createElement("div");
+        foldersSection.className = "archive-folders-section";
+        const heading = document.createElement("div");
+        heading.className = "archive-folders-heading";
+        heading.textContent = `Folders (${folders.length})`;
+        foldersSection.appendChild(heading);
+
+        const grid = document.createElement("div");
+        grid.className = "archive-folders-grid";
+        for (const f of folders) {
+          const cnt = allItems.filter((x) => x.folderId === f.id).length;
+          const card = document.createElement("div");
+          card.className = "archive-folder-card";
+          card.setAttribute("role", "button");
+          card.tabIndex = 0;
+          card.title = `Open folder "${f.name}"`;
+          const openFolder = () => {
+            state.archiveFilterFolder = f.id;
+            renderArchiveModal();
+          };
+          card.onclick = openFolder;
+          card.onkeydown = (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openFolder();
+            }
+          };
+
+          const main = document.createElement("div");
+          main.className = "archive-folder-card-main";
+          const icon = document.createElement("span");
+          icon.className = "archive-folder-card-icon";
+          icon.textContent = "📁";
+          const meta = document.createElement("div");
+          meta.className = "archive-folder-card-meta";
+          const nameEl = document.createElement("div");
+          nameEl.className = "archive-folder-card-name";
+          nameEl.textContent = f.name;
+          const countEl = document.createElement("div");
+          countEl.className = "archive-folder-card-count";
+          countEl.textContent = cnt === 1 ? "1 item" : `${cnt} items`;
+          meta.appendChild(nameEl);
+          meta.appendChild(countEl);
+          main.appendChild(icon);
+          main.appendChild(meta);
+
+          const actions = document.createElement("div");
+          actions.className = "archive-folder-card-actions";
+          const renBtn = document.createElement("button");
+          renBtn.type = "button";
+          renBtn.className = "af-mini-btn";
+          renBtn.title = "Rename folder";
+          renBtn.textContent = "✎";
+          renBtn.onclick = (e) => { e.stopPropagation(); renameArchiveFolder(f); };
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "af-mini-btn";
+          delBtn.title = "Delete folder";
+          delBtn.textContent = "×";
+          delBtn.onclick = (e) => { e.stopPropagation(); deleteArchiveFolder(f); };
+          actions.appendChild(renBtn);
+          actions.appendChild(delBtn);
+
+          card.appendChild(main);
+          card.appendChild(actions);
+          grid.appendChild(card);
+        }
+        foldersSection.appendChild(grid);
+        box.appendChild(foldersSection);
+      } else if (state.archiveFilterFolder !== "all" && state.archiveFilterFolder !== "unfiled" && folderMap.has(state.archiveFilterFolder)) {
+        const activeFolder = folderMap.get(state.archiveFilterFolder);
+        const activeCount = allItems.filter((x) => x.folderId === activeFolder.id).length;
+        const headerBar = document.createElement("div");
+        headerBar.className = "archive-active-folder-bar";
+
+        const left = document.createElement("div");
+        left.className = "archive-active-folder-left";
+        const backBtn = document.createElement("button");
+        backBtn.type = "button";
+        backBtn.className = "archive-back-btn";
+        backBtn.textContent = "← All Folders";
+        backBtn.onclick = () => {
+          state.archiveFilterFolder = "all";
+          renderArchiveModal();
+        };
+        const titleEl = document.createElement("span");
+        titleEl.className = "archive-active-folder-title";
+        titleEl.textContent = `📁 ${activeFolder.name}`;
+        const countEl = document.createElement("span");
+        countEl.className = "archive-active-folder-count";
+        countEl.textContent = activeCount === 1 ? "(1 item)" : `(${activeCount} items)`;
+        left.appendChild(backBtn);
+        left.appendChild(titleEl);
+        left.appendChild(countEl);
+
+        const right = document.createElement("div");
+        right.className = "archive-active-folder-actions";
+        const renBtn = document.createElement("button");
+        renBtn.type = "button";
+        renBtn.className = "archive-back-btn";
+        renBtn.textContent = "Rename";
+        renBtn.onclick = () => renameArchiveFolder(activeFolder);
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "archive-back-btn";
+        delBtn.textContent = "Delete Folder";
+        delBtn.onclick = () => deleteArchiveFolder(activeFolder);
+        right.appendChild(renBtn);
+        right.appendChild(delBtn);
+
+        headerBar.appendChild(left);
+        headerBar.appendChild(right);
+        box.appendChild(headerBar);
+      }
+
       if (!allItems.length) {
         const empty = document.createElement("div");
         empty.className = "archive-empty";
-        empty.innerHTML = `No archived chats or projects yet.<br />Use the <strong>⋯</strong> menu next to any chat or project to save it to Archive permanently until deleted here.`;
+        empty.innerHTML = state.archiveFilterFolder !== "all" && state.archiveFilterFolder !== "unfiled"
+          ? `This folder is empty. Move any archived chat or project into this folder using its folder dropdown.`
+          : `No archived chats or projects yet.<br />Use the <strong>⋯</strong> menu next to any chat or project to save it to Archive permanently until deleted here.`;
         box.appendChild(empty);
         return;
       }
@@ -6019,8 +6367,9 @@
 
     function createChatRow(c, opts = {}) {
       const isSub = Boolean(opts && opts.isSubchat);
+      const isInterrupted = Boolean(c.isInterrupted);
       const item = document.createElement("div");
-      item.className = "chat-item" + (isSub ? " sub-chat" : "") + (c.id === state.chatId ? " active" : "");
+      item.className = "chat-item" + (isSub ? " sub-chat" : "") + (isInterrupted ? " is-interrupted" : "") + (c.id === state.chatId ? " active" : "");
 
       if (isSub) {
         const arrow = document.createElement("span");
@@ -6028,6 +6377,15 @@
         arrow.setAttribute("aria-hidden", "true");
         arrow.textContent = "↳";
         item.appendChild(arrow);
+      }
+
+      if (isInterrupted) {
+        const warn = document.createElement("span");
+        warn.className = "chat-interrupted-ico";
+        warn.title = c.isPaused ? "Paused — response incomplete" : "Interrupted — no response received";
+        warn.setAttribute("aria-label", "Interrupted prompt");
+        warn.textContent = "⚠";
+        item.appendChild(warn);
       }
 
       const title = document.createElement("span");
@@ -6233,6 +6591,7 @@
       state.projectId = data.chat.projectId || null;
       state.selectedProjectId = null;
       state.messages = data.chat.messages || [];
+      state.pendingRun = data.chat.pendingRun || null;
       state.partialPeers = (data.chat.pendingRun && data.chat.pendingRun.completedPeers) ? { ...data.chat.pendingRun.completedPeers } : {};
       state.showPartialResults = false;
       if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
@@ -7861,6 +8220,69 @@
         box.appendChild(row);
       }
 
+      const lastMsgObj = state.messages.length ? state.messages[state.messages.length - 1] : null;
+      if (!state.busy && lastMsgObj && lastMsgObj.role === "user") {
+        const card = document.createElement("div");
+        card.className = "interrupted-prompt-card";
+        const isPaused = Boolean(state.pendingRun && state.pendingRun.status === "paused");
+        const reason = (state.pendingRun && state.pendingRun.pauseReason)
+          || (currentChatObj && currentChatObj.interruptedReason)
+          || "This prompt was interrupted before a response completed.";
+        card.innerHTML = `
+          <div class="interrupted-prompt-head">
+            <span aria-hidden="true">⚠</span>
+            <span>${isPaused ? "Response Paused — Incomplete" : "Prompt Interrupted — No Response Received"}</span>
+          </div>
+          <div class="interrupted-prompt-desc">${escapeHtml(reason)}</div>
+          <div class="interrupted-prompt-actions"></div>
+        `;
+        const actions = card.querySelector(".interrupted-prompt-actions");
+        const retryBtn = document.createElement("button");
+        retryBtn.type = "button";
+        retryBtn.className = "archive-open-btn";
+        retryBtn.textContent = isPaused ? "Resume Response" : "Retry Prompt";
+        retryBtn.onclick = async () => {
+          if (state.chatId && state.pendingRun) {
+            await resumePendingRun(state.chatId);
+          } else {
+            const promptText = lastMsgObj.text || "";
+            const promptFiles = Array.isArray(lastMsgObj.files) ? [...lastMsgObj.files] : [];
+            const hadPriorTurns = state.messages.length > 1;
+            await cancelPendingRun(state.chatId);
+            if (promptText) {
+              sendMessage({
+                asNewChat: !hadPriorTurns,
+                directPrompt: promptText,
+                directFiles: promptFiles,
+              });
+            }
+          }
+        };
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "share-btn";
+        editBtn.textContent = "Edit & Resend";
+        editBtn.onclick = async () => {
+          const promptText = lastMsgObj.text || "";
+          await cancelPendingRun(state.chatId);
+          const inp = document.getElementById("promptInput");
+          if (inp) {
+            inp.value = promptText;
+            inp.focus();
+            inp.dispatchEvent(new Event("input"));
+          }
+        };
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "cancel-btn";
+        removeBtn.textContent = "Cancel & Remove";
+        removeBtn.onclick = () => cancelPendingRun(state.chatId);
+        actions.appendChild(retryBtn);
+        actions.appendChild(editBtn);
+        actions.appendChild(removeBtn);
+        box.appendChild(card);
+      }
+
       if (scroller) {
         if (opts && opts.scrollToTop) {
           scroller.scrollTop = 0;
@@ -8709,6 +9131,7 @@
         activeFetchController = null;
       }
       state.busy = false;
+      state.pendingRun = null;
       document.getElementById("sendBtn").disabled = false;
       state.partialPeers = {};
       state.showPartialResults = false;

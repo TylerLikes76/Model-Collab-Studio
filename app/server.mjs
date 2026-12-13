@@ -938,18 +938,19 @@ function resolveAuthRunContext(user) {
 function loadStore(user = null) {
   const storePath = getStorePathForUser(user);
   try {
-    if (!fs.existsSync(storePath)) return { projects: [], chats: [], archiveFolders: [] };
+    if (!fs.existsSync(storePath)) return { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [] };
     const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
     if (Array.isArray(parsed)) {
-      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })), archiveFolders: [] };
+      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })), archiveFolders: [], blockedMediaUrls: [] };
     }
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => ({ projectId: null, ...c })) : [],
       archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
+      blockedMediaUrls: Array.isArray(parsed.blockedMediaUrls) ? parsed.blockedMediaUrls : [],
     };
   } catch {
-    return { projects: [], chats: [], archiveFolders: [] };
+    return { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [] };
   }
 }
 
@@ -960,18 +961,31 @@ function saveStore(store, user = null) {
 
 function summarizeChats(chats) {
   return chats
-    .map((c) => ({
-      id: c.id,
-      title: c.title,
-      projectId: c.projectId || null,
-      parentChatId: c.parentChatId || null,
-      archived: Boolean(c.archived),
-      archiveFolderId: c.archiveFolderId || null,
-      archivePinned: Boolean(c.archivePinned),
-      updatedAt: c.updatedAt,
-      createdAt: c.createdAt,
-      messageCount: (c.messages || []).length,
-    }))
+    .map((c) => {
+      const msgs = Array.isArray(c.messages) ? c.messages : [];
+      const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+      const isRunning = activeRunningChats.has(c.id);
+      const hasAnswer = msgs.some((m) => m && m.role === "assistant");
+      const isPaused = Boolean(c.pendingRun && c.pendingRun.status === "paused");
+      const isInterrupted = Boolean(!isRunning && lastMsg && lastMsg.role === "user");
+      return {
+        id: c.id,
+        title: c.title,
+        projectId: c.projectId || null,
+        parentChatId: c.parentChatId || null,
+        archived: Boolean(c.archived),
+        archiveFolderId: c.archiveFolderId || null,
+        archivePinned: Boolean(c.archivePinned),
+        hasAnswer,
+        isRunning,
+        isPaused,
+        isInterrupted,
+        interruptedReason: (c.pendingRun && c.pendingRun.pauseReason) || "",
+        updatedAt: c.updatedAt,
+        createdAt: c.createdAt,
+        messageCount: msgs.length,
+      };
+    })
     .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
 }
 
@@ -2933,6 +2947,33 @@ function mediaItemUrl(item) {
   return String(item?.url || item?.videoUrl || item?.embedUrl || item?.thumbUrl || "").trim();
 }
 
+function normalizeMediaKey(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  try {
+    const u = new URL(s);
+    u.hash = "";
+    const normPath = u.pathname.replace(/\/+$/, "") || "/";
+    return `${u.protocol.toLowerCase()}//${u.host.toLowerCase()}${normPath}${u.search}`;
+  } catch {
+    return s.replace(/#.*$/, "").replace(/\/+$/, "");
+  }
+}
+
+function collectMediaItemKeys(item) {
+  if (!item || typeof item !== "object") return [];
+  const fields = [item.url, item.videoUrl, item.embedUrl, item.thumbUrl, item.sourceUrl, item.pageUrl];
+  const keys = new Set();
+  for (const raw of fields) {
+    const s = String(raw || "").trim();
+    if (!s) continue;
+    keys.add(s);
+    const nk = normalizeMediaKey(s);
+    if (nk) keys.add(nk);
+  }
+  return [...keys];
+}
+
 function pickDiverseMediaSlots(candidates, maxCount = 3, seenSet = new Set(), existingCounts = { images: 0, videos: 0, audio: 0 }) {
   const out = { images: [], videos: [], audio: [] };
   if (maxCount <= 0) return out;
@@ -2948,9 +2989,9 @@ function pickDiverseMediaSlots(candidates, maxCount = 3, seenSet = new Set(), ex
     const arr = pools[kind];
     while (cursors[kind] < arr.length) {
       const it = arr[cursors[kind]++];
-      const u = mediaItemUrl(it);
-      if (!u || seenSet.has(u)) continue;
-      seenSet.add(u);
+      const keys = collectMediaItemKeys(it);
+      if (!keys.length || keys.some((k) => seenSet.has(k))) continue;
+      for (const k of keys) seenSet.add(k);
       out[kind].push(it);
       total++;
       return true;
@@ -2983,7 +3024,14 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
   const cleanQ = cleanAutoMediaQuery(prompt);
   const openSlots = Math.max(1, Math.min(3, Number(opts.openSlots || 3)));
   const roundOffset = Math.max(1, Number(opts.roundOffset || 1));
-  const seen = new Set(Array.isArray(opts.seenUrls) ? opts.seenUrls : []);
+  const seen = new Set();
+  for (const raw of (Array.isArray(opts.seenUrls) ? opts.seenUrls : [])) {
+    const s = String(raw || "").trim();
+    if (!s) continue;
+    seen.add(s);
+    const nk = normalizeMediaKey(s);
+    if (nk) seen.add(nk);
+  }
   const existingCounts = {
     images: existingMedia?.images?.length || 0,
     videos: existingMedia?.videos?.length || 0,
@@ -2991,8 +3039,7 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
   };
   for (const k of ["images", "videos", "audio", "files"]) {
     for (const it of existingMedia?.[k] || []) {
-      const u = mediaItemUrl(it);
-      if (u) seen.add(u);
+      for (const mk of collectMediaItemKeys(it)) seen.add(mk);
     }
   }
   const visualPrompt = buildAutoMediaVisualPrompt(prompt, roundOffset);
@@ -3214,6 +3261,7 @@ function getNetworkAddresses() {
 let activeRuns = 0;
 let pendingRestart = false;
 const cancelledChats = new Set();
+const activeRunningChats = new Set();
 
 function isNetworkError(text) {
   const str = String(text || "");
@@ -3255,6 +3303,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
   };
 
   cancelledChats.delete(chatId);
+  activeRunningChats.add(chatId);
   const runStartedAt = Date.now();
   activeRuns += 1;
   try {
@@ -3689,8 +3738,16 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       : fallbackMedia;
     const combinedCurated = generatedBundle ? mergeMediaBundles(generatedBundle, curatedMedia) : curatedMedia;
     const rawMergedMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
+    const latestStore = loadStore(user);
     if (rawMergedMedia) {
       const seenInit = new Set();
+      for (const raw of (latestStore.blockedMediaUrls || [])) {
+        const s = String(raw || "").trim();
+        if (!s) continue;
+        seenInit.add(s);
+        const nk = normalizeMediaKey(s);
+        if (nk) seenInit.add(nk);
+      }
       const diverseThree = pickDiverseMediaSlots(
         {
           images: rawMergedMedia.images || [],
@@ -3701,12 +3758,21 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         seenInit,
         { images: 0, videos: 0, audio: 0 }
       );
+      const filteredFiles = (Array.isArray(rawMergedMedia.files) ? rawMergedMedia.files : [])
+        .filter((it) => {
+          const keys = collectMediaItemKeys(it);
+          return keys.length && !keys.some((k) => seenInit.has(k));
+        })
+        .slice(0, 3);
+      for (const fIt of filteredFiles) {
+        for (const k of collectMediaItemKeys(fIt)) seenInit.add(k);
+      }
       const finalMedia = {
         query: rawMergedMedia.query || prompt.slice(0, 140),
         images: diverseThree.images,
         videos: diverseThree.videos,
         audio: diverseThree.audio,
-        files: Array.isArray(rawMergedMedia.files) ? rawMergedMedia.files.slice(0, 3) : [],
+        files: filteredFiles,
       };
       const totalItems = finalMedia.images.length + finalMedia.videos.length + finalMedia.audio.length + finalMedia.files.length;
       if (totalItems > 0) {
@@ -3715,7 +3781,6 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         assistantMsg.mediaGenRound = 1;
       }
     }
-    const latestStore = loadStore(user);
     const targetChat = latestStore.chats.find((c) => c.id === chatId);
     if (targetChat) {
       targetChat.messages.push(assistantMsg);
@@ -3742,7 +3807,20 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       hostCreditsExhausted,
     });
     if (!res.writableEnded) res.end();
+  } catch (err) {
+    if (!cancelledChats.has(chatId)) {
+      const errMsg = (err && err.message) ? String(err.message).slice(0, 220) : "Response was interrupted before completing.";
+      saveChatPending(chatId, (c) => {
+        if (c.pendingRun) {
+          c.pendingRun.status = "interrupted";
+          c.pendingRun.pauseReason = errMsg;
+        }
+      }, user);
+      emit("paused", { chatId, reason: errMsg });
+    }
+    if (!res.writableEnded) res.end();
   } finally {
+    activeRunningChats.delete(chatId);
     activeRuns = Math.max(0, activeRuns - 1);
     if (pendingRestart && activeRuns === 0) {
       setTimeout(performRestart, 300);
@@ -5439,13 +5517,29 @@ const server = http.createServer(async (req, res) => {
         msg.mediaHidden = Boolean(body.hidden);
       } else if (body.action === "delete" && msg.media) {
         const kind = String(body.kind || "");
-        const targetUrl = String(body.url || "");
+        const targetUrl = String(body.url || "").trim();
+        const targetNorm = normalizeMediaKey(targetUrl);
+        const removedKeys = new Set();
+        if (targetUrl) removedKeys.add(targetUrl);
+        if (targetNorm) removedKeys.add(targetNorm);
         if (["images", "videos", "audio", "files"].includes(kind) && Array.isArray(msg.media[kind])) {
-          msg.media[kind] = msg.media[kind].filter((it) => mediaItemUrl(it) !== targetUrl);
+          msg.media[kind] = msg.media[kind].filter((it) => {
+            const keys = collectMediaItemKeys(it);
+            const isMatch = mediaItemUrl(it) === targetUrl || (targetNorm && keys.includes(targetNorm));
+            if (isMatch) {
+              for (const k of keys) removedKeys.add(k);
+              return false;
+            }
+            return true;
+          });
         }
-        if (targetUrl) {
+        if (removedKeys.size > 0) {
           if (!Array.isArray(msg.mediaSeenUrls)) msg.mediaSeenUrls = [];
-          if (!msg.mediaSeenUrls.includes(targetUrl)) msg.mediaSeenUrls.push(targetUrl);
+          if (!Array.isArray(store.blockedMediaUrls)) store.blockedMediaUrls = [];
+          for (const k of removedKeys) {
+            if (!msg.mediaSeenUrls.includes(k)) msg.mediaSeenUrls.push(k);
+            if (!store.blockedMediaUrls.includes(k)) store.blockedMediaUrls.push(k);
+          }
         }
       }
       chat.updatedAt = new Date().toISOString();
@@ -5502,11 +5596,15 @@ const server = http.createServer(async (req, res) => {
       }
       const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
       const nextRound = Math.max(1, Number(msg.mediaGenRound || 1)) + 1;
+      const combinedSeenUrls = [
+        ...(Array.isArray(msg.mediaSeenUrls) ? msg.mediaSeenUrls : []),
+        ...(Array.isArray(store.blockedMediaUrls) ? store.blockedMediaUrls : []),
+      ];
       const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media, {
         openSlots,
         roundOffset: nextRound,
         preferredKind,
-        seenUrls: Array.isArray(msg.mediaSeenUrls) ? msg.mediaSeenUrls : [],
+        seenUrls: combinedSeenUrls,
       });
       if (!msg.media.query) msg.media.query = promptText.slice(0, 140);
       msg.media.images = [...(msg.media.images || []), ...(more.images || [])];
@@ -5514,8 +5612,9 @@ const server = http.createServer(async (req, res) => {
       msg.media.audio = [...(msg.media.audio || []), ...(more.audio || [])];
       if (!Array.isArray(msg.mediaSeenUrls)) msg.mediaSeenUrls = [];
       for (const it of [...(more.images || []), ...(more.videos || []), ...(more.audio || [])]) {
-        const u = mediaItemUrl(it);
-        if (u && !msg.mediaSeenUrls.includes(u)) msg.mediaSeenUrls.push(u);
+        for (const mk of collectMediaItemKeys(it)) {
+          if (!msg.mediaSeenUrls.includes(mk)) msg.mediaSeenUrls.push(mk);
+        }
       }
       msg.mediaGenRound = nextRound;
       msg.mediaHidden = false;
@@ -5533,6 +5632,13 @@ const server = http.createServer(async (req, res) => {
       if (!chat) {
         sendJson(res, 404, { error: "Chat not found" });
         return;
+      }
+      if (chat.pendingRun && chat.pendingRun.status === "running" && !activeRunningChats.has(chat.id)) {
+        chat.pendingRun.status = "interrupted";
+        if (!chat.pendingRun.pauseReason) {
+          chat.pendingRun.pauseReason = "Response was interrupted before completing.";
+        }
+        saveStore(store, reqUser);
       }
       sendJson(res, 200, { chat });
       return;
@@ -6023,7 +6129,8 @@ const server = http.createServer(async (req, res) => {
       const chat = store.chats[idx];
       const hadPending = Boolean(chat.pendingRun);
       delete chat.pendingRun;
-      if (hadPending && Array.isArray(chat.messages) && chat.messages.length > 0 && chat.messages[chat.messages.length - 1].role === "user") {
+      const hasTrailingUser = Array.isArray(chat.messages) && chat.messages.length > 0 && chat.messages[chat.messages.length - 1].role === "user";
+      if ((hadPending || hasTrailingUser) && hasTrailingUser) {
         chat.messages.pop();
       }
       let chatDeleted = false;
