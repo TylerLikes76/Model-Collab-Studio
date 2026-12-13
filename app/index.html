@@ -5408,9 +5408,9 @@
         <div class="read-aloud-progress-track"><div class="read-aloud-progress-fill" id="raProgressFill"></div></div>
       </div>
       <div class="read-aloud-controls">
-        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Instant device voice and Studio AI narration">
-          <button type="button" data-engine="instant" class="active">Instant</button>
-          <button type="button" data-engine="studio">Studio AI</button>
+        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Studio AI narration (default) and Instant device voice fallback">
+          <button type="button" data-engine="studio" class="active">Studio AI</button>
+          <button type="button" data-engine="instant">Instant</button>
         </div>
         <select class="read-aloud-select" id="raVoiceSelect" title="Select narrator voice" aria-label="Narrator voice"></select>
         <select class="read-aloud-select" id="raSpeedSelect" title="Playback speed" aria-label="Playback speed">
@@ -13874,18 +13874,61 @@
         key: "",
         title: "",
         rawText: "",
-        engine: localStorage.getItem("mcs_ra_engine") || "instant",
+        engine: localStorage.getItem("mcs_ra_engine_v2") || "studio",
         speed: Number(localStorage.getItem("mcs_ra_speed") || "1") || 1,
         studioVoice: localStorage.getItem("mcs_ra_studio_voice") || "alloy",
         instantVoiceName: localStorage.getItem("mcs_ra_instant_voice") || "",
         chunks: [],
         idx: 0,
         sessionToken: 0,
-        audioEl: null,
+        audioEl: (() => {
+          const el = document.createElement("audio");
+          el.id = "raPersistentAudio";
+          el.setAttribute("playsinline", "");
+          el.setAttribute("webkit-playsinline", "");
+          el.preload = "auto";
+          el.style.display = "none";
+          document.body.appendChild(el);
+          return el;
+        })(),
         currentStudioUrl: "",
         studioCache: new Map(),
         studioInflight: new Map(),
       };
+
+      function updateMediaSession() {
+        if (!("mediaSession" in navigator)) return;
+        try {
+          if (!ra.active) {
+            navigator.mediaSession.playbackState = "none";
+            return;
+          }
+          if (typeof MediaMetadata !== "undefined") {
+            const artUrl = new URL("/icon.png", window.location.origin).href;
+            navigator.mediaSession.metadata = new MediaMetadata({
+              title: ra.title || "Model Collab Studio",
+              artist: ra.engine === "studio" ? `Studio AI · Part ${ra.idx + 1} of ${Math.max(1, ra.chunks.length)}` : "Instant Voice",
+              album: "Model Collab Studio",
+              artwork: [
+                { src: artUrl, sizes: "192x192", type: "image/png" },
+                { src: artUrl, sizes: "512x512", type: "image/png" },
+              ],
+            });
+          }
+          navigator.mediaSession.playbackState = ra.paused ? "paused" : "playing";
+        } catch {}
+      }
+
+      if ("mediaSession" in navigator) {
+        const bindMS = (action, fn) => {
+          try { navigator.mediaSession.setActionHandler(action, fn); } catch {}
+        };
+        bindMS("play", () => { if (ra.active && ra.paused) togglePause(); });
+        bindMS("pause", () => { if (ra.active && !ra.paused) togglePause(); });
+        bindMS("stop", () => { if (ra.active) stop(); });
+        bindMS("previoustrack", () => { if (ra.active && ra.idx > 0) { ra.idx -= 1; playCurrentChunk(); } });
+        bindMS("nexttrack", () => { if (ra.active && ra.idx < ra.chunks.length - 1) { ra.idx += 1; playCurrentChunk(); } });
+      }
 
       if (speedSel) speedSel.value = String(ra.speed);
 
@@ -14068,14 +14111,18 @@
           const pct = ra.chunks.length ? Math.round(((ra.idx + 1) / ra.chunks.length) * 100) : 0;
           progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
         }
+        updateMediaSession();
       }
 
       function stopPlaybackOnly() {
         ra.sessionToken += 1;
         try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch {}
         if (ra.audioEl) {
-          try { ra.audioEl.pause(); ra.audioEl.src = ""; } catch {}
-          ra.audioEl = null;
+          try {
+            ra.audioEl.onended = null;
+            ra.audioEl.onerror = null;
+            ra.audioEl.pause();
+          } catch {}
         }
       }
 
@@ -14119,7 +14166,7 @@
           if (!("speechSynthesis" in window)) {
             showToast("Instant device voice is unavailable in this browser — switching to Studio AI.");
             ra.engine = "studio";
-            localStorage.setItem("mcs_ra_engine", "studio");
+            localStorage.setItem("mcs_ra_engine_v2", "studio");
             rebuildChunksAndPlay(0);
             return;
           }
@@ -14157,9 +14204,9 @@
               if (token !== ra.sessionToken || !ra.active) return;
               ra.currentStudioUrl = url;
               statusEl.textContent = `Studio AI · Part ${ra.idx + 1} of ${total}`;
-              const audio = new Audio(url);
+              const audio = ra.audioEl;
+              audio.src = url;
               audio.playbackRate = ra.speed;
-              ra.audioEl = audio;
               syncButtonsState();
               // Pre-fetch next paragraph in the background for gapless audiobook flow
               if (ra.idx + 1 < ra.chunks.length) {
@@ -14193,7 +14240,6 @@
               if (token !== ra.sessionToken || !ra.active) return;
               showToast(`Studio AI voice unavailable (${err.message || "error"}) — falling back to Instant voice.`, 4200);
               ra.engine = "instant";
-              localStorage.setItem("mcs_ra_engine", "instant");
               populateVoiceSelect();
               rebuildChunksAndPlay(0);
             });
@@ -14202,7 +14248,7 @@
 
       function rebuildChunksAndPlay(targetFraction = 0) {
         const cleaned = cleanMarkdownForSpeech(ra.rawText);
-        const maxLen = ra.engine === "studio" ? 1100 : 260;
+        const maxLen = ra.engine === "studio" ? 1800 : 260;
         ra.chunks = chunkTextForSpeech(cleaned, maxLen);
         if (!ra.chunks.length) {
           showToast("Nothing readable in this answer.");
@@ -14218,6 +14264,17 @@
         if (!cleaned) {
           showToast("Nothing readable in this answer.");
           return;
+        }
+        // Synchronously unlock persistent <audio> inside the user's tap gesture for iOS Safari & Apple CarPlay
+        if (ra.audioEl && ra.engine === "studio") {
+          try {
+            if (!ra.audioEl.dataset.unlocked) {
+              ra.audioEl.src = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+              const up = ra.audioEl.play();
+              if (up && typeof up.then === "function") up.then(() => { try { ra.audioEl.pause(); } catch {} }).catch(() => {});
+              ra.audioEl.dataset.unlocked = "1";
+            }
+          } catch {}
         }
         ra.active = true;
         ra.paused = false;
@@ -14253,7 +14310,7 @@
             syncButtonsState();
           }
         } else {
-          if (!ra.audioEl) {
+          if (!ra.audioEl || !ra.currentStudioUrl) {
             if (statusEl.textContent === "Finished") ra.idx = 0;
             playCurrentChunk();
             return;
@@ -14301,7 +14358,7 @@
             if (nextEng === ra.engine) return;
             const frac = ra.chunks.length ? ra.idx / ra.chunks.length : 0;
             ra.engine = nextEng;
-            localStorage.setItem("mcs_ra_engine", ra.engine);
+            localStorage.setItem("mcs_ra_engine_v2", ra.engine);
             populateVoiceSelect();
             if (ra.active) rebuildChunksAndPlay(frac);
             else syncButtonsState();
