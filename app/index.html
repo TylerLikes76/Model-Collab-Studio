@@ -1920,18 +1920,10 @@
     }
     .archive-badge {
       display: none;
-      min-width: 17px;
-      height: 17px;
-      padding: 0 5px;
-      border-radius: 999px;
-      background: #1e293b;
-      color: #fff;
-      font-size: 10.5px;
-      font-weight: 700;
-      line-height: 17px;
-      text-align: center;
+      font: inherit;
+      color: inherit;
     }
-    .archive-badge.show { display: inline-block; }
+    .archive-badge.show { display: inline; }
     .more-btn {
       border: none;
       background: transparent;
@@ -3057,21 +3049,22 @@
         justify-content: center;
         gap: 8px;
         width: 100%;
-        padding: 3px 0 9px;
-        min-height: 44px;
+        padding: 4px 0 10px;
+        min-height: 52px;
       }
       .mobile-brand-lockup {
         min-width: 0;
         gap: 11px;
       }
       .mobile-brand-lockup img {
-        width: 39px;
-        height: 39px;
-        border-radius: 10px;
+        width: clamp(40px, 12vw, 48px);
+        height: clamp(40px, 12vw, 48px);
+        border-radius: 12px;
       }
       .mobile-brand-lockup strong {
-        font-size: 23px;
-        letter-spacing: -0.025em;
+        font-size: clamp(24px, 7.1vw, 28.5px);
+        line-height: 1.05;
+        letter-spacing: -0.03em;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -4569,7 +4562,10 @@
       }
       const arcSrc = document.getElementById("archiveCountBadge");
       const arcDst = document.getElementById("mobileDrawerArchiveCount");
-      if (arcSrc && arcDst) arcDst.textContent = arcSrc.textContent;
+      if (arcSrc && arcDst) {
+        arcDst.textContent = arcSrc.textContent;
+        arcDst.classList.toggle("show", arcSrc.classList.contains("show"));
+      }
       const hostSrc = document.getElementById("hostTabBtnLabel");
       const hostDst = document.getElementById("mobileDrawerHostBtn");
       if (hostSrc && hostDst) hostDst.textContent = hostSrc.textContent;
@@ -5041,10 +5037,17 @@
       const archivedProjects = state.projects.filter((p) => p.archived);
       const archivedChats = state.chats.filter((c) => c.archived);
       const total = archivedProjects.length + archivedChats.length;
+      const label = total > 0 ? `(${total})` : "";
       const badge = document.getElementById("archiveCountBadge");
-      if (!badge) return;
-      badge.textContent = String(total);
-      badge.classList.toggle("show", total > 0);
+      if (badge) {
+        badge.textContent = label;
+        badge.classList.toggle("show", total > 0);
+      }
+      const mobBadge = document.getElementById("mobileDrawerArchiveCount");
+      if (mobBadge) {
+        mobBadge.textContent = label;
+        mobBadge.classList.toggle("show", total > 0);
+      }
     }
 
     function renderArchiveModal() {
