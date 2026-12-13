@@ -219,6 +219,7 @@ function loadSettings() {
     defaultSubmodels: {},
     dismissedModelUpdateIds: [],
     secondaryModels: { hiddenBuiltin: [], custom: [] },
+    cloudSync: sanitizeCloudSync(null),
   };
   try {
     if (!fs.existsSync(SETTINGS_PATH)) return defaults;
@@ -237,6 +238,7 @@ function loadSettings() {
       defaultSubmodels: sanitizeDefaultSubmodels(parsed.defaultSubmodels, parsed.customSubmodels),
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
       secondaryModels: sanitizeUserSecondaryConfig(parsed.secondaryModels),
+      cloudSync: sanitizeCloudSync(parsed.cloudSync),
     };
   } catch {
     return defaults;
@@ -795,7 +797,9 @@ function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
 
 function getRequestUser(req) {
   const cookies = parseCookies(req);
-  const payload = verifySessionToken(cookies.mc_session);
+  const authHeader = String((req && req.headers && req.headers.authorization) || "").trim();
+  const bearerToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
+  const payload = verifySessionToken(cookies.mc_session || bearerToken);
   const users = loadUsers();
   if (payload && payload.role) {
     if (payload.role === "host") {
@@ -929,28 +933,359 @@ function resolveAuthRunContext(user) {
   };
 }
 
+function normalizeDeletedIds(raw) {
+  const cleanBucket = (obj) => {
+    const out = {};
+    if (!obj || typeof obj !== "object") return out;
+    const cutoff = Date.now() - 90 * 86400 * 1000;
+    for (const [k, v] of Object.entries(obj)) {
+      if (!k || typeof v !== "string") continue;
+      const ms = Date.parse(v);
+      if (Number.isFinite(ms) && ms >= cutoff) out[k] = v;
+    }
+    return out;
+  };
+  return {
+    chats: cleanBucket(raw && raw.chats),
+    projects: cleanBucket(raw && raw.projects),
+    archiveFolders: cleanBucket(raw && raw.archiveFolders),
+  };
+}
+
 function loadStore(user = null) {
   const storePath = getStorePathForUser(user);
+  const empty = { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [], deletedIds: normalizeDeletedIds(null) };
   try {
-    if (!fs.existsSync(storePath)) return { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [] };
+    if (!fs.existsSync(storePath)) return empty;
     const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
     if (Array.isArray(parsed)) {
-      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })), archiveFolders: [], blockedMediaUrls: [] };
+      return { ...empty, chats: parsed.map((c) => ({ projectId: null, ...c })) };
     }
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => ({ projectId: null, ...c })) : [],
       archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
       blockedMediaUrls: Array.isArray(parsed.blockedMediaUrls) ? parsed.blockedMediaUrls : [],
+      deletedIds: normalizeDeletedIds(parsed.deletedIds),
     };
   } catch {
-    return { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [] };
+    return empty;
   }
 }
 
-function saveStore(store, user = null) {
+function isoMs(val) {
+  if (!val) return 0;
+  if (typeof val === "number" && Number.isFinite(val)) return val;
+  const ms = Date.parse(String(val));
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function mergeDeletedIdMaps(aRaw, bRaw) {
+  const a = normalizeDeletedIds(aRaw);
+  const b = normalizeDeletedIds(bRaw);
+  const mergeBucket = (ba, bb) => {
+    const out = { ...ba };
+    for (const [id, ts] of Object.entries(bb)) {
+      if (!out[id] || isoMs(ts) > isoMs(out[id])) out[id] = ts;
+    }
+    return out;
+  };
+  return {
+    chats: mergeBucket(a.chats, b.chats),
+    projects: mergeBucket(a.projects, b.projects),
+    archiveFolders: mergeBucket(a.archiveFolders, b.archiveFolders),
+  };
+}
+
+function messageSignature(msg, idx) {
+  if (!msg || typeof msg !== "object") return `idx:${idx}`;
+  if (msg.id) return `id:${msg.id}`;
+  const role = String(msg.role || "");
+  const ts = String(msg.timestamp || msg.createdAt || "");
+  const snippet = String(msg.content || "").slice(0, 80);
+  return `sig:${role}|${ts}|${snippet}`;
+}
+
+function messageRichness(msg) {
+  if (!msg || typeof msg !== "object") return 0;
+  const contentLen = typeof msg.content === "string" ? msg.content.length : 0;
+  const panelCount = Array.isArray(msg.panelists) ? msg.panelists.length : 0;
+  const panelLen = Array.isArray(msg.panelists)
+    ? msg.panelists.reduce((acc, p) => acc + (p && typeof p.content === "string" ? p.content.length : 0), 0)
+    : 0;
+  return contentLen + panelCount * 500 + panelLen;
+}
+
+function mergeMessages(listA, listB) {
+  const a = Array.isArray(listA) ? listA : [];
+  const b = Array.isArray(listB) ? listB : [];
+  if (!a.length) return b.slice();
+  if (!b.length) return a.slice();
+  const byKey = new Map();
+  const order = [];
+  const ingest = (list) => {
+    list.forEach((m, idx) => {
+      if (!m || typeof m !== "object") return;
+      const key = messageSignature(m, idx);
+      if (!byKey.has(key)) {
+        byKey.set(key, m);
+        order.push(key);
+      } else {
+        const prev = byKey.get(key);
+        const prevMs = Math.max(isoMs(prev.updatedAt), isoMs(prev.timestamp), isoMs(prev.createdAt));
+        const curMs = Math.max(isoMs(m.updatedAt), isoMs(m.timestamp), isoMs(m.createdAt));
+        if (messageRichness(m) > messageRichness(prev) || (messageRichness(m) === messageRichness(prev) && curMs > prevMs)) {
+          byKey.set(key, { ...prev, ...m });
+        }
+      }
+    });
+  };
+  if (a.length >= b.length) {
+    ingest(a);
+    ingest(b);
+  } else {
+    ingest(b);
+    ingest(a);
+  }
+  const merged = order.map((k, idx) => ({ msg: byKey.get(k), idx, ms: isoMs(byKey.get(k)?.timestamp || byKey.get(k)?.createdAt) }));
+  const allHaveTs = merged.every((x) => x.ms > 0);
+  if (allHaveTs) {
+    merged.sort((x, y) => (x.ms !== y.ms ? x.ms - y.ms : x.idx - y.idx));
+  }
+  return merged.map((x) => x.msg);
+}
+
+function chatMetaTimestamp(c) {
+  if (!c || typeof c !== "object") return 0;
+  return Math.max(
+    isoMs(c.metaUpdatedAt),
+    isoMs(c.updatedAt),
+    isoMs(c.archivedAt),
+    isoMs(c.createdAt)
+  );
+}
+
+function mergeSingleChat(a, b) {
+  const aMetaMs = chatMetaTimestamp(a);
+  const bMetaMs = chatMetaTimestamp(b);
+  const winner = bMetaMs > aMetaMs ? b : a;
+  const loser = bMetaMs > aMetaMs ? a : b;
+  const mergedMessages = mergeMessages(a.messages, b.messages);
+  const maxUpdatedMs = Math.max(isoMs(a.updatedAt), isoMs(b.updatedAt));
+  const updatedAt = maxUpdatedMs
+    ? (isoMs(b.updatedAt) >= isoMs(a.updatedAt) ? b.updatedAt : a.updatedAt)
+    : (winner.updatedAt || loser.updatedAt || new Date().toISOString());
+  const minCreatedMs = Math.min(isoMs(a.createdAt) || Infinity, isoMs(b.createdAt) || Infinity);
+  const createdAt = Number.isFinite(minCreatedMs)
+    ? (isoMs(a.createdAt) && isoMs(a.createdAt) <= (isoMs(b.createdAt) || Infinity) ? a.createdAt : b.createdAt)
+    : (winner.createdAt || loser.createdAt || updatedAt);
+  return {
+    ...loser,
+    ...winner,
+    id: winner.id || loser.id,
+    createdAt,
+    updatedAt,
+    messages: mergedMessages,
+  };
+}
+
+function mergeSimpleCollection(listA, listB, deletedMap) {
+  const map = new Map();
+  const add = (item) => {
+    if (!item || typeof item !== "object" || !item.id) return;
+    const delMs = isoMs(deletedMap && deletedMap[item.id]);
+    const itemMs = Math.max(isoMs(item.metaUpdatedAt), isoMs(item.updatedAt), isoMs(item.createdAt));
+    if (delMs && delMs >= itemMs) return;
+    if (!map.has(item.id)) {
+      map.set(item.id, item);
+    } else {
+      const prev = map.get(item.id);
+      const prevMs = Math.max(isoMs(prev.metaUpdatedAt), isoMs(prev.updatedAt), isoMs(prev.createdAt));
+      map.set(item.id, itemMs > prevMs ? { ...prev, ...item } : { ...item, ...prev });
+    }
+  };
+  (Array.isArray(listA) ? listA : []).forEach(add);
+  (Array.isArray(listB) ? listB : []).forEach(add);
+  return Array.from(map.values()).sort((x, y) => isoMs(x.createdAt) - isoMs(y.createdAt));
+}
+
+function mergeStores(baseStore, incomingStore) {
+  const a = baseStore && typeof baseStore === "object" ? baseStore : {};
+  const b = incomingStore && typeof incomingStore === "object" ? incomingStore : {};
+  const deletedIds = mergeDeletedIdMaps(a.deletedIds, b.deletedIds);
+  const archiveFolders = mergeSimpleCollection(a.archiveFolders, b.archiveFolders, deletedIds.archiveFolders);
+  const projects = mergeSimpleCollection(a.projects, b.projects, deletedIds.projects);
+
+  const chatMap = new Map();
+  const allChats = [...(Array.isArray(a.chats) ? a.chats : []), ...(Array.isArray(b.chats) ? b.chats : [])];
+  for (const chat of allChats) {
+    if (!chat || typeof chat !== "object" || !chat.id) continue;
+    const delMs = isoMs(deletedIds.chats[chat.id]);
+    const cMs = chatMetaTimestamp(chat);
+    if (delMs && delMs >= cMs) continue;
+    if (!chatMap.has(chat.id)) {
+      chatMap.set(chat.id, { projectId: null, ...chat });
+    } else {
+      chatMap.set(chat.id, mergeSingleChat(chatMap.get(chat.id), { projectId: null, ...chat }));
+    }
+  }
+  const validProjectIds = new Set(projects.map((p) => p.id));
+  const validFolderIds = new Set(archiveFolders.map((f) => f.id));
+  const chats = Array.from(chatMap.values())
+    .map((c) => ({
+      ...c,
+      projectId: c.projectId && validProjectIds.has(c.projectId) ? c.projectId : null,
+      archiveFolderId: c.archiveFolderId && validFolderIds.has(c.archiveFolderId) ? c.archiveFolderId : null,
+    }))
+    .sort((x, y) => isoMs(y.updatedAt || y.createdAt) - isoMs(x.updatedAt || x.createdAt));
+
+  const blockedSet = new Set([
+    ...(Array.isArray(a.blockedMediaUrls) ? a.blockedMediaUrls : []),
+    ...(Array.isArray(b.blockedMediaUrls) ? b.blockedMediaUrls : []),
+  ].filter((u) => typeof u === "string" && u.trim()));
+
+  return {
+    projects,
+    chats,
+    archiveFolders,
+    blockedMediaUrls: Array.from(blockedSet),
+    deletedIds,
+  };
+}
+
+let cloudSyncInFlight = null;
+let cloudSyncDebounceTimer = null;
+let lastCloudSyncAttemptMs = 0;
+
+const DEFAULT_CLOUD_SYNC_URL = (process.env.CLOUD_SYNC_URL || "").trim().replace(/\/+$/, "");
+
+function sanitizeCloudSync(raw) {
+  const base = raw && typeof raw === "object" ? raw : {};
+  const rawUrl = typeof base.cloudUrl === "string" && base.cloudUrl.trim()
+    ? base.cloudUrl.trim().replace(/\/+$/, "")
+    : DEFAULT_CLOUD_SYNC_URL;
+  const email = typeof base.email === "string" ? base.email.trim().toLowerCase() : "";
+  const syncKey = typeof base.token === "string" ? base.token.trim() : "";
+  return {
+    enabled: Boolean(base.enabled && email && syncKey && rawUrl),
+    cloudUrl: rawUrl,
+    email,
+    token: syncKey,
+    userName: typeof base.userName === "string" ? base.userName.trim() : "",
+    userRole: typeof base.userRole === "string" ? base.userRole.trim() : "",
+    lastSyncAt: typeof base.lastSyncAt === "string" ? base.lastSyncAt : null,
+    lastError: typeof base.lastError === "string" ? base.lastError : "",
+  };
+}
+
+function summarizeCloudSync(cs) {
+  const s = sanitizeCloudSync(cs);
+  return {
+    enabled: s.enabled,
+    cloudUrl: s.cloudUrl,
+    email: s.email,
+    userName: s.userName,
+    userRole: s.userRole,
+    lastSyncAt: s.lastSyncAt,
+    lastError: s.lastError,
+    syncing: Boolean(cloudSyncInFlight),
+  };
+}
+
+function scheduleLocalCloudSync(reason = "mutation", delayMs = 1500) {
+  if (CLOUD_MODE) return;
+  const settings = loadSettings();
+  if (!settings.cloudSync || !settings.cloudSync.enabled) return;
+  if (cloudSyncDebounceTimer) clearTimeout(cloudSyncDebounceTimer);
+  cloudSyncDebounceTimer = setTimeout(() => {
+    cloudSyncDebounceTimer = null;
+    runLocalCloudSync({ reason }).catch(() => {});
+  }, delayMs);
+}
+
+function triggerThrottledLocalCloudSync(minIntervalMs = 5000) {
+  if (CLOUD_MODE) return;
+  if (Date.now() - lastCloudSyncAttemptMs < minIntervalMs) return;
+  const settings = loadSettings();
+  if (!settings.cloudSync || !settings.cloudSync.enabled) return;
+  runLocalCloudSync({ reason: "poll" }).catch(() => {});
+}
+
+async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
+  if (CLOUD_MODE) return { ok: false, error: "Only available in Local Version." };
+  if (cloudSyncInFlight && !force) return cloudSyncInFlight;
+  const run = (async () => {
+    lastCloudSyncAttemptMs = Date.now();
+    const settings = loadSettings();
+    const cs = sanitizeCloudSync(settings.cloudSync);
+    if (!cs.enabled || !cs.token || !cs.email) {
+      return { ok: false, error: "Cloud Sync is not connected.", cloudSync: summarizeCloudSync(cs) };
+    }
+    try {
+      const localStore = loadStore(null);
+      const resp = await fetch(`${cs.cloudUrl}/api/sync/merge`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cs.token}`,
+        },
+        body: JSON.stringify({
+          email: cs.email,
+          store: localStore,
+          client: "local",
+          reason,
+        }),
+        signal: AbortSignal.timeout(30000),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || !data.ok || !data.store) {
+        const errMsg = resp.status === 401 || resp.status === 403
+          ? (data.error || "Cloud session expired — please reconnect Cloud Sync.")
+          : (data.error || `Cloud sync failed (HTTP ${resp.status}).`);
+        const latestSettings = loadSettings();
+        latestSettings.cloudSync = { ...sanitizeCloudSync(latestSettings.cloudSync), lastError: errMsg };
+        saveSettings(latestSettings);
+        return { ok: false, error: errMsg, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
+      }
+      const freshLocal = loadStore(null);
+      const finalStore = mergeStores(freshLocal, data.store);
+      const prevJson = JSON.stringify(freshLocal);
+      const nextJson = JSON.stringify(finalStore);
+      const changed = prevJson !== nextJson;
+      if (changed) {
+        saveStore(finalStore, null, { skipSyncTrigger: true });
+      }
+      const syncedAt = data.syncedAt || new Date().toISOString();
+      const latestSettings = loadSettings();
+      latestSettings.cloudSync = {
+        ...sanitizeCloudSync(latestSettings.cloudSync),
+        lastSyncAt: syncedAt,
+        lastError: "",
+      };
+      saveSettings(latestSettings);
+      return { ok: true, syncedAt, changed, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
+    } catch (err) {
+      const errMsg = err && err.message ? `Could not reach Cloud Version: ${err.message}` : "Could not reach Cloud Version.";
+      const latestSettings = loadSettings();
+      latestSettings.cloudSync = { ...sanitizeCloudSync(latestSettings.cloudSync), lastError: errMsg };
+      saveSettings(latestSettings);
+      return { ok: false, error: errMsg, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
+    }
+  })();
+  cloudSyncInFlight = run;
+  try {
+    return await run;
+  } finally {
+    if (cloudSyncInFlight === run) cloudSyncInFlight = null;
+  }
+}
+
+function saveStore(store, user = null, opts = {}) {
   const storePath = getStorePathForUser(user);
   fs.writeFileSync(storePath, JSON.stringify(store, null, 2), "utf8");
+  if (!CLOUD_MODE && !opts.skipSyncTrigger) {
+    scheduleLocalCloudSync("save", 1500);
+  }
 }
 
 function summarizeChats(chats) {
@@ -4709,14 +5044,18 @@ const server = http.createServer(async (req, res) => {
       const email = String(body.email || "").trim().toLowerCase();
       const password = String(body.password || "");
       const users = loadUsers();
+      const wantSyncToken = Boolean(body.includeSyncToken);
       if (users.host && users.host.email.toLowerCase() === email && verifyPassword(password, users.host.passwordHash)) {
         const token = createSessionToken({ role: "host", id: "host", email: users.host.email, exp: Date.now() + 30 * 86400 * 1000 });
+        const syncToken = wantSyncToken
+          ? createSessionToken({ role: "host", id: "host", email: users.host.email, purpose: "sync", exp: Date.now() + 180 * 86400 * 1000 })
+          : undefined;
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
           "Set-Cookie": makeSessionCookie(req, token),
         });
-        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...users.host, role: "host" }) }));
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...users.host, role: "host" }), ...(syncToken ? { syncToken } : {}) }));
         return;
       }
       const guest = users.guests.find((g) => g.email.toLowerCase() === email);
@@ -4725,18 +5064,23 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (guest && verifyPassword(password, guest.passwordHash)) {
-        guest.loginCount = (guest.loginCount || 1) + 1;
-        if (!guest.hostNoteDismissedAt) guest.hostNoteDismissedAt = new Date().toISOString();
+        if (!wantSyncToken) {
+          guest.loginCount = (guest.loginCount || 1) + 1;
+          if (!guest.hostNoteDismissedAt) guest.hostNoteDismissedAt = new Date().toISOString();
+        }
         guest.lastActiveAt = new Date().toISOString();
         saveUsers(users);
         const gRole = getGuestRole(guest);
         const token = createSessionToken({ role: gRole, id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
+        const syncToken = wantSyncToken
+          ? createSessionToken({ role: gRole, id: guest.id, email: guest.email, purpose: "sync", exp: Date.now() + 180 * 86400 * 1000 })
+          : undefined;
         res.writeHead(200, {
           "Content-Type": "application/json; charset=utf-8",
           "Cache-Control": "no-store",
           "Set-Cookie": makeSessionCookie(req, token),
         });
-        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: gRole }) }));
+        res.end(JSON.stringify({ ok: true, user: summarizeUserSelf({ ...guest, role: gRole }), ...(syncToken ? { syncToken } : {}) }));
         return;
       }
       sendJson(res, 401, { error: "Incorrect email or password." });
@@ -4756,6 +5100,124 @@ const server = http.createServer(async (req, res) => {
     const reqUser = getRequestUser(req);
     if (CLOUD_MODE && url.pathname.startsWith("/api/") && !reqUser) {
       sendJson(res, 401, { error: "Please sign in to continue.", authRequired: true });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/sync/merge") {
+      const body = await readBody(req, 50 * 1024 * 1024);
+      const incomingEmail = String(body.email || "").trim().toLowerCase();
+      const reqEmail = String((reqUser && reqUser.email) || "").trim().toLowerCase();
+      if (!incomingEmail || !reqEmail || incomingEmail !== reqEmail) {
+        sendJson(res, 403, { error: "Email mismatch. Sync only consolidates accounts with the same email address." });
+        return;
+      }
+      const currentStore = loadStore(reqUser);
+      const incomingStore = body.store && typeof body.store === "object" ? body.store : {};
+      const merged = mergeStores(currentStore, incomingStore);
+      if (JSON.stringify(currentStore) !== JSON.stringify(merged)) {
+        saveStore(merged, reqUser, { skipSyncTrigger: true });
+      }
+      sendJson(res, 200, {
+        ok: true,
+        email: reqEmail,
+        syncedAt: new Date().toISOString(),
+        store: merged,
+      });
+      return;
+    }
+
+    if (!CLOUD_MODE && req.method === "GET" && url.pathname === "/api/sync/status") {
+      const settings = loadSettings();
+      sendJson(res, 200, { ok: true, cloudSync: summarizeCloudSync(settings.cloudSync) });
+      return;
+    }
+
+    if (!CLOUD_MODE && req.method === "POST" && url.pathname === "/api/sync/connect") {
+      const body = await readBody(req);
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const rawCloudUrl = String(body.cloudUrl || DEFAULT_CLOUD_SYNC_URL).trim().replace(/\/+$/, "");
+      if (!email || !password) {
+        sendJson(res, 400, { error: "Email and password are required." });
+        return;
+      }
+      if (!/^https?:\/\//i.test(rawCloudUrl)) {
+        sendJson(res, 400, { error: "Cloud URL must start with https:// or http://" });
+        return;
+      }
+      try {
+        const loginResp = await fetch(`${rawCloudUrl}/api/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password, includeSyncToken: true }),
+          signal: AbortSignal.timeout(20000),
+        });
+        const loginData = await loginResp.json().catch(() => ({}));
+        if (!loginResp.ok || !loginData.ok || !loginData.syncToken || !loginData.user || !loginData.user.email) {
+          sendJson(res, loginResp.status === 401 || loginResp.status === 403 ? loginResp.status : 400, {
+            error: loginData.error || "Could not sign in to Cloud Version. Check your email and password.",
+          });
+          return;
+        }
+        const settings = loadSettings();
+        settings.cloudSync = sanitizeCloudSync({
+          enabled: true,
+          cloudUrl: rawCloudUrl,
+          email: loginData.user.email,
+          token: loginData.syncToken,
+          userName: loginData.user.name || "",
+          userRole: loginData.user.role || "",
+          lastSyncAt: null,
+          lastError: "",
+        });
+        saveSettings(settings);
+        const syncResult = await runLocalCloudSync({ force: true, reason: "connect" });
+        const store = loadStore(null);
+        sendJson(res, 200, {
+          ok: true,
+          syncOk: Boolean(syncResult && syncResult.ok),
+          syncError: syncResult && !syncResult.ok ? syncResult.error : "",
+          cloudSync: summarizeCloudSync(loadSettings().cloudSync),
+          projects: store.projects,
+          chats: summarizeChats(store.chats),
+          archiveFolders: store.archiveFolders || [],
+        });
+        return;
+      } catch (err) {
+        sendJson(res, 502, { error: `Could not reach Cloud Version: ${err && err.message ? err.message : "network error"}` });
+        return;
+      }
+    }
+
+    if (!CLOUD_MODE && req.method === "POST" && url.pathname === "/api/sync/now") {
+      const syncResult = await runLocalCloudSync({ force: true, reason: "manual" });
+      const store = loadStore(null);
+      sendJson(res, syncResult.ok ? 200 : 502, {
+        ok: Boolean(syncResult.ok),
+        error: syncResult.ok ? "" : (syncResult.error || "Sync failed."),
+        cloudSync: summarizeCloudSync(loadSettings().cloudSync),
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
+      });
+      return;
+    }
+
+    if (!CLOUD_MODE && req.method === "POST" && url.pathname === "/api/sync/disconnect") {
+      const settings = loadSettings();
+      const prev = sanitizeCloudSync(settings.cloudSync);
+      settings.cloudSync = sanitizeCloudSync({
+        enabled: false,
+        cloudUrl: prev.cloudUrl || DEFAULT_CLOUD_SYNC_URL,
+        email: prev.email || "",
+        token: "",
+        userName: "",
+        userRole: "",
+        lastSyncAt: prev.lastSyncAt,
+        lastError: "",
+      });
+      saveSettings(settings);
+      sendJson(res, 200, { ok: true, cloudSync: summarizeCloudSync(settings.cloudSync) });
       return;
     }
 
@@ -5312,9 +5774,11 @@ const server = http.createServer(async (req, res) => {
         projects: store.projects,
         chats: summarizeChats(store.chats),
         archiveFolders: store.archiveFolders || [],
+        cloudSync: CLOUD_MODE ? null : summarizeCloudSync(settings.cloudSync),
         addresses: CLOUD_MODE ? [] : getNetworkAddresses(),
         port: PORT,
       });
+      if (!CLOUD_MODE) triggerThrottledLocalCloudSync(5000);
       return;
     }
 
@@ -5505,8 +5969,11 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "DELETE" && url.pathname.startsWith("/api/projects/")) {
       const id = decodeURIComponent(url.pathname.slice("/api/projects/".length));
       const store = loadStore(reqUser);
+      const nowIso = new Date().toISOString();
       store.projects = store.projects.filter((p) => p.id !== id);
-      store.chats = store.chats.map((c) => (c.projectId === id ? { ...c, projectId: null } : c));
+      store.chats = store.chats.map((c) => (c.projectId === id ? { ...c, projectId: null, metaUpdatedAt: nowIso } : c));
+      if (!store.deletedIds) store.deletedIds = { chats: {}, projects: {}, archiveFolders: {} };
+      store.deletedIds.projects[id] = nowIso;
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
@@ -5557,6 +6024,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       folder.name = name;
+      folder.updatedAt = new Date().toISOString();
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
@@ -5569,9 +6037,12 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "DELETE" && url.pathname.startsWith("/api/archive-folders/")) {
       const id = decodeURIComponent(url.pathname.slice("/api/archive-folders/".length));
       const store = loadStore(reqUser);
+      const nowIso = new Date().toISOString();
       store.archiveFolders = (store.archiveFolders || []).filter((f) => f.id !== id);
-      store.projects = store.projects.map((p) => (p.archiveFolderId === id ? { ...p, archiveFolderId: null } : p));
-      store.chats = store.chats.map((c) => (c.archiveFolderId === id ? { ...c, archiveFolderId: null } : c));
+      store.projects = store.projects.map((p) => (p.archiveFolderId === id ? { ...p, archiveFolderId: null, updatedAt: nowIso } : p));
+      store.chats = store.chats.map((c) => (c.archiveFolderId === id ? { ...c, archiveFolderId: null, metaUpdatedAt: nowIso } : c));
+      if (!store.deletedIds) store.deletedIds = { chats: {}, projects: {}, archiveFolders: {} };
+      store.deletedIds.archiveFolders[id] = nowIso;
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
@@ -5583,6 +6054,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && url.pathname === "/api/chats") {
+      if (!CLOUD_MODE) triggerThrottledLocalCloudSync(5000);
       const store = loadStore(reqUser);
       sendJson(res, 200, {
         projects: store.projects,
@@ -5778,8 +6250,10 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.archivePinned === "boolean") {
         chat.archivePinned = body.archivePinned;
       }
+      const nowIso = new Date().toISOString();
+      chat.metaUpdatedAt = nowIso;
       if (touchedNonPinField) {
-        chat.updatedAt = new Date().toISOString();
+        chat.updatedAt = nowIso;
       }
       saveStore(store, reqUser);
       sendJson(res, 200, {
@@ -5796,6 +6270,8 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
       const store = loadStore(reqUser);
       store.chats = store.chats.filter((c) => c.id !== id);
+      if (!store.deletedIds) store.deletedIds = { chats: {}, projects: {}, archiveFolders: {} };
+      store.deletedIds.chats[id] = new Date().toISOString();
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
@@ -6593,6 +7069,10 @@ server.listen(PORT, "0.0.0.0", () => {
     console.log(`  Network URL:  http://${a.ip}:${PORT}${tag}`);
   }
   console.log(`\n  Engine will automatically reload itself whenever updated.\n`);
+  if (!CLOUD_MODE) {
+    setTimeout(() => runLocalCloudSync({ reason: "startup" }).catch(() => {}), 2000);
+    setInterval(() => runLocalCloudSync({ reason: "interval" }).catch(() => {}), 30000).unref();
+  }
 });
 
 // Automatically restart silently in the background whenever server.mjs is updated
