@@ -320,6 +320,37 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+    .brand-studio-wrap {
+      position: relative;
+      display: inline-block;
+    }
+    .brand-local-sub {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 100%;
+      margin-top: 2px;
+      text-align: center;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      font-size: 8px;
+      font-weight: 600;
+      letter-spacing: 0.44em;
+      padding-left: 0.44em;
+      line-height: 1;
+      text-transform: uppercase;
+      color: var(--muted);
+      opacity: 0.82;
+      pointer-events: none;
+      user-select: none;
+    }
+    body.is-local-version .brand-local-sub {
+      display: block;
+    }
+    body.is-local-version .brand-row {
+      padding-bottom: 11px;
+      overflow-y: visible;
+    }
     .mobile-brand-bar {
       display: none;
     }
@@ -2137,11 +2168,133 @@
       background-position: center;
     }
     .archive-inner {
-      max-width: 780px;
+      max-width: 840px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 14px;
+    }
+    .archive-folders-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid var(--border);
+    }
+    .archive-folder-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .archive-folder-pill:hover { background: var(--hover, rgba(127,127,127,0.09)); }
+    .archive-folder-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .archive-folder-pill .af-count {
+      font-size: 11.5px;
+      opacity: 0.78;
+    }
+    .archive-folder-pill .af-mini-btn {
+      border: none;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+      font-size: 11.5px;
+      padding: 0 2px;
+      opacity: 0.72;
+      line-height: 1;
+    }
+    .archive-folder-pill .af-mini-btn:hover { opacity: 1; }
+    .archive-new-folder-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px dashed var(--border);
+      background: transparent;
+      color: var(--accent);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .archive-new-folder-btn:hover { background: rgba(37, 99, 235, 0.08); border-color: var(--accent); }
+    .archive-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .archive-search-input {
+      flex: 1 1 180px;
+      min-width: 150px;
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .archive-search-input:focus { border-color: var(--accent); }
+    .archive-select {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .archive-filter-seg {
+      display: inline-flex;
+      align-items: center;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      overflow: hidden;
+    }
+    .archive-filter-seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .archive-filter-seg button.active {
+      background: var(--accent);
+      color: #fff;
+    }
+    .archive-group-toggle {
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .archive-group-toggle.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
     }
     .archive-section-title {
       font-size: 11.5px;
@@ -2149,21 +2302,37 @@
       text-transform: uppercase;
       letter-spacing: 0.06em;
       color: var(--muted);
-      margin: 6px 2px 2px;
+      margin: 8px 2px 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
     }
     .archive-card {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 10px;
       padding: 12px 14px;
       border-radius: 11px;
       background: var(--card);
       border: 1px solid var(--border);
     }
+    .archive-pin-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 4px;
+      flex-shrink: 0;
+    }
+    .archive-pin-btn.pinned { color: #d97706; }
     .archive-card-main {
-      min-width: 0;
-      flex: 1;
+      min-width: 160px;
+      flex: 1 1 220px;
       cursor: pointer;
     }
     .archive-card-title {
@@ -2177,13 +2346,49 @@
     .archive-card-sub {
       font-size: 12px;
       color: var(--muted);
-      margin-top: 2px;
+      margin-top: 3px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .archive-folder-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(37, 99, 235, 0.1);
+      color: var(--accent);
+      font-size: 11px;
+      font-weight: 600;
     }
     .archive-card-actions {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
       gap: 6px;
       flex-shrink: 0;
+    }
+    .archive-open-btn {
+      padding: 5px 11px;
+      border-radius: 7px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .archive-open-btn:hover { opacity: 0.92; }
+    .archive-move-select {
+      padding: 4px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11.5px;
+      max-width: 130px;
+      cursor: pointer;
     }
     .archive-empty {
       text-align: center;
@@ -2191,6 +2396,106 @@
       padding: 40px 16px;
       font-size: 14px;
       line-height: 1.55;
+    }
+    /* Independent Archive Reader */
+    #archiveReaderModal { z-index: 105; }
+    #pdfModal { z-index: 112; }
+    .archive-reader-body {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 24px 16px max(40px, env(safe-area-inset-bottom));
+      background-color: var(--bg);
+    }
+    .archive-reader-sheet {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 28px 30px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+    }
+    @media (max-width: 640px) {
+      .archive-reader-sheet { padding: 18px 16px; border-radius: 11px; }
+    }
+    .archive-reader-kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+    .archive-reader-h1 {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: var(--text);
+      margin: 0 0 8px;
+    }
+    .archive-reader-meta {
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    .archive-reader-turn {
+      margin-bottom: 24px;
+    }
+    .archive-reader-turn:last-child { margin-bottom: 0; }
+    .archive-reader-prompt {
+      padding: 12px 15px;
+      border-radius: 10px;
+      background: rgba(127, 127, 127, 0.08);
+      border-left: 3px solid var(--accent);
+      margin-bottom: 14px;
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--text);
+    }
+    .archive-reader-prompt-lbl {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .archive-reader-answer {
+      font-size: 15.5px;
+      line-height: 1.72;
+      color: var(--text);
+    }
+    .archive-reader-answer-meta {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .archive-reader-panelists {
+      margin-top: 14px;
+      border-top: 1px dashed var(--border);
+      padding-top: 10px;
+    }
+    .archive-reader-panelists summary {
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+    .archive-reader-panelist-item {
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background: rgba(127, 127, 127, 0.05);
+      border: 1px solid var(--border);
     }
 
     /* Auth overlay */
@@ -3117,6 +3422,18 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      body.is-local-version .mobile-brand-bar {
+        padding-bottom: 14px;
+      }
+      body.is-local-version .mobile-brand-lockup strong {
+        overflow: visible;
+      }
+      body.is-local-version .mobile-brand-lockup .brand-local-sub {
+        font-size: clamp(8.5px, 2.3vw, 9.5px);
+        margin-top: 3px;
+        letter-spacing: 0.46em;
+        padding-left: 0.46em;
+      }
       .mobile-icon-btn {
         display: inline-flex;
         align-items: center;
@@ -3625,6 +3942,25 @@
     </div>
   </div>
 
+  <div class="overlay-modal" id="archiveReaderModal">
+    <div class="overlay-head">
+      <div class="overlay-title" style="display:flex; align-items:center; gap:8px; min-width:0;">
+        <button type="button" class="share-btn" id="archiveReaderBackBtn" title="Back to Archive">← Archive</button>
+        <span id="archiveReaderHeadTitle" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Document</span>
+      </div>
+      <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
+        <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
+        <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
+        <button type="button" class="share-btn" id="archiveReaderWorkspaceBtn" title="Open in main chat workspace">Workspace</button>
+        <button type="button" class="overlay-close-btn" id="archiveReaderCloseBtn" aria-label="Close Reader" title="Close Reader">✕</button>
+      </div>
+    </div>
+    <div class="archive-reader-body" id="archiveReaderBody">
+      <div class="archive-reader-sheet" id="archiveReaderSheet"></div>
+    </div>
+  </div>
+
   <div class="auth-overlay" id="shortcutModal" style="z-index:120;">
     <div class="shortcut-card" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
       <button type="button" class="shortcut-close-btn" id="shortcutCloseBtn" aria-label="Close" title="Close">✕</button>
@@ -4042,7 +4378,7 @@
     <div class="sidebar-head">
       <div class="brand-row" id="homeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
         <img src="/icon.png" alt="Model Collab Studio" />
-        <strong>Model Collab Studio</strong>
+        <strong>Model Collab <span class="brand-studio-wrap">Studio<span class="brand-local-sub" aria-label="Local Version">LOCAL</span></span></strong>
       </div>
       <div class="head-actions">
         <button class="side-btn" id="newChatBtn">+ Chat</button>
@@ -4173,7 +4509,7 @@
       <div class="mobile-brand-bar">
         <div class="mobile-brand-lockup" id="mobileHomeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
           <img src="/icon.png" alt="Model Collab Studio" />
-          <strong>Model Collab Studio</strong>
+          <strong>Model Collab <span class="brand-studio-wrap">Studio<span class="brand-local-sub" aria-label="Local Version">LOCAL</span></span></strong>
         </div>
       </div>
       <div class="topbar-left">
@@ -4347,6 +4683,14 @@
       messages: [],
       projects: [],
       chats: [],
+      archiveFolders: [],
+      archiveFilterFolder: "all",
+      archiveSearch: "",
+      archiveSort: "newest",
+      archiveTypeFilter: "all",
+      archiveGroupByFolder: false,
+      archiveReaderChat: null,
+      archiveReaderProject: null,
       collapsedProjects: {},
       selectedProjectId: null,
       mode: "ask",
@@ -5102,76 +5446,553 @@
       }
     }
 
+    async function createArchiveFolder() {
+      const name = prompt("New archive folder name:");
+      if (!name || !name.trim()) return;
+      const res = await fetch("/api/archive-folders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (!res.ok) { showToast("Could not create folder."); return; }
+      const data = await res.json();
+      state.archiveFolders = data.archiveFolders || state.archiveFolders;
+      if (data.folder && data.folder.id) state.archiveFilterFolder = data.folder.id;
+      renderArchiveModal();
+      showToast(`Created folder "${data.folder ? data.folder.name : name.trim()}".`);
+    }
+
+    async function renameArchiveFolder(folder) {
+      const name = prompt("Rename archive folder:", folder.name || "");
+      if (!name || !name.trim() || name.trim() === folder.name) return;
+      const res = await fetch(`/api/archive-folders/${encodeURIComponent(folder.id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      if (!res.ok) { showToast("Could not rename folder."); return; }
+      const data = await res.json();
+      state.archiveFolders = data.archiveFolders || state.archiveFolders;
+      renderArchiveModal();
+    }
+
+    async function deleteArchiveFolder(folder) {
+      if (!confirm(`Delete folder "${folder.name}"? Archived items inside will stay in Archive as Unfiled.`)) return;
+      const res = await fetch(`/api/archive-folders/${encodeURIComponent(folder.id)}`, { method: "DELETE" });
+      if (!res.ok) { showToast("Could not delete folder."); return; }
+      const data = await res.json();
+      state.archiveFolders = data.archiveFolders || [];
+      state.projects = data.projects || state.projects;
+      state.chats = data.chats || state.chats;
+      if (state.archiveFilterFolder === folder.id) state.archiveFilterFolder = "all";
+      renderArchiveModal();
+      showToast("Folder deleted. Items moved to Unfiled.");
+    }
+
+    async function updateArchiveItemMeta(kind, item, patch) {
+      const url = kind === "project"
+        ? `/api/projects/${encodeURIComponent(item.id)}`
+        : `/api/chats/${encodeURIComponent(item.id)}`;
+      const res = await fetch(url, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) { showToast("Could not update archived item."); return; }
+      const data = await res.json();
+      state.projects = data.projects || state.projects;
+      state.chats = data.chats || state.chats;
+      if (Array.isArray(data.archiveFolders)) state.archiveFolders = data.archiveFolders;
+      renderSidebar();
+      renderArchiveModal();
+    }
+
+    async function renameArchivedItem(kind, item) {
+      const current = kind === "project" ? (item.name || "") : (item.title || "");
+      const next = prompt(kind === "project" ? "Rename archived project:" : "Rename archived chat:", current);
+      if (!next || !next.trim() || next.trim() === current) return;
+      await updateArchiveItemMeta(kind, item, kind === "project" ? { name: next.trim() } : { title: next.trim() });
+    }
+
+    function buildArchiveReaderPlainText(chat) {
+      const title = (chat && chat.title) || "Archived Document";
+      const lines = [title, "=".repeat(Math.min(60, title.length)), ""];
+      const msgs = (chat && chat.messages) || [];
+      for (const m of msgs) {
+        if (!m) continue;
+        if (m.role === "user") {
+          lines.push("PROMPT:", String(m.text || "").trim(), "");
+        } else if (m.role === "assistant") {
+          const label = m.directorLabel ? `${m.directorLabel} (${(m.mode || "ask").toUpperCase()})` : "RESPONSE";
+          lines.push(`${label}:`, String(m.text || "").trim(), "");
+        }
+      }
+      return lines.join("\n").trim();
+    }
+
+    function closeArchiveReader() {
+      document.getElementById("archiveReaderModal").classList.remove("open");
+      state.archiveReaderChat = null;
+      state.archiveReaderProject = null;
+    }
+
+    async function openArchiveChatReader(c, fromProject = null) {
+      state.archiveReaderProject = fromProject || null;
+      const modal = document.getElementById("archiveReaderModal");
+      const headTitle = document.getElementById("archiveReaderHeadTitle");
+      const sheet = document.getElementById("archiveReaderSheet");
+      const backBtn = document.getElementById("archiveReaderBackBtn");
+      const copyBtn = document.getElementById("archiveReaderCopyBtn");
+      const shareBtn = document.getElementById("archiveReaderShareBtn");
+      const printBtn = document.getElementById("archiveReaderPrintBtn");
+      const wsBtn = document.getElementById("archiveReaderWorkspaceBtn");
+
+      backBtn.textContent = fromProject ? `← ${fromProject.name}` : "← Archive";
+      backBtn.onclick = () => {
+        if (fromProject) openArchiveProjectReader(fromProject);
+        else closeArchiveReader();
+      };
+      headTitle.textContent = c.title || "Untitled chat";
+      sheet.innerHTML = `<div class="archive-empty">Loading document…</div>`;
+      copyBtn.style.display = "";
+      shareBtn.style.display = "";
+      printBtn.style.display = "";
+      wsBtn.style.display = "";
+      modal.classList.add("open");
+      document.getElementById("archiveReaderBody").scrollTop = 0;
+
+      try {
+        const res = await fetch(`/api/chats/${encodeURIComponent(c.id)}`, { cache: "no-store" });
+        if (!res.ok) {
+          sheet.innerHTML = `<div class="archive-empty">Could not load this archived document.</div>`;
+          return;
+        }
+        const data = await res.json();
+        const chat = data.chat || {};
+        state.archiveReaderChat = chat;
+        const title = chat.title || c.title || "Untitled chat";
+        headTitle.textContent = title;
+        const folderObj = (state.archiveFolders || []).find((f) => f.id === (chat.archiveFolderId || c.archiveFolderId));
+        const dateStr = chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
+        const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+
+        let bodyHtml = `
+          <div class="archive-reader-kicker">Archived Document${folderObj ? ` · ${escapeHtml(folderObj.name)}` : ""}</div>
+          <h1 class="archive-reader-h1">${escapeHtml(title)}</h1>
+          <div class="archive-reader-meta">
+            ${dateStr ? `<span>${escapeHtml(dateStr)}</span>` : ""}
+            <span>${msgs.length} message${msgs.length === 1 ? "" : "s"}</span>
+            ${folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}
+          </div>
+        `;
+
+        if (!msgs.length) {
+          bodyHtml += `<div class="archive-empty">This archived document has no messages yet.</div>`;
+        } else {
+          for (let i = 0; i < msgs.length; i++) {
+            const m = msgs[i];
+            if (!m) continue;
+            if (m.role === "user") {
+              bodyHtml += `<div class="archive-reader-turn"><div class="archive-reader-prompt"><div class="archive-reader-prompt-lbl">Prompt</div><div>${escapeHtml(m.text || "").replace(/\n/g, "<br />")}</div></div></div>`;
+            } else if (m.role === "assistant") {
+              const modeLabel = (m.mode || "ask").toUpperCase();
+              const depthLabel = m.depth && m.depth !== "auto" ? ` · ${m.depth.toUpperCase()}` : "";
+              let panelHtml = "";
+              if (Array.isArray(m.panelists) && m.panelists.length) {
+                panelHtml = `<details class="archive-reader-panelists"><summary>Individual Model Replies (${m.panelists.length})</summary>` +
+                  m.panelists.map((p) => `<div class="archive-reader-panelist-item"><div class="archive-reader-answer-meta">${escapeHtml(p.label || "Model")}</div><div class="md-body">${renderMarkdown(p.text || "")}</div></div>`).join("") +
+                  `</details>`;
+              }
+              bodyHtml += `
+                <div class="archive-reader-turn">
+                  <div class="archive-reader-answer-meta">${escapeHtml(m.directorLabel || "AI Team")} · ${escapeHtml(modeLabel + depthLabel)}</div>
+                  <div class="archive-reader-answer md-body">${renderMarkdown(m.text || "")}</div>
+                  ${panelHtml}
+                </div>`;
+            }
+          }
+        }
+        sheet.innerHTML = bodyHtml;
+
+        copyBtn.onclick = async () => {
+          const text = buildArchiveReaderPlainText(chat);
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("Copied document text to clipboard.");
+          } catch {
+            showToast("Could not copy text.");
+          }
+        };
+        shareBtn.onclick = () => shareChatFromList({ ...c, id: chat.id || c.id, title });
+        printBtn.onclick = () => {
+          const area = document.getElementById("printArea");
+          if (area && sheet) area.innerHTML = sheet.innerHTML;
+          window.print();
+        };
+        wsBtn.onclick = async () => {
+          closeArchiveReader();
+          closeArchiveModal();
+          await openChat(chat.id || c.id);
+        };
+      } catch {
+        sheet.innerHTML = `<div class="archive-empty">Could not load this archived document.</div>`;
+      }
+    }
+
+    function openArchiveProjectReader(p) {
+      state.archiveReaderChat = null;
+      state.archiveReaderProject = p;
+      const modal = document.getElementById("archiveReaderModal");
+      const headTitle = document.getElementById("archiveReaderHeadTitle");
+      const sheet = document.getElementById("archiveReaderSheet");
+      const backBtn = document.getElementById("archiveReaderBackBtn");
+      const copyBtn = document.getElementById("archiveReaderCopyBtn");
+      const shareBtn = document.getElementById("archiveReaderShareBtn");
+      const printBtn = document.getElementById("archiveReaderPrintBtn");
+      const wsBtn = document.getElementById("archiveReaderWorkspaceBtn");
+
+      backBtn.textContent = "← Archive";
+      backBtn.onclick = closeArchiveReader;
+      headTitle.textContent = p.name || "Archived Project";
+      copyBtn.style.display = "none";
+      shareBtn.style.display = "none";
+      printBtn.style.display = "none";
+      wsBtn.style.display = "none";
+
+      const pChats = state.chats.filter((c) => c.projectId === p.id);
+      const folderObj = (state.archiveFolders || []).find((f) => f.id === p.archiveFolderId);
+      sheet.innerHTML = `
+        <div class="archive-reader-kicker">Archived Project${folderObj ? ` · ${escapeHtml(folderObj.name)}` : ""}</div>
+        <h1 class="archive-reader-h1">${escapeHtml(p.name || "Archived Project")}</h1>
+        <div class="archive-reader-meta">
+          <span>${pChats.length} chat${pChats.length === 1 ? "" : "s"}</span>
+          ${folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}
+        </div>
+        <div id="archiveReaderProjectList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      `;
+      const listEl = sheet.querySelector("#archiveReaderProjectList");
+      if (!pChats.length) {
+        listEl.innerHTML = `<div class="archive-empty">No chats inside this archived project.</div>`;
+      } else {
+        for (const c of pChats) {
+          const row = document.createElement("div");
+          row.className = "archive-card";
+          const dt = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+          row.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${escapeHtml(c.title || "Untitled chat")}</div><div class="archive-card-sub">${dt}</div></div><div class="archive-card-actions"></div>`;
+          row.querySelector(".archive-card-main").onclick = () => openArchiveChatReader(c, p);
+          const actions = row.querySelector(".archive-card-actions");
+          const openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.className = "archive-open-btn";
+          openBtn.textContent = "Open";
+          openBtn.onclick = () => openArchiveChatReader(c, p);
+          const sBtn = document.createElement("button");
+          sBtn.type = "button";
+          sBtn.className = "share-btn";
+          sBtn.textContent = "Share";
+          sBtn.onclick = () => shareChatFromList(c);
+          actions.appendChild(openBtn);
+          actions.appendChild(sBtn);
+          listEl.appendChild(row);
+        }
+      }
+      modal.classList.add("open");
+      document.getElementById("archiveReaderBody").scrollTop = 0;
+    }
+
+    document.getElementById("archiveReaderCloseBtn").onclick = closeArchiveReader;
+
     function renderArchiveModal() {
       const box = document.getElementById("archiveList");
       if (!box) return;
       box.innerHTML = "";
       const archivedProjects = state.projects.filter((p) => p.archived);
       const archivedChats = state.chats.filter((c) => c.archived);
-      if (!archivedProjects.length && !archivedChats.length) {
-        box.innerHTML = `<div class="archive-empty">No archived chats or projects yet.<br />Use the <strong>⋯</strong> menu next to any chat or project to save it to Archive permanently until deleted here.</div>`;
-        return;
+      const folders = Array.isArray(state.archiveFolders) ? state.archiveFolders : [];
+      const folderMap = new Map(folders.map((f) => [f.id, f]));
+
+      if (state.archiveFilterFolder !== "all" && state.archiveFilterFolder !== "unfiled" && !folderMap.has(state.archiveFilterFolder)) {
+        state.archiveFilterFolder = "all";
       }
-      if (archivedProjects.length) {
-        const h = document.createElement("div");
-        h.className = "archive-section-title";
-        h.textContent = "Archived Projects";
-        box.appendChild(h);
-        for (const p of archivedProjects) {
-          const pChats = state.chats.filter((c) => c.projectId === p.id);
-          const card = document.createElement("div");
-          card.className = "archive-card";
-          card.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${escapeHtml(p.name)}</div><div class="archive-card-sub">${pChats.length} chat${pChats.length === 1 ? "" : "s"}</div></div><div class="archive-card-actions"></div>`;
-          const actions = card.querySelector(".archive-card-actions");
-          const restoreBtn = document.createElement("button");
-          restoreBtn.type = "button";
-          restoreBtn.className = "share-btn";
-          restoreBtn.textContent = "Restore";
-          restoreBtn.onclick = () => setProjectArchived(p, false);
+
+      const allItems = [
+        ...archivedProjects.map((p) => ({ kind: "project", item: p, title: p.name || "Untitled project", updatedAt: p.updatedAt || p.createdAt || "", folderId: p.archiveFolderId || null, pinned: Boolean(p.archivePinned) })),
+        ...archivedChats.map((c) => ({ kind: "chat", item: c, title: c.title || "Untitled chat", updatedAt: c.updatedAt || c.createdAt || "", folderId: c.archiveFolderId || null, pinned: Boolean(c.archivePinned) })),
+      ];
+
+      const folderBar = document.createElement("div");
+      folderBar.className = "archive-folders-bar";
+
+      const newFolderBtn = document.createElement("button");
+      newFolderBtn.type = "button";
+      newFolderBtn.className = "archive-new-folder-btn";
+      newFolderBtn.textContent = "+ New Folder";
+      newFolderBtn.onclick = createArchiveFolder;
+      folderBar.appendChild(newFolderBtn);
+
+      const makeFolderPill = (id, label, count, folderObj = null) => {
+        const pill = document.createElement("div");
+        pill.className = "archive-folder-pill" + (state.archiveFilterFolder === id ? " active" : "");
+        pill.setAttribute("role", "button");
+        pill.tabIndex = 0;
+        const nameSpan = document.createElement("span");
+        nameSpan.textContent = label;
+        const countSpan = document.createElement("span");
+        countSpan.className = "af-count";
+        countSpan.textContent = `(${count})`;
+        pill.appendChild(nameSpan);
+        pill.appendChild(countSpan);
+        pill.onclick = () => {
+          state.archiveFilterFolder = id;
+          renderArchiveModal();
+        };
+        if (folderObj) {
+          const renBtn = document.createElement("button");
+          renBtn.type = "button";
+          renBtn.className = "af-mini-btn";
+          renBtn.title = "Rename folder";
+          renBtn.textContent = "✎";
+          renBtn.onclick = (e) => { e.stopPropagation(); renameArchiveFolder(folderObj); };
           const delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "cancel-btn";
-          delBtn.textContent = "Delete";
-          delBtn.onclick = () => deleteProjectById(p);
-          actions.appendChild(restoreBtn);
-          actions.appendChild(delBtn);
-          box.appendChild(card);
+          delBtn.className = "af-mini-btn";
+          delBtn.title = "Delete folder";
+          delBtn.textContent = "×";
+          delBtn.onclick = (e) => { e.stopPropagation(); deleteArchiveFolder(folderObj); };
+          pill.appendChild(renBtn);
+          pill.appendChild(delBtn);
         }
+        return pill;
+      };
+
+      const unfiledCount = allItems.filter((x) => !x.folderId || !folderMap.has(x.folderId)).length;
+      folderBar.appendChild(makeFolderPill("all", "All", allItems.length));
+      folderBar.appendChild(makeFolderPill("unfiled", "Unfiled", unfiledCount));
+      for (const f of folders) {
+        const cnt = allItems.filter((x) => x.folderId === f.id).length;
+        folderBar.appendChild(makeFolderPill(f.id, f.name, cnt, f));
       }
-      if (archivedChats.length) {
-        const h = document.createElement("div");
-        h.className = "archive-section-title";
-        h.textContent = "Archived Chats";
-        box.appendChild(h);
-        for (const c of archivedChats) {
-          const card = document.createElement("div");
-          card.className = "archive-card";
-          const dt = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
-          card.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${escapeHtml(c.title || "Untitled chat")}</div><div class="archive-card-sub">${dt}</div></div><div class="archive-card-actions"></div>`;
-          card.querySelector(".archive-card-main").onclick = async () => {
-            closeArchiveModal();
-            await openChat(c.id);
-          };
-          const actions = card.querySelector(".archive-card-actions");
+      box.appendChild(folderBar);
+
+      if (!allItems.length) {
+        const empty = document.createElement("div");
+        empty.className = "archive-empty";
+        empty.innerHTML = `No archived chats or projects yet.<br />Use the <strong>⋯</strong> menu next to any chat or project to save it to Archive permanently until deleted here.`;
+        box.appendChild(empty);
+        return;
+      }
+
+      const toolbar = document.createElement("div");
+      toolbar.className = "archive-toolbar";
+
+      const searchInput = document.createElement("input");
+      searchInput.type = "search";
+      searchInput.className = "archive-search-input";
+      searchInput.placeholder = "Search archive…";
+      searchInput.value = state.archiveSearch || "";
+      searchInput.oninput = (e) => {
+        state.archiveSearch = e.target.value;
+        renderArchiveModal();
+        const nextInput = box.querySelector(".archive-search-input");
+        if (nextInput) {
+          nextInput.focus();
+          nextInput.setSelectionRange(nextInput.value.length, nextInput.value.length);
+        }
+      };
+      toolbar.appendChild(searchInput);
+
+      const seg = document.createElement("div");
+      seg.className = "archive-filter-seg";
+      for (const [val, lbl] of [["all", "All"], ["chats", "Chats"], ["projects", "Projects"], ["pinned", "★ Pinned"]]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = lbl;
+        if (state.archiveTypeFilter === val) b.classList.add("active");
+        b.onclick = () => { state.archiveTypeFilter = val; renderArchiveModal(); };
+        seg.appendChild(b);
+      }
+      toolbar.appendChild(seg);
+
+      const sortSel = document.createElement("select");
+      sortSel.className = "archive-select";
+      sortSel.title = "Sort archived items";
+      for (const [val, lbl] of [["newest", "Newest"], ["oldest", "Oldest"], ["az", "Title A–Z"], ["za", "Title Z–A"]]) {
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = lbl;
+        if (state.archiveSort === val) opt.selected = true;
+        sortSel.appendChild(opt);
+      }
+      sortSel.onchange = () => { state.archiveSort = sortSel.value; renderArchiveModal(); };
+      toolbar.appendChild(sortSel);
+
+      if (folders.length && state.archiveFilterFolder === "all") {
+        const grpBtn = document.createElement("button");
+        grpBtn.type = "button";
+        grpBtn.className = "archive-group-toggle" + (state.archiveGroupByFolder ? " active" : "");
+        grpBtn.textContent = state.archiveGroupByFolder ? "Grouped by Folder" : "Group by Folder";
+        grpBtn.onclick = () => { state.archiveGroupByFolder = !state.archiveGroupByFolder; renderArchiveModal(); };
+        toolbar.appendChild(grpBtn);
+      }
+      box.appendChild(toolbar);
+
+      const q = (state.archiveSearch || "").trim().toLowerCase();
+      let filtered = allItems.filter((entry) => {
+        if (state.archiveFilterFolder === "unfiled") {
+          if (entry.folderId && folderMap.has(entry.folderId)) return false;
+        } else if (state.archiveFilterFolder !== "all") {
+          if (entry.folderId !== state.archiveFilterFolder) return false;
+        }
+        if (state.archiveTypeFilter === "chats" && entry.kind !== "chat") return false;
+        if (state.archiveTypeFilter === "projects" && entry.kind !== "project") return false;
+        if (state.archiveTypeFilter === "pinned" && !entry.pinned) return false;
+        if (q && !entry.title.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        if (state.archiveSort === "oldest") return (a.updatedAt || "").localeCompare(b.updatedAt || "");
+        if (state.archiveSort === "az") return a.title.localeCompare(b.title);
+        if (state.archiveSort === "za") return b.title.localeCompare(a.title);
+        return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+      });
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "archive-empty";
+        empty.textContent = "No archived items match the current folder or filter.";
+        box.appendChild(empty);
+        return;
+      }
+
+      const buildArchiveCard = (entry, showFolderTag) => {
+        const card = document.createElement("div");
+        card.className = "archive-card";
+        const folderObj = entry.folderId ? folderMap.get(entry.folderId) : null;
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "archive-pin-btn" + (entry.pinned ? " pinned" : "");
+        pinBtn.title = entry.pinned ? "Unpin" : "Pin to top";
+        pinBtn.textContent = entry.pinned ? "★" : "☆";
+        pinBtn.onclick = () => updateArchiveItemMeta(entry.kind, entry.item, { archivePinned: !entry.pinned });
+        card.appendChild(pinBtn);
+
+        const main = document.createElement("div");
+        main.className = "archive-card-main";
+        let subText = "";
+        if (entry.kind === "project") {
+          const pChats = state.chats.filter((c) => c.projectId === entry.item.id);
+          subText = `Project · ${pChats.length} chat${pChats.length === 1 ? "" : "s"}`;
+          main.onclick = () => openArchiveProjectReader(entry.item);
+        } else {
+          const dt = entry.item.updatedAt ? new Date(entry.item.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+          subText = dt;
+          main.onclick = () => openArchiveChatReader(entry.item);
+        }
+        main.innerHTML = `<div class="archive-card-title">${escapeHtml(entry.title)}</div><div class="archive-card-sub"><span>${escapeHtml(subText)}</span>${showFolderTag && folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}</div>`;
+        card.appendChild(main);
+
+        const actions = document.createElement("div");
+        actions.className = "archive-card-actions";
+
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "archive-open-btn";
+        openBtn.textContent = "Open";
+        openBtn.title = "Read in independent archive view";
+        openBtn.onclick = () => entry.kind === "project" ? openArchiveProjectReader(entry.item) : openArchiveChatReader(entry.item);
+        actions.appendChild(openBtn);
+
+        if (folders.length) {
+          const moveSel = document.createElement("select");
+          moveSel.className = "archive-move-select";
+          moveSel.title = "Move to archive folder";
+          const unOpt = document.createElement("option");
+          unOpt.value = "";
+          unOpt.textContent = "Unfiled";
+          if (!folderObj) unOpt.selected = true;
+          moveSel.appendChild(unOpt);
+          for (const f of folders) {
+            const opt = document.createElement("option");
+            opt.value = f.id;
+            opt.textContent = f.name;
+            if (folderObj && folderObj.id === f.id) opt.selected = true;
+            moveSel.appendChild(opt);
+          }
+          moveSel.onchange = () => updateArchiveItemMeta(entry.kind, entry.item, { archiveFolderId: moveSel.value || null });
+          actions.appendChild(moveSel);
+        }
+
+        const renBtn = document.createElement("button");
+        renBtn.type = "button";
+        renBtn.className = "share-btn";
+        renBtn.textContent = "✎";
+        renBtn.title = "Rename";
+        renBtn.onclick = () => renameArchivedItem(entry.kind, entry.item);
+        actions.appendChild(renBtn);
+
+        if (entry.kind === "chat") {
           const shareBtn = document.createElement("button");
           shareBtn.type = "button";
           shareBtn.className = "share-btn";
           shareBtn.textContent = "Share";
-          shareBtn.onclick = () => shareChatFromList(c);
-          const restoreBtn = document.createElement("button");
-          restoreBtn.type = "button";
-          restoreBtn.className = "share-btn";
-          restoreBtn.textContent = "Restore";
-          restoreBtn.onclick = () => setChatArchived(c, false);
-          const delBtn = document.createElement("button");
-          delBtn.type = "button";
-          delBtn.className = "cancel-btn";
-          delBtn.textContent = "Delete";
-          delBtn.onclick = () => deleteChatById(c);
+          shareBtn.onclick = () => shareChatFromList(entry.item);
           actions.appendChild(shareBtn);
-          actions.appendChild(restoreBtn);
-          actions.appendChild(delBtn);
-          box.appendChild(card);
+        }
+
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "share-btn";
+        restoreBtn.textContent = "Restore";
+        restoreBtn.onclick = () => entry.kind === "project" ? setProjectArchived(entry.item, false) : setChatArchived(entry.item, false);
+        actions.appendChild(restoreBtn);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "cancel-btn";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => entry.kind === "project" ? deleteProjectById(entry.item) : deleteChatById(entry.item);
+        actions.appendChild(delBtn);
+
+        card.appendChild(actions);
+        return card;
+      };
+
+      if (state.archiveGroupByFolder && folders.length && state.archiveFilterFolder === "all") {
+        for (const f of folders) {
+          const items = filtered.filter((x) => x.folderId === f.id);
+          if (!items.length) continue;
+          const h = document.createElement("div");
+          h.className = "archive-section-title";
+          h.textContent = `${f.name} (${items.length})`;
+          box.appendChild(h);
+          for (const entry of items) box.appendChild(buildArchiveCard(entry, false));
+        }
+        const unfiledItems = filtered.filter((x) => !x.folderId || !folderMap.has(x.folderId));
+        if (unfiledItems.length) {
+          const h = document.createElement("div");
+          h.className = "archive-section-title";
+          h.textContent = `Unfiled (${unfiledItems.length})`;
+          box.appendChild(h);
+          for (const entry of unfiledItems) box.appendChild(buildArchiveCard(entry, false));
+        }
+      } else {
+        const projItems = filtered.filter((x) => x.kind === "project");
+        const chatItems = filtered.filter((x) => x.kind === "chat");
+        if (projItems.length) {
+          const h = document.createElement("div");
+          h.className = "archive-section-title";
+          h.textContent = `Archived Projects (${projItems.length})`;
+          box.appendChild(h);
+          for (const entry of projItems) box.appendChild(buildArchiveCard(entry, true));
+        }
+        if (chatItems.length) {
+          const h = document.createElement("div");
+          h.className = "archive-section-title";
+          h.textContent = `Archived Chats (${chatItems.length})`;
+          box.appendChild(h);
+          for (const entry of chatItems) box.appendChild(buildArchiveCard(entry, true));
         }
       }
     }
@@ -7351,6 +8172,7 @@
       renderWorkspaceFiles(data.files || []);
       state.projects = data.projects || [];
       state.chats = data.chats || [];
+      state.archiveFolders = Array.isArray(data.archiveFolders) ? data.archiveFolders : [];
       renderSidebar();
       if (!isGuestLikeUser(state.user)) {
         checkHostModelUpdates(false);
@@ -8645,8 +9467,9 @@
         if (state.busy) return;
         const nextProjects = Array.isArray(data.projects) ? data.projects : [];
         const nextChats = Array.isArray(data.chats) ? data.chats : [];
-        const prevSig = JSON.stringify({ p: state.projects, c: state.chats });
-        const nextSig = JSON.stringify({ p: nextProjects, c: nextChats });
+        const nextFolders = Array.isArray(data.archiveFolders) ? data.archiveFolders : (state.archiveFolders || []);
+        const prevSig = JSON.stringify({ p: state.projects, c: state.chats, f: state.archiveFolders || [] });
+        const nextSig = JSON.stringify({ p: nextProjects, c: nextChats, f: nextFolders });
         const listChanged = prevSig !== nextSig;
         const prevOpenChat = state.chatId ? state.chats.find((c) => c.id === state.chatId) : null;
         const nextOpenChat = state.chatId ? nextChats.find((c) => c.id === state.chatId) : null;
@@ -8682,6 +9505,7 @@
         if (listChanged) {
           state.projects = nextProjects;
           state.chats = nextChats;
+          state.archiveFolders = nextFolders;
           renderSidebar();
           if (document.getElementById("archiveModal").classList.contains("open")) {
             renderArchiveModal();
@@ -8720,6 +9544,7 @@
     }
 
     function applyRoleUi() {
+      document.body.classList.toggle("is-local-version", !state.cloudMode);
       const isGuestLike = !!isGuestLikeUser(state.user);
       const isSub = !!isSubGuestUser(state.user);
       const isRegularGuest = isGuestLike && !isSub;
@@ -9491,6 +10316,7 @@
       state.messages = [];
       state.projects = [];
       state.chats = [];
+      state.archiveFolders = [];
       closeHostModal();
       closeGuestWorkModal();
       if (!state.cloudMode) {

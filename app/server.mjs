@@ -938,17 +938,18 @@ function resolveAuthRunContext(user) {
 function loadStore(user = null) {
   const storePath = getStorePathForUser(user);
   try {
-    if (!fs.existsSync(storePath)) return { projects: [], chats: [] };
+    if (!fs.existsSync(storePath)) return { projects: [], chats: [], archiveFolders: [] };
     const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
     if (Array.isArray(parsed)) {
-      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })) };
+      return { projects: [], chats: parsed.map((c) => ({ projectId: null, ...c })), archiveFolders: [] };
     }
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
       chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => ({ projectId: null, ...c })) : [],
+      archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
     };
   } catch {
-    return { projects: [], chats: [] };
+    return { projects: [], chats: [], archiveFolders: [] };
   }
 }
 
@@ -965,6 +966,8 @@ function summarizeChats(chats) {
       projectId: c.projectId || null,
       parentChatId: c.parentChatId || null,
       archived: Boolean(c.archived),
+      archiveFolderId: c.archiveFolderId || null,
+      archivePinned: Boolean(c.archivePinned),
       updatedAt: c.updatedAt,
       createdAt: c.createdAt,
       messageCount: (c.messages || []).length,
@@ -5139,6 +5142,7 @@ const server = http.createServer(async (req, res) => {
         files: listWorkspaceFiles(reqUser),
         projects: store.projects,
         chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
         addresses: CLOUD_MODE ? [] : getNetworkAddresses(),
         port: PORT,
       });
@@ -5311,12 +5315,20 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.name === "string" && body.name.trim()) {
         project.name = body.name.trim().slice(0, 80);
       }
+      if ("archiveFolderId" in body) {
+        const fid = body.archiveFolderId ? String(body.archiveFolderId) : null;
+        project.archiveFolderId = fid && (store.archiveFolders || []).some((f) => f.id === fid) ? fid : null;
+      }
+      if (typeof body.archivePinned === "boolean") {
+        project.archivePinned = body.archivePinned;
+      }
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
         project,
         projects: store.projects,
         chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
       });
       return;
     }
@@ -5331,13 +5343,83 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         projects: store.projects,
         chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/archive-folders") {
+      const body = await readBody(req);
+      const name = String(body.name || "").trim().slice(0, 60);
+      if (!name) {
+        sendJson(res, 400, { error: "Folder name is required" });
+        return;
+      }
+      const store = loadStore(reqUser);
+      if (!Array.isArray(store.archiveFolders)) store.archiveFolders = [];
+      const folder = {
+        id: `af_${crypto.randomBytes(6).toString("hex")}`,
+        name,
+        createdAt: new Date().toISOString(),
+      };
+      store.archiveFolders.push(folder);
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        folder,
+        archiveFolders: store.archiveFolders,
+      });
+      return;
+    }
+
+    if (req.method === "PATCH" && url.pathname.startsWith("/api/archive-folders/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/archive-folders/".length));
+      const body = await readBody(req);
+      const store = loadStore(reqUser);
+      if (!Array.isArray(store.archiveFolders)) store.archiveFolders = [];
+      const folder = store.archiveFolders.find((f) => f.id === id);
+      if (!folder) {
+        sendJson(res, 404, { error: "Folder not found" });
+        return;
+      }
+      const name = String(body.name || "").trim().slice(0, 60);
+      if (!name) {
+        sendJson(res, 400, { error: "Folder name is required" });
+        return;
+      }
+      folder.name = name;
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        folder,
+        archiveFolders: store.archiveFolders,
+      });
+      return;
+    }
+
+    if (req.method === "DELETE" && url.pathname.startsWith("/api/archive-folders/")) {
+      const id = decodeURIComponent(url.pathname.slice("/api/archive-folders/".length));
+      const store = loadStore(reqUser);
+      store.archiveFolders = (store.archiveFolders || []).filter((f) => f.id !== id);
+      store.projects = store.projects.map((p) => (p.archiveFolderId === id ? { ...p, archiveFolderId: null } : p));
+      store.chats = store.chats.map((c) => (c.archiveFolderId === id ? { ...c, archiveFolderId: null } : c));
+      saveStore(store, reqUser);
+      sendJson(res, 200, {
+        ok: true,
+        archiveFolders: store.archiveFolders,
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
       });
       return;
     }
 
     if (req.method === "GET" && url.pathname === "/api/chats") {
       const store = loadStore(reqUser);
-      sendJson(res, 200, { projects: store.projects, chats: summarizeChats(store.chats) });
+      sendJson(res, 200, {
+        projects: store.projects,
+        chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
+      });
       return;
     }
 
@@ -5475,6 +5557,13 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.archived === "boolean") {
         chat.archived = body.archived;
       }
+      if ("archiveFolderId" in body) {
+        const fid = body.archiveFolderId ? String(body.archiveFolderId) : null;
+        chat.archiveFolderId = fid && (store.archiveFolders || []).some((f) => f.id === fid) ? fid : null;
+      }
+      if (typeof body.archivePinned === "boolean") {
+        chat.archivePinned = body.archivePinned;
+      }
       chat.updatedAt = new Date().toISOString();
       saveStore(store, reqUser);
       sendJson(res, 200, {
@@ -5482,6 +5571,7 @@ const server = http.createServer(async (req, res) => {
         chat,
         projects: store.projects,
         chats: summarizeChats(store.chats),
+        archiveFolders: store.archiveFolders || [],
       });
       return;
     }
