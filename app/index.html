@@ -4449,19 +4449,24 @@
 
     /* Hybrid Read Aloud / Narrate Player Bar (Mozartian understated dock) */
     .read-aloud-bar {
-      position: relative;
-      z-index: 6;
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: max(16px, env(safe-area-inset-bottom));
+      width: min(960px, calc(100vw - 24px));
+      z-index: 150;
       display: flex;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-      padding: 8px 18px;
+      padding: 10px 16px;
       background-color: var(--card);
       background-image: none;
-      border-top: 1px solid var(--border);
+      border: 1px solid var(--border);
+      border-radius: 14px;
       color: var(--text);
       font-size: 12.5px;
-      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.04);
+      box-shadow: 0 12px 34px rgba(0, 0, 0, 0.18);
     }
     .read-aloud-bar.hidden { display: none !important; }
     .read-aloud-transport {
@@ -4514,7 +4519,7 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      max-width: 340px;
+      max-width: 320px;
     }
     .read-aloud-status {
       color: var(--muted);
@@ -4557,15 +4562,15 @@
       color: var(--muted);
       font-size: 11.5px;
       font-weight: 600;
-      padding: 4px 8px;
+      padding: 4px 9px;
       border-radius: 6px;
       cursor: pointer;
       white-space: nowrap;
     }
     .read-aloud-seg button.active {
-      background: var(--card);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+      background: var(--text);
+      color: var(--card);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
     }
     .read-aloud-select {
       height: 28px;
@@ -4579,13 +4584,14 @@
       max-width: 150px;
       cursor: pointer;
     }
-    .share-btn.listen-active {
+    .share-btn.listen-active,
+    .share-btn.listen-active:hover {
       border-color: var(--text);
       background: var(--text);
       color: var(--card);
     }
     @media (max-width: 720px) {
-      .read-aloud-bar { padding: 8px 12px; gap: 8px; }
+      .read-aloud-bar { padding: 8px 12px; gap: 8px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); }
       .read-aloud-title { max-width: 180px; }
       .read-aloud-select { max-width: 118px; }
     }
@@ -4639,7 +4645,7 @@
         <strong id="archiveReaderHeadTitle">Document</strong>
       </div>
       <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-        <button type="button" class="share-btn" id="archiveReaderListenBtn" title="Listen / Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Listen</button>
+        <button type="button" class="share-btn listen-answer-btn" id="archiveReaderListenBtn" title="Listen / Read aloud (Instant or Studio AI)"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>Listen</span></button>
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
         <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
         <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
@@ -5325,38 +5331,6 @@
       </div>
     </div>
 
-    <div class="read-aloud-bar hidden" id="readAloudBar" role="region" aria-label="Read aloud player">
-      <div class="read-aloud-transport">
-        <button type="button" class="read-aloud-icon-btn" id="raPrevBtn" title="Previous section" aria-label="Previous section"><svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
-        <button type="button" class="read-aloud-icon-btn primary" id="raPlayPauseBtn" title="Play / Pause" aria-label="Play or Pause"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
-        <button type="button" class="read-aloud-icon-btn" id="raNextBtn" title="Next section" aria-label="Next section"><svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
-      </div>
-      <div class="read-aloud-meta">
-        <div class="read-aloud-meta-top">
-          <span class="read-aloud-title" id="raTitle">Reading answer</span>
-          <span class="read-aloud-status" id="raStatus">Ready</span>
-        </div>
-        <div class="read-aloud-progress-track"><div class="read-aloud-progress-fill" id="raProgressFill"></div></div>
-      </div>
-      <div class="read-aloud-controls">
-        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Instant device voice and Studio AI narration">
-          <button type="button" data-engine="instant" class="active">Instant</button>
-          <button type="button" data-engine="studio">Studio AI</button>
-        </div>
-        <select class="read-aloud-select" id="raVoiceSelect" title="Select narrator voice" aria-label="Narrator voice"></select>
-        <select class="read-aloud-select" id="raSpeedSelect" title="Playback speed" aria-label="Playback speed">
-          <option value="0.85">0.85×</option>
-          <option value="1" selected>1.0×</option>
-          <option value="1.15">1.15×</option>
-          <option value="1.25">1.25×</option>
-          <option value="1.5">1.5×</option>
-          <option value="1.75">1.75×</option>
-          <option value="2">2.0×</option>
-        </select>
-        <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current Studio AI audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
-        <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
-      </div>
-    </div>
     <div class="composer-wrap">
       <button type="button" class="ask-more-fab hidden" id="askMoreFab" title="Ask a follow-up question in this chat">Ask more</button>
       <div class="composer" id="composerBox">
@@ -5419,6 +5393,39 @@
       </div>
     </div>
   </main>
+
+    <div class="read-aloud-bar hidden" id="readAloudBar" role="region" aria-label="Read aloud player">
+      <div class="read-aloud-transport">
+        <button type="button" class="read-aloud-icon-btn" id="raPrevBtn" title="Previous section" aria-label="Previous section"><svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn primary" id="raPlayPauseBtn" title="Play / Pause" aria-label="Play or Pause"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn" id="raNextBtn" title="Next section" aria-label="Next section"><svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+      </div>
+      <div class="read-aloud-meta">
+        <div class="read-aloud-meta-top">
+          <span class="read-aloud-title" id="raTitle">Reading answer</span>
+          <span class="read-aloud-status" id="raStatus">Ready</span>
+        </div>
+        <div class="read-aloud-progress-track"><div class="read-aloud-progress-fill" id="raProgressFill"></div></div>
+      </div>
+      <div class="read-aloud-controls">
+        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Instant device voice and Studio AI narration">
+          <button type="button" data-engine="instant" class="active">Instant</button>
+          <button type="button" data-engine="studio">Studio AI</button>
+        </div>
+        <select class="read-aloud-select" id="raVoiceSelect" title="Select narrator voice" aria-label="Narrator voice"></select>
+        <select class="read-aloud-select" id="raSpeedSelect" title="Playback speed" aria-label="Playback speed">
+          <option value="0.85">0.85×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="1.15">1.15×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option>
+          <option value="2">2.0×</option>
+        </select>
+        <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current Studio AI audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
 
   <script>
     const state = {
@@ -6394,9 +6401,10 @@
 
         const listenBtnArch = document.getElementById("archiveReaderListenBtn");
         if (listenBtnArch) {
+          const aKey = `archive:${chat.id || c.id}`;
+          listenBtnArch.dataset.listenKey = aKey;
           listenBtnArch.onclick = () => {
             if (!window.ReadAloud) return;
-            const aKey = `archive:${chat.id || c.id}`;
             if (window.ReadAloud.isActiveKey(aKey)) {
               window.ReadAloud.stop();
             } else {
@@ -6404,6 +6412,7 @@
               window.ReadAloud.start({ key: aKey, title: title || "Archived Answer", text: spoken });
             }
           };
+          if (window.ReadAloud && window.ReadAloud.sync) window.ReadAloud.sync();
         }
         copyBtn.onclick = async () => {
           const text = buildArchiveReaderPlainText(chat);
@@ -8801,9 +8810,33 @@
           const modeBadge = m.mode ? `<span class="mode-tag">${m.mode}</span>` : "";
           const depthBadge = m.depth && m.depth !== "auto" ? `<span class="mode-tag">${m.depth}</span>` : "";
           meta.innerHTML = `<span>${escapeHtml(m.directorLabel || "AI Team")}</span> ${modeBadge} ${depthBadge}`;
+          const makeAnswerListenBtn = () => {
+            const listenKey = `${state.chatId || "chat"}:${msgIndex}`;
+            const listenBtn = document.createElement("button");
+            listenBtn.type = "button";
+            listenBtn.className = "share-btn listen-answer-btn";
+            listenBtn.dataset.listenKey = listenKey;
+            const isPlayingThis = Boolean(window.ReadAloud && window.ReadAloud.isActiveKey(listenKey));
+            if (isPlayingThis) listenBtn.classList.add("listen-active");
+            listenBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>${isPlayingThis ? "Stop" : "Listen"}</span>`;
+            listenBtn.title = "Read this answer aloud (Instant or Studio AI voice)";
+            listenBtn.onclick = () => {
+              if (!window.ReadAloud) return;
+              if (window.ReadAloud.isActiveKey(listenKey)) {
+                window.ReadAloud.stop();
+              } else {
+                const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
+                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "" });
+              }
+            };
+            return listenBtn;
+          };
           const metaActions = document.createElement("div");
-          metaActions.style.cssText = "display:inline-flex; align-items:center; gap:6px; margin-left:auto;";
+          metaActions.style.cssText = "display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; margin-left:auto;";
           metaActions.appendChild(buildViewControl());
+          if (m.text && m.text.trim()) {
+            metaActions.appendChild(makeAnswerListenBtn());
+          }
           if (state.chatId) {
             metaActions.appendChild(buildShareControl(m, msgIndex));
           }
@@ -8866,25 +8899,7 @@
           const footActions = document.createElement("div");
           footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
           if (m.text && m.text.trim()) {
-            const listenKey = `${state.chatId || "chat"}:${msgIndex}`;
-            const listenBtn = document.createElement("button");
-            listenBtn.type = "button";
-            listenBtn.className = "share-btn listen-answer-btn";
-            listenBtn.dataset.listenKey = listenKey;
-            const isPlayingThis = Boolean(window.ReadAloud && window.ReadAloud.isActiveKey(listenKey));
-            if (isPlayingThis) listenBtn.classList.add("listen-active");
-            listenBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>${isPlayingThis ? "Stop" : "Listen"}</span>`;
-            listenBtn.title = "Read this answer aloud (Instant or Studio AI voice)";
-            listenBtn.onclick = () => {
-              if (!window.ReadAloud) return;
-              if (window.ReadAloud.isActiveKey(listenKey)) {
-                window.ReadAloud.stop();
-              } else {
-                const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
-                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "" });
-              }
-            };
-            footActions.appendChild(listenBtn);
+            footActions.appendChild(makeAnswerListenBtn());
           }
           if (msgIndex === lastAssistantIdx) {
             const askMoreAnsBtn = document.createElement("button");
@@ -13992,12 +14007,14 @@
         };
       }
 
+      const SPEAKER_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+      const STOP_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/></svg>`;
+
       function syncButtonsState() {
         document.querySelectorAll(".listen-answer-btn").forEach((btn) => {
-          const isThis = ra.active && btn.dataset.listenKey === ra.key;
+          const isThis = Boolean(ra.active && ra.key && btn.dataset.listenKey === ra.key);
           btn.classList.toggle("listen-active", isThis);
-          const sp = btn.querySelector("span");
-          if (sp) sp.textContent = isThis ? "Stop" : "Listen";
+          btn.innerHTML = `${isThis ? STOP_SVG : SPEAKER_SVG}<span>${isThis ? "Stop" : "Listen"}</span>`;
         });
         if (engineSeg) {
           engineSeg.querySelectorAll("button").forEach((b) => {
@@ -14174,6 +14191,7 @@
         titleEl.textContent = ra.title;
         bar.classList.remove("hidden");
         populateVoiceSelect();
+        syncButtonsState();
         rebuildChunksAndPlay(0);
       }
 
@@ -14282,6 +14300,7 @@
         start,
         stop,
         togglePause,
+        sync: syncButtonsState,
         isActiveKey: (k) => Boolean(ra.active && ra.key && ra.key === k),
         readLatestAnswer: () => {
           const msgs = (typeof state !== "undefined" && Array.isArray(state.messages)) ? state.messages : [];
