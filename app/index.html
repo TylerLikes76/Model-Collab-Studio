@@ -2042,9 +2042,11 @@
       }
       .sidebar.open { transform: translateX(0); }
       .sidebar-foot {
-        max-height: 55dvh;
+        max-height: min(176px, 30dvh);
         overflow-y: auto;
         -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        touch-action: pan-y;
       }
       .backdrop.show { display: block; }
       .topbar {
@@ -5831,6 +5833,8 @@
     }
     function openMobileSidebar() {
       syncMobileChrome();
+      const sf = sidebar.querySelector(".sidebar-foot");
+      if (sf) sf.scrollTop = 0;
       sidebar.classList.add("open");
       backdrop.classList.add("show");
     }
