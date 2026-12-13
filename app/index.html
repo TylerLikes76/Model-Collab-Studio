@@ -9731,6 +9731,10 @@
         if (checkTaskBtn) {
           checkTaskBtn.style.display = taskState.status === "running" ? "" : "none";
           checkTaskBtn.onclick = () => {
+            if (taskState.minimized) {
+              taskState.minimized = false;
+              renderTaskHistory();
+            }
             const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
             checkRunningPromptStatus(cid, checkTaskBtn);
           };
