@@ -2681,6 +2681,45 @@
       align-items: center;
       gap: 8px;
     }
+    .running-prompt-card {
+      margin: 10px auto 14px;
+      max-width: 780px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .running-prompt-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .running-prompt-spinner {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent, var(--ink));
+      animation: spin 0.85s linear infinite;
+      flex-shrink: 0;
+    }
+    .chat-running-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent, #2563eb);
+      flex-shrink: 0;
+      margin-right: 2px;
+      animation: voicePulse 1.4s ease-in-out infinite;
+    }
     /* Independent Archive Reader */
     #archiveReaderModal { z-index: 105; }
     #pdfModal { z-index: 112; }
@@ -4848,7 +4887,7 @@
           <option value="v4-pro" selected>V4 Pro (default)</option>
           <option value="v4-flash">V4.1 Flash</option>
         </select>
-        <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key">🔑</button>
+        <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key" aria-label="Optional direct DeepSeek API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
       <div class="model-row" data-builtin-sec="grok">
         <span class="model-label" id="dockGrokHead" title="Grok (contrarian &amp; social media lens)"><span class="dot"></span>Grok</span>
@@ -4856,7 +4895,7 @@
           <option value="grok-4.7" selected>Grok 4.7 (default)</option>
           <option value="grok-4.3">Grok 4.3</option>
         </select>
-        <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key">🔑</button>
+        <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key" aria-label="Optional direct Grok (xAI) API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
       <div class="model-row" data-builtin-sec="perplexity">
         <span class="model-label" id="dockPerplexityHead" title="Perplexity (live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
@@ -4881,7 +4920,7 @@
       <div id="customSecondaryDockRows"></div>
       <button class="or-btn off" id="openrouterKeyBtn" title="Paste one OpenRouter API key to unlock Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo all at once">
         <span class="or-left"><span class="dot"></span><span id="openrouterKeyLabel">OpenRouter Key (All-in-One)</span></span>
-        <span>🔑</span>
+        <span style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span>
       </button>
       <div class="guest-box hidden" id="guestAccountBox">
         <div class="guest-box-head">
@@ -4921,7 +4960,7 @@
       </div>
       <div class="topbar-left">
         <div class="mobile-scope-row">
-          <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
+          <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg></button>
           <div class="segmented" id="scopeToggle">
             <button class="active" id="allScopeBtn" data-scope="all3">Primary +</button>
             <button data-scope="gemini">Gemini</button>
@@ -4947,7 +4986,7 @@
         </div>
       </div>
       <div class="topbar-right">
-        <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats">☰ Chats</button>
+        <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats" style="display:inline-flex;align-items:center;gap:6px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span>Chats</span></button>
         <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
           <span>Archive</span>
           <span class="archive-badge" id="archiveCountBadge">0</span>
@@ -4990,7 +5029,7 @@
       <div class="task-history-head">
         <div class="task-history-title">
           <div class="spinner"></div>
-          <span class="task-done-icon">✓</span>
+          <span class="task-done-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg></span>
           <span>Task history</span>
         </div>
         <div class="task-meta-pills">
@@ -5100,6 +5139,8 @@
       archiveReaderChat: null,
       archiveReaderProject: null,
       pendingRun: null,
+      runningChatId: null,
+      viewDetachedFromRun: false,
       collapsedProjects: {},
       selectedProjectId: null,
       mode: "ask",
@@ -5341,11 +5382,6 @@
       const dirNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
       const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
-      const mLbl = document.getElementById("mobileModelsLabel");
-      if (mLbl) {
-        const sc = scopeNames[state.scope] || String(state.scope || "Primary +");
-        mLbl.textContent = state.scope === "all3" ? `${sc} · ${dirNames[state.director] || "Gemini"}` : `${sc} solo`;
-      }
       const oLbl = document.getElementById("mobileOptsLabel");
       if (oLbl) {
         oLbl.textContent = `${modeNames[state.mode] || "Ask team"} · ${depthNames[state.depth] || "Auto"}`;
@@ -5384,21 +5420,12 @@
     document.getElementById("menuBtn").onclick = openMobileSidebar;
     const mobileMenuBtnEl = document.getElementById("mobileMenuBtn");
     if (mobileMenuBtnEl) mobileMenuBtnEl.onclick = openMobileSidebar;
-    const mobileModelsBtnEl = document.getElementById("mobileModelsToggleBtn");
     const mobileOptsBtnEl = document.getElementById("mobileOptsToggleBtn");
     const topbarEl = document.querySelector(".topbar");
     const composerBoxEl = document.getElementById("composerBox");
     function closeMobileOptsPanel() {
       if (composerBoxEl) composerBoxEl.classList.remove("mobile-opts-open");
       if (mobileOptsBtnEl) { mobileOptsBtnEl.classList.remove("open"); mobileOptsBtnEl.setAttribute("aria-expanded", "false"); }
-    }
-    if (mobileModelsBtnEl && topbarEl) {
-      mobileModelsBtnEl.onclick = () => {
-        const willOpen = !topbarEl.classList.contains("mobile-models-open");
-        topbarEl.classList.toggle("mobile-models-open", willOpen);
-        mobileModelsBtnEl.classList.toggle("open", willOpen);
-        mobileModelsBtnEl.setAttribute("aria-expanded", willOpen ? "true" : "false");
-      };
     }
     if (mobileOptsBtnEl && composerBoxEl) {
       mobileOptsBtnEl.onclick = () => {
@@ -6604,7 +6631,8 @@
 
     function createChatRow(c, opts = {}) {
       const isSub = Boolean(opts && opts.isSubchat);
-      const isInterrupted = Boolean(c.isInterrupted);
+      const isRunning = Boolean(c.isRunning || (state.busy && state.runningChatId && state.runningChatId === c.id));
+      const isInterrupted = Boolean(!isRunning && c.isInterrupted);
       const item = document.createElement("div");
       item.className = "chat-item" + (isSub ? " sub-chat" : "") + (isInterrupted ? " is-interrupted" : "") + (c.id === state.chatId ? " active" : "");
 
@@ -6616,12 +6644,18 @@
         item.appendChild(arrow);
       }
 
-      if (isInterrupted) {
+      if (isRunning) {
+        const runDot = document.createElement("span");
+        runDot.className = "chat-running-dot";
+        runDot.title = "Response in progress";
+        runDot.setAttribute("aria-label", "Response in progress");
+        item.appendChild(runDot);
+      } else if (isInterrupted) {
         const warn = document.createElement("span");
         warn.className = "chat-interrupted-ico";
         warn.title = c.isPaused ? "Paused — response incomplete" : "Interrupted — no response received";
         warn.setAttribute("aria-label", "Interrupted prompt");
-        warn.textContent = "⚠";
+        warn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;flex-shrink:0;"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
         item.appendChild(warn);
       }
 
@@ -6819,6 +6853,11 @@
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
+      if (state.busy && state.runningChatId) {
+        state.viewDetachedFromRun = (id !== state.runningChatId);
+      } else {
+        state.viewDetachedFromRun = false;
+      }
       state.startNewChatOnSend = false;
       state.followUpMode = false;
       state.followUpParentChatId = null;
@@ -6833,9 +6872,12 @@
       state.showPartialResults = false;
       if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
         showPauseBanner(data.chat.pendingRun.pauseReason || "Paused — reconnect Wi-Fi to finish where we left off.");
+      } else if (data.chat.pendingRun && data.chat.pendingRun.status === "running") {
+        hidePauseBanner(false);
+        if (!state.busy) startReconnectWatch(data.chat.id, state.messages.length);
       } else {
         hidePauseBanner();
-        closeTaskHistory();
+        if (!state.busy || state.viewDetachedFromRun) closeTaskHistory();
       }
       state.attachedFiles = [];
       renderAttachedChips();
@@ -6844,6 +6886,7 @@
     }
 
     function resetToHome() {
+      if (state.busy) state.viewDetachedFromRun = true;
       state.startNewChatOnSend = false;
       state.followUpMode = false;
       state.followUpParentChatId = null;
@@ -6868,7 +6911,6 @@
         dirToggle.style.opacity = "1";
         dirToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.director === "gemini"));
       }
-      document.querySelectorAll("#modeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
       document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
       const inp = document.getElementById("promptInput");
       if (inp) {
@@ -6902,6 +6944,7 @@
     });
 
     document.getElementById("newChatBtn").onclick = () => {
+      if (state.busy) state.viewDetachedFromRun = true;
       state.startNewChatOnSend = false;
       state.followUpMode = false;
       state.followUpParentChatId = null;
@@ -8494,7 +8537,35 @@
       }
 
       const lastMsgObj = state.messages.length ? state.messages[state.messages.length - 1] : null;
-      if (!state.busy && lastMsgObj && lastMsgObj.role === "user") {
+      const isThisChatRunning = Boolean(
+        (state.busy && (
+          (!state.runningChatId || state.runningChatId === "__pending__")
+            ? !state.viewDetachedFromRun
+            : (state.runningChatId === state.chatId)
+        ))
+        || (currentChatObj && currentChatObj.isRunning)
+        || (state.pendingRun && state.pendingRun.status === "running")
+      );
+      if (lastMsgObj && lastMsgObj.role === "user" && isThisChatRunning) {
+        const runCard = document.createElement("div");
+        runCard.className = "running-prompt-card";
+        runCard.innerHTML = `
+          <div class="running-prompt-left">
+            <span class="running-prompt-spinner" aria-hidden="true"></span>
+            <span>Response in progress…</span>
+          </div>
+        `;
+        const cancelPromptBtn = document.createElement("button");
+        cancelPromptBtn.type = "button";
+        cancelPromptBtn.className = "cancel-btn";
+        cancelPromptBtn.textContent = "Cancel Prompt";
+        cancelPromptBtn.onclick = () => {
+          const targetId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+          cancelPendingRun(targetId);
+        };
+        runCard.appendChild(cancelPromptBtn);
+        box.appendChild(runCard);
+      } else if (lastMsgObj && lastMsgObj.role === "user") {
         const card = document.createElement("div");
         card.className = "interrupted-prompt-card";
         const isPaused = Boolean(state.pendingRun && state.pendingRun.status === "paused");
@@ -8503,7 +8574,7 @@
           || "This prompt was interrupted before a response completed.";
         card.innerHTML = `
           <div class="interrupted-prompt-head">
-            <span aria-hidden="true">⚠</span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;flex-shrink:0;"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
             <span>${isPaused ? "Response Paused — Incomplete" : "Prompt Interrupted — No Response Received"}</span>
           </div>
           <div class="interrupted-prompt-desc">${escapeHtml(reason)}</div>
@@ -9214,9 +9285,12 @@
 
         if (eventType === "chat_meta") {
           hidePauseBanner(false);
-          state.chatId = payload.chatId;
-          state.parentChatId = payload.parentChatId || null;
-          state.projectId = payload.projectId || null;
+          state.runningChatId = payload.chatId || state.runningChatId;
+          if (!state.viewDetachedFromRun) {
+            state.chatId = payload.chatId;
+            state.parentChatId = payload.parentChatId || null;
+            state.projectId = payload.projectId || null;
+          }
           state.projects = payload.projects || state.projects;
           state.chats = payload.chats || state.chats;
           renderSidebar();
@@ -9267,17 +9341,18 @@
           startReconnectWatch(state.chatId, prevMessageCount);
         } else if (eventType === "done") {
           receivedDone = true;
+          const isViewingThisChat = !state.viewDetachedFromRun || (state.chatId && state.chatId === payload.chatId);
+          state.runningChatId = null;
+          state.viewDetachedFromRun = false;
+          state.pendingRun = null;
           state.partialPeers = {};
           hidePauseBanner(true);
-          state.chatId = payload.chatId;
-          state.projectId = payload.projectId || null;
           state.projects = payload.projects || state.projects;
           state.chats = payload.chats || state.chats;
           if (payload.user) {
             state.user = payload.user;
             renderGuestAccountBox();
           }
-          if (payload.message) state.messages.push(payload.message);
           taskState.status = "complete";
           taskState.finishedAt = Date.now();
           if (taskState.director) {
@@ -9287,8 +9362,21 @@
           taskState.step = "Task complete — all responses saved.";
           stopTaskTimer();
           closeTaskHistory();
-          renderSidebar();
-          renderMessages({ scrollToLastAssistantTop: true });
+          if (isViewingThisChat) {
+            state.chatId = payload.chatId;
+            state.projectId = payload.projectId || null;
+            if (payload.message) {
+              const alreadyHas = payload.message.id && state.messages.some((m) => m && m.id === payload.message.id);
+              if (!alreadyHas) state.messages.push(payload.message);
+            }
+            renderSidebar();
+            renderMessages({ scrollToLastAssistantTop: true });
+          } else {
+            renderSidebar();
+            const doneChat = (state.chats || []).find((c) => c.id === payload.chatId);
+            const doneTitle = (doneChat && doneChat.title) ? `“${doneChat.title.slice(0, 42)}”` : "your other chat";
+            showToast(`Response ready in ${doneTitle}.`, 5000);
+          }
           if (payload.hostCreditsExhausted && isGuestLikeUser(state.user)) {
             openGuestCreditsModal("exhausted", "The Host's OpenRouter credits have run out. Add your own OpenRouter API key below to keep chatting right away.");
           }
@@ -9317,8 +9405,11 @@
       if (state.busy || !chatId) return;
       const prevCount = state.messages.length;
       state.busy = true;
+      state.runningChatId = chatId;
+      state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
+      renderMessages({ preserveScroll: true });
       if (!taskState.visible) {
         openTaskHistory({ mode: state.mode, depth: state.depth, fileCount: 0, step: "Resuming connection…" });
       } else {
@@ -9351,9 +9442,14 @@
         showPauseBanner("Waiting for Wi-Fi to reconnect so we can finish where we left off…");
         startReconnectWatch(chatId, prevCount);
       } finally {
+        const wasDetached = state.viewDetachedFromRun;
         activeFetchController = null;
         state.busy = false;
+        state.runningChatId = null;
+        state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        renderSidebar();
+        if (!wasDetached) renderMessages({ preserveScroll: true });
       }
     }
 
@@ -9365,8 +9461,11 @@
       updatePartialButton();
       renderMessages();
       state.busy = true;
+      state.runningChatId = chatId;
+      state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
+      renderMessages({ preserveScroll: true });
       openTaskHistory({ mode: state.mode, depth: state.depth, fileCount: 0, step: "Restarting from scratch…" });
 
       try {
@@ -9392,9 +9491,14 @@
         showPauseBanner("Waiting for Wi-Fi to reconnect so we can restart…");
         startReconnectWatch(chatId, prevCount);
       } finally {
+        const wasDetached = state.viewDetachedFromRun;
         activeFetchController = null;
         state.busy = false;
+        state.runningChatId = null;
+        state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        renderSidebar();
+        if (!wasDetached) renderMessages({ preserveScroll: true });
       }
     }
 
@@ -9404,6 +9508,8 @@
         activeFetchController = null;
       }
       state.busy = false;
+      state.runningChatId = null;
+      state.viewDetachedFromRun = false;
       state.pendingRun = null;
       document.getElementById("sendBtn").disabled = false;
       state.partialPeers = {};
@@ -9453,15 +9559,12 @@
       if (taskState.status === "complete") {
         closeTaskHistory();
       } else {
-        cancelPendingRun(state.chatId);
+        const targetId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+        cancelPendingRun(targetId);
       }
     };
     document.getElementById("taskCloseBtn").onclick = () => {
-      if (taskState.status === "complete" || taskState.status === "idle") {
-        closeTaskHistory();
-      } else {
-        cancelPendingRun(state.chatId);
-      }
+      closeTaskHistory();
     };
     document.getElementById("showPartialBtn").onclick = () => {
       state.showPartialResults = !state.showPartialResults;
@@ -9475,7 +9578,8 @@
       if (state.chatId) restartPendingRun(state.chatId);
     };
     document.getElementById("cancelBtn").onclick = () => {
-      cancelPendingRun(state.chatId);
+      const targetId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+      cancelPendingRun(targetId);
     };
     window.addEventListener("online", () => {
       if (state.chatId && document.getElementById("pauseBanner").classList.contains("show")) {
@@ -10010,8 +10114,11 @@
       renderMessages((startFresh || isSubChatFollowUp) ? { scrollToTop: true } : {});
 
       state.busy = true;
+      state.runningChatId = state.chatId || "__pending__";
+      state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
+      renderMessages();
       const soloOverrideLabel = (opts && opts.overrideLabel) ? opts.overrideLabel : (effectiveScope !== "all3" ? effectiveScope : "");
       openTaskHistory({
         mode: effectiveMode,
@@ -10084,18 +10191,25 @@
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
         if (!receivedDone && !receivedPaused) {
           showPauseBanner("Connection paused — waiting for Wi-Fi to reconnect so we can pull in your answer…");
-          startReconnectWatch(state.chatId, prevCount);
+          const watchId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+          if (watchId) startReconnectWatch(watchId, prevCount);
         }
       } catch (err) {
         if (err && err.name === "AbortError") return;
         showPauseBanner("Connection paused — reconnect Wi-Fi to finish where we left off.");
-        if (state.chatId) {
-          startReconnectWatch(state.chatId, prevCount);
+        const watchId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+        if (watchId) {
+          startReconnectWatch(watchId, prevCount);
         }
       } finally {
+        const wasDetached = state.viewDetachedFromRun;
         activeFetchController = null;
         state.busy = false;
+        state.runningChatId = null;
+        state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        renderSidebar();
+        if (!wasDetached) renderMessages({ preserveScroll: true });
       }
     }
 
@@ -10517,7 +10631,7 @@
           <button type="button" class="send-btn invite-share-btn" style="padding:7px 14px; font-size:12.5px; touch-action:manipulation;">Share Invitation</button>
           <button type="button" class="share-btn invite-copy-text-btn" style="touch-action:manipulation;">Copy Text</button>
           <button type="button" class="share-btn invite-shortcut-btn" style="touch-action:manipulation;">Shortcut Link</button>
-          ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn" style="touch-action:manipulation;">I Sent It ✓</button>`}
+          ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn" style="touch-action:manipulation;">I Sent It <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg></button>`}
         </div>
         <div class="invite-send-status host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
         <textarea class="auth-input invite-fallback-text" readonly rows="5" style="display:none; margin-top:8px; font-size:12px; width:100%;"></textarea>
@@ -11949,7 +12063,7 @@
               <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(item.label)}</div>
               <div class="sec-model-desc" style="font-size:11px;">${escapeHtml(item.note || item.modelId)}</div>
             </div>
-            <button type="button" class="${added ? "archive-tab-btn" : "share-btn"}" style="flex-shrink:0; height:28px; padding:0 9px; font-size:11.5px;" ${added ? "disabled" : `data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(item.label)}" data-sec-quick-note="${escapeHtml(item.note || "")}"`}>${added ? "Added ✓" : "+ Add"}</button>
+            <button type="button" class="${added ? "archive-tab-btn" : "share-btn"}" style="flex-shrink:0; height:28px; padding:0 9px; font-size:11.5px;" ${added ? "disabled" : `data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(item.label)}" data-sec-quick-note="${escapeHtml(item.note || "")}"`}>${added ? 'Added <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : "+ Add"}</button>
           </div>
         `;
       }).join("");
@@ -11960,20 +12074,20 @@
             <div class="host-invite-title" style="margin:0;">Customize Secondary Models</div>
             <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset to Defaults</button>
           </div>
-          <div class="host-invite-sub"><strong>Primary models (Gemini, Claude, ChatGPT, and Mistral) are fixed.</strong> Your Secondary Models lineup is saved personally to your account—remove any built-in secondary model you don&rsquo;t want, or add safe, approved models available on OpenRouter.</div>
+          <div class="host-invite-sub"><strong>Primary models (Gemini, Claude, ChatGPT, and Mistral) are fixed.</strong> Your Secondary Models lineup is saved personally to your account—remove any built-in secondary model you don&rsquo;t want, or add any model available on OpenRouter.</div>
           <div class="archive-section-title" style="margin-top:10px;">Built-In Secondary Models</div>
           <div class="sec-model-list">${activeBuiltinHtml}</div>
           <div class="archive-section-title" style="margin-top:16px;">Your Added Secondary Models</div>
           <div class="sec-model-list">${customHtml}</div>
         </div>
         <div class="host-invite-card">
-          <div class="host-invite-title">Quick-Add Safe &amp; Approved Models</div>
-          <div class="host-invite-sub">One-click additions from vetted OpenRouter models (powered by your active OpenRouter key).</div>
+          <div class="host-invite-title">Quick-Add OpenRouter Models</div>
+          <div class="host-invite-sub">One-click additions from popular OpenRouter models (powered by your active OpenRouter key).</div>
           <div class="sec-catalog-grid">${catalogHtml}</div>
         </div>
         <form class="host-invite-card" data-sec-add-form="1">
-          <div class="host-invite-title">Add Any Safe OpenRouter Model</div>
-          <div class="host-invite-sub">Enter any safe, approved OpenRouter model slug (e.g. <code>qwen/qwen3-235b-a22b</code> or <code>meta-llama/llama-4-maverick</code>). Disallowed or uncensored models are automatically blocked.</div>
+          <div class="host-invite-title">Add Any OpenRouter Model</div>
+          <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen3-235b-a22b</code> or <code>meta-llama/llama-4-maverick</code>) to add it to your secondary lineup.</div>
           <div class="sec-custom-form">
             <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. qwen/qwen3-235b-a22b)" required />
             <input type="text" class="auth-input" name="label" placeholder="Display name (e.g. Qwen 3)" maxlength="40" />

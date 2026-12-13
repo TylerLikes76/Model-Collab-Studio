@@ -147,7 +147,6 @@ const APPROVED_SECONDARY_CATALOG = [
   { modelId: "microsoft/phi-4", label: "Microsoft Phi-4", note: "Compact logic, STEM, and edge-case verification" },
 ];
 
-const DISALLOWED_SECONDARY_RE = /(uncensored|unfiltered|nsfw|erotica|hentai|porn|xxx|jailbreak|abliterated|malware|darkweb|dark-web|roleplay-nsfw|venice-uncensored)/i;
 const OPENROUTER_MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{1,40}\/[a-z0-9][a-z0-9._:-]{1,80}$/i;
 
 function makeCustomSecondaryKey(modelId) {
@@ -173,7 +172,7 @@ function sanitizeUserSecondaryConfig(raw) {
     for (const item of raw.custom) {
       if (!item || typeof item !== "object") continue;
       const modelId = String(item.modelId || "").trim().toLowerCase();
-      if (!OPENROUTER_MODEL_ID_RE.test(modelId) || DISALLOWED_SECONDARY_RE.test(modelId)) continue;
+      if (!OPENROUTER_MODEL_ID_RE.test(modelId)) continue;
       if (seenIds.has(modelId)) continue;
       const key = typeof item.key === "string" && /^custom_[a-z0-9_]{1,52}$/.test(item.key) ? item.key : makeCustomSecondaryKey(modelId);
       if (seenKeys.has(key)) continue;
@@ -196,13 +195,7 @@ function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
   if (!OPENROUTER_MODEL_ID_RE.test(modelId)) {
     return { ok: false, error: "Enter a valid OpenRouter model ID in provider/model format (e.g. qwen/qwen3-235b-a22b)." };
   }
-  if (DISALLOWED_SECONDARY_RE.test(modelId)) {
-    return { ok: false, error: "That model is not permitted. Only safe, approved models may be added as secondary models." };
-  }
   const label = (String(labelRaw || "").trim() || (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ")).slice(0, 40);
-  if (DISALLOWED_SECONDARY_RE.test(label)) {
-    return { ok: false, error: "Please choose an appropriate display name for this model." };
-  }
   const note = String(noteRaw || "").trim().slice(0, 160);
   return { ok: true, item: { key: makeCustomSecondaryKey(modelId), label, modelId, note } };
 }
@@ -2393,7 +2386,7 @@ function cleanAutoMediaQuery(prompt) {
 function buildAutoMediaVisualPrompt(prompt, variantIndex = 0) {
   const topic = String(prompt || "").trim().slice(0, 260);
   const angles = [
-    "Create a tasteful, high-craft editorial still illustration visually inspired by this topic",
+    "Create a high-craft editorial still illustration visually inspired by this topic",
     "Create an atmospheric cinematic photograph visually interpreting this topic from a fresh perspective",
     "Create an artistic studio-lit visual composition capturing the mood and subject of this topic",
     "Create a detailed fine-art visual scene evoking the setting and ideas of this topic",
