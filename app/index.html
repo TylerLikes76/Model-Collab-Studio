@@ -8657,10 +8657,27 @@
           : `Active team: <strong>Gemini ${gemLbl}</strong>, <strong>Claude ${cldLbl}</strong>, and <strong>ChatGPT ${gptLbl}</strong>. Pick your director, or choose any primary or secondary model solo.`;
         const isSubNote = !!(state.user && state.user.role === "subguest");
         const noteFrom = isSubNote && state.user.invitedByName ? `Note from ${escapeHtml(state.user.invitedByName)}` : "Note from your Host";
-        const inviteNoteHtml =
-          state.user && (state.user.role === "guest" || state.user.role === "subguest") && state.user.inviteMessage && !state.user.hostNoteDismissed
-            ? `<div class="empty-invite-note" id="emptyInviteNote"><button type="button" class="empty-invite-note-close" id="dismissHostNoteBtn" title="Dismiss note" aria-label="Dismiss note">×</button><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
-            : "";
+        const hasPriorChats = Array.isArray(state.chats) && state.chats.length > 0;
+        if (state.user && (state.user.role === "guest" || state.user.role === "subguest") && !state.user.hostNoteDismissed && hasPriorChats && !window.__mcsHostNoteShown) {
+          state.user.hostNoteDismissed = true;
+          if (!window.__mcsHostNoteMarkedServer) {
+            window.__mcsHostNoteMarkedServer = true;
+            fetch("/api/guest/api", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ dismissHostNote: true }),
+            }).catch(() => {});
+          }
+        }
+        const showInviteNote = Boolean(
+          state.user &&
+          (state.user.role === "guest" || state.user.role === "subguest") &&
+          state.user.inviteMessage &&
+          ((!state.user.hostNoteDismissed && !hasPriorChats) || (window.__mcsHostNoteShown && !window.__mcsHostNoteCleared))
+        );
+        const inviteNoteHtml = showInviteNote
+          ? `<div class="empty-invite-note" id="emptyInviteNote"><button type="button" class="empty-invite-note-close" id="dismissHostNoteBtn" title="Dismiss note" aria-label="Dismiss note">×</button><div class="empty-invite-note-lbl">${noteFrom}</div>${escapeHtml(state.user.inviteMessage)}</div>`
+          : "";
         if (!window.__mcsOpenGreeting) {
           const ORIGINAL_GREETING = "Everyone’s here. Let’s call this symposium to order.";
           const VARIATION_GREETINGS = [
@@ -8706,11 +8723,23 @@
             <p>${sub}</p>
             ${inviteNoteHtml}
           </div>`;
+        if (showInviteNote) {
+          window.__mcsHostNoteShown = true;
+          if (!window.__mcsHostNoteMarkedServer) {
+            window.__mcsHostNoteMarkedServer = true;
+            fetch("/api/guest/api", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ dismissHostNote: true }),
+            }).catch(() => {});
+          }
+        }
         const dismissNoteBtn = document.getElementById("dismissHostNoteBtn");
         if (dismissNoteBtn) {
           dismissNoteBtn.onclick = () => {
             const noteEl = document.getElementById("emptyInviteNote");
             if (noteEl) noteEl.remove();
+            window.__mcsHostNoteCleared = true;
             if (state.user) state.user.hostNoteDismissed = true;
             fetch("/api/guest/api", {
               method: "POST",
@@ -8720,6 +8749,11 @@
           };
         }
         return;
+      }
+
+      if (window.__mcsHostNoteShown) {
+        window.__mcsHostNoteCleared = true;
+        if (state.user) state.user.hostNoteDismissed = true;
       }
 
       if (state.parentChatId) {
