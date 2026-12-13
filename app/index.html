@@ -3042,29 +3042,105 @@
     }
 
     /* Mobile / Narrow Window (<= 860px): Symmetrical editorial composition with scroll-safe rows */
+    .mobile-icon-btn, .mobile-pill-btn, .mobile-drawer-nav, .mobile-composer-bar, .mobile-attach-icon-btn { display: none; }
     @media (max-width: 860px) {
-      .mobile-brand-bar {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        padding: 2px 4px 6px;
-      }
       .topbar {
         flex-shrink: 0;
         overflow: visible;
-        padding: max(10px, calc(env(safe-area-inset-top) + 8px)) max(16px, env(safe-area-inset-right)) 10px max(16px, env(safe-area-inset-left));
-        gap: 9px;
+        padding: max(8px, calc(env(safe-area-inset-top) + 4px)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+        gap: 0;
+      }
+      .mobile-brand-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        width: 100%;
+        padding: 0;
+        min-height: 36px;
+      }
+      .mobile-brand-lockup {
+        min-width: 0;
+        gap: 7px;
+      }
+      .mobile-brand-lockup img {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+      }
+      .mobile-brand-lockup strong {
+        font-size: 14.5px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .mobile-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 16px;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        padding: 0;
+      }
+      .mobile-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 30px;
+        padding: 0 10px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-ui);
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        flex-shrink: 0;
+        max-width: 46vw;
+      }
+      .mobile-pill-btn > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .mobile-pill-btn.open {
+        border-color: var(--accent);
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+      .mobile-chev {
+        font-size: 10px;
+        opacity: 0.72;
+        transition: transform 0.16s ease;
+      }
+      .mobile-pill-btn.open .mobile-chev {
+        transform: rotate(180deg);
       }
       .topbar-left {
+        display: none;
         flex-direction: column;
         align-items: stretch;
         justify-content: center;
         width: 100%;
         max-width: 100%;
         overflow-x: visible;
-        padding-right: 0;
+        padding: 10px 0 2px;
+        margin-top: 8px;
+        border-top: 1px solid var(--border);
         gap: 8px;
+      }
+      .topbar.mobile-models-open .topbar-left {
+        display: flex;
       }
       #scopeToggle {
         margin: 0 auto;
@@ -3091,9 +3167,7 @@
         padding: 1px 2px;
       }
       .topbar-secondary-pair::-webkit-scrollbar { display: none; }
-      #directorToggle {
-        flex-shrink: 0;
-      }
+      #directorToggle { flex-shrink: 0; }
       #directorToggle button {
         padding: 0 10px;
         font-size: 12px;
@@ -3107,68 +3181,113 @@
         background-position: right 10px center;
       }
       .topbar-right {
-        width: 100%;
-        max-width: 100%;
-        justify-content: safe center;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding: 9px 2px 1px;
-        border-top: 1px solid rgba(28, 27, 24, 0.07);
-        gap: 7px;
+        display: none !important;
       }
-      .topbar-right::-webkit-scrollbar { display: none; }
-      .menu-btn {
+      .mobile-drawer-nav {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border);
+        background: var(--bg);
+      }
+      .mobile-drawer-nav button {
         display: inline-flex;
         align-items: center;
         justify-content: center;
+        gap: 6px;
         height: 34px;
-        padding: 0 11px;
+        padding: 0 10px;
         border-radius: 9px;
-        border: 1px solid var(--accent);
-        background: var(--accent-soft);
-        color: var(--accent);
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-family: var(--font-ui);
         font-size: 12px;
         font-weight: 600;
+        cursor: pointer;
         white-space: nowrap;
-        flex-shrink: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .archive-tab-btn {
-        height: 34px;
-        padding: 0 11px;
-        font-size: 12px;
-        flex-shrink: 0;
-      }
-      #menuBtn { order: 1; }
-      #archiveTabBtn { order: 2; }
-      #hostTabBtn, #guestUserBadge { order: 3; }
-      #inviteSubGuestTabBtn { order: 4; }
-      #signOutBtn { order: 5; }
+      .mobile-drawer-nav button.hidden { display: none !important; }
       .messages {
-        padding: 16px 16px;
+        padding: 12px 10px;
       }
+      .messages-inner:not(:has(.empty-state)) {
+        padding-bottom: 16px !important;
+      }
+      .msg-row.assistant .bubble {
+        padding: 14px 13px;
+      }
+      .essay-title-block {
+        margin: 14px auto 20px;
+        padding: 4px 6px 14px;
+      }
+      .essay-main-title { font-size: 22px; }
+      .essay-subtitle { font-size: 14px; }
+      .media-gallery { margin: 2px 0 16px; }
       .composer-wrap {
-        padding: 10px max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+        padding: 7px max(10px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+      }
+      .mobile-composer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
       }
       .mode-pills {
-        gap: 8px;
+        display: none;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+        padding: 8px 9px;
+        margin-bottom: 7px;
+        border: 1px solid var(--border);
+        border-radius: 11px;
+        background: var(--bg);
+      }
+      .composer.mobile-opts-open .mode-pills {
+        display: flex;
       }
       .mode-pills-group, .mode-pills-tools {
-        justify-content: safe center;
+        flex-wrap: wrap;
+        justify-content: flex-start;
         gap: 6px;
       }
       .mode-pill {
-        padding: 5px 11px;
+        padding: 5px 10px;
         font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
       }
-      .ask-more-fab, #askMoreFab {
+      #attachFileLabel {
+        display: none;
+      }
+      .mobile-attach-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 19px;
+        font-weight: 500;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        padding: 0;
+      }
+      .ask-more-fab, #askMoreFab, #composerAskMoreBtn {
         display: none !important;
       }
     }
     /* Non-maximized windows: extra bottom scroll room so the floating Ask More button sits cleanly below Task History */
-    @media (max-width: 1680px) {
+    @media (max-width: 1680px) and (min-width: 861px) {
       .messages-inner:not(:has(.empty-state)) {
         padding-bottom: 56px;
       }
@@ -3880,6 +3999,13 @@
         <button class="side-btn" id="newProjectBtn">+ Project</button>
       </div>
     </div>
+    <div class="mobile-drawer-nav" id="mobileDrawerNav">
+      <button type="button" id="mobileDrawerArchiveBtn">Archive <span class="archive-badge" id="mobileDrawerArchiveCount">0</span></button>
+      <button type="button" id="mobileDrawerHostBtn">Host</button>
+      <button type="button" class="hidden" id="mobileDrawerGuestBtn">Guest</button>
+      <button type="button" class="hidden" id="mobileDrawerInviteSubBtn">Invite Sub-Guest</button>
+      <button type="button" class="hidden" id="mobileDrawerSignOutBtn">Sign Out</button>
+    </div>
     <div class="chat-list" id="chatList"></div>
     <div class="sidebar-foot">
       <div class="models-heading">Primary Models</div>
@@ -3995,10 +4121,14 @@
   <main class="main">
     <div class="topbar">
       <div class="mobile-brand-bar">
+        <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
         <div class="mobile-brand-lockup" id="mobileHomeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
           <img src="/icon.png" alt="Model Collab Studio" />
           <strong>Model Collab Studio</strong>
         </div>
+        <button type="button" class="mobile-pill-btn" id="mobileModelsToggleBtn" aria-expanded="false" title="Choose models and director">
+          <span id="mobileModelsLabel">Primary + · Gemini</span><span class="mobile-chev">▾</span>
+        </button>
       </div>
       <div class="topbar-left">
         <div class="segmented" id="scopeToggle">
@@ -4096,7 +4226,12 @@
 
     <div class="composer-wrap">
       <button type="button" class="ask-more-fab hidden" id="askMoreFab" title="Ask a follow-up question in this chat">Ask more</button>
-      <div class="composer">
+      <div class="composer" id="composerBox">
+        <div class="mobile-composer-bar">
+          <button type="button" class="mobile-pill-btn" id="mobileOptsToggleBtn" aria-expanded="false" title="Choose prompt mode and reply length">
+            <span id="mobileOptsLabel">Ask team · Auto</span><span class="mobile-chev">▾</span>
+          </button>
+        </div>
         <div class="mode-pills">
           <div class="mode-pills-group">
           <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask team</button>
@@ -4140,6 +4275,7 @@
           <button type="button" id="cancelFollowUpBtn" title="Cancel follow-up and start a new chat instead">×</button>
         </div>
         <div class="input-row" id="composerInputRow">
+          <button type="button" class="mobile-attach-icon-btn" id="mobileAttachBtn" title="Attach PDFs, Word docs, Excel, text, or images" aria-label="Attach file">+</button>
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
           <button type="button" class="new-chat-inline-btn hidden" id="composerAskMoreBtn" title="Continue this chat with a follow-up question">Ask more</button>
           <button class="send-btn" id="sendBtn">Send</button>
@@ -4396,10 +4532,122 @@
       sidebar.classList.remove("open");
       backdrop.classList.remove("show");
     }
-    document.getElementById("menuBtn").onclick = () => {
+    function syncMobileChrome() {
+      const scopeNames = { all3: "Primary +", gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
+      const dirNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
+      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
+      const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
+      const mLbl = document.getElementById("mobileModelsLabel");
+      if (mLbl) {
+        const sc = scopeNames[state.scope] || String(state.scope || "Primary +");
+        mLbl.textContent = state.scope === "all3" ? `${sc} · ${dirNames[state.director] || "Gemini"}` : `${sc} solo`;
+      }
+      const oLbl = document.getElementById("mobileOptsLabel");
+      if (oLbl) {
+        oLbl.textContent = `${modeNames[state.mode] || "Ask team"} · ${depthNames[state.depth] || "Auto"}`;
+      }
+      const mirrorPairs = [
+        ["archiveTabBtn", "mobileDrawerArchiveBtn"],
+        ["hostTabBtn", "mobileDrawerHostBtn"],
+        ["guestUserBadge", "mobileDrawerGuestBtn"],
+        ["inviteSubGuestTabBtn", "mobileDrawerInviteSubBtn"],
+        ["signOutBtn", "mobileDrawerSignOutBtn"],
+      ];
+      for (const [srcId, dstId] of mirrorPairs) {
+        const src = document.getElementById(srcId);
+        const dst = document.getElementById(dstId);
+        if (!src || !dst) continue;
+        dst.classList.toggle("hidden", src.classList.contains("hidden"));
+      }
+      const arcSrc = document.getElementById("archiveCountBadge");
+      const arcDst = document.getElementById("mobileDrawerArchiveCount");
+      if (arcSrc && arcDst) arcDst.textContent = arcSrc.textContent;
+      const hostSrc = document.getElementById("hostTabBtnLabel");
+      const hostDst = document.getElementById("mobileDrawerHostBtn");
+      if (hostSrc && hostDst) hostDst.textContent = hostSrc.textContent;
+      const guestSrc = document.getElementById("guestUserBadgeLabel");
+      const guestDst = document.getElementById("mobileDrawerGuestBtn");
+      if (guestSrc && guestDst) guestDst.textContent = guestSrc.textContent;
+    }
+    function openMobileSidebar() {
+      syncMobileChrome();
       sidebar.classList.add("open");
       backdrop.classList.add("show");
-    };
+    }
+    document.getElementById("menuBtn").onclick = openMobileSidebar;
+    const mobileMenuBtnEl = document.getElementById("mobileMenuBtn");
+    if (mobileMenuBtnEl) mobileMenuBtnEl.onclick = openMobileSidebar;
+    const mobileModelsBtnEl = document.getElementById("mobileModelsToggleBtn");
+    const mobileOptsBtnEl = document.getElementById("mobileOptsToggleBtn");
+    const topbarEl = document.querySelector(".topbar");
+    const composerBoxEl = document.getElementById("composerBox");
+    function closeMobilePanels() {
+      if (topbarEl) topbarEl.classList.remove("mobile-models-open");
+      if (mobileModelsBtnEl) { mobileModelsBtnEl.classList.remove("open"); mobileModelsBtnEl.setAttribute("aria-expanded", "false"); }
+      if (composerBoxEl) composerBoxEl.classList.remove("mobile-opts-open");
+      if (mobileOptsBtnEl) { mobileOptsBtnEl.classList.remove("open"); mobileOptsBtnEl.setAttribute("aria-expanded", "false"); }
+    }
+    if (mobileModelsBtnEl && topbarEl) {
+      mobileModelsBtnEl.onclick = () => {
+        const willOpen = !topbarEl.classList.contains("mobile-models-open");
+        closeMobilePanels();
+        if (willOpen) {
+          topbarEl.classList.add("mobile-models-open");
+          mobileModelsBtnEl.classList.add("open");
+          mobileModelsBtnEl.setAttribute("aria-expanded", "true");
+        }
+      };
+    }
+    if (mobileOptsBtnEl && composerBoxEl) {
+      mobileOptsBtnEl.onclick = () => {
+        const willOpen = !composerBoxEl.classList.contains("mobile-opts-open");
+        closeMobilePanels();
+        if (willOpen) {
+          composerBoxEl.classList.add("mobile-opts-open");
+          mobileOptsBtnEl.classList.add("open");
+          mobileOptsBtnEl.setAttribute("aria-expanded", "true");
+        }
+      };
+    }
+    const mobileAttachBtnEl = document.getElementById("mobileAttachBtn");
+    if (mobileAttachBtnEl) {
+      mobileAttachBtnEl.onclick = () => {
+        const inp = document.getElementById("fileUploadInput");
+        if (inp) inp.click();
+      };
+    }
+    [
+      ["mobileDrawerArchiveBtn", "archiveTabBtn"],
+      ["mobileDrawerHostBtn", "hostTabBtn"],
+      ["mobileDrawerGuestBtn", "guestUserBadge"],
+      ["mobileDrawerInviteSubBtn", "inviteSubGuestTabBtn"],
+      ["mobileDrawerSignOutBtn", "signOutBtn"],
+    ].forEach(([dstId, srcId]) => {
+      const dst = document.getElementById(dstId);
+      if (dst) {
+        dst.onclick = () => {
+          closeSidebar();
+          const src = document.getElementById(srcId);
+          if (src) src.click();
+        };
+      }
+    });
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle")) {
+        setTimeout(() => { syncMobileChrome(); }, 0);
+      }
+      if (e.target.closest("#directorToggle button") || (e.target.closest("#scopeToggle button") && !e.target.closest("#allScopeBtn"))) {
+        setTimeout(() => { closeMobilePanels(); }, 80);
+      }
+      if (e.target.closest("#depthToggle button") || e.target.closest(".mode-pill")) {
+        setTimeout(() => { closeMobilePanels(); }, 80);
+      }
+    });
+    const soloSecElForMob = document.getElementById("soloSecondarySelect");
+    if (soloSecElForMob) {
+      soloSecElForMob.addEventListener("change", () => { setTimeout(() => { syncMobileChrome(); closeMobilePanels(); }, 0); });
+    }
+    setTimeout(syncMobileChrome, 120);
     backdrop.onclick = closeSidebar;
 
     const modeTooltipEl = document.createElement("div");
@@ -7917,7 +8165,9 @@
         delBtn.setAttribute("aria-label", "Remove media item and generate replacement");
         delBtn.textContent = "×";
         delBtn.onclick = async (e) => {
+          e.preventDefault();
           e.stopPropagation();
+          if (document.activeElement === delBtn) delBtn.blur();
           const slotIdx = slotEntries.indexOf(slotEntry);
           if (slotIdx < 0) return;
           if (msg.media && Array.isArray(msg.media[kind])) {
@@ -7925,41 +8175,46 @@
           }
           const loadingSlot = { loading: true, kind };
           slotEntries[slotIdx] = loadingSlot;
+          state.mediaReplacingCount = (state.mediaReplacingCount || 0) + 1;
           rerender();
 
-          await persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
+          try {
+            await persistMediaUpdate(msgIndex, { action: "delete", kind, url: key });
 
-          let replaced = false;
-          if (state.chatId && typeof msgIndex === "number" && msgIndex >= 0) {
-            const prevKeys = new Set(buildBalancedMediaItems(msg.media).map((x) => x.key));
-            prevKeys.add(key);
-            try {
-              const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
-                method: "POST",
-                credentials: "same-origin",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ preferredKind: kind }),
-              });
-              const data = await resp.json().catch(() => null);
-              if (resp.ok && data && data.media) {
-                msg.media = data.media;
-                if (data.addedCount > 0) {
-                  const activeKeys = new Set(slotEntries.filter((s) => s && !s.loading).map((s) => s.key));
-                  const freshItems = buildBalancedMediaItems(data.media);
-                  const replacement = freshItems.find((x) => !prevKeys.has(x.key) && !activeKeys.has(x.key))
-                    || freshItems.find((x) => !activeKeys.has(x.key));
-                  const curIdx = slotEntries.indexOf(loadingSlot);
-                  if (replacement && curIdx >= 0) {
-                    slotEntries[curIdx] = replacement;
-                    replaced = true;
+            let replaced = false;
+            if (state.chatId && typeof msgIndex === "number" && msgIndex >= 0) {
+              const prevKeys = new Set(buildBalancedMediaItems(msg.media).map((x) => x.key));
+              prevKeys.add(key);
+              try {
+                const resp = await fetch(`/api/chats/${encodeURIComponent(state.chatId)}/messages/${msgIndex}/media/more`, {
+                  method: "POST",
+                  credentials: "same-origin",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ preferredKind: kind }),
+                });
+                const data = await resp.json().catch(() => null);
+                if (resp.ok && data && data.media) {
+                  msg.media = data.media;
+                  if (data.addedCount > 0) {
+                    const activeKeys = new Set(slotEntries.filter((s) => s && !s.loading).map((s) => s.key));
+                    const freshItems = buildBalancedMediaItems(data.media);
+                    const replacement = freshItems.find((x) => !prevKeys.has(x.key) && !activeKeys.has(x.key))
+                      || freshItems.find((x) => !activeKeys.has(x.key));
+                    const curIdx = slotEntries.indexOf(loadingSlot);
+                    if (replacement && curIdx >= 0) {
+                      slotEntries[curIdx] = replacement;
+                      replaced = true;
+                    }
                   }
                 }
-              }
-            } catch {}
-          }
-          if (!replaced) {
-            const curIdx = slotEntries.indexOf(loadingSlot);
-            if (curIdx >= 0) slotEntries.splice(curIdx, 1);
+              } catch {}
+            }
+            if (!replaced) {
+              const curIdx = slotEntries.indexOf(loadingSlot);
+              if (curIdx >= 0) slotEntries.splice(curIdx, 1);
+            }
+          } finally {
+            state.mediaReplacingCount = Math.max(0, (state.mediaReplacingCount || 1) - 1);
           }
           rerender();
         };
@@ -7968,9 +8223,12 @@
       };
 
       const rerender = () => {
+        const scroller = document.getElementById("messages");
+        const savedScrollTop = scroller ? scroller.scrollTop : null;
         wrap.innerHTML = "";
         if (!slotEntries.length) {
           wrap.style.display = "none";
+          if (scroller && savedScrollTop !== null) scroller.scrollTop = savedScrollTop;
           return;
         }
         wrap.style.display = "";
@@ -8042,6 +8300,10 @@
           }
         }
         wrap.appendChild(grid);
+        if (scroller && savedScrollTop !== null) {
+          scroller.scrollTop = savedScrollTop;
+          requestAnimationFrame(() => { scroller.scrollTop = savedScrollTop; });
+        }
       };
 
       rerender();
@@ -8283,9 +8545,9 @@
           }
         }
 
-        if (chatToRefreshId && !state.busy && state.chatId === chatToRefreshId) {
+        if (chatToRefreshId && !state.busy && !(state.mediaReplacingCount > 0) && state.chatId === chatToRefreshId) {
           const chatRes = await fetch(`/api/chats/${encodeURIComponent(chatToRefreshId)}`, { cache: "no-store" });
-          if (chatRes.ok && !state.busy && state.chatId === chatToRefreshId) {
+          if (chatRes.ok && !state.busy && !(state.mediaReplacingCount > 0) && state.chatId === chatToRefreshId) {
             const chatData = await chatRes.json();
             if (chatData && chatData.chat) {
               state.projectId = chatData.chat.projectId || null;
@@ -8297,7 +8559,7 @@
         }
 
         if (needMessagesRender) {
-          renderMessages();
+          renderMessages({ preserveScroll: true });
         }
       } catch {
         // Ignore transient network hiccups; next sync will retry
