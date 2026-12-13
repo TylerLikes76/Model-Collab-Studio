@@ -3043,6 +3043,7 @@
 
     /* Mobile / Narrow Window (<= 860px): Symmetrical editorial composition with scroll-safe rows */
     .mobile-icon-btn, .mobile-pill-btn, .mobile-drawer-nav, .mobile-composer-bar, .mobile-attach-icon-btn { display: none; }
+    .mobile-scope-row { display: contents; }
     @media (max-width: 860px) {
       .topbar {
         flex-shrink: 0;
@@ -3053,11 +3054,11 @@
       .mobile-brand-bar {
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: center;
         gap: 8px;
         width: 100%;
-        padding: 0;
-        min-height: 36px;
+        padding: 0 0 6px;
+        min-height: 30px;
       }
       .mobile-brand-lockup {
         min-width: 0;
@@ -3127,23 +3128,30 @@
         transform: rotate(180deg);
       }
       .topbar-left {
-        display: none;
+        display: flex;
         flex-direction: column;
         align-items: stretch;
         justify-content: center;
         width: 100%;
         max-width: 100%;
         overflow-x: visible;
-        padding: 10px 0 2px;
-        margin-top: 8px;
+        padding: 8px 0 2px;
+        margin-top: 2px;
         border-top: 1px solid var(--border);
         gap: 8px;
       }
-      .topbar.mobile-models-open .topbar-left {
+      .mobile-scope-row {
         display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        width: 100%;
+        max-width: 100%;
       }
       #scopeToggle {
-        margin: 0 auto;
+        flex: 0 1 auto;
+        min-width: 0;
+        margin: 0;
         max-width: 100%;
         overflow-x: auto;
         -webkit-overflow-scrolling: touch;
@@ -3151,7 +3159,7 @@
       }
       #scopeToggle::-webkit-scrollbar { display: none; }
       #scopeToggle button {
-        padding: 0 10px;
+        padding: 0 9px;
         font-size: 12px;
         white-space: nowrap;
         flex-shrink: 0;
@@ -4119,24 +4127,23 @@
   </aside>
 
   <main class="main">
-    <div class="topbar mobile-models-open">
+    <div class="topbar">
       <div class="mobile-brand-bar">
-        <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
         <div class="mobile-brand-lockup" id="mobileHomeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
           <img src="/icon.png" alt="Model Collab Studio" />
           <strong>Model Collab Studio</strong>
         </div>
-        <button type="button" class="mobile-pill-btn open" id="mobileModelsToggleBtn" aria-expanded="true" title="Show or hide models and director">
-          <span id="mobileModelsLabel">Primary + · Gemini</span><span class="mobile-chev">▾</span>
-        </button>
       </div>
       <div class="topbar-left">
-        <div class="segmented" id="scopeToggle">
-          <button class="active" id="allScopeBtn" data-scope="all3">Primary +</button>
-          <button data-scope="gemini">Gemini</button>
-          <button data-scope="claude">Claude</button>
-          <button data-scope="codex">ChatGPT</button>
-          <button data-scope="mistral">Mistral</button>
+        <div class="mobile-scope-row">
+          <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
+          <div class="segmented" id="scopeToggle">
+            <button class="active" id="allScopeBtn" data-scope="all3">Primary +</button>
+            <button data-scope="gemini">Gemini</button>
+            <button data-scope="claude">Claude</button>
+            <button data-scope="codex">ChatGPT</button>
+            <button data-scope="mistral">Mistral</button>
+          </div>
         </div>
         <div class="topbar-secondary-pair">
           <div class="segmented" id="directorToggle">
@@ -4624,7 +4631,19 @@
         };
       }
     });
+    document.addEventListener("pointerdown", (e) => {
+      if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
+        if (!e.target.closest("#mobileOptsToggleBtn, .mode-pills, #streamlineBar")) {
+          closeMobileOptsPanel();
+        }
+      }
+    });
     document.addEventListener("click", (e) => {
+      if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
+        if (!e.target.closest("#mobileOptsToggleBtn, .mode-pills, #streamlineBar")) {
+          closeMobileOptsPanel();
+        }
+      }
       if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle")) {
         setTimeout(() => { syncMobileChrome(); }, 0);
       }
