@@ -2716,6 +2716,39 @@
       animation: spin 0.85s linear infinite;
       flex-shrink: 0;
     }
+    .running-prompt-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .running-prompt-status {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .running-prompt-status.is-ok {
+      color: var(--ink);
+    }
+    .running-prompt-status.is-warn {
+      color: #b45309;
+    }
+    html[data-theme="midnight"] .running-prompt-status.is-warn,
+    html[data-theme="obsidian"] .running-prompt-status.is-warn {
+      color: #fbbf24;
+    }
+    .running-prompt-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .task-foot-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
     .chat-running-dot {
       width: 7px;
       height: 7px;
@@ -5119,7 +5152,10 @@
       <div class="task-models" id="taskHistoryModels"></div>
       <div class="task-history-foot">
         <span class="task-summary-text" id="taskSummaryText">Preparing models…</span>
-        <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
+        <div class="task-foot-actions">
+          <button type="button" class="task-action-btn close-mode" id="taskCheckBtn" style="display:none;">Check Status</button>
+          <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
+        </div>
       </div>
     </div>
     <div class="pause-banner" id="pauseBanner">
@@ -5216,6 +5252,7 @@
       archiveReaderChat: null,
       archiveReaderProject: null,
       pendingRun: null,
+      runCheckNote: null,
       runningChatId: null,
       viewDetachedFromRun: false,
       collapsedProjects: {},
@@ -8624,23 +8661,41 @@
         || (state.pendingRun && state.pendingRun.status === "running")
       );
       if (lastMsgObj && lastMsgObj.role === "user" && isThisChatRunning) {
+        const targetId = (state.runningChatId && state.runningChatId !== "__pending__" && (!state.chatId || state.runningChatId === state.chatId))
+          ? state.runningChatId
+          : state.chatId;
+        const note = (state.runCheckNote && (!state.runCheckNote.chatId || state.runCheckNote.chatId === targetId))
+          ? state.runCheckNote
+          : null;
         const runCard = document.createElement("div");
         runCard.className = "running-prompt-card";
         runCard.innerHTML = `
           <div class="running-prompt-left">
             <span class="running-prompt-spinner" aria-hidden="true"></span>
-            <span>Response in progress…</span>
+            <div class="running-prompt-copy">
+              <span>Response in progress…</span>
+              ${note ? `<div class="running-prompt-status ${note.tone === "warn" ? "is-warn" : note.tone === "ok" ? "is-ok" : ""}">${escapeHtml(note.text)}</div>` : ""}
+            </div>
           </div>
+          <div class="running-prompt-actions"></div>
         `;
+        const runActions = runCard.querySelector(".running-prompt-actions");
+        const checkBtn = document.createElement("button");
+        checkBtn.type = "button";
+        checkBtn.className = "share-btn";
+        checkBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;margin-right:5px;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg><span>Check Status</span>`;
+        checkBtn.title = "Verify with the server whether this prompt is still actively working or frozen";
+        checkBtn.onclick = () => checkRunningPromptStatus(targetId, checkBtn);
         const cancelPromptBtn = document.createElement("button");
         cancelPromptBtn.type = "button";
         cancelPromptBtn.className = "cancel-btn";
         cancelPromptBtn.textContent = "Cancel Prompt";
         cancelPromptBtn.onclick = () => {
-          const targetId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
-          cancelPendingRun(targetId);
+          const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+          cancelPendingRun(cid);
         };
-        runCard.appendChild(cancelPromptBtn);
+        runActions.appendChild(checkBtn);
+        runActions.appendChild(cancelPromptBtn);
         box.appendChild(runCard);
       } else if (lastMsgObj && lastMsgObj.role === "user") {
         const card = document.createElement("div");
@@ -9167,14 +9222,23 @@
       }
 
       const actionBtn = document.getElementById("taskActionBtn");
+      const checkTaskBtn = document.getElementById("taskCheckBtn");
       const closeBtn = document.getElementById("taskCloseBtn");
       if (taskState.status === "complete") {
         actionBtn.textContent = "Close";
         actionBtn.classList.add("close-mode");
+        if (checkTaskBtn) checkTaskBtn.style.display = "none";
         if (closeBtn) { closeBtn.title = "Close"; closeBtn.setAttribute("aria-label", "Close task history"); }
       } else {
         actionBtn.textContent = "Cancel";
         actionBtn.classList.remove("close-mode");
+        if (checkTaskBtn) {
+          checkTaskBtn.style.display = taskState.status === "running" ? "" : "none";
+          checkTaskBtn.onclick = () => {
+            const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+            checkRunningPromptStatus(cid, checkTaskBtn);
+          };
+        }
         if (closeBtn) { closeBtn.title = "Cancel"; closeBtn.setAttribute("aria-label", "Cancel task"); }
       }
     }
@@ -9279,6 +9343,136 @@
       if (reconnectTimer) {
         clearInterval(reconnectTimer);
         reconnectTimer = null;
+      }
+    }
+
+    async function checkRunningPromptStatus(targetChatId, triggerBtn) {
+      const chatId = (targetChatId && targetChatId !== "__pending__")
+        ? targetChatId
+        : ((state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId);
+      const prevHtml = triggerBtn ? triggerBtn.innerHTML : "";
+      if (triggerBtn) {
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = "Checking…";
+      }
+      if (!chatId || chatId === "__pending__") {
+        state.runCheckNote = {
+          chatId: null,
+          tone: "warn",
+          text: "Still waiting for the server to start this chat. If it stays here, click Cancel Prompt and try again.",
+        };
+        renderMessages();
+        showToast("Waiting for server to initialize this prompt.");
+        if (triggerBtn) { triggerBtn.disabled = false; triggerBtn.innerHTML = prevHtml; }
+        return;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const res = await fetch(`/api/chats/${encodeURIComponent(chatId)}`, { cache: "no-store", signal: ctrl.signal });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`Server returned HTTP ${res.status}`);
+        const data = await res.json();
+        const chat = data && data.chat;
+        const health = (data && data.runHealth) || {};
+        if (!chat) throw new Error("Chat not found on server.");
+
+        const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+        const lastServerMsg = msgs.length ? msgs[msgs.length - 1] : null;
+        const finishedOnServer = Boolean(!chat.pendingRun && lastServerMsg && lastServerMsg.role !== "user");
+
+        if (finishedOnServer) {
+          state.runCheckNote = null;
+          state.pendingRun = null;
+          state.partialPeers = {};
+          if (state.runningChatId === chat.id) {
+            state.busy = false;
+            state.runningChatId = null;
+            state.viewDetachedFromRun = false;
+          }
+          if (state.chatId === chat.id) {
+            state.messages = msgs;
+          }
+          hidePauseBanner(true);
+          if (taskState.visible) {
+            taskState.status = "complete";
+            taskState.finishedAt = Date.now();
+            if (taskState.director) taskState.director.phase = "done";
+            taskState.step = "Task complete — response loaded from server.";
+            stopTaskTimer();
+            renderTaskHistory();
+          }
+          await refreshChats();
+          renderMessages();
+          showToast("Response was already finished — loaded it now.");
+          return;
+        }
+
+        if (health.isActiveOnServer) {
+          if (chat.pendingRun && chat.pendingRun.completedPeers) {
+            state.partialPeers = { ...state.partialPeers, ...chat.pendingRun.completedPeers };
+            for (const m of taskState.models) {
+              const saved = state.partialPeers[m.key];
+              if (saved && saved.ok) { m.status = "done"; m.elapsedMs = saved.elapsedMs || m.elapsedMs; }
+            }
+            updatePartialButton();
+            if (taskState.visible) renderTaskHistory();
+          }
+          const elapsedStr = formatElapsed(health.elapsedMs || 0);
+          const idleSec = Math.max(0, Math.round((health.idleMs || 0) / 1000));
+          const peerPart = health.totalPeers > 0 ? ` · ${health.completedPeers || 0}/${health.totalPeers} models done` : "";
+          const stagePart = health.stage ? ` · ${health.stage}` : "";
+          const isQuietLong = (health.idleMs || 0) > 90000;
+          const statusMsg = isQuietLong
+            ? `Still active on server (${elapsedStr} elapsed · no new update for ${idleSec}s${peerPart}). A model may be slow — you can keep waiting or click Cancel Prompt.`
+            : `Still working on server (${elapsedStr} elapsed · last activity ${idleSec}s ago${peerPart}${stagePart}).`;
+          state.runCheckNote = {
+            chatId: chat.id,
+            tone: isQuietLong ? "warn" : "ok",
+            text: statusMsg,
+          };
+          renderMessages();
+          showToast(isQuietLong ? `Still active on server, quiet for ${idleSec}s.` : `Confirmed: still working (${elapsedStr} elapsed).`);
+          return;
+        }
+
+        // Not active on server and not finished — unlock recovery card immediately
+        state.runCheckNote = null;
+        if (state.runningChatId === chat.id) {
+          state.busy = false;
+          state.runningChatId = null;
+          state.viewDetachedFromRun = false;
+        }
+        if (state.chatId === chat.id) {
+          state.pendingRun = chat.pendingRun || null;
+          state.messages = msgs;
+        }
+        if (taskState.visible && taskState.status === "running") {
+          taskState.status = "paused";
+          taskState.step = (chat.pendingRun && chat.pendingRun.pauseReason) || "Run is no longer active on the server.";
+          stopTaskTimer();
+          renderTaskHistory();
+        }
+        await refreshChats();
+        renderMessages();
+        showToast("Prompt is no longer running on the server — recovery options are ready.");
+      } catch (err) {
+        clearTimeout(timer);
+        const isAbort = err && err.name === "AbortError";
+        state.runCheckNote = {
+          chatId,
+          tone: "warn",
+          text: isAbort
+            ? "Status check timed out after 12s — the server may be busy or unreachable. Try again in a moment."
+            : `Could not reach the server to verify status (${err?.message || "network error"}).`,
+        };
+        renderMessages();
+        showToast("Could not verify status — server did not respond.");
+      } finally {
+        if (triggerBtn && document.body.contains(triggerBtn)) {
+          triggerBtn.disabled = false;
+          triggerBtn.innerHTML = prevHtml;
+        }
       }
     }
 

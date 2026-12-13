@@ -3255,6 +3255,7 @@ let activeRuns = 0;
 let pendingRestart = false;
 const cancelledChats = new Set();
 const activeRunningChats = new Set();
+const activeRunMeta = new Map();
 
 function isNetworkError(text) {
   const str = String(text || "");
@@ -3289,6 +3290,17 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
   });
 
   const emit = (event, data) => {
+    const meta = activeRunMeta.get(chatId);
+    if (meta) {
+      meta.lastActivityAt = Date.now();
+      if (event === "status" && data && data.step) meta.stage = String(data.step);
+      else if (event === "peer_start" && data && Array.isArray(data.peers)) meta.totalPeers = data.peers.length;
+      else if (event === "peer_done") {
+        meta.completedPeers = (meta.completedPeers || 0) + 1;
+        if (data && data.label) meta.stage = `${data.label} finished`;
+      } else if (event === "director_start") meta.stage = "Director synthesizing final reply…";
+      else if (event === "media_start") meta.stage = "Generating media…";
+    }
     if (res.writableEnded || res.destroyed) return;
     try {
       res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -3298,6 +3310,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
   cancelledChats.delete(chatId);
   activeRunningChats.add(chatId);
   const runStartedAt = Date.now();
+  activeRunMeta.set(chatId, {
+    startedAt: runStartedAt,
+    lastActivityAt: runStartedAt,
+    stage: "Starting team run…",
+    completedPeers: 0,
+    totalPeers: 0,
+  });
   activeRuns += 1;
   try {
     const initialStore = loadStore(user);
@@ -3814,6 +3833,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     if (!res.writableEnded) res.end();
   } finally {
     activeRunningChats.delete(chatId);
+    activeRunMeta.delete(chatId);
     activeRuns = Math.max(0, activeRuns - 1);
     if (pendingRestart && activeRuns === 0) {
       setTimeout(performRestart, 300);
@@ -5633,7 +5653,19 @@ const server = http.createServer(async (req, res) => {
         }
         saveStore(store, reqUser);
       }
-      sendJson(res, 200, { chat });
+      const meta = activeRunMeta.get(chat.id) || null;
+      const runHealth = {
+        isActiveOnServer: activeRunningChats.has(chat.id),
+        startedAt: meta ? meta.startedAt : null,
+        lastActivityAt: meta ? meta.lastActivityAt : null,
+        elapsedMs: meta ? Math.max(0, Date.now() - meta.startedAt) : 0,
+        idleMs: meta ? Math.max(0, Date.now() - meta.lastActivityAt) : 0,
+        stage: meta ? meta.stage : "",
+        completedPeers: meta ? meta.completedPeers : Object.keys((chat.pendingRun && chat.pendingRun.completedPeers) || {}).length,
+        totalPeers: meta ? meta.totalPeers : 0,
+        serverNow: Date.now(),
+      };
+      sendJson(res, 200, { chat, runHealth });
       return;
     }
 
