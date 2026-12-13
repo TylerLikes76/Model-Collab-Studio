@@ -5413,7 +5413,7 @@
         <div class="task-meta-pills">
           <span class="task-pill" id="taskModePill">Ask team</span>
           <span class="task-pill" id="taskTimerPill">0:00</span>
-          <button type="button" class="task-close-btn" id="taskCloseBtn" aria-label="Close task history" title="Close">✕</button>
+          <button type="button" class="task-close-btn" id="taskCloseBtn" aria-label="Minimize task history" title="Minimize task history"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true" style="display:block;"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         </div>
       </div>
       <div class="task-step-line" id="taskStepLine">Starting…</div>
@@ -9716,7 +9716,11 @@
         actionBtn.textContent = "Close";
         actionBtn.classList.add("close-mode");
         if (checkTaskBtn) checkTaskBtn.style.display = "none";
-        if (closeBtn) { closeBtn.title = "Close"; closeBtn.setAttribute("aria-label", "Close task history"); }
+        if (closeBtn) {
+          closeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+          closeBtn.title = "Close";
+          closeBtn.setAttribute("aria-label", "Close task history");
+        }
       } else {
         actionBtn.textContent = "Cancel";
         actionBtn.classList.remove("close-mode");
@@ -9727,7 +9731,11 @@
             checkRunningPromptStatus(cid, checkTaskBtn);
           };
         }
-        if (closeBtn) { closeBtn.title = "Minimize task history"; closeBtn.setAttribute("aria-label", "Minimize task history"); }
+        if (closeBtn) {
+          closeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true" style="display:block;"><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+          closeBtn.title = "Minimize task history";
+          closeBtn.setAttribute("aria-label", "Minimize task history");
+        }
       }
     }
 
