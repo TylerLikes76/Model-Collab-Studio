@@ -4119,14 +4119,14 @@
   </aside>
 
   <main class="main">
-    <div class="topbar">
+    <div class="topbar mobile-models-open">
       <div class="mobile-brand-bar">
         <button type="button" class="mobile-icon-btn" id="mobileMenuBtn" aria-label="Open menu">☰</button>
         <div class="mobile-brand-lockup" id="mobileHomeBrandBtn" role="button" tabindex="0" title="Home — reset to clean workspace">
           <img src="/icon.png" alt="Model Collab Studio" />
           <strong>Model Collab Studio</strong>
         </div>
-        <button type="button" class="mobile-pill-btn" id="mobileModelsToggleBtn" aria-expanded="false" title="Choose models and director">
+        <button type="button" class="mobile-pill-btn open" id="mobileModelsToggleBtn" aria-expanded="true" title="Show or hide models and director">
           <span id="mobileModelsLabel">Primary + · Gemini</span><span class="mobile-chev">▾</span>
         </button>
       </div>
@@ -4581,32 +4581,24 @@
     const mobileOptsBtnEl = document.getElementById("mobileOptsToggleBtn");
     const topbarEl = document.querySelector(".topbar");
     const composerBoxEl = document.getElementById("composerBox");
-    function closeMobilePanels() {
-      if (topbarEl) topbarEl.classList.remove("mobile-models-open");
-      if (mobileModelsBtnEl) { mobileModelsBtnEl.classList.remove("open"); mobileModelsBtnEl.setAttribute("aria-expanded", "false"); }
+    function closeMobileOptsPanel() {
       if (composerBoxEl) composerBoxEl.classList.remove("mobile-opts-open");
       if (mobileOptsBtnEl) { mobileOptsBtnEl.classList.remove("open"); mobileOptsBtnEl.setAttribute("aria-expanded", "false"); }
     }
     if (mobileModelsBtnEl && topbarEl) {
       mobileModelsBtnEl.onclick = () => {
         const willOpen = !topbarEl.classList.contains("mobile-models-open");
-        closeMobilePanels();
-        if (willOpen) {
-          topbarEl.classList.add("mobile-models-open");
-          mobileModelsBtnEl.classList.add("open");
-          mobileModelsBtnEl.setAttribute("aria-expanded", "true");
-        }
+        topbarEl.classList.toggle("mobile-models-open", willOpen);
+        mobileModelsBtnEl.classList.toggle("open", willOpen);
+        mobileModelsBtnEl.setAttribute("aria-expanded", willOpen ? "true" : "false");
       };
     }
     if (mobileOptsBtnEl && composerBoxEl) {
       mobileOptsBtnEl.onclick = () => {
         const willOpen = !composerBoxEl.classList.contains("mobile-opts-open");
-        closeMobilePanels();
-        if (willOpen) {
-          composerBoxEl.classList.add("mobile-opts-open");
-          mobileOptsBtnEl.classList.add("open");
-          mobileOptsBtnEl.setAttribute("aria-expanded", "true");
-        }
+        composerBoxEl.classList.toggle("mobile-opts-open", willOpen);
+        mobileOptsBtnEl.classList.toggle("open", willOpen);
+        mobileOptsBtnEl.setAttribute("aria-expanded", willOpen ? "true" : "false");
       };
     }
     const mobileAttachBtnEl = document.getElementById("mobileAttachBtn");
@@ -4636,16 +4628,13 @@
       if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle")) {
         setTimeout(() => { syncMobileChrome(); }, 0);
       }
-      if (e.target.closest("#directorToggle button") || (e.target.closest("#scopeToggle button") && !e.target.closest("#allScopeBtn"))) {
-        setTimeout(() => { closeMobilePanels(); }, 80);
-      }
       if (e.target.closest("#depthToggle button") || e.target.closest(".mode-pill")) {
-        setTimeout(() => { closeMobilePanels(); }, 80);
+        setTimeout(() => { closeMobileOptsPanel(); }, 80);
       }
     });
     const soloSecElForMob = document.getElementById("soloSecondarySelect");
     if (soloSecElForMob) {
-      soloSecElForMob.addEventListener("change", () => { setTimeout(() => { syncMobileChrome(); closeMobilePanels(); }, 0); });
+      soloSecElForMob.addEventListener("change", () => { setTimeout(() => { syncMobileChrome(); }, 0); });
     }
     setTimeout(syncMobileChrome, 120);
     backdrop.onclick = closeSidebar;
