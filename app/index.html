@@ -5213,9 +5213,9 @@
       </div>
     </div>
     <div class="mobile-drawer-nav" id="mobileDrawerNav">
-      <button type="button" id="mobileDrawerArchiveBtn">Archive <span class="archive-badge" id="mobileDrawerArchiveCount">0</span></button>
       <button type="button" id="mobileDrawerHostBtn">Host</button>
       <button type="button" class="hidden" id="mobileDrawerGuestBtn">Guest</button>
+      <button type="button" id="mobileDrawerArchiveBtn">Archive <span class="archive-badge" id="mobileDrawerArchiveCount">0</span></button>
       <button type="button" class="hidden" id="mobileDrawerInviteSubBtn">Invite Sub-Guest</button>
       <button type="button" class="hidden" id="mobileDrawerSignOutBtn">Sign Out</button>
     </div>
@@ -5372,15 +5372,15 @@
       </div>
       <div class="topbar-right">
         <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span>Chats</span></button>
-        <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
-          <span>Archive</span>
-          <span class="archive-badge" id="archiveCountBadge">0</span>
-        </button>
         <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
           <span id="hostTabBtnLabel">Host</span><span class="host-updates-dot hidden" id="hostUpdatesDot" title="Newer AI models available"></span>
         </button>
         <button type="button" class="archive-tab-btn hidden" id="guestUserBadge" title="Open Guest Control Panel">
           <span id="guestUserBadgeLabel">Guest</span>
+        </button>
+        <button type="button" class="archive-tab-btn" id="archiveTabBtn" title="Open archived chats and projects">
+          <span>Archive</span>
+          <span class="archive-badge" id="archiveCountBadge">0</span>
         </button>
         <button type="button" class="archive-tab-btn hidden" id="inviteSubGuestTabBtn" title="Invite someone as a Sub-Guest (own OpenRouter API key only)">
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="16" y1="11" x2="22" y2="11"/></svg>
