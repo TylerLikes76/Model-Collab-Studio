@@ -291,9 +291,14 @@
     html[data-width="focused"] { --reading-max-w: 720px; }
     html[data-width="wide"] { --reading-max-w: 1080px; }
     .messages-inner { max-width: var(--reading-max-w); }
+    html[data-pattern="off"] .main,
     html[data-pattern="off"] .messages,
+    html[data-pattern="off"] .composer-wrap,
     html[data-pattern="off"] .archive-body,
+    html[data-pattern="off"] .host-body,
     html[data-pattern="off"] .host-geo-bg { background-image: none !important; }
+    html[data-pattern="off"] .empty-geo-bg,
+    html[data-pattern="off"] .host-geo-bg { display: none !important; }
     html[data-density="compact"] .messages-inner { gap: 10px; }
     html[data-density="compact"] .bubble { padding: 12px 15px; }
 
@@ -3591,23 +3596,65 @@
       position: relative;
       z-index: 1;
       margin: 0 auto;
-      padding: 24px 28px 8vh;
+      padding: 24px 28px 28px;
     }
     .empty-state > *:not(.empty-geo-bg) {
       position: relative;
       z-index: 1;
     }
     .empty-geo-bg {
-      position: absolute;
+      position: fixed;
       left: 50%;
       top: 50%;
-      transform: translate(-50%, -53%);
-      width: min(860px, 98vw);
-      height: min(860px, 98vw);
+      transform: translate(-50%, -50%);
+      width: min(1040px, 96vw, 96vh);
+      height: min(1040px, 96vw, 96vh);
       pointer-events: none;
       user-select: none;
       z-index: 0;
-      opacity: 0.31;
+      opacity: 0.30;
+    }
+    .main,
+    .messages,
+    .messages:has(.empty-state),
+    .composer-wrap,
+    .archive-body,
+    .host-body {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.72' opacity='0.095'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-repeat: repeat;
+      background-position: top center;
+      background-attachment: fixed;
+    }
+    html[data-theme="midnight"] .main,
+    html[data-theme="midnight"] .messages,
+    html[data-theme="midnight"] .messages:has(.empty-state),
+    html[data-theme="midnight"] .composer-wrap,
+    html[data-theme="midnight"] .archive-body,
+    html[data-theme="midnight"] .host-body,
+    html[data-theme="obsidian"] .main,
+    html[data-theme="obsidian"] .messages,
+    html[data-theme="obsidian"] .messages:has(.empty-state),
+    html[data-theme="obsidian"] .composer-wrap,
+    html[data-theme="obsidian"] .archive-body,
+    html[data-theme="obsidian"] .host-body {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23e8e4dc' stroke-width='0.72' opacity='0.072'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-repeat: repeat;
+      background-position: top center;
+      background-attachment: fixed;
+    }
+    .host-geo-bg {
+      top: 50%;
+      width: min(1040px, 96vw, 96vh);
+      height: min(1040px, 96vw, 96vh);
+    }
+    .host-geo-bg .empty-geo-bg {
+      position: static;
+      transform: none;
+      width: 100%;
+      height: 100%;
+      opacity: 1;
     }
     .mode-pills {
       display: flex;
