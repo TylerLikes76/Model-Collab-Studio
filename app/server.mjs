@@ -974,6 +974,7 @@ function summarizeChats(chats) {
         isPaused,
         isInterrupted,
         interruptedReason: (c.pendingRun && c.pendingRun.pauseReason) || "",
+        createdAt: c.createdAt || c.updatedAt || "",
         updatedAt: c.updatedAt,
         createdAt: c.createdAt,
         messageCount: msgs.length,

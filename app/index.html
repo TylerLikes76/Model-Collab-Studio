@@ -8292,7 +8292,8 @@
       const box = document.getElementById("messagesInner");
       box.innerHTML = "";
       const hasFinishedAnswer = Boolean(state.chatId && state.messages.some((x) => x && x.role === "assistant"));
-      const showAskMore = hasFinishedAnswer && !state.busy;
+      const isViewedChatBusy = Boolean(state.busy && (!state.runningChatId || state.runningChatId === "__pending__" ? !state.viewDetachedFromRun : state.runningChatId === state.chatId));
+      const showAskMore = hasFinishedAnswer && !isViewedChatBusy;
       const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
       if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
       const askMoreFab = document.getElementById("askMoreFab");
@@ -8300,9 +8301,42 @@
       const activeProj = state.projects.find((p) => p.id === state.projectId);
       const promptInputEl = document.getElementById("promptInput");
       if (promptInputEl) {
-        promptInputEl.placeholder = !state.chatId && activeProj
-          ? `New chat in ${activeProj.name} — enter prompt`
-          : placeholders[state.mode];
+        if (state.followUpMode && state.followUpParentChatId) {
+          const srcParent = state.chats.find((c) => c.id === (state.parentChatId || state.followUpParentChatId));
+          const pTitle = srcParent && srcParent.title ? ` “${srcParent.title.slice(0, 36)}${srcParent.title.length > 36 ? "…" : ""}”` : "";
+          promptInputEl.placeholder = `Ask a follow-up in sub-chat under${pTitle}…`;
+        } else {
+          promptInputEl.placeholder = !state.chatId && activeProj
+            ? `New chat in ${activeProj.name} — enter prompt`
+            : placeholders[state.mode];
+        }
+      }
+      if (!state.messages.length && state.followUpMode && state.followUpParentChatId) {
+        const rootId = state.parentChatId || state.followUpParentChatId;
+        const parentChat = state.chats.find((c) => c.id === rootId) || state.chats.find((c) => c.id === state.followUpParentChatId);
+        const parentLabel = parentChat && parentChat.title ? parentChat.title : "Original chat";
+        const crumb = document.createElement("button");
+        crumb.type = "button";
+        crumb.className = "subchat-parent-crumb";
+        crumb.title = "Return to original chat";
+        crumb.innerHTML = `<span aria-hidden="true">↳</span><span>Sub-chat of: <strong>${escapeHtml(parentLabel)}</strong></span>`;
+        crumb.onclick = () => openChat(state.followUpParentChatId || rootId);
+        box.appendChild(crumb);
+
+        const subEmpty = document.createElement("div");
+        subEmpty.className = "empty-state";
+        subEmpty.innerHTML = `
+          ${buildMozartRosetteSvg()}
+          <h2 style="margin-top:8px;">Sub-chat: ${escapeHtml(parentLabel)}</h2>
+          <p class="empty-sub">Enter your follow-up prompt below. It will automatically start and save as a sub-chat nested under <strong>${escapeHtml(parentLabel)}</strong> with the original conversation context carried over.</p>
+          <div style="margin-top:14px;">
+            <button type="button" class="share-btn" id="backToOriginalChatBtn">Back to Original Chat</button>
+          </div>
+        `;
+        box.appendChild(subEmpty);
+        const backBtn = subEmpty.querySelector("#backToOriginalChatBtn");
+        if (backBtn) backBtn.onclick = () => openChat(state.followUpParentChatId || rootId);
+        return;
       }
       if (!state.messages.length) {
         const proj = activeProj;
@@ -9882,22 +9916,35 @@
     }
 
     function triggerAskMore() {
-      if (state.busy || !state.chatId) return;
-      const targetChatId = state.chatId;
+      const targetChatId = state.chatId || state.followUpParentChatId;
+      if (!targetChatId) return;
+      const srcChat = state.chats.find((c) => c.id === targetChatId);
+      const rootParentId = (srcChat && srcChat.parentChatId) || targetChatId;
       const inp = document.getElementById("promptInput");
       const hasText = inp && inp.value.trim().length > 0;
-      if (hasText || state.attachedFiles.length > 0) {
+      if ((hasText || state.attachedFiles.length > 0) && !state.busy) {
         sendMessage({ followUp: true, parentChatId: targetChatId });
         return;
       }
       state.followUpMode = true;
       state.followUpParentChatId = targetChatId;
+      state.parentChatId = rootParentId;
+      state.chatId = null;
+      state.messages = [];
+      state.pendingRun = null;
+      state.runCheckNote = null;
       state.startNewChatOnSend = false;
+      if (state.busy && state.runningChatId) state.viewDetachedFromRun = true;
+      renderSidebar();
+      renderMessages({ scrollToTop: true });
       updateFollowUpUI();
       if (inp) {
         inp.focus();
         inp.style.height = "auto";
         inp.style.height = Math.max(54, Math.min(180, inp.scrollHeight)) + "px";
+      }
+      if ((hasText || state.attachedFiles.length > 0) && state.busy) {
+        showToast("Sub-chat ready — your current background run is still finishing; send as soon as it completes.");
       }
     }
 
@@ -10492,9 +10539,15 @@
     const cancelFollowUpBtnEl = document.getElementById("cancelFollowUpBtn");
     if (cancelFollowUpBtnEl) {
       cancelFollowUpBtnEl.onclick = () => {
+        const prevParent = state.followUpParentChatId;
         state.followUpMode = false;
         state.followUpParentChatId = null;
         updateFollowUpUI();
+        if (prevParent && !state.chatId && !state.messages.length) {
+          openChat(prevParent);
+        } else {
+          renderMessages();
+        }
       };
     }
     const promptEl = document.getElementById("promptInput");
