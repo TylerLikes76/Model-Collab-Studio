@@ -7,6 +7,7 @@
  */
 
 import http from "node:http";
+import https from "node:https";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -1042,7 +1043,85 @@ function checkCli(cmd) {
   });
 }
 
-async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 240, apiKeyOverride = "", imageParts = []) {
+function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600) {
+  return new Promise((resolve, reject) => {
+    const parsed = new URL(urlStr);
+    const mod = parsed.protocol === "http:" ? http : https;
+    const payload = Buffer.from(JSON.stringify(bodyObj), "utf8");
+    const reqHeaders = {
+      ...headers,
+      "Content-Length": String(payload.length),
+    };
+    let settled = false;
+    let timedOut = false;
+    let timer = null;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      if (err) reject(err);
+      else resolve(val);
+    };
+    const req = mod.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === "http:" ? 80 : 443),
+        path: parsed.pathname + parsed.search,
+        method: "POST",
+        headers: reqHeaders,
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const rawBuf = Buffer.concat(chunks);
+          const enc = String(res.headers["content-encoding"] || "").toLowerCase();
+          let rawText = "";
+          try {
+            if (enc.includes("gzip")) rawText = zlib.gunzipSync(rawBuf).toString("utf8");
+            else if (enc.includes("deflate")) rawText = zlib.inflateSync(rawBuf).toString("utf8");
+            else if (enc.includes("br") && typeof zlib.brotliDecompressSync === "function") rawText = zlib.brotliDecompressSync(rawBuf).toString("utf8");
+            else rawText = rawBuf.toString("utf8");
+          } catch {
+            rawText = rawBuf.toString("utf8");
+          }
+          const status = Number(res.statusCode || 0);
+          finish(null, {
+            ok: status >= 200 && status < 300,
+            status,
+            text: async () => rawText,
+            json: async () => JSON.parse(rawText),
+          });
+        });
+        res.on("error", (err) => finish(err));
+      }
+    );
+    // Disable Node socket inactivity timeout so Exhaustive has zero app-level time limits
+    req.setTimeout(0);
+    if (Number(timeoutSeconds) > 0) {
+      timer = setTimeout(() => {
+        timedOut = true;
+        const abortErr = new Error(`Timed out after ${timeoutSeconds}s`);
+        abortErr.name = "AbortError";
+        req.destroy(abortErr);
+      }, Number(timeoutSeconds) * 1000);
+    }
+    req.on("error", (err) => {
+      if (timedOut) {
+        const abortErr = new Error(`Timed out after ${timeoutSeconds}s`);
+        abortErr.name = "AbortError";
+        finish(abortErr);
+      } else {
+        finish(err);
+      }
+    });
+    req.write(payload);
+    req.end();
+  });
+}
+
+async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 600, apiKeyOverride = "", imageParts = []) {
   const sub = resolveSubmodel(providerKey, submodelChoice);
   const label = `${displayName} · ${sub.label}`;
   const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
@@ -1060,25 +1139,23 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
   const userContent = Array.isArray(imageParts) && imageParts.length > 0
     ? [{ type: "text", text: prompt }, ...imageParts]
     : prompt;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
+    const res = await postJsonFlexible(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
         "Content-Type": "application/json",
         Authorization: `Bearer ${openrouterApiKey}`,
         "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
         "X-Title": "Model Collab Studio",
       },
-      body: JSON.stringify({
+      {
         model: sub.openrouterId || sub.cliArg,
         messages: [{ role: "user", content: userContent }],
         stream: false,
         usage: { include: true },
-      }),
-      signal: controller.signal,
-    });
+      },
+      timeoutSeconds
+    );
     const raw = await res.text();
     let data = null;
     try {
@@ -1129,16 +1206,14 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
       submodel: sub.label,
       label,
       elapsedMs: Date.now() - started,
-      text: isAbort
+      text: isAbort && Number(timeoutSeconds) > 0
         ? `${label} timed out after ${timeoutSeconds}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 240, apiKeyOverride = "", imageParts = []) {
+async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 600, apiKeyOverride = "", imageParts = []) {
   const key = customSpec.key;
   const displayName = customSpec.label || customSpec.modelId;
   const modelId = customSpec.modelId;
@@ -1158,25 +1233,23 @@ async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 240, api
   const userContent = Array.isArray(imageParts) && imageParts.length > 0
     ? [{ type: "text", text: prompt }, ...imageParts]
     : prompt;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
-    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
-      method: "POST",
-      headers: {
+    const res = await postJsonFlexible(
+      "https://openrouter.ai/api/v1/chat/completions",
+      {
         "Content-Type": "application/json",
         Authorization: `Bearer ${openrouterApiKey}`,
         "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
         "X-Title": "Model Collab Studio",
       },
-      body: JSON.stringify({
+      {
         model: modelId,
         messages: [{ role: "user", content: userContent }],
         stream: false,
         usage: { include: true },
-      }),
-      signal: controller.signal,
-    });
+      },
+      timeoutSeconds
+    );
     const raw = await res.text();
     let data = null;
     try { data = JSON.parse(raw); } catch {}
@@ -1212,16 +1285,14 @@ async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 240, api
       submodel: modelId,
       label,
       elapsedMs: Date.now() - started,
-      text: isAbort
+      text: isAbort && Number(timeoutSeconds) > 0
         ? `${label} timed out after ${timeoutSeconds}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 240) {
+async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600) {
   const { deepseekApiKey, openrouterApiKey } = loadSettings();
   if (!deepseekApiKey && openrouterApiKey) {
     return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
@@ -1239,23 +1310,21 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 240) {
       text: "DeepSeek API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to DeepSeek.",
     };
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
-    const res = await fetch("https://api.deepseek.com/chat/completions", {
-      method: "POST",
-      headers: {
+    const res = await postJsonFlexible(
+      "https://api.deepseek.com/chat/completions",
+      {
         "Content-Type": "application/json",
         Authorization: `Bearer ${deepseekApiKey}`,
       },
-      body: JSON.stringify({
+      {
         model: sub.cliArg,
         messages: [{ role: "user", content: prompt }],
         thinking: { type: "enabled" },
         stream: false,
-      }),
-      signal: controller.signal,
-    });
+      },
+      timeoutSeconds
+    );
     const raw = await res.text();
     let data = null;
     try {
@@ -1295,16 +1364,14 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 240) {
       submodel: sub.label,
       label,
       elapsedMs: Date.now() - started,
-      text: isAbort
+      text: isAbort && Number(timeoutSeconds) > 0
         ? `${label} timed out after ${timeoutSeconds}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
+async function runGrok(prompt, submodelChoice, timeoutSeconds = 600) {
   const { grokApiKey, openrouterApiKey } = loadSettings();
   if (!grokApiKey && openrouterApiKey) {
     return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
@@ -1322,22 +1389,20 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
       text: "Grok API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to Grok.",
     };
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutSeconds * 1000);
   try {
-    const res = await fetch("https://api.x.ai/v1/chat/completions", {
-      method: "POST",
-      headers: {
+    const res = await postJsonFlexible(
+      "https://api.x.ai/v1/chat/completions",
+      {
         "Content-Type": "application/json",
         Authorization: `Bearer ${grokApiKey}`,
       },
-      body: JSON.stringify({
+      {
         model: sub.cliArg,
         messages: [{ role: "user", content: prompt }],
         stream: false,
-      }),
-      signal: controller.signal,
-    });
+      },
+      timeoutSeconds
+    );
     const raw = await res.text();
     let data = null;
     try {
@@ -1377,16 +1442,14 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 240) {
       submodel: sub.label,
       label,
       elapsedMs: Date.now() - started,
-      text: isAbort
+      text: isAbort && Number(timeoutSeconds) > 0
         ? `${label} timed out after ${timeoutSeconds}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
-  } finally {
-    clearTimeout(timer);
   }
 }
 
-async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, authCtx = null, imageParts = [], customSpec = null) {
+async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, authCtx = null, imageParts = [], customSpec = null) {
   const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
   if (customSpec && customSpec.modelId) {
     return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts);
@@ -1438,7 +1501,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 240, 
   return res;
 }
 
-function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 240) {
+function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
   const sub = resolveSubmodel(modelKey, submodelChoice);
   const map = {
     claude: {
@@ -1474,10 +1537,12 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 240) {
     let stderr = "";
     let timedOut = false;
 
-    const timer = setTimeout(() => {
-      timedOut = true;
-      child.kill("SIGTERM");
-    }, timeoutSeconds * 1000);
+    const timer = Number(timeoutSeconds) > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          child.kill("SIGTERM");
+        }, Number(timeoutSeconds) * 1000)
+      : null;
 
     child.stdout.on("data", (d) => (stdout += d.toString()));
     child.stderr.on("data", (d) => (stderr += d.toString()));
@@ -2620,7 +2685,7 @@ async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], 
       method: "POST",
       headers,
       body: JSON.stringify({ model: entry.id, messages: [{ role: "user", content: userContent }], modalities: ["image", "text"] }),
-      signal: AbortSignal.timeout(timeoutMs),
+      ...(Number(timeoutMs) > 0 ? { signal: AbortSignal.timeout(Number(timeoutMs)) } : {}),
     });
     if (resp.ok) {
       const data = await resp.json().catch(() => null);
@@ -2647,7 +2712,7 @@ async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], 
       method: "POST",
       headers,
       body: JSON.stringify({ model: entry.id, prompt }),
-      signal: AbortSignal.timeout(timeoutMs),
+      ...(Number(timeoutMs) > 0 ? { signal: AbortSignal.timeout(Number(timeoutMs)) } : {}),
     });
     if (resp2.ok) {
       const data2 = await resp2.json().catch(() => null);
@@ -2678,7 +2743,7 @@ async function generateLineupImages(prompt, apiKey, imageParts = [], opts = {}) 
   const allModels = await getLineupImageModels(apiKey);
   const offset = Math.max(0, Number(opts.offset || 0));
   const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : allModels.length;
-  const timeoutMs = Number(opts.timeoutMs || 48000);
+  const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 90000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
   const settled = await Promise.allSettled(
@@ -2746,13 +2811,14 @@ async function getLineupVideoModels(apiKey) {
 async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000) {
   if (!apiKey || !entry?.id) return null;
   const headers = openrouterHeaders(apiKey);
-  const deadline = Date.now() + timeoutMs;
+  const noTimeout = Number(timeoutMs) === 0;
+  const deadline = noTimeout ? Infinity : Date.now() + Number(timeoutMs);
   try {
     const submitResp = await fetch(`${OR_API_BASE}/videos`, {
       method: "POST",
       headers,
       body: JSON.stringify({ model: entry.id, prompt }),
-      signal: AbortSignal.timeout(20000),
+      ...(noTimeout ? {} : { signal: AbortSignal.timeout(Math.min(45000, Math.max(20000, Number(timeoutMs)))) }),
     });
     if (!submitResp.ok) return null;
     const job = await submitResp.json().catch(() => null);
@@ -2778,7 +2844,7 @@ async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000
       await new Promise((r) => setTimeout(r, 5000));
       const pollResp = await fetch(pollUrl, {
         headers: { Authorization: `Bearer ${apiKey}`, Accept: "application/json" },
-        signal: AbortSignal.timeout(15000),
+        ...(noTimeout ? {} : { signal: AbortSignal.timeout(25000) }),
       });
       if (!pollResp.ok) continue;
       finalData = await pollResp.json().catch(() => null);
@@ -2812,7 +2878,7 @@ async function generateLineupVideos(prompt, apiKey, opts = {}) {
   const allModels = await getLineupVideoModels(apiKey);
   const offset = Math.max(0, Number(opts.offset || 0));
   const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : allModels.length;
-  const timeoutMs = Number(opts.timeoutMs || 95000);
+  const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 180000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
   const settled = await Promise.allSettled(
@@ -2884,7 +2950,7 @@ async function generateSingleModelAudio(entry, prompt, apiKey, timeoutMs = 28000
         audio: { voice: "alloy", format: "mp3" },
         messages: [{ role: "user", content: audioPrompt }],
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      ...(Number(timeoutMs) > 0 ? { signal: AbortSignal.timeout(Number(timeoutMs)) } : {}),
     });
     if (!resp.ok) return null;
     const data = await resp.json().catch(() => null);
@@ -2912,7 +2978,7 @@ async function generateLineupAudio(prompt, apiKey, opts = {}) {
   const allModels = await getLineupAudioModels(apiKey);
   const offset = Math.max(0, Number(opts.offset || 0));
   const limit = Number(opts.limit || 0) > 0 ? Number(opts.limit) : 1;
-  const timeoutMs = Number(opts.timeoutMs || 28000);
+  const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 90000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
   const settled = await Promise.allSettled(
@@ -2931,9 +2997,12 @@ async function generateLineupAudio(prompt, apiKey, opts = {}) {
 }
 
 function settleWithBudget(promise, fallbackVal, budgetMs) {
+  if (!budgetMs || Number(budgetMs) <= 0) {
+    return Promise.resolve(promise).catch(() => fallbackVal);
+  }
   return Promise.race([
     Promise.resolve(promise).catch(() => fallbackVal),
-    new Promise((resolve) => setTimeout(() => resolve(fallbackVal), budgetMs)),
+    new Promise((resolve) => setTimeout(() => resolve(fallbackVal), Number(budgetMs))),
   ]);
 }
 
@@ -3077,12 +3146,12 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
 
 function depthInstruction(depth) {
   if (depth === "brief") {
-    return "\n\nLENGTH REQUIREMENT — BRIEF: Give the briefest possible answer that is still complete, accurate, and directly useful. Eliminate all filler, throat-clearing, and repetition.";
+    return "\n\nLENGTH & SPEED REQUIREMENT — BRIEF: Prioritize speed, efficiency, and conciseness. Strip out all non-essential background, filler, throat-clearing, and repetition. Deliver the sharpest, briefest answer that is still accurate and directly useful.";
   }
   if (depth === "exhaustive") {
-    return "\n\nLENGTH REQUIREMENT — EXHAUSTIVE: Maximize depth, thoroughness, and length without any concern for brevity. Explain your reasoning to the fullest possible extent. Unpack every key concept, distinction, historical or philosophical context, primary argument, counterargument, objection, reply, nuance, and implication in full detail. Trace the complete chain of reasoning step by step, and do not summarize, compress, or abbreviate where a full explanation adds rigor or insight.";
+    return "\n\nLENGTH & THOROUGHNESS REQUIREMENT — EXHAUSTIVE: Take all the time and space needed with zero concern for speed or brevity. Maximize depth, rigor, and completeness. Unpack every key concept, distinction, historical or philosophical context, primary argument, counterargument, objection, reply, nuance, and implication in full detail. Trace the complete chain of reasoning step by step, and never summarize, compress, or abbreviate where a full explanation adds rigor or insight.";
   }
-  return "";
+  return "\n\nDEPTH & COMPLETENESS GUIDANCE — AUTO: Err generously on the side of flexibility, clarity, and completeness rather than rushing or cutting corners. Give the question the full, well-structured treatment it naturally deserves.";
 }
 
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
@@ -3334,7 +3403,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
     }
-    const timeoutSec = depth === "exhaustive" ? 480 : 240;
+    const isExhaustive = depth === "exhaustive";
+    const isBrief = depth === "brief";
+    // Exhaustive: NO app-mandated timeout (0 = unlimited; only model/provider limits apply).
+    // Auto: very generous 10-minute (600s) ceiling per model step, erring toward completeness.
+    // Brief: strict 60s timetable prioritizing speed and efficiency.
+    const timeoutSec = isExhaustive ? 0 : isBrief ? 60 : 600;
 
     const prettyProviderName = (p) => {
       if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
@@ -3391,27 +3465,29 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const dirMediaHint = mediaCurationHint(mediaReq, true);
     const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-    const isBrief = depth === "brief";
     const autoMediaEligible = !disableAutoMedia && !isBrief && String(prompt || "").trim().length >= 3;
     const autoMediaQuery = cleanAutoMediaQuery(prompt);
     const autoVisualPrompt = buildAutoMediaVisualPrompt(prompt, 0);
+    const imgTimeoutMs = isExhaustive ? 0 : isBrief ? 35000 : (wantImageGen ? 180000 : 90000);
+    const vidTimeoutMs = isExhaustive ? 0 : isBrief ? 60000 : (videoGenReq.needed ? 300000 : 120000);
+    const audTimeoutMs = isExhaustive ? 0 : isBrief ? 20000 : 90000;
     const imageGenPromise = mediaOrKey && (wantImageGen || autoMediaEligible)
       ? generateLineupImages(
           wantImageGen ? prompt : autoVisualPrompt,
           mediaOrKey,
           fileImages,
-          wantImageGen ? { timeoutMs: 48000 } : { limit: 3, timeoutMs: 32000 }
+          wantImageGen ? { timeoutMs: imgTimeoutMs } : { limit: 3, timeoutMs: imgTimeoutMs }
         ).catch(() => ({ images: [], totalCostUsd: 0 }))
       : Promise.resolve({ images: [], totalCostUsd: 0 });
     const videoGenPromise = mediaOrKey && (videoGenReq.needed || autoMediaEligible)
       ? generateLineupVideos(
           videoGenReq.needed ? prompt : autoVisualPrompt,
           mediaOrKey,
-          videoGenReq.needed ? { timeoutMs: 95000 } : { limit: 1, timeoutMs: 42000 }
+          videoGenReq.needed ? { timeoutMs: vidTimeoutMs } : { limit: 1, timeoutMs: vidTimeoutMs }
         ).catch(() => ({ videos: [], totalCostUsd: 0 }))
       : Promise.resolve({ videos: [], totalCostUsd: 0 });
     const audioGenPromise = mediaOrKey && autoMediaEligible
-      ? generateLineupAudio(prompt, mediaOrKey, { limit: 1, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 }))
+      ? generateLineupAudio(prompt, mediaOrKey, { limit: 1, timeoutMs: audTimeoutMs }).catch(() => ({ audio: [], totalCostUsd: 0 }))
       : Promise.resolve({ audio: [], totalCostUsd: 0 });
     const warrantedVideosPromise = (videoGenReq.warranted || autoMediaEligible) && (videoGenReq.query || autoMediaQuery)
       ? fetchWebVideos(videoGenReq.query || autoMediaQuery, videoGenReq.warranted ? 4 : 2).catch(() => [])
@@ -3724,9 +3800,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const explicitMediaWait = wantImageGen || videoGenReq.needed;
-    const autoBudgetMs = 10000;
+    const autoBudgetMs = isExhaustive ? 0 : isBrief ? 12000 : 45000;
+    const explicitBudgetMs = isExhaustive ? 0 : isBrief ? 20000 : 180000;
     const [fallbackMedia, genImgRes, genVidRes, genAudRes, warrantedVideos, autoWebAudio] = await Promise.all([
-      settleWithBudget(mediaPromise, null, explicitMediaWait ? 30000 : autoBudgetMs),
+      settleWithBudget(mediaPromise, null, explicitMediaWait ? explicitBudgetMs : autoBudgetMs),
       explicitMediaWait ? imageGenPromise : settleWithBudget(imageGenPromise, { images: [], totalCostUsd: 0 }, autoBudgetMs),
       explicitMediaWait ? videoGenPromise : settleWithBudget(videoGenPromise, { videos: [], totalCostUsd: 0 }, autoBudgetMs),
       settleWithBudget(audioGenPromise, { audio: [], totalCostUsd: 0 }, autoBudgetMs),
@@ -6296,6 +6373,11 @@ const server = http.createServer(async (req, res) => {
     }
   }
 });
+
+// Eliminate Node HTTP server default 5-minute requestTimeout so Exhaustive (and long Auto) runs are never cut off
+server.requestTimeout = 0;
+server.timeout = 0;
+server.headersTimeout = 0;
 
 let listenRetries = 0;
 server.on("error", (err) => {
