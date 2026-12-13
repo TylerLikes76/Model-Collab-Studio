@@ -14001,10 +14001,47 @@
         }
       }
 
-      if ("speechSynthesis" in window && window.speechSynthesis.onvoiceschanged !== undefined) {
-        window.speechSynthesis.onvoiceschanged = () => {
+      let voiceRetryTimer = null;
+      function scheduleVoiceRefreshIfEmpty(attempt = 0) {
+        if (ra.engine !== "instant" || !("speechSynthesis" in window)) return;
+        const voices = getRankedBrowserVoices();
+        if (voices.length) {
+          populateVoiceSelect();
+          return;
+        }
+        if (attempt >= 8) return;
+        clearTimeout(voiceRetryTimer);
+        voiceRetryTimer = setTimeout(() => {
+          populateVoiceSelect();
+          if (!getRankedBrowserVoices().length) scheduleVoiceRefreshIfEmpty(attempt + 1);
+        }, attempt < 3 ? 180 : 450);
+      }
+
+      if ("speechSynthesis" in window) {
+        // Warm up OS/browser voice catalog immediately at startup so Archive Reader & first playback have voices ready
+        try { window.speechSynthesis.getVoices(); } catch {}
+        if (typeof window.speechSynthesis.addEventListener === "function") {
+          window.speechSynthesis.addEventListener("voiceschanged", () => {
+            if (ra.engine === "instant") populateVoiceSelect();
+          });
+        } else if (window.speechSynthesis.onvoiceschanged !== undefined) {
+          window.speechSynthesis.onvoiceschanged = () => {
+            if (ra.engine === "instant") populateVoiceSelect();
+          };
+        }
+        setTimeout(() => {
+          try { window.speechSynthesis.getVoices(); } catch {}
           if (ra.engine === "instant") populateVoiceSelect();
+        }, 250);
+      }
+      if (voiceSel) {
+        const refreshOnOpen = () => {
+          if (ra.engine === "instant" && (voiceSel.options.length <= 1 && (!voiceSel.value || voiceSel.value === ""))) {
+            populateVoiceSelect();
+          }
         };
+        voiceSel.addEventListener("mousedown", refreshOnOpen);
+        voiceSel.addEventListener("focus", refreshOnOpen);
       }
 
       const SPEAKER_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
@@ -14191,6 +14228,7 @@
         titleEl.textContent = ra.title;
         bar.classList.remove("hidden");
         populateVoiceSelect();
+        if (ra.engine === "instant" && !getRankedBrowserVoices().length) scheduleVoiceRefreshIfEmpty(0);
         syncButtonsState();
         rebuildChunksAndPlay(0);
       }

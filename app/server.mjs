@@ -5969,32 +5969,117 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const cleanPassage = rawText.slice(0, 3600);
-      const hash = crypto.createHash("sha256").update(`tts_v1|${voice}|${cleanPassage}`).digest("hex").slice(0, 24);
-      const cacheName = `tts_${hash}.mp3`;
-      const cachePath = path.join(GENERATED_DIR, cacheName);
-      if (fs.existsSync(cachePath)) {
-        sendJson(res, 200, { ok: true, url: `/api/generated/${cacheName}`, cached: true, voice });
+      const hash = crypto.createHash("sha256").update(`tts_v2|${voice}|${cleanPassage}`).digest("hex").slice(0, 24);
+      const mp3Name = `tts_${hash}.mp3`;
+      const wavName = `tts_${hash}.wav`;
+      const mp3Path = path.join(GENERATED_DIR, mp3Name);
+      const wavPath = path.join(GENERATED_DIR, wavName);
+      if (fs.existsSync(mp3Path)) {
+        sendJson(res, 200, { ok: true, url: `/api/generated/${mp3Name}`, cached: true, voice, format: "mp3" });
         return;
       }
-      const lineup = await getLineupAudioModels(apiKey).catch(() => []);
-      const candidateIds = [];
-      for (const m of lineup) {
-        if (m && m.id && !candidateIds.includes(m.id)) candidateIds.push(m.id);
-      }
-      for (const fb of ["openai/gpt-audio-mini", "openai/gpt-4o-mini-audio-preview", "openai/gpt-audio"]) {
-        if (!candidateIds.includes(fb)) candidateIds.push(fb);
+      if (fs.existsSync(wavPath)) {
+        sendJson(res, 200, { ok: true, url: `/api/generated/${wavName}`, cached: true, voice, format: "wav" });
+        return;
       }
       const headers = openrouterHeaders(apiKey);
       let lastErr = "Studio AI voice model did not return audio.";
+
+      // Tier 1: OpenRouter dedicated Text-to-Speech endpoint (POST /api/v1/audio/speech -> raw MP3 bytes)
+      for (const ttsModel of ["openai/gpt-4o-mini-tts", "openai/tts-1"]) {
+        try {
+          const ttsResp = await fetch(`${OR_API_BASE}/audio/speech`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              model: ttsModel,
+              input: cleanPassage,
+              voice,
+              response_format: "mp3",
+            }),
+            signal: AbortSignal.timeout(90000),
+          });
+          if (!ttsResp.ok) {
+            const errTxt = await ttsResp.text().catch(() => "");
+            lastErr = `${ttsModel} HTTP ${ttsResp.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`;
+            continue;
+          }
+          const ct = String(ttsResp.headers.get("content-type") || "").toLowerCase();
+          if (ct.includes("application/json")) {
+            const jd = await ttsResp.json().catch(() => null);
+            if (jd?.url && typeof jd.url === "string") {
+              const dl = await fetch(jd.url, { signal: AbortSignal.timeout(45000) });
+              if (dl.ok) {
+                const audioBuf = Buffer.from(await dl.arrayBuffer());
+                if (audioBuf.length > 500) {
+                  if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+                  fs.writeFileSync(mp3Path, audioBuf);
+                  sendJson(res, 200, { ok: true, url: `/api/generated/${mp3Name}`, cached: false, voice, model: ttsModel, format: "mp3" });
+                  return;
+                }
+              }
+            }
+            if (jd?.audio && typeof jd.audio === "string" && jd.audio.length > 200) {
+              const audioBuf = Buffer.from(jd.audio, "base64");
+              if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+              fs.writeFileSync(mp3Path, audioBuf);
+              sendJson(res, 200, { ok: true, url: `/api/generated/${mp3Name}`, cached: false, voice, model: ttsModel, format: "mp3" });
+              return;
+            }
+            lastErr = jd?.error?.message || jd?.error || `${ttsModel} returned unexpected JSON`;
+            continue;
+          }
+          const audioBuf = Buffer.from(await ttsResp.arrayBuffer());
+          if (audioBuf.length > 500) {
+            if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+            fs.writeFileSync(mp3Path, audioBuf);
+            sendJson(res, 200, { ok: true, url: `/api/generated/${mp3Name}`, cached: false, voice, model: ttsModel, format: "mp3" });
+            return;
+          }
+        } catch (e) {
+          lastErr = e instanceof Error ? e.message : String(e);
+        }
+      }
+
+      // Tier 2: OpenRouter Chat Completions audio output (requires stream: true + format: "pcm16", wrapped as 24kHz WAV)
+      const pcm16ToWav = (pcmBuf, sampleRate = 24000, channels = 1, bitsPerSample = 16) => {
+        const byteRate = (sampleRate * channels * bitsPerSample) / 8;
+        const blockAlign = (channels * bitsPerSample) / 8;
+        const header = Buffer.alloc(44);
+        header.write("RIFF", 0);
+        header.writeUInt32LE(36 + pcmBuf.length, 4);
+        header.write("WAVE", 8);
+        header.write("fmt ", 12);
+        header.writeUInt32LE(16, 16);
+        header.writeUInt16LE(1, 20);
+        header.writeUInt16LE(channels, 22);
+        header.writeUInt32LE(sampleRate, 24);
+        header.writeUInt32LE(byteRate, 28);
+        header.writeUInt16LE(blockAlign, 32);
+        header.writeUInt16LE(bitsPerSample, 34);
+        header.write("data", 36);
+        header.writeUInt32LE(pcmBuf.length, 40);
+        return Buffer.concat([header, pcmBuf]);
+      };
+
+      const lineup = await getLineupAudioModels(apiKey).catch(() => []);
+      const candidateIds = [];
+      for (const fb of ["openai/gpt-audio-mini", "openai/gpt-audio", "openai/gpt-4o-mini-audio-preview"]) {
+        if (!candidateIds.includes(fb)) candidateIds.push(fb);
+      }
+      for (const m of lineup) {
+        if (m && m.id && !candidateIds.includes(m.id)) candidateIds.push(m.id);
+      }
       for (const modelId of candidateIds.slice(0, 3)) {
         try {
-          const resp = await postJsonFlexible(
-            `${OR_API_BASE}/chat/completions`,
+          const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
+            method: "POST",
             headers,
-            {
+            body: JSON.stringify({
               model: modelId,
+              stream: true,
               modalities: ["text", "audio"],
-              audio: { voice, format: "mp3" },
+              audio: { voice, format: "pcm16" },
               messages: [
                 {
                   role: "system",
@@ -6002,29 +6087,45 @@ const server = http.createServer(async (req, res) => {
                 },
                 { role: "user", content: cleanPassage },
               ],
-            },
-            180
-          );
+            }),
+            signal: AbortSignal.timeout(120000),
+          });
           if (!resp.ok) {
             const errTxt = await resp.text().catch(() => "");
-            lastErr = `Model ${modelId} returned HTTP ${resp.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`;
+            lastErr = `${modelId} HTTP ${resp.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`;
             continue;
           }
-          const data = await resp.json().catch(() => null);
-          const b64 = data?.choices?.[0]?.message?.audio?.data || "";
-          if (b64 && typeof b64 === "string" && b64.length > 200) {
+          const sseText = await resp.text();
+          const pcmParts = [];
+          for (const rawLine of sseText.split(/\r?\n/)) {
+            const line = rawLine.trim();
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload || payload === "[DONE]") continue;
+            try {
+              const obj = JSON.parse(payload);
+              const b64 = obj?.choices?.[0]?.delta?.audio?.data || obj?.choices?.[0]?.message?.audio?.data || "";
+              if (b64 && typeof b64 === "string") {
+                pcmParts.push(Buffer.from(b64, "base64"));
+              }
+            } catch {}
+          }
+          const pcmBuf = pcmParts.length ? Buffer.concat(pcmParts) : Buffer.alloc(0);
+          if (pcmBuf.length > 1000) {
+            const wavBuf = pcm16ToWav(pcmBuf, 24000, 1, 16);
             if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
-            fs.writeFileSync(cachePath, Buffer.from(b64, "base64"));
+            fs.writeFileSync(wavPath, wavBuf);
             sendJson(res, 200, {
               ok: true,
-              url: `/api/generated/${cacheName}`,
+              url: `/api/generated/${wavName}`,
               cached: false,
               voice,
               model: modelId,
-              costUsd: Number(data?.usage?.cost || 0),
+              format: "wav",
             });
             return;
           }
+          lastErr = `${modelId} returned no audio stream chunks.`;
         } catch (e) {
           lastErr = e instanceof Error ? e.message : String(e);
         }
