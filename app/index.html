@@ -4586,6 +4586,28 @@
       color: var(--card);
       box-shadow: 0 1px 2px rgba(0,0,0,0.12);
     }
+    .read-aloud-toggle {
+      height: 28px;
+      padding: 0 9px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.14s, color 0.14s, border-color 0.14s;
+    }
+    .read-aloud-toggle:hover {
+      color: var(--text);
+      border-color: var(--text);
+    }
+    .read-aloud-toggle.active {
+      background: var(--text);
+      color: var(--card);
+      border-color: var(--text);
+    }
     .read-aloud-select {
       height: 28px;
       padding: 0 8px;
@@ -5437,6 +5459,7 @@
           <option value="1.75">1.75×</option>
           <option value="2">2.0×</option>
         </select>
+        <button type="button" class="read-aloud-toggle active" id="raIncludeModelsBtn" title="Continue reading all individual model replies below the summary (on by default)" aria-pressed="true">+ Models</button>
         <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current AI Voice audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
         <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
@@ -6431,8 +6454,22 @@
             if (window.ReadAloud.isActiveKey(aKey)) {
               window.ReadAloud.stop();
             } else {
-              const spoken = (chat.messages || []).filter((m) => m && m.role !== "user" && m.text).map((m) => m.text).join("\n\n") || buildArchiveReaderPlainText(chat);
-              window.ReadAloud.start({ key: aKey, title: title || "Archived Answer", text: spoken });
+              const archSections = [];
+              for (const m of (chat.messages || [])) {
+                if (!m || m.role === "user") continue;
+                if (m.text && m.text.trim()) {
+                  archSections.push({ label: "", text: m.text, isModel: false });
+                }
+                if (Array.isArray(m.panelists) && m.panelists.length) {
+                  for (const p of m.panelists) {
+                    if (p && p.text && p.text.trim()) {
+                      archSections.push({ label: p.label || "Model", text: p.text, isModel: true });
+                    }
+                  }
+                }
+              }
+              const spoken = archSections.filter((s) => !s.isModel).map((s) => s.text).join("\n\n") || buildArchiveReaderPlainText(chat);
+              window.ReadAloud.start({ key: aKey, title: title || "Archived Answer", text: spoken, sections: archSections });
             }
           };
           if (window.ReadAloud && window.ReadAloud.sync) window.ReadAloud.sync();
@@ -8917,7 +8954,7 @@
                 window.ReadAloud.stop();
               } else {
                 const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
-                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "" });
+                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "", panelists: Array.isArray(m.panelists) ? m.panelists : [] });
               }
             };
             return listenBtn;
@@ -13939,6 +13976,7 @@
       const engineSeg = document.getElementById("raEngineSeg");
       const voiceSel = document.getElementById("raVoiceSelect");
       const speedSel = document.getElementById("raSpeedSelect");
+      const includeModelsBtn = document.getElementById("raIncludeModelsBtn");
       const downloadBtn = document.getElementById("raDownloadBtn");
       const closeBtn = document.getElementById("raCloseBtn");
       if (!bar) return;
@@ -13965,11 +14003,14 @@
         key: "",
         title: "",
         rawText: "",
+        sections: [],
+        includeModels: localStorage.getItem("mcs_ra_include_models") !== "0",
         engine: localStorage.getItem("mcs_ra_engine_v2") || "studio",
         speed: Number(localStorage.getItem("mcs_ra_speed") || "1") || 1,
         studioVoice: localStorage.getItem("mcs_ra_studio_voice") || "alloy",
         instantVoiceName: localStorage.getItem("mcs_ra_instant_voice") || "",
         chunks: [],
+        chunkLabels: [],
         idx: 0,
         sessionToken: 0,
         audioEl: (() => {
@@ -13998,7 +14039,12 @@
             const artUrl = new URL("/icon.png", window.location.origin).href;
             navigator.mediaSession.metadata = new MediaMetadata({
               title: ra.title || "Model Collab Studio",
-              artist: ra.engine === "studio" ? `AI Voice · Part ${ra.idx + 1} of ${Math.max(1, ra.chunks.length)}` : "Device Voice",
+              artist: (() => {
+                const secLbl = (ra.chunkLabels && ra.chunkLabels[ra.idx]) ? `${ra.chunkLabels[ra.idx]} · ` : "";
+                return ra.engine === "studio"
+                  ? `AI Voice · ${secLbl}Part ${ra.idx + 1} of ${Math.max(1, ra.chunks.length)}`
+                  : `Device Voice${secLbl ? ` · ${ra.chunkLabels[ra.idx]}` : ""}`;
+              })(),
               album: "Model Collab Studio",
               artwork: [
                 { src: artUrl, sizes: "192x192", type: "image/png" },
@@ -14198,6 +14244,10 @@
         if (downloadBtn) {
           downloadBtn.classList.toggle("hidden", !(ra.engine === "studio" && ra.currentStudioUrl));
         }
+        if (includeModelsBtn) {
+          includeModelsBtn.classList.toggle("active", Boolean(ra.includeModels));
+          includeModelsBtn.setAttribute("aria-pressed", ra.includeModels ? "true" : "false");
+        }
         if (progressFill) {
           const pct = ra.chunks.length ? Math.round(((ra.idx + 1) / ra.chunks.length) * 100) : 0;
           progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
@@ -14261,7 +14311,8 @@
             rebuildChunksAndPlay(0);
             return;
           }
-          statusEl.textContent = `Device · Part ${ra.idx + 1} of ${total}`;
+          const devSec = (ra.chunkLabels && ra.chunkLabels[ra.idx]) ? `${ra.chunkLabels[ra.idx]} · ` : "";
+          statusEl.textContent = `Device · ${devSec}Part ${ra.idx + 1} of ${total}`;
           const utt = new SpeechSynthesisUtterance(text);
           utt.rate = ra.speed;
           const voices = getRankedBrowserVoices();
@@ -14287,14 +14338,15 @@
           };
           window.speechSynthesis.speak(utt);
         } else {
-          statusEl.textContent = `AI Voice · Preparing part ${ra.idx + 1} of ${total}…`;
+          const aiSec = (ra.chunkLabels && ra.chunkLabels[ra.idx]) ? `${ra.chunkLabels[ra.idx]} · ` : "";
+          statusEl.textContent = `AI Voice · ${aiSec}Preparing part ${ra.idx + 1} of ${total}…`;
           ra.currentStudioUrl = "";
           syncButtonsState();
           fetchStudioChunkUrl(text, ra.studioVoice)
             .then((url) => {
               if (token !== ra.sessionToken || !ra.active) return;
               ra.currentStudioUrl = url;
-              statusEl.textContent = `AI Voice · Part ${ra.idx + 1} of ${total}`;
+              statusEl.textContent = `AI Voice · ${aiSec}Part ${ra.idx + 1} of ${total}`;
               const audio = ra.audioEl;
               audio.src = url;
               audio.playbackRate = ra.speed;
@@ -14338,9 +14390,26 @@
       }
 
       function rebuildChunksAndPlay(targetFraction = 0) {
-        const cleaned = cleanMarkdownForSpeech(ra.rawText);
         const maxLen = ra.engine === "studio" ? 1800 : 260;
-        ra.chunks = chunkTextForSpeech(cleaned, maxLen);
+        const activeSections = (Array.isArray(ra.sections) && ra.sections.length)
+          ? ra.sections.filter((s) => s && s.text && (ra.includeModels || !s.isModel))
+          : [{ label: "", text: ra.rawText || "", isModel: false }];
+        const nextChunks = [];
+        const nextLabels = [];
+        for (const sec of activeSections) {
+          const cleaned = cleanMarkdownForSpeech(sec.text);
+          if (!cleaned) continue;
+          const spokenSec = (sec.isModel && sec.label)
+            ? `${sec.label}'s individual reply.\n\n${cleaned}`
+            : cleaned;
+          const parts = chunkTextForSpeech(spokenSec, maxLen);
+          for (const part of parts) {
+            nextChunks.push(part);
+            nextLabels.push(sec.isModel ? (sec.label || "Model") : "");
+          }
+        }
+        ra.chunks = nextChunks;
+        ra.chunkLabels = nextLabels;
         if (!ra.chunks.length) {
           showToast("Nothing readable in this answer.");
           stop();
@@ -14350,9 +14419,28 @@
         playCurrentChunk();
       }
 
-      function start({ key, title, text }) {
-        const cleaned = cleanMarkdownForSpeech(text);
-        if (!cleaned) {
+      function start({ key, title, text, panelists, sections }) {
+        const builtSections = [];
+        if (Array.isArray(sections) && sections.length) {
+          for (const s of sections) {
+            if (s && s.text && String(s.text).trim()) {
+              builtSections.push({ label: s.label || "", text: String(s.text), isModel: Boolean(s.isModel) });
+            }
+          }
+        } else {
+          if (text && String(text).trim()) {
+            builtSections.push({ label: "", text: String(text), isModel: false });
+          }
+          if (Array.isArray(panelists) && panelists.length) {
+            for (const p of panelists) {
+              if (p && p.text && String(p.text).trim()) {
+                builtSections.push({ label: p.label || "Model", text: String(p.text), isModel: true });
+              }
+            }
+          }
+        }
+        const hasAnyReadable = builtSections.some((s) => cleanMarkdownForSpeech(s.text));
+        if (!hasAnyReadable) {
           showToast("Nothing readable in this answer.");
           return;
         }
@@ -14372,6 +14460,7 @@
         ra.key = key || "";
         ra.title = title || "Reading answer";
         ra.rawText = text || "";
+        ra.sections = builtSections;
         ra.currentStudioUrl = "";
         titleEl.textContent = ra.title;
         bar.classList.remove("hidden");
@@ -14481,6 +14570,23 @@
           }
         };
       }
+      if (includeModelsBtn) {
+        includeModelsBtn.classList.toggle("active", Boolean(ra.includeModels));
+        includeModelsBtn.setAttribute("aria-pressed", ra.includeModels ? "true" : "false");
+        includeModelsBtn.onclick = () => {
+          ra.includeModels = !ra.includeModels;
+          localStorage.setItem("mcs_ra_include_models", ra.includeModels ? "1" : "0");
+          includeModelsBtn.classList.toggle("active", Boolean(ra.includeModels));
+          includeModelsBtn.setAttribute("aria-pressed", ra.includeModels ? "true" : "false");
+          showToast(ra.includeModels ? "Listen will continue through all individual model replies." : "Listen will read the summary only.", 2600);
+          if (ra.active) {
+            const frac = ra.chunks.length ? ra.idx / ra.chunks.length : 0;
+            rebuildChunksAndPlay(frac);
+          } else {
+            syncButtonsState();
+          }
+        };
+      }
 
       window.ReadAloud = {
         start,
@@ -14494,7 +14600,7 @@
             const m = msgs[i];
             if (m && m.role !== "user" && m.text && m.text.trim()) {
               const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
-              start({ key: `${state.chatId || "chat"}:${i}`, title: spokenTitle, text: m.text });
+              start({ key: `${state.chatId || "chat"}:${i}`, title: spokenTitle, text: m.text, panelists: Array.isArray(m.panelists) ? m.panelists : [] });
               return true;
             }
           }
