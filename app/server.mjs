@@ -5948,6 +5948,91 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/tts") {
+      const body = await readBody(req);
+      const rawText = String(body.text || "").trim();
+      if (!rawText) {
+        sendJson(res, 400, { error: "No text provided to narrate." });
+        return;
+      }
+      const allowedVoices = ["alloy", "ash", "ballad", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer", "verse"];
+      const reqVoice = String(body.voice || "alloy").toLowerCase().trim();
+      const voice = allowedVoices.includes(reqVoice) ? reqVoice : "alloy";
+      const runAuthCtx = resolveAuthRunContext(reqUser);
+      if (!runAuthCtx.ok) {
+        sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error || "Not authorized for Studio AI narration." });
+        return;
+      }
+      const apiKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
+      if (!apiKey) {
+        sendJson(res, 400, { error: "Add an OpenRouter API key to use Studio AI narration, or switch to Instant voice." });
+        return;
+      }
+      const cleanPassage = rawText.slice(0, 3600);
+      const hash = crypto.createHash("sha256").update(`tts_v1|${voice}|${cleanPassage}`).digest("hex").slice(0, 24);
+      const cacheName = `tts_${hash}.mp3`;
+      const cachePath = path.join(GENERATED_DIR, cacheName);
+      if (fs.existsSync(cachePath)) {
+        sendJson(res, 200, { ok: true, url: `/api/generated/${cacheName}`, cached: true, voice });
+        return;
+      }
+      const lineup = await getLineupAudioModels(apiKey).catch(() => []);
+      const candidateIds = [];
+      for (const m of lineup) {
+        if (m && m.id && !candidateIds.includes(m.id)) candidateIds.push(m.id);
+      }
+      for (const fb of ["openai/gpt-audio-mini", "openai/gpt-4o-mini-audio-preview", "openai/gpt-audio"]) {
+        if (!candidateIds.includes(fb)) candidateIds.push(fb);
+      }
+      const headers = openrouterHeaders(apiKey);
+      let lastErr = "Studio AI voice model did not return audio.";
+      for (const modelId of candidateIds.slice(0, 3)) {
+        try {
+          const resp = await postJsonFlexible(
+            `${OR_API_BASE}/chat/completions`,
+            headers,
+            {
+              model: modelId,
+              modalities: ["text", "audio"],
+              audio: { voice, format: "mp3" },
+              messages: [
+                {
+                  role: "system",
+                  content: "You are a warm, articulate audiobook narrator. Read the user text aloud verbatim with natural pacing and clear phrasing. Do not add any introduction, commentary, summary, or closing remarks—read only the provided text.",
+                },
+                { role: "user", content: cleanPassage },
+              ],
+            },
+            180
+          );
+          if (!resp.ok) {
+            const errTxt = await resp.text().catch(() => "");
+            lastErr = `Model ${modelId} returned HTTP ${resp.status}${errTxt ? ": " + errTxt.slice(0, 140) : ""}`;
+            continue;
+          }
+          const data = await resp.json().catch(() => null);
+          const b64 = data?.choices?.[0]?.message?.audio?.data || "";
+          if (b64 && typeof b64 === "string" && b64.length > 200) {
+            if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+            fs.writeFileSync(cachePath, Buffer.from(b64, "base64"));
+            sendJson(res, 200, {
+              ok: true,
+              url: `/api/generated/${cacheName}`,
+              cached: false,
+              voice,
+              model: modelId,
+              costUsd: Number(data?.usage?.cost || 0),
+            });
+            return;
+          }
+        } catch (e) {
+          lastErr = e instanceof Error ? e.message : String(e);
+        }
+      }
+      sendJson(res, 502, { error: lastErr });
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/media-search") {
       const q = String(url.searchParams.get("q") || "").trim();
       const type = String(url.searchParams.get("type") || "all").toLowerCase();

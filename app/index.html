@@ -4446,6 +4446,149 @@
     @media print {
       .mic-btn, .voice-field-mic-btn { display: none !important; }
     }
+
+    /* Hybrid Read Aloud / Narrate Player Bar (Mozartian understated dock) */
+    .read-aloud-bar {
+      position: relative;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 8px 18px;
+      background-color: var(--card);
+      background-image: none;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12.5px;
+      box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.04);
+    }
+    .read-aloud-bar.hidden { display: none !important; }
+    .read-aloud-transport {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .read-aloud-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+      padding: 0;
+    }
+    .read-aloud-icon-btn:hover { background: var(--card); border-color: var(--accent); }
+    .read-aloud-icon-btn.primary {
+      background: var(--text);
+      color: var(--card);
+      border-color: var(--text);
+    }
+    .read-aloud-icon-btn.primary:hover { opacity: 0.9; }
+    .read-aloud-icon-btn:disabled { opacity: 0.45; cursor: default; }
+    .read-aloud-icon-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .read-aloud-meta {
+      flex: 1;
+      min-width: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .read-aloud-meta-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.2;
+    }
+    .read-aloud-title {
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 340px;
+    }
+    .read-aloud-status {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .read-aloud-progress-track {
+      width: 100%;
+      height: 3px;
+      border-radius: 99px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .read-aloud-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--text);
+      transition: width 0.25s ease;
+    }
+    .read-aloud-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .read-aloud-seg {
+      display: inline-flex;
+      align-items: center;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .read-aloud-seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .read-aloud-seg button.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    }
+    .read-aloud-select {
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      max-width: 150px;
+      cursor: pointer;
+    }
+    .share-btn.listen-active {
+      border-color: var(--text);
+      background: var(--text);
+      color: var(--card);
+    }
+    @media (max-width: 720px) {
+      .read-aloud-bar { padding: 8px 12px; gap: 8px; }
+      .read-aloud-title { max-width: 180px; }
+      .read-aloud-select { max-width: 118px; }
+    }
   </style>
 </head>
 <body>
@@ -4496,6 +4639,7 @@
         <strong id="archiveReaderHeadTitle">Document</strong>
       </div>
       <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="share-btn" id="archiveReaderListenBtn" title="Listen / Read aloud"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg> Listen</button>
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
         <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
         <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
@@ -5181,6 +5325,38 @@
       </div>
     </div>
 
+    <div class="read-aloud-bar hidden" id="readAloudBar" role="region" aria-label="Read aloud player">
+      <div class="read-aloud-transport">
+        <button type="button" class="read-aloud-icon-btn" id="raPrevBtn" title="Previous section" aria-label="Previous section"><svg viewBox="0 0 24 24"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn primary" id="raPlayPauseBtn" title="Play / Pause" aria-label="Play or Pause"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn" id="raNextBtn" title="Next section" aria-label="Next section"><svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg></button>
+      </div>
+      <div class="read-aloud-meta">
+        <div class="read-aloud-meta-top">
+          <span class="read-aloud-title" id="raTitle">Reading answer</span>
+          <span class="read-aloud-status" id="raStatus">Ready</span>
+        </div>
+        <div class="read-aloud-progress-track"><div class="read-aloud-progress-fill" id="raProgressFill"></div></div>
+      </div>
+      <div class="read-aloud-controls">
+        <div class="read-aloud-seg" id="raEngineSeg" title="Switch between Instant device voice and Studio AI narration">
+          <button type="button" data-engine="instant" class="active">Instant</button>
+          <button type="button" data-engine="studio">Studio AI</button>
+        </div>
+        <select class="read-aloud-select" id="raVoiceSelect" title="Select narrator voice" aria-label="Narrator voice"></select>
+        <select class="read-aloud-select" id="raSpeedSelect" title="Playback speed" aria-label="Playback speed">
+          <option value="0.85">0.85×</option>
+          <option value="1" selected>1.0×</option>
+          <option value="1.15">1.15×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+          <option value="1.75">1.75×</option>
+          <option value="2">2.0×</option>
+        </select>
+        <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current Studio AI audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+        <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+    </div>
     <div class="composer-wrap">
       <button type="button" class="ask-more-fab hidden" id="askMoreFab" title="Ask a follow-up question in this chat">Ask more</button>
       <div class="composer" id="composerBox">
@@ -6216,6 +6392,19 @@
         }
         sheet.innerHTML = bodyHtml;
 
+        const listenBtnArch = document.getElementById("archiveReaderListenBtn");
+        if (listenBtnArch) {
+          listenBtnArch.onclick = () => {
+            if (!window.ReadAloud) return;
+            const aKey = `archive:${chat.id || c.id}`;
+            if (window.ReadAloud.isActiveKey(aKey)) {
+              window.ReadAloud.stop();
+            } else {
+              const spoken = (chat.messages || []).filter((m) => m && m.role !== "user" && m.text).map((m) => m.text).join("\n\n") || buildArchiveReaderPlainText(chat);
+              window.ReadAloud.start({ key: aKey, title: title || "Archived Answer", text: spoken });
+            }
+          };
+        }
         copyBtn.onclick = async () => {
           const text = buildArchiveReaderPlainText(chat);
           const ok = await copyTextReliable(text);
@@ -8675,7 +8864,28 @@
           }
 
           const footActions = document.createElement("div");
-          footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
+          footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
+          if (m.text && m.text.trim()) {
+            const listenKey = `${state.chatId || "chat"}:${msgIndex}`;
+            const listenBtn = document.createElement("button");
+            listenBtn.type = "button";
+            listenBtn.className = "share-btn listen-answer-btn";
+            listenBtn.dataset.listenKey = listenKey;
+            const isPlayingThis = Boolean(window.ReadAloud && window.ReadAloud.isActiveKey(listenKey));
+            if (isPlayingThis) listenBtn.classList.add("listen-active");
+            listenBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>${isPlayingThis ? "Stop" : "Listen"}</span>`;
+            listenBtn.title = "Read this answer aloud (Instant or Studio AI voice)";
+            listenBtn.onclick = () => {
+              if (!window.ReadAloud) return;
+              if (window.ReadAloud.isActiveKey(listenKey)) {
+                window.ReadAloud.stop();
+              } else {
+                const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
+                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "" });
+              }
+            };
+            footActions.appendChild(listenBtn);
+          }
           if (msgIndex === lastAssistantIdx) {
             const askMoreAnsBtn = document.createElement("button");
             askMoreAnsBtn.type = "button";
@@ -13487,6 +13697,22 @@
           if (nb) nb.click();
           return true;
         }
+        if (norm === "read aloud" || norm === "narrate" || norm === "read this" || norm === "read answer" || norm === "read it aloud") {
+          stopDictation();
+          if (window.ReadAloud && window.ReadAloud.readLatestAnswer()) return true;
+          showToast("No finished answer to read yet.");
+          return true;
+        }
+        if (norm === "pause reading" || norm === "resume reading") {
+          stopDictation();
+          if (window.ReadAloud) window.ReadAloud.togglePause();
+          return true;
+        }
+        if (norm === "stop reading" || norm === "stop narrating") {
+          stopDictation();
+          if (window.ReadAloud) window.ReadAloud.stop();
+          return true;
+        }
         return false;
       }
 
@@ -13594,6 +13820,484 @@
     window.addEventListener("focus", () => syncWorkspaceFromServer({ force: true }));
     window.addEventListener("pageshow", () => syncWorkspaceFromServer({ force: true }));
     window.addEventListener("online", () => syncWorkspaceFromServer({ force: true }));
+
+    // === Hybrid Read Aloud / Narrate Engine (Instant Browser Voice + Studio AI Narration) ===
+    (function initHybridReadAloud() {
+      const bar = document.getElementById("readAloudBar");
+      const prevBtn = document.getElementById("raPrevBtn");
+      const playPauseBtn = document.getElementById("raPlayPauseBtn");
+      const nextBtn = document.getElementById("raNextBtn");
+      const titleEl = document.getElementById("raTitle");
+      const statusEl = document.getElementById("raStatus");
+      const progressFill = document.getElementById("raProgressFill");
+      const engineSeg = document.getElementById("raEngineSeg");
+      const voiceSel = document.getElementById("raVoiceSelect");
+      const speedSel = document.getElementById("raSpeedSelect");
+      const downloadBtn = document.getElementById("raDownloadBtn");
+      const closeBtn = document.getElementById("raCloseBtn");
+      if (!bar) return;
+
+      const STUDIO_VOICES = [
+        { id: "alloy", label: "Alloy (Balanced)" },
+        { id: "nova", label: "Nova (Warm)" },
+        { id: "onyx", label: "Onyx (Deep)" },
+        { id: "echo", label: "Echo (Crisp)" },
+        { id: "fable", label: "Fable (Storyteller)" },
+        { id: "shimmer", label: "Shimmer (Clear)" },
+        { id: "sage", label: "Sage (Calm)" },
+        { id: "ash", label: "Ash (Direct)" },
+        { id: "coral", label: "Coral (Bright)" },
+        { id: "verse", label: "Verse (Expressive)" },
+      ];
+
+      const PLAY_SVG = `<svg viewBox="0 0 24 24"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
+      const PAUSE_SVG = `<svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`;
+
+      const ra = {
+        active: false,
+        paused: false,
+        key: "",
+        title: "",
+        rawText: "",
+        engine: localStorage.getItem("mcs_ra_engine") || "instant",
+        speed: Number(localStorage.getItem("mcs_ra_speed") || "1") || 1,
+        studioVoice: localStorage.getItem("mcs_ra_studio_voice") || "alloy",
+        instantVoiceName: localStorage.getItem("mcs_ra_instant_voice") || "",
+        chunks: [],
+        idx: 0,
+        sessionToken: 0,
+        audioEl: null,
+        currentStudioUrl: "",
+        studioCache: new Map(),
+        studioInflight: new Map(),
+      };
+
+      if (speedSel) speedSel.value = String(ra.speed);
+
+      function cleanMarkdownForSpeech(md) {
+        let s = String(md || "");
+        s = s.replace(/```[\s\S]*?```/g, "\nCode block omitted.\n");
+        s = s.replace(/`([^`]+)`/g, "$1");
+        s = s.replace(/!\[([^\]]*)\]\([^)]+\)/g, "");
+        s = s.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1");
+        s = s.replace(/^#{1,6}\s+/gm, "");
+        s = s.replace(/^\s*>+\s?/gm, "");
+        s = s.replace(/^\s*[-*_]{3,}\s*$/gm, "\n");
+        s = s.replace(/\*\*([^*]+)\*\*/g, "$1");
+        s = s.replace(/__([^_]+)__/g, "$1");
+        s = s.replace(/(^|\W)\*([^*\n]+)\*(?=\W|$)/g, "$1$2");
+        s = s.replace(/(^|\W)_([^_\n]+)_(?=\W|$)/g, "$1$2");
+        s = s.replace(/\[MEDIA_PICK:[^\]]+\]/gi, "");
+        s = s.replace(/https?:\/\/\S+/g, "");
+        s = s.replace(/\|/g, ", ");
+        s = s.replace(/[ \t]+/g, " ");
+        s = s.replace(/\n{3,}/g, "\n\n").trim();
+        return s;
+      }
+
+      function chunkTextForSpeech(cleanText, maxLen) {
+        const paras = String(cleanText || "").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+        const chunks = [];
+        for (const para of paras) {
+          if (para.length <= maxLen) {
+            if (chunks.length && (chunks[chunks.length - 1].length + para.length + 2) <= maxLen && maxLen >= 600) {
+              chunks[chunks.length - 1] += "\n\n" + para;
+            } else {
+              chunks.push(para);
+            }
+            continue;
+          }
+          const sentences = para.match(/[^.!?\n]+[.!?\n]*\s*/g) || [para];
+          let buf = "";
+          for (const sent of sentences) {
+            const trimmed = sent.trim();
+            if (!trimmed) continue;
+            if ((buf.length + trimmed.length + 1) <= maxLen) {
+              buf = buf ? buf + " " + trimmed : trimmed;
+            } else {
+              if (buf) chunks.push(buf);
+              if (trimmed.length > maxLen) {
+                for (let k = 0; k < trimmed.length; k += maxLen) {
+                  chunks.push(trimmed.slice(k, k + maxLen).trim());
+                }
+                buf = "";
+              } else {
+                buf = trimmed;
+              }
+            }
+          }
+          if (buf) chunks.push(buf);
+        }
+        return chunks.filter(Boolean);
+      }
+
+      function getRankedBrowserVoices() {
+        if (!("speechSynthesis" in window)) return [];
+        const all = window.speechSynthesis.getVoices() || [];
+        const score = (v) => {
+          const n = (v.name || "").toLowerCase();
+          const l = (v.lang || "").toLowerCase();
+          let sc = 0;
+          if (l.startsWith("en")) sc += 40;
+          if (/premium|enhanced|natural|siri|neural/.test(n)) sc += 30;
+          if (/samantha|ava|allison|daniel|jamie|serena|alex|karen|moira|tessa|google us english|google uk english/.test(n)) sc += 20;
+          if (v.default) sc += 5;
+          return sc;
+        };
+        return [...all].sort((a, b) => score(b) - score(a));
+      }
+
+      function populateVoiceSelect() {
+        if (!voiceSel) return;
+        voiceSel.innerHTML = "";
+        if (ra.engine === "studio") {
+          for (const v of STUDIO_VOICES) {
+            const opt = document.createElement("option");
+            opt.value = v.id;
+            opt.textContent = v.label;
+            if (v.id === ra.studioVoice) opt.selected = true;
+            voiceSel.appendChild(opt);
+          }
+        } else {
+          const voices = getRankedBrowserVoices();
+          if (!voices.length) {
+            const opt = document.createElement("option");
+            opt.value = "";
+            opt.textContent = "System Default";
+            voiceSel.appendChild(opt);
+            return;
+          }
+          const top = voices.slice(0, 40);
+          let matched = false;
+          for (const v of top) {
+            const opt = document.createElement("option");
+            opt.value = v.name;
+            opt.textContent = `${v.name} (${v.lang})`;
+            if (ra.instantVoiceName && v.name === ra.instantVoiceName) {
+              opt.selected = true;
+              matched = true;
+            }
+            voiceSel.appendChild(opt);
+          }
+          if (!matched && top[0]) {
+            ra.instantVoiceName = top[0].name;
+            voiceSel.value = top[0].name;
+          }
+        }
+      }
+
+      if ("speechSynthesis" in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = () => {
+          if (ra.engine === "instant") populateVoiceSelect();
+        };
+      }
+
+      function syncButtonsState() {
+        document.querySelectorAll(".listen-answer-btn").forEach((btn) => {
+          const isThis = ra.active && btn.dataset.listenKey === ra.key;
+          btn.classList.toggle("listen-active", isThis);
+          const sp = btn.querySelector("span");
+          if (sp) sp.textContent = isThis ? "Stop" : "Listen";
+        });
+        if (engineSeg) {
+          engineSeg.querySelectorAll("button").forEach((b) => {
+            b.classList.toggle("active", b.dataset.engine === ra.engine);
+          });
+        }
+        if (playPauseBtn) playPauseBtn.innerHTML = ra.paused ? PLAY_SVG : PAUSE_SVG;
+        if (prevBtn) prevBtn.disabled = !ra.active || ra.idx <= 0;
+        if (nextBtn) nextBtn.disabled = !ra.active || ra.idx >= ra.chunks.length - 1;
+        if (downloadBtn) {
+          downloadBtn.classList.toggle("hidden", !(ra.engine === "studio" && ra.currentStudioUrl));
+        }
+        if (progressFill) {
+          const pct = ra.chunks.length ? Math.round(((ra.idx + 1) / ra.chunks.length) * 100) : 0;
+          progressFill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+        }
+      }
+
+      function stopPlaybackOnly() {
+        ra.sessionToken += 1;
+        try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch {}
+        if (ra.audioEl) {
+          try { ra.audioEl.pause(); ra.audioEl.src = ""; } catch {}
+          ra.audioEl = null;
+        }
+      }
+
+      async function fetchStudioChunkUrl(chunkText, voice) {
+        const cacheKey = `${voice}|${chunkText}`;
+        if (ra.studioCache.has(cacheKey)) return ra.studioCache.get(cacheKey);
+        if (ra.studioInflight.has(cacheKey)) return ra.studioInflight.get(cacheKey);
+        const p = fetch("/api/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: chunkText, voice }),
+        })
+          .then(async (r) => {
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.url) throw new Error(d.error || `HTTP ${r.status}`);
+            ra.studioCache.set(cacheKey, d.url);
+            return d.url;
+          })
+          .finally(() => { ra.studioInflight.delete(cacheKey); });
+        ra.studioInflight.set(cacheKey, p);
+        return p;
+      }
+
+      function playCurrentChunk() {
+        if (!ra.active || !ra.chunks.length) return;
+        if (ra.idx < 0) ra.idx = 0;
+        if (ra.idx >= ra.chunks.length) {
+          statusEl.textContent = "Finished";
+          ra.paused = true;
+          syncButtonsState();
+          return;
+        }
+        stopPlaybackOnly();
+        const token = ra.sessionToken;
+        ra.paused = false;
+        const text = ra.chunks[ra.idx];
+        const total = ra.chunks.length;
+        syncButtonsState();
+
+        if (ra.engine === "instant") {
+          if (!("speechSynthesis" in window)) {
+            showToast("Instant device voice is unavailable in this browser — switching to Studio AI.");
+            ra.engine = "studio";
+            localStorage.setItem("mcs_ra_engine", "studio");
+            rebuildChunksAndPlay(0);
+            return;
+          }
+          statusEl.textContent = `Instant · Part ${ra.idx + 1} of ${total}`;
+          const utt = new SpeechSynthesisUtterance(text);
+          utt.rate = ra.speed;
+          const voices = getRankedBrowserVoices();
+          const chosen = voices.find((v) => v.name === ra.instantVoiceName) || voices[0];
+          if (chosen) utt.voice = chosen;
+          utt.onend = () => {
+            if (token !== ra.sessionToken || !ra.active) return;
+            if (ra.idx + 1 < ra.chunks.length) {
+              ra.idx += 1;
+              playCurrentChunk();
+            } else {
+              statusEl.textContent = "Finished";
+              ra.paused = true;
+              syncButtonsState();
+            }
+          };
+          utt.onerror = (ev) => {
+            if (token !== ra.sessionToken || !ra.active) return;
+            if (ev && (ev.error === "canceled" || ev.error === "interrupted")) return;
+            statusEl.textContent = "Voice paused";
+            ra.paused = true;
+            syncButtonsState();
+          };
+          window.speechSynthesis.speak(utt);
+        } else {
+          statusEl.textContent = `Studio AI · Preparing part ${ra.idx + 1} of ${total}…`;
+          ra.currentStudioUrl = "";
+          syncButtonsState();
+          fetchStudioChunkUrl(text, ra.studioVoice)
+            .then((url) => {
+              if (token !== ra.sessionToken || !ra.active) return;
+              ra.currentStudioUrl = url;
+              statusEl.textContent = `Studio AI · Part ${ra.idx + 1} of ${total}`;
+              const audio = new Audio(url);
+              audio.playbackRate = ra.speed;
+              ra.audioEl = audio;
+              syncButtonsState();
+              // Pre-fetch next paragraph in the background for gapless audiobook flow
+              if (ra.idx + 1 < ra.chunks.length) {
+                fetchStudioChunkUrl(ra.chunks[ra.idx + 1], ra.studioVoice).catch(() => {});
+              }
+              audio.onended = () => {
+                if (token !== ra.sessionToken || !ra.active) return;
+                if (ra.idx + 1 < ra.chunks.length) {
+                  ra.idx += 1;
+                  playCurrentChunk();
+                } else {
+                  statusEl.textContent = "Finished";
+                  ra.paused = true;
+                  syncButtonsState();
+                }
+              };
+              audio.onerror = () => {
+                if (token !== ra.sessionToken || !ra.active) return;
+                statusEl.textContent = "Audio error";
+                ra.paused = true;
+                syncButtonsState();
+              };
+              audio.play().catch(() => {
+                if (token !== ra.sessionToken) return;
+                ra.paused = true;
+                statusEl.textContent = "Tap Play to resume";
+                syncButtonsState();
+              });
+            })
+            .catch((err) => {
+              if (token !== ra.sessionToken || !ra.active) return;
+              showToast(`Studio AI voice unavailable (${err.message || "error"}) — falling back to Instant voice.`, 4200);
+              ra.engine = "instant";
+              localStorage.setItem("mcs_ra_engine", "instant");
+              populateVoiceSelect();
+              rebuildChunksAndPlay(0);
+            });
+        }
+      }
+
+      function rebuildChunksAndPlay(targetFraction = 0) {
+        const cleaned = cleanMarkdownForSpeech(ra.rawText);
+        const maxLen = ra.engine === "studio" ? 1100 : 260;
+        ra.chunks = chunkTextForSpeech(cleaned, maxLen);
+        if (!ra.chunks.length) {
+          showToast("Nothing readable in this answer.");
+          stop();
+          return;
+        }
+        ra.idx = Math.min(ra.chunks.length - 1, Math.max(0, Math.floor(targetFraction * ra.chunks.length)));
+        playCurrentChunk();
+      }
+
+      function start({ key, title, text }) {
+        const cleaned = cleanMarkdownForSpeech(text);
+        if (!cleaned) {
+          showToast("Nothing readable in this answer.");
+          return;
+        }
+        ra.active = true;
+        ra.paused = false;
+        ra.key = key || "";
+        ra.title = title || "Reading answer";
+        ra.rawText = text || "";
+        ra.currentStudioUrl = "";
+        titleEl.textContent = ra.title;
+        bar.classList.remove("hidden");
+        populateVoiceSelect();
+        rebuildChunksAndPlay(0);
+      }
+
+      function togglePause() {
+        if (!ra.active) return;
+        if (ra.engine === "instant") {
+          if (ra.paused) {
+            if ("speechSynthesis" in window && window.speechSynthesis.paused) {
+              window.speechSynthesis.resume();
+              ra.paused = false;
+              syncButtonsState();
+            } else {
+              if (ra.idx >= ra.chunks.length - 1 && statusEl.textContent === "Finished") ra.idx = 0;
+              playCurrentChunk();
+            }
+          } else {
+            if ("speechSynthesis" in window && window.speechSynthesis.speaking) {
+              window.speechSynthesis.pause();
+            }
+            ra.paused = true;
+            syncButtonsState();
+          }
+        } else {
+          if (!ra.audioEl) {
+            if (statusEl.textContent === "Finished") ra.idx = 0;
+            playCurrentChunk();
+            return;
+          }
+          if (ra.paused) {
+            ra.audioEl.play().catch(() => {});
+            ra.paused = false;
+          } else {
+            ra.audioEl.pause();
+            ra.paused = true;
+          }
+          syncButtonsState();
+        }
+      }
+
+      function stop() {
+        stopPlaybackOnly();
+        ra.active = false;
+        ra.paused = false;
+        ra.key = "";
+        ra.currentStudioUrl = "";
+        bar.classList.add("hidden");
+        syncButtonsState();
+      }
+
+      if (playPauseBtn) playPauseBtn.onclick = togglePause;
+      if (prevBtn) prevBtn.onclick = () => { if (ra.active && ra.idx > 0) { ra.idx -= 1; playCurrentChunk(); } };
+      if (nextBtn) nextBtn.onclick = () => { if (ra.active && ra.idx < ra.chunks.length - 1) { ra.idx += 1; playCurrentChunk(); } };
+      if (closeBtn) closeBtn.onclick = stop;
+      if (downloadBtn) {
+        downloadBtn.onclick = () => {
+          if (!ra.currentStudioUrl) return;
+          const a = document.createElement("a");
+          a.href = ra.currentStudioUrl;
+          a.download = `${(ra.title || "narration").replace(/[^a-z0-9]+/gi, "_").slice(0, 40)}_part${ra.idx + 1}.mp3`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+      }
+      if (engineSeg) {
+        engineSeg.querySelectorAll("button").forEach((btn) => {
+          btn.onclick = () => {
+            const nextEng = btn.dataset.engine === "studio" ? "studio" : "instant";
+            if (nextEng === ra.engine) return;
+            const frac = ra.chunks.length ? ra.idx / ra.chunks.length : 0;
+            ra.engine = nextEng;
+            localStorage.setItem("mcs_ra_engine", ra.engine);
+            populateVoiceSelect();
+            if (ra.active) rebuildChunksAndPlay(frac);
+            else syncButtonsState();
+          };
+        });
+      }
+      if (voiceSel) {
+        voiceSel.onchange = () => {
+          if (ra.engine === "studio") {
+            ra.studioVoice = voiceSel.value || "alloy";
+            localStorage.setItem("mcs_ra_studio_voice", ra.studioVoice);
+          } else {
+            ra.instantVoiceName = voiceSel.value || "";
+            localStorage.setItem("mcs_ra_instant_voice", ra.instantVoiceName);
+          }
+          if (ra.active && !ra.paused) playCurrentChunk();
+        };
+      }
+      if (speedSel) {
+        speedSel.onchange = () => {
+          ra.speed = Number(speedSel.value) || 1;
+          localStorage.setItem("mcs_ra_speed", String(ra.speed));
+          if (ra.active) {
+            if (ra.engine === "studio" && ra.audioEl) {
+              ra.audioEl.playbackRate = ra.speed;
+            } else if (!ra.paused) {
+              playCurrentChunk();
+            }
+          }
+        };
+      }
+
+      window.ReadAloud = {
+        start,
+        stop,
+        togglePause,
+        isActiveKey: (k) => Boolean(ra.active && ra.key && ra.key === k),
+        readLatestAnswer: () => {
+          const msgs = (typeof state !== "undefined" && Array.isArray(state.messages)) ? state.messages : [];
+          for (let i = msgs.length - 1; i >= 0; i--) {
+            const m = msgs[i];
+            if (m && m.role !== "user" && m.text && m.text.trim()) {
+              const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
+              start({ key: `${state.chatId || "chat"}:${i}`, title: spokenTitle, text: m.text });
+              return true;
+            }
+          }
+          return false;
+        },
+      };
+    })();
+
   </script>
 </body>
 </html>
