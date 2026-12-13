@@ -3195,6 +3195,39 @@
       height: 100%;
       opacity: 1;
     }
+    /* Strict layering: geometric lattice & rosette ALWAYS behind UI; bubbles/cards cover them */
+    .main {
+      position: relative;
+    }
+    .topbar {
+      position: relative;
+      z-index: 5;
+    }
+    .messages {
+      position: relative;
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+    .messages-inner {
+      position: relative;
+      z-index: 2;
+    }
+    .composer-wrap {
+      position: relative;
+      z-index: 5;
+      background-color: transparent !important;
+      background-image: none !important;
+    }
+    .composer-wrap .composer {
+      position: relative;
+      z-index: 2;
+    }
+    .composer-wrap textarea {
+      background: var(--card);
+    }
+    .composer-wrap textarea:focus {
+      background: var(--card);
+    }
     .host-layout {
       position: relative;
       z-index: 1;
@@ -3594,13 +3627,13 @@
     }
     .empty-state {
       position: relative;
-      z-index: 1;
+      z-index: auto;
       margin: 0 auto;
       padding: 24px 28px 28px;
     }
     .empty-state > *:not(.empty-geo-bg) {
       position: relative;
-      z-index: 1;
+      z-index: 2;
     }
     .empty-geo-bg {
       position: fixed;
