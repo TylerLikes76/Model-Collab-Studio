@@ -3669,12 +3669,12 @@
       z-index: 2;
     }
     .empty-geo-bg {
-      position: fixed;
+      position: absolute;
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: min(1040px, 96vw, 96vh);
-      height: min(1040px, 96vw, 96vh);
+      width: min(920px, 84vw, 72vh);
+      height: min(920px, 84vw, 72vh);
       pointer-events: none;
       user-select: none;
       z-index: 0;
@@ -3688,8 +3688,12 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.72' opacity='0.095'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
       background-size: 120px 120px;
       background-repeat: repeat;
-      background-position: top center;
+      background-position: center;
       background-attachment: fixed;
+    }
+    .main {
+      background-attachment: scroll;
+      background-position: center;
     }
     html[data-theme="midnight"] .main,
     html[data-theme="midnight"] .messages,
@@ -3704,8 +3708,13 @@
       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23e8e4dc' stroke-width='0.72' opacity='0.072'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
       background-size: 120px 120px;
       background-repeat: repeat;
-      background-position: top center;
+      background-position: center;
       background-attachment: fixed;
+    }
+    html[data-theme="midnight"] .main,
+    html[data-theme="obsidian"] .main {
+      background-attachment: scroll;
+      background-position: center;
     }
     .host-geo-bg {
       top: 50%;
@@ -8326,7 +8335,7 @@
         const subEmpty = document.createElement("div");
         subEmpty.className = "empty-state";
         subEmpty.innerHTML = `
-          ${buildMozartRosetteSvg()}
+          ${buildMozartGeometrySvg()}
           <h2 style="margin-top:8px;">Sub-chat: ${escapeHtml(parentLabel)}</h2>
           <p class="empty-sub">Enter your follow-up prompt below. It will automatically start and save as a sub-chat nested under <strong>${escapeHtml(parentLabel)}</strong> with the original conversation context carried over.</p>
           <div style="margin-top:14px;">
