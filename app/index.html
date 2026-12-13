@@ -3673,12 +3673,13 @@
       left: 50%;
       top: 50%;
       transform: translate(-50%, -50%);
-      width: min(920px, 84vw, 72vh);
-      height: min(920px, 84vw, 72vh);
+      width: var(--mozart-geo-size, clamp(280px, min(86vw, 76vh), 1440px));
+      height: var(--mozart-geo-size, clamp(280px, min(86vw, 76vh), 1440px));
       pointer-events: none;
       user-select: none;
       z-index: 0;
       opacity: 0.30;
+      transition: width 0.22s ease, height 0.22s ease;
     }
     .main,
     .messages,
@@ -3718,8 +3719,9 @@
     }
     .host-geo-bg {
       top: 50%;
-      width: min(1040px, 96vw, 96vh);
-      height: min(1040px, 96vw, 96vh);
+      width: var(--mozart-host-geo-size, clamp(300px, min(88vw, 90vh), 1440px));
+      height: var(--mozart-host-geo-size, clamp(300px, min(88vw, 90vh), 1440px));
+      transition: width 0.22s ease, height 0.22s ease;
     }
     .host-geo-bg .empty-geo-bg {
       position: static;
@@ -7754,6 +7756,55 @@
       wrap.appendChild(btn);
       wrap.appendChild(menu);
       return wrap;
+    }
+
+    function syncMozartGeometryScale() {
+      const root = document.documentElement;
+      const vw = Math.max(320, window.innerWidth || 1024);
+      const vh = Math.max(320, window.innerHeight || 768);
+      // Central chat pane (.messages): size the central Mozartian design proportionally to the live central viewing pane
+      // so the solid 68% core sits at golden-ratio balance (~0.618 of the pane) while the feathered outer halo breathes cleanly
+      const pane = document.getElementById("messages");
+      let pw = vw;
+      let ph = vh;
+      if (pane) {
+        const r = pane.getBoundingClientRect();
+        if (r.width > 120 && r.height > 120) {
+          pw = r.width;
+          ph = r.height;
+        }
+      }
+      const wRatio = pw < 560 ? 0.94 : 0.88;
+      const hRatio = pw < 560 ? 0.90 : 0.94;
+      // Golden-ratio Mozartian proportion: 0.618 / 0.68 ≈ 0.909 of the limiting span on wide panes,
+      // gently fuller on compact screens so it frames the centerpiece harmoniously at every viewport size.
+      const harmonicScale = pw < 560 ? 0.96 : 0.91;
+      const limiting = Math.min(pw * wRatio, ph * hRatio);
+      const centralSize = Math.round(Math.max(280, Math.min(1440, limiting * harmonicScale)));
+      root.style.setProperty("--mozart-geo-size", centralSize + "px");
+
+      // Full-screen overlay views (Archive, Guest Control Panel, Sub-Guests, Guest Work)
+      const hostLimiting = Math.min(vw * 0.86, vh * 0.90);
+      const hostSize = Math.round(Math.max(300, Math.min(1440, hostLimiting * 0.92)));
+      root.style.setProperty("--mozart-host-geo-size", hostSize + "px");
+    }
+    let mozartGeoResizeBound = false;
+    function bindMozartGeometryScale() {
+      if (mozartGeoResizeBound) return;
+      mozartGeoResizeBound = true;
+      syncMozartGeometryScale();
+      window.addEventListener("resize", syncMozartGeometryScale, { passive: true });
+      window.addEventListener("orientationchange", syncMozartGeometryScale, { passive: true });
+      const pane = document.getElementById("messages");
+      if (pane && typeof ResizeObserver === "function") {
+        const ro = new ResizeObserver(() => syncMozartGeometryScale());
+        ro.observe(pane);
+      }
+    }
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", bindMozartGeometryScale);
+    } else {
+      bindMozartGeometryScale();
     }
 
     let mozartGeoUid = 0;
