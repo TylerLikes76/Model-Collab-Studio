@@ -4668,9 +4668,15 @@
       color: var(--card);
     }
     @media (max-width: 720px) {
-      .read-aloud-bar { padding: 8px 12px; gap: 8px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); }
-      .read-aloud-title { max-width: 180px; }
-      .read-aloud-select { max-width: 118px; }
+      .read-aloud-bar { padding: 8px 10px; gap: 8px; bottom: max(10px, env(safe-area-inset-bottom)); width: calc(100vw - 16px); max-width: calc(100vw - 16px); box-sizing: border-box; flex-wrap: wrap; }
+      .read-aloud-transport { order: 1; }
+      .read-aloud-meta { order: 2; flex: 1 1 0; min-width: 0; }
+      .read-aloud-title { max-width: none; min-width: 0; }
+      #raCloseBtn { order: 3; flex-shrink: 0; }
+      .read-aloud-controls { order: 4; flex: 1 0 100%; width: 100%; max-width: 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+      .read-aloud-controls::-webkit-scrollbar { display: none; }
+      .read-aloud-controls > * { flex-shrink: 0; }
+      .read-aloud-select { max-width: 124px; }
     }
   </style>
 </head>
@@ -5546,8 +5552,8 @@
         </select>
         <button type="button" class="read-aloud-toggle active" id="raIncludeModelsBtn" title="Continue reading all individual model replies below the summary (on by default)" aria-pressed="true">+ Models</button>
         <button type="button" class="read-aloud-icon-btn hidden" id="raDownloadBtn" title="Download current AI Voice audio (MP3)" aria-label="Download MP3"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
-        <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
       </div>
+      <button type="button" class="read-aloud-icon-btn" id="raCloseBtn" title="Stop and close player" aria-label="Stop reading"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
 
   <script>
