@@ -35,7 +35,7 @@
       --border: #e2ded5;
       --accent: #2557a7;
       --accent-soft: #e6eef9;
-      --user-bubble: #1e293b;
+      --user-bubble: #2557a7;
       --user-text: #ffffff;
       --ok: #258554;
       --ok-bg: #e4f5ec;
@@ -109,7 +109,7 @@
       --border: #cfd9e6;
       --accent: #334e8c;
       --accent-soft: #e0e8f9;
-      --user-bubble: #1e293b;
+      --user-bubble: #334e8c;
       --user-text: #ffffff;
     }
     html[data-theme="terracotta"] {
@@ -1898,28 +1898,47 @@
       background: var(--card);
       padding: 12px 24px max(14px, env(safe-area-inset-bottom));
     }
-    .ask-more-fab {
-      position: absolute;
-      right: 22px;
-      bottom: calc(100% + 14px);
-      z-index: 15;
+    .user-prompt-line {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 12px;
+      width: 100%;
+    }
+    .chat-top-close-btn {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 15px;
-      border-radius: 999px;
-      border: 1px solid rgba(36, 44, 55, 0.16);
-      background: #242c37;
-      color: #fff;
-      font-family: var(--font-ui);
-      font-size: 13px;
-      font-weight: 600;
+      justify-content: center;
       cursor: pointer;
-      box-shadow: 0 4px 14px rgba(28, 27, 24, 0.16);
-      transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
-    .ask-more-fab:hover { background: #19202a; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(28, 27, 24, 0.22); }
-    .ask-more-fab.hidden { display: none !important; }
+    .chat-top-close-btn:hover {
+      background: var(--muted-bg);
+      border-color: #cfc9bc;
+      color: var(--text);
+    }
+    .chat-top-close-btn svg {
+      width: 9px;
+      height: 9px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.9;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .chat-foot-delete-btn:hover {
+      color: var(--danger);
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+    }
     .ask-more-answer-btn { background: #242c37; color: #fff; border-color: #242c37; }
     .ask-more-answer-btn:hover { background: #19202a; border-color: #19202a; color: #fff; }
     .followup-banner {
@@ -4261,14 +4280,8 @@
         flex-shrink: 0;
         padding: 0;
       }
-      .ask-more-fab, #askMoreFab, #composerAskMoreBtn {
+      #composerAskMoreBtn {
         display: none !important;
-      }
-    }
-    /* Non-maximized windows: extra bottom scroll room so the floating Ask More button sits cleanly below Task History */
-    @media (max-width: 1680px) and (min-width: 861px) {
-      .messages-inner:not(:has(.empty-state)) {
-        padding-bottom: 56px;
       }
     }
     .add-shortcut-fab {
@@ -5582,7 +5595,6 @@
     </div>
 
     <div class="composer-wrap">
-      <button type="button" class="ask-more-fab hidden" id="askMoreFab" title="Ask a follow-up question in this chat">Ask more</button>
       <div class="composer" id="composerBox">
         <div class="mobile-composer-bar">
           <button type="button" class="mobile-pill-btn" id="mobileOptsToggleBtn" aria-expanded="false" title="Choose prompt mode and reply length">
@@ -7593,6 +7605,28 @@
       };
     });
 
+    function closeActiveChatView({ focusInput = false } = {}) {
+      if (state.busy) state.viewDetachedFromRun = true;
+      state.startNewChatOnSend = false;
+      state.followUpMode = false;
+      state.followUpParentChatId = null;
+      updateFollowUpUI();
+      state.chatId = null;
+      state.parentChatId = null;
+      state.messages = [];
+      state.attachedFiles = [];
+      state.partialPeers = {};
+      state.showPartialResults = false;
+      closeRowMenu();
+      if (typeof closeAllShareMenus === "function") closeAllShareMenus();
+      hidePauseBanner();
+      closeTaskHistory();
+      renderAttachedChips();
+      renderSidebar();
+      renderMessages({ scrollToTop: true });
+      if (focusInput) document.getElementById("promptInput")?.focus();
+    }
+
     document.getElementById("newChatBtn").onclick = () => {
       if (state.busy) state.viewDetachedFromRun = true;
       state.startNewChatOnSend = false;
@@ -9225,8 +9259,7 @@
       const showAskMore = hasFinishedAnswer && !isViewedChatBusy;
       const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
       if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
-      const askMoreFab = document.getElementById("askMoreFab");
-      if (askMoreFab) askMoreFab.classList.toggle("hidden", !showAskMore);
+
       const activeProj = state.projects.find((p) => p.id === state.projectId);
       const promptInputEl = document.getElementById("promptInput");
       if (promptInputEl) {
@@ -9398,6 +9431,22 @@
       const firstUserIdx = state.messages.findIndex((x) => x && x.role === "user");
       const lastAssistantIdx = state.messages.reduce((acc, x, idx) => (x && x.role === "assistant" ? idx : acc), -1);
       const currentChatObj = state.chatId ? (state.chats.find((c) => c.id === state.chatId) || { id: state.chatId, title: (state.messages[firstUserIdx] && state.messages[firstUserIdx].text) || "Untitled chat" }) : null;
+      const makeTopCloseBtn = () => {
+        const topCloseBtn = document.createElement("button");
+        topCloseBtn.type = "button";
+        topCloseBtn.className = "chat-top-close-btn";
+        topCloseBtn.title = "Close chat view";
+        topCloseBtn.setAttribute("aria-label", "Close chat view");
+        topCloseBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+        topCloseBtn.onclick = () => closeActiveChatView();
+        return topCloseBtn;
+      };
+      if (firstUserIdx < 0) {
+        const fallbackLine = document.createElement("div");
+        fallbackLine.className = "user-prompt-line";
+        fallbackLine.appendChild(makeTopCloseBtn());
+        box.appendChild(fallbackLine);
+      }
       state.messages.forEach((m, msgIndex) => {
         const row = document.createElement("div");
         row.className = `msg-row ${m.role}`;
@@ -9409,102 +9458,15 @@
           const textDiv = document.createElement("div");
           textDiv.textContent = filesNote + m.text;
           bubble.appendChild(textDiv);
-          row.appendChild(bubble);
-          const actionRow = document.createElement("div");
-          actionRow.className = "prompt-action-row";
-          const addSep = () => {
-            const sep = document.createElement("span");
-            sep.className = "prompt-action-sep";
-            sep.setAttribute("aria-hidden", "true");
-            sep.textContent = "·";
-            actionRow.appendChild(sep);
-          };
-          const editBtn = document.createElement("button");
-          editBtn.type = "button";
-          editBtn.className = "prompt-action-btn";
-          editBtn.textContent = "Edit";
-          editBtn.title = "Edit this prompt and re-send";
-          editBtn.onclick = () => {
-            if (state.busy || bubble.querySelector(".inline-prompt-editor")) return;
-            const origText = m.text || "";
-            const origActionHtml = Array.from(actionRow.children);
-            textDiv.style.display = "none";
-            const ta = document.createElement("textarea");
-            ta.className = "inline-prompt-editor";
-            ta.value = origText;
-            ta.rows = Math.max(2, Math.min(8, origText.split("\n").length + 1));
-            bubble.appendChild(ta);
-            const exitEdit = () => {
-              ta.remove();
-              textDiv.style.display = "";
-              actionRow.innerHTML = "";
-              origActionHtml.forEach((n) => actionRow.appendChild(n));
-            };
-            const submitEdited = () => {
-              const nextText = ta.value.trim();
-              if (!nextText) return;
-              exitEdit();
-              sendMessage({
-                asNewChat: msgIndex === firstUserIdx || !state.projectId,
-                directPrompt: nextText,
-                directFiles: Array.isArray(m.files) ? [...m.files] : [],
-              });
-            };
-            actionRow.innerHTML = "";
-            const runBtn = document.createElement("button");
-            runBtn.type = "button";
-            runBtn.className = "prompt-action-btn primary";
-            runBtn.textContent = "Run Edited Prompt";
-            runBtn.onclick = submitEdited;
-            const sepEdit = document.createElement("span");
-            sepEdit.className = "prompt-action-sep";
-            sepEdit.textContent = "·";
-            const cancelEditBtn = document.createElement("button");
-            cancelEditBtn.type = "button";
-            cancelEditBtn.className = "prompt-action-btn";
-            cancelEditBtn.textContent = "Cancel";
-            cancelEditBtn.onclick = exitEdit;
-            actionRow.appendChild(runBtn);
-            actionRow.appendChild(sepEdit);
-            actionRow.appendChild(cancelEditBtn);
-            ta.addEventListener("keydown", (ev) => {
-              if (ev.key === "Enter" && !ev.shiftKey) {
-                ev.preventDefault();
-                submitEdited();
-              } else if (ev.key === "Escape") {
-                ev.preventDefault();
-                exitEdit();
-              }
-            });
-            ta.focus();
-            ta.setSelectionRange(ta.value.length, ta.value.length);
-          };
-          actionRow.appendChild(editBtn);
-          if (msgIndex === firstUserIdx && lastAssistantIdx >= 0 && currentChatObj) {
-            addSep();
-            const archBtn = document.createElement("button");
-            archBtn.type = "button";
-            archBtn.className = "prompt-action-btn";
-            archBtn.textContent = currentChatObj.archived ? "Restore" : "Archive";
-            archBtn.title = currentChatObj.archived ? "Restore this chat from Archive" : "Send this chat to Archive";
-            archBtn.onclick = async () => {
-              await setChatArchived(currentChatObj, !currentChatObj.archived);
-            };
-            actionRow.appendChild(archBtn);
-
-            addSep();
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.className = "prompt-action-btn danger";
-            delBtn.textContent = "Delete";
-            delBtn.title = "Delete this chat for a clean space";
-            delBtn.onclick = async () => {
-              await deleteChatById(currentChatObj, { skipConfirm: true });
-              showToast("Chat deleted.", 2200);
-            };
-            actionRow.appendChild(delBtn);
+          if (msgIndex === firstUserIdx) {
+            const promptLine = document.createElement("div");
+            promptLine.className = "user-prompt-line";
+            promptLine.appendChild(makeTopCloseBtn());
+            promptLine.appendChild(bubble);
+            row.appendChild(promptLine);
+          } else {
+            row.appendChild(bubble);
           }
-          row.appendChild(actionRow);
           box.appendChild(row);
           return;
         } else {
@@ -9642,6 +9604,28 @@
           histBtn.textContent = "Show task history";
           histBtn.onclick = () => reopenTaskHistoryForMessage(m);
           footActions.appendChild(histBtn);
+          if (msgIndex === lastAssistantIdx) {
+            if (currentChatObj && currentChatObj.id) {
+              const delChatBtn = document.createElement("button");
+              delChatBtn.type = "button";
+              delChatBtn.className = "share-btn chat-foot-delete-btn";
+              delChatBtn.title = "Delete this chat";
+              delChatBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg><span>Delete</span>`;
+              delChatBtn.onclick = async () => {
+                await deleteChatById(currentChatObj, { skipConfirm: true });
+                closeActiveChatView();
+                showToast("Chat deleted.", 2200);
+              };
+              footActions.appendChild(delChatBtn);
+            }
+            const closeChatBtn = document.createElement("button");
+            closeChatBtn.type = "button";
+            closeChatBtn.className = "share-btn chat-foot-close-btn";
+            closeChatBtn.title = "Close this chat view (keeps chat saved)";
+            closeChatBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg><span>Close</span>`;
+            closeChatBtn.onclick = () => closeActiveChatView();
+            footActions.appendChild(closeChatBtn);
+          }
           bubble.appendChild(footActions);
         }
 
@@ -11538,8 +11522,7 @@
     document.getElementById("sendBtn").onclick = () => sendMessage();
     const composerAskMoreBtnEl = document.getElementById("composerAskMoreBtn");
     if (composerAskMoreBtnEl) composerAskMoreBtnEl.onclick = () => triggerAskMore();
-    const askMoreFabEl = document.getElementById("askMoreFab");
-    if (askMoreFabEl) askMoreFabEl.onclick = () => triggerAskMore();
+
     const cancelFollowUpBtnEl = document.getElementById("cancelFollowUpBtn");
     if (cancelFollowUpBtnEl) {
       cancelFollowUpBtnEl.onclick = () => {
@@ -13610,11 +13593,11 @@
       soundOnDone: false,
     };
     const COLOR_SCHEMES = [
-      { id: "ivory", name: "Ivory Atelier", tag: "Default warm light", swatches: ["#f7f6f2", "#efede7", "#2557a7", "#1e293b"] },
+      { id: "ivory", name: "Ivory Atelier", tag: "Default warm light", swatches: ["#f7f6f2", "#efede7", "#2557a7", "#2557a7"] },
       { id: "midnight", name: "Midnight Studio", tag: "Deep dark mode", swatches: ["#12151a", "#1d222b", "#6c9ee8", "#2b4c7e"] },
       { id: "oxford", name: "Oxford Library", tag: "Cream & oxblood", swatches: ["#f5f0e6", "#ebe3d3", "#7c2d12", "#3b1d14"] },
       { id: "sage", name: "Botanical Sage", tag: "Soft mineral green", swatches: ["#f1f5f1", "#e5ede6", "#1f5c44", "#1d3a2f"] },
-      { id: "slate", name: "Nordic Slate", tag: "Crisp cool mist", swatches: ["#eef2f7", "#e2e8f0", "#334e8c", "#1e293b"] },
+      { id: "slate", name: "Nordic Slate", tag: "Crisp cool mist", swatches: ["#eef2f7", "#e2e8f0", "#334e8c", "#334e8c"] },
       { id: "terracotta", name: "Warm Terracotta", tag: "Sunlit clay & sand", swatches: ["#f8f2ea", "#efe5d8", "#b45309", "#422618"] },
       { id: "obsidian", name: "Obsidian Gold", tag: "Dark champagne", swatches: ["#141210", "#211e1a", "#d4a853", "#3c3121"] },
     ];
