@@ -870,9 +870,11 @@ function getEmailSendConfigForUser(user) {
       return { mode: "user_smtp", host, port, secure, user: smtpUser, pass: String(cfg.pass), fromAddress: smtpUser };
     }
   }
-  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  const settingsResend = (() => { try { return loadSettings()?.resend || null; } catch { return null; } })();
+  const resendKey = String(process.env.RESEND_API_KEY || (settingsResend && settingsResend.apiKey) || "").trim();
   if (resendKey) {
-    const resendFrom = String(process.env.RESEND_FROM || "Model Collab Studio <onboarding@resend.dev>").trim();
+    const rawFrom = String(process.env.RESEND_FROM || (settingsResend && settingsResend.from) || "Model Collab Studio <studio@modelcollabstudio.com>").trim();
+    const resendFrom = rawFrom.includes("<") ? rawFrom : `Model Collab Studio <${rawFrom}>`;
     return { mode: "resend", apiKey: resendKey, fromHeader: resendFrom, replyTo: signedEmail.includes("@") && signedEmail !== "local@host" ? signedEmail : "" };
   }
   const envUser = String(process.env.SMTP_USER || "").trim();
@@ -7510,6 +7512,31 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "no-store",
       });
       res.end(pdfBuf);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/email/resend/config") {
+      if (!reqUser || reqUser.role !== "host") {
+        sendJson(res, 403, { error: "Host sign-in required." });
+        return;
+      }
+      const body = await readBody(req);
+      const settings = loadSettings();
+      if (body.clear) {
+        delete settings.resend;
+        saveSettings(settings);
+        sendJson(res, 200, { ok: true, user: summarizeUserSelf(reqUser) });
+        return;
+      }
+      const apiKey = String(body.apiKey || "").trim();
+      const from = String(body.from || "studio@modelcollabstudio.com").trim();
+      if (!apiKey || !apiKey.startsWith("re_")) {
+        sendJson(res, 400, { error: "Enter a valid Resend API key (starts with re_)." });
+        return;
+      }
+      settings.resend = { apiKey, from, updatedAt: new Date().toISOString() };
+      saveSettings(settings);
+      sendJson(res, 200, { ok: true, user: summarizeUserSelf(reqUser) });
       return;
     }
 

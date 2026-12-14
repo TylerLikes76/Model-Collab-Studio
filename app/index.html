@@ -5275,9 +5275,9 @@
         </div>
         <div id="emailModalOAuthHostBox" style="display:none; flex-direction:column; gap:8px;">
           <div class="email-setup-note" id="emailModalOAuthHostNote"></div>
-          <input type="text" id="emailModalOAuthClientId" class="auth-input" placeholder="Google OAuth Client ID (…apps.googleusercontent.com)" autocomplete="off" />
-          <input type="password" id="emailModalOAuthClientSecret" class="auth-input" placeholder="Google OAuth Client Secret" autocomplete="off" />
-          <button type="button" class="send-btn" id="emailModalSaveOAuthBtn" style="padding:8px 14px; font-size:12.5px;">Save &amp; Connect Gmail</button>
+          <input type="password" id="emailModalResendKey" class="auth-input" placeholder="Resend API Key (re_…)" autocomplete="off" />
+          <input type="text" id="emailModalResendFrom" class="auth-input" value="studio@modelcollabstudio.com" placeholder="From address (e.g. studio@modelcollabstudio.com)" autocomplete="off" />
+          <button type="button" class="send-btn" id="emailModalSaveResendBtn" style="padding:9px 14px; font-size:13px;">Save Resend Key &amp; Enable Email</button>
         </div>
         <details id="emailModalSmtpDetails" style="font-size:11.5px; color:var(--muted);">
           <summary style="cursor:pointer;">Or connect a non-Gmail account (SMTP / App Password)</summary>
@@ -8080,12 +8080,12 @@
       }
       if (oauthHostBox) oauthHostBox.style.display = (!isConnected && !gmailReady && isHostUser) ? "flex" : "none";
       if (oauthHostNote) {
-        oauthHostNote.innerHTML = `<strong>One-time Studio setup for 1-Click Connect Gmail:</strong> paste a Google OAuth Web Client ID &amp; Secret (Redirect URI: <code style="user-select:all;font-size:11px;">${escapeHtml(callbackUrl)}</code>). Once saved, you and every Guest can connect Gmail in 1 click without any App Password.`;
+        oauthHostNote.innerHTML = `<strong>One-time Studio setup (Resend):</strong> paste your <a href="https://resend.com/api-keys" target="_blank" rel="noopener">Resend API Key</a> once. After that, you and every Guest can send emails with PDFs in 1 click — no App Passwords, replies go straight to ${who}.`;
       }
       if (smtpDetails) smtpDetails.open = false;
       if (footerEl) footerEl.style.display = isConnected ? "flex" : "none";
       if (changePassBtn) {
-        changePassBtn.style.display = (state.user && state.user.emailSendMode === "gmail_oauth") ? "none" : "";
+        changePassBtn.style.display = (state.user && (state.user.emailSendMode === "gmail_oauth" || state.user.emailSendMode === "resend")) ? "none" : "";
       }
       if (sendBtn) {
         sendBtn.disabled = false;
@@ -8130,30 +8130,34 @@
         launchGmailOAuthPopup();
       });
 
-      document.getElementById("emailModalSaveOAuthBtn")?.addEventListener("click", async () => {
-        const cid = (document.getElementById("emailModalOAuthClientId")?.value || "").trim();
-        const csec = (document.getElementById("emailModalOAuthClientSecret")?.value || "").trim();
-        if (!cid || !csec) {
-          setModalStatus("Enter both the Google OAuth Client ID and Client Secret.", true);
+      document.getElementById("emailModalSaveResendBtn")?.addEventListener("click", async () => {
+        const apiKey = (document.getElementById("emailModalResendKey")?.value || "").trim();
+        const from = (document.getElementById("emailModalResendFrom")?.value || "studio@modelcollabstudio.com").trim();
+        if (!apiKey || !apiKey.startsWith("re_")) {
+          setModalStatus("Enter a valid Resend API key (starts with re_).", true);
           return;
         }
-        setModalStatus("Saving Google OAuth settings…");
-        const res = await fetch("/api/email/oauth/config", {
+        setModalStatus("Saving Resend key…");
+        const res = await fetch("/api/email/resend/config", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ clientId: cid, clientSecret: csec }),
+          body: JSON.stringify({ apiKey, from }),
         }).catch(() => null);
         const data = res ? await res.json().catch(() => ({})) : {};
         if (!res || !res.ok) {
-          setModalStatus(data.error || "Could not save Google OAuth settings.", true);
+          setModalStatus(data.error || "Could not save Resend key.", true);
           return;
         }
         if (data.user) state.user = data.user;
-        const readyBox = document.getElementById("emailModalGmailReadyBox");
-        const hostBox = document.getElementById("emailModalOAuthHostBox");
-        if (readyBox) readyBox.style.display = "flex";
-        if (hostBox) hostBox.style.display = "none";
-        launchGmailOAuthPopup();
+        const setupBox = document.getElementById("emailModalSetup");
+        const footerEl = document.getElementById("emailModalFooter");
+        const badge = document.getElementById("emailModalFromBadge");
+        const changeBtn = document.getElementById("emailModalChangePassBtn");
+        if (setupBox) setupBox.style.display = "none";
+        if (footerEl) footerEl.style.display = "flex";
+        if (badge) badge.style.display = "inline";
+        if (changeBtn) changeBtn.style.display = "none";
+        setModalStatus("Resend connected — click Send Email.");
       });
 
       window.addEventListener("message", async (ev) => {
