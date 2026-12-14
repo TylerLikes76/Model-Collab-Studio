@@ -4763,6 +4763,7 @@
       </div>
       <div class="overlay-head-actions">
         <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email PDF</button>
+        <button type="button" class="share-btn" id="pdfModalTextBtn">Text / Share</button>
         <button type="button" class="share-btn" id="pdfModalPrintBtn">Print</button>
         <button type="button" class="share-btn" id="pdfModalShareBtn">Save PDF</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
@@ -5268,13 +5269,25 @@
       </div>
       <div id="emailModalAttach" class="email-attach-pill" style="display:none;"></div>
       <div id="emailModalSetup" class="email-setup-box" style="display:none;">
-        <div class="email-setup-note" id="emailModalSetupNote"></div>
-        <input type="password" id="emailModalAppPass" class="auth-input" placeholder="16-character App Password" autocomplete="off" />
-        <details style="font-size:11.5px; color:var(--muted);">
-          <summary style="cursor:pointer;">Custom mail server (optional)</summary>
-          <div style="display:flex; gap:6px; margin-top:6px;">
-            <input type="text" id="emailModalSmtpHost" class="auth-input" placeholder="smtp.gmail.com" style="flex:2;" />
-            <input type="number" id="emailModalSmtpPort" class="auth-input" placeholder="465" style="flex:1;" />
+        <div id="emailModalGmailReadyBox" style="display:none; flex-direction:column; gap:8px;">
+          <div class="email-setup-note" id="emailModalGmailReadyNote"></div>
+          <button type="button" class="send-btn" id="emailModalConnectGmailBtn" style="padding:9px 14px; font-size:13px; width:100%;">Connect Gmail (1-Click)</button>
+        </div>
+        <div id="emailModalOAuthHostBox" style="display:none; flex-direction:column; gap:8px;">
+          <div class="email-setup-note" id="emailModalOAuthHostNote"></div>
+          <input type="text" id="emailModalOAuthClientId" class="auth-input" placeholder="Google OAuth Client ID (…apps.googleusercontent.com)" autocomplete="off" />
+          <input type="password" id="emailModalOAuthClientSecret" class="auth-input" placeholder="Google OAuth Client Secret" autocomplete="off" />
+          <button type="button" class="send-btn" id="emailModalSaveOAuthBtn" style="padding:8px 14px; font-size:12.5px;">Save &amp; Connect Gmail</button>
+        </div>
+        <details id="emailModalSmtpDetails" style="font-size:11.5px; color:var(--muted);">
+          <summary style="cursor:pointer;">Or connect a non-Gmail account (SMTP / App Password)</summary>
+          <div style="display:flex; flex-direction:column; gap:6px; margin-top:8px;">
+            <div class="email-setup-note" id="emailModalSetupNote"></div>
+            <input type="password" id="emailModalAppPass" class="auth-input" placeholder="App Password (optional)" autocomplete="off" />
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="emailModalSmtpHost" class="auth-input" placeholder="smtp.gmail.com" style="flex:2;" />
+              <input type="number" id="emailModalSmtpPort" class="auth-input" placeholder="465" style="flex:1;" />
+            </div>
           </div>
         </details>
       </div>
@@ -7904,6 +7917,63 @@
         includePanelists: ctx.includePanelists,
       });
     });
+    document.getElementById("pdfModalTextBtn")?.addEventListener("click", async () => {
+      if (!currentPdfViewerUrl) return;
+      const ctx = currentPdfViewerCtx;
+      const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      showToast("Preparing PDF…");
+      try {
+        const resp = await fetch(currentPdfViewerUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const safeName = (currentPdfViewerTitle.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
+          const fileName = `Model-Collab-${safeName}`;
+          const file = new File([blob], fileName, { type: "application/pdf" });
+          if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({ title: currentPdfViewerTitle, files: [file] });
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+              showInteractiveToast("PDF ready to text", "Tap to Share", async () => {
+                try { await navigator.share({ title: currentPdfViewerTitle, files: [file] }); } catch {}
+              });
+              return;
+            }
+          }
+          if (isLocalMac && ctx) {
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            await fetch("/api/share-mac", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chatId: ctx.chatId || state.chatId,
+                msgId: (ctx.msg && ctx.msg.id) || "",
+                msgIndex: ctx.msgIndex,
+                includePanelists: ctx.includePanelists,
+                target: "messages",
+              }),
+            }).catch(() => {});
+            showToast("Messages opened and PDF saved — drag the PDF into a conversation.", 6000);
+            return;
+          }
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast("PDF saved to your device.");
+          return;
+        }
+      } catch {}
+      showToast("Could not prepare PDF right now.");
+    });
     document.getElementById("pdfModalShareBtn").onclick = async () => {
       if (!currentPdfViewerUrl) return;
       showToast("Preparing PDF…");
@@ -7992,24 +8062,42 @@
       if (smtpHostEl) smtpHostEl.value = "";
       if (smtpPortEl) smtpPortEl.value = "";
       if (statusEl) { statusEl.style.display = "none"; statusEl.textContent = ""; }
+      const gmailReady = Boolean(state.user && state.user.gmailOAuthReady);
+      const isHostUser = Boolean(state.user && state.user.role === "host");
+      const gmailReadyBox = document.getElementById("emailModalGmailReadyBox");
+      const gmailReadyNote = document.getElementById("emailModalGmailReadyNote");
+      const oauthHostBox = document.getElementById("emailModalOAuthHostBox");
+      const oauthHostNote = document.getElementById("emailModalOAuthHostNote");
+      const changePassBtn = document.getElementById("emailModalChangePassBtn");
+      const smtpDetails = document.getElementById("emailModalSmtpDetails");
+      const who = signedEmail ? `<strong>${escapeHtml(signedEmail)}</strong>` : "your signed-in Gmail";
+      const callbackUrl = `${window.location.origin}/api/email/gmail/callback`;
+
       if (setupBox) setupBox.style.display = isConnected ? "none" : "flex";
+      if (gmailReadyBox) gmailReadyBox.style.display = (!isConnected && gmailReady) ? "flex" : "none";
+      if (gmailReadyNote) {
+        gmailReadyNote.innerHTML = `One-click sign in with Google to send directly from ${who} (no App Password needed — emails land in your Gmail Sent folder with attachments intact).`;
+      }
+      if (oauthHostBox) oauthHostBox.style.display = (!isConnected && !gmailReady && isHostUser) ? "flex" : "none";
+      if (oauthHostNote) {
+        oauthHostNote.innerHTML = `<strong>One-time Studio setup for 1-Click Connect Gmail:</strong> paste a Google OAuth Web Client ID &amp; Secret (Redirect URI: <code style="user-select:all;font-size:11px;">${escapeHtml(callbackUrl)}</code>). Once saved, you and every Guest can connect Gmail in 1 click without any App Password.`;
+      }
+      if (smtpDetails) smtpDetails.open = false;
       if (footerEl) footerEl.style.display = isConnected ? "flex" : "none";
+      if (changePassBtn) {
+        changePassBtn.style.display = (state.user && state.user.emailSendMode === "gmail_oauth") ? "none" : "";
+      }
       if (sendBtn) {
         sendBtn.disabled = false;
-        sendBtn.textContent = isConnected ? "Send Email" : "Connect & Send Email";
+        sendBtn.textContent = "Send Email";
       }
       if (setupNote) {
-        const who = signedEmail ? `<strong>${escapeHtml(signedEmail)}</strong>` : "your signed-in email";
-        const isGmailLike = !signedEmail || /@(gmail|googlemail)\.com$/i.test(signedEmail) || !/@(icloud|me|mac|outlook|hotmail|live|yahoo|fastmail)\./i.test(signedEmail);
-        setupNote.innerHTML = isGmailLike
-          ? `One-time setup: enter a 16-character <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Password</a> so Model Collab Studio can send directly from ${who} with the PDF genuinely attached.`
-          : `One-time setup: enter an App Password for ${who} so Model Collab Studio can send directly with the PDF genuinely attached.`;
+        setupNote.innerHTML = `For non-Gmail providers (Yahoo, Fastmail, custom SMTP), enter an App Password for ${who}.`;
       }
-
 
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
-      setTimeout(() => { (toEl && !toEl.value ? toEl : (isConnected ? sendBtn : appPassEl))?.focus(); }, 30);
+      setTimeout(() => { (toEl && !toEl.value ? toEl : sendBtn)?.focus(); }, 30);
     }
 
     (() => {
@@ -8027,13 +8115,82 @@
       document.getElementById("emailModalCancelBtn")?.addEventListener("click", closeEmailComposeModal);
       modal.addEventListener("click", (e) => { if (e.target === modal) closeEmailComposeModal(); });
 
+      const launchGmailOAuthPopup = () => {
+        setModalStatus("Opening Google sign-in…");
+        const w = 520, h = 640;
+        const left = Math.max(0, Math.round(window.screenX + (window.outerWidth - w) / 2));
+        const top = Math.max(0, Math.round(window.screenY + (window.outerHeight - h) / 2));
+        const popup = window.open("/api/email/gmail/start", "mc_gmail_oauth", `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`);
+        if (!popup) {
+          window.location.href = "/api/email/gmail/start";
+        }
+      };
+
+      document.getElementById("emailModalConnectGmailBtn")?.addEventListener("click", () => {
+        launchGmailOAuthPopup();
+      });
+
+      document.getElementById("emailModalSaveOAuthBtn")?.addEventListener("click", async () => {
+        const cid = (document.getElementById("emailModalOAuthClientId")?.value || "").trim();
+        const csec = (document.getElementById("emailModalOAuthClientSecret")?.value || "").trim();
+        if (!cid || !csec) {
+          setModalStatus("Enter both the Google OAuth Client ID and Client Secret.", true);
+          return;
+        }
+        setModalStatus("Saving Google OAuth settings…");
+        const res = await fetch("/api/email/oauth/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clientId: cid, clientSecret: csec }),
+        }).catch(() => null);
+        const data = res ? await res.json().catch(() => ({})) : {};
+        if (!res || !res.ok) {
+          setModalStatus(data.error || "Could not save Google OAuth settings.", true);
+          return;
+        }
+        if (data.user) state.user = data.user;
+        const readyBox = document.getElementById("emailModalGmailReadyBox");
+        const hostBox = document.getElementById("emailModalOAuthHostBox");
+        if (readyBox) readyBox.style.display = "flex";
+        if (hostBox) hostBox.style.display = "none";
+        launchGmailOAuthPopup();
+      });
+
+      window.addEventListener("message", async (ev) => {
+        if (ev.origin !== window.location.origin) return;
+        const d = ev.data;
+        if (!d || d.type !== "mc-gmail-connected") return;
+        if (!d.ok) {
+          setModalStatus(d.error || "Could not connect Gmail.", true);
+          return;
+        }
+        try {
+          const meRes = await fetch("/api/auth/me");
+          if (meRes.ok) {
+            const meData = await meRes.json().catch(() => ({}));
+            if (meData.user) state.user = meData.user;
+          }
+        } catch {}
+        const setupBox = document.getElementById("emailModalSetup");
+        const footerEl = document.getElementById("emailModalFooter");
+        const badge = document.getElementById("emailModalFromBadge");
+        const fromText = document.getElementById("emailModalFromText");
+        const changeBtn = document.getElementById("emailModalChangePassBtn");
+        if (setupBox) setupBox.style.display = "none";
+        if (footerEl) footerEl.style.display = "flex";
+        if (badge) badge.style.display = "inline";
+        if (fromText && d.email) fromText.textContent = d.email;
+        if (changeBtn) changeBtn.style.display = "none";
+        setModalStatus(`Connected ${d.email || "Gmail"} — click Send Email.`);
+      });
+
       document.getElementById("emailModalChangePassBtn")?.addEventListener("click", () => {
         const setupBox = document.getElementById("emailModalSetup");
-        const sendBtn = document.getElementById("emailModalSendBtn");
+        const smtpDet = document.getElementById("emailModalSmtpDetails");
         if (setupBox) setupBox.style.display = "flex";
-        if (sendBtn) sendBtn.textContent = "Save & Send Email";
-        document.getElementById("emailModalAppPass")?.focus(); }
-      );
+        if (smtpDet) smtpDet.open = true;
+        document.getElementById("emailModalAppPass")?.focus();
+      });
       document.getElementById("emailModalDisconnectBtn")?.addEventListener("click", async () => {
         const res = await fetch("/api/email/config", {
           method: "POST",
@@ -8050,8 +8207,13 @@
           if (setupBox) setupBox.style.display = "flex";
           if (footerEl) footerEl.style.display = "none";
           if (badge) badge.style.display = "none";
-          if (sendBtn) sendBtn.textContent = "Connect & Send Email";
-          setModalStatus("Disconnected direct email password.");
+          const gmailReady = Boolean(state.user && state.user.gmailOAuthReady);
+          const readyBox = document.getElementById("emailModalGmailReadyBox");
+          const hostBox = document.getElementById("emailModalOAuthHostBox");
+          if (readyBox) readyBox.style.display = gmailReady ? "flex" : "none";
+          if (hostBox) hostBox.style.display = (!gmailReady && state.user && state.user.role === "host") ? "flex" : "none";
+          if (sendBtn) sendBtn.textContent = "Send Email";
+          setModalStatus("Disconnected email account.");
         }
       });
 
@@ -8078,8 +8240,11 @@
           return;
         }
         if (needsConfig && !appPass) {
-          setModalStatus("Enter your App Password once to connect direct email sending.", true);
-          document.getElementById("emailModalAppPass")?.focus();
+          if (state.user && state.user.gmailOAuthReady) {
+            launchGmailOAuthPopup();
+            return;
+          }
+          setModalStatus("Click Connect Gmail (or enter SMTP settings below) before sending.", true);
           return;
         }
         if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending…"; }

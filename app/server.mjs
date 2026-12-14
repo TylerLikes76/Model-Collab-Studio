@@ -741,6 +741,102 @@ function inferSmtpProvider(email) {
   return { host: "smtp.gmail.com", port: 465, secure: true, label: "Gmail" };
 }
 
+const gmailOAuthStates = new Map();
+
+function getGoogleOAuthConfig() {
+  const envId = String(process.env.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+  const envSecret = String(process.env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+  if (envId && envSecret) return { clientId: envId, clientSecret: envSecret, source: "env" };
+  try {
+    const g = loadSettings()?.googleOAuth;
+    if (g && g.clientId && g.clientSecret) {
+      return { clientId: String(g.clientId).trim(), clientSecret: String(g.clientSecret).trim(), source: "settings" };
+    }
+  } catch {}
+  return null;
+}
+
+function getRequestOrigin(req) {
+  const xfProto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim().toLowerCase();
+  const xfHost = String(req.headers["x-forwarded-host"] || "").split(",")[0].trim();
+  const host = xfHost || String(req.headers.host || `127.0.0.1:${PORT}`).trim();
+  const isLocal = /^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host);
+  const proto = xfProto || (isLocal ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+async function refreshGmailAccessToken(targetRecord, users) {
+  const g = targetRecord && targetRecord.gmailOAuth;
+  if (!g) throw new Error("Gmail is not connected.");
+  const now = Date.now();
+  if (g.accessToken && g.expiresAt && (g.expiresAt - now > 60000)) {
+    return g.accessToken;
+  }
+  if (!g.refreshToken) {
+    throw new Error("Gmail session expired. Click Connect Gmail to reconnect.");
+  }
+  const oauth = getGoogleOAuthConfig();
+  if (!oauth) throw new Error("Google OAuth is not configured on this server.");
+  const body = new URLSearchParams({
+    client_id: oauth.clientId,
+    client_secret: oauth.clientSecret,
+    refresh_token: g.refreshToken,
+    grant_type: "refresh_token",
+  });
+  const resp = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: body.toString(),
+    signal: AbortSignal.timeout(15000),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.access_token) {
+    throw new Error(data.error_description || data.error || "Could not refresh Gmail authorization. Reconnect Gmail.");
+  }
+  g.accessToken = data.access_token;
+  g.expiresAt = Date.now() + (Number(data.expires_in) || 3500) * 1000;
+  g.updatedAt = new Date().toISOString();
+  saveUsers(users);
+  return g.accessToken;
+}
+
+async function sendGmailApiMail(cfg, { senderName, toList, subject, text, attachment }) {
+  const users = loadUsers();
+  const targetRecord = cfg.role === "host"
+    ? users.host
+    : users.guests.find((x) => x.id === cfg.userId);
+  if (!targetRecord || !targetRecord.gmailOAuth) {
+    throw new Error("Gmail is not connected. Click Connect Gmail first.");
+  }
+  const accessToken = await refreshGmailAccessToken(targetRecord, users);
+  const fromAddr = String(targetRecord.gmailOAuth.email || cfg.fromAddress || "").trim();
+  const fromHeader = senderName ? `${encodeMimeHeader(senderName)} <${fromAddr}>` : fromAddr;
+  const rawMime = buildMimeMessage({
+    fromHeader,
+    toHeader: toList.join(", "),
+    replyTo: "",
+    subject,
+    text,
+    attachment,
+  });
+  const rawB64Url = Buffer.from(rawMime, "utf8").toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const resp = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ raw: rawB64Url }),
+    signal: AbortSignal.timeout(25000),
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const msg = (data && data.error && data.error.message) || `Gmail API error (${resp.status})`;
+    throw new Error(msg);
+  }
+  return { sentFrom: fromAddr };
+}
+
 function resolveHostSignedInEmail(users) {
   const direct = (users && users.host && users.host.email) || HOST_EMAIL || "";
   if (direct && direct !== "local@host") return direct.trim().toLowerCase();
@@ -758,6 +854,11 @@ function getEmailSendConfigForUser(user) {
     ? users.host
     : users.guests.find((g) => g.id === user.id);
   const signedEmail = (user.role === "host" ? resolveHostSignedInEmail(users) : String(user.email || "").trim().toLowerCase());
+  const gAuth = record && record.gmailOAuth && typeof record.gmailOAuth === "object" ? record.gmailOAuth : null;
+  if (gAuth && (gAuth.refreshToken || gAuth.accessToken) && getGoogleOAuthConfig()) {
+    const gEmail = String(gAuth.email || signedEmail || "").trim().toLowerCase();
+    return { mode: "gmail_oauth", role: user.role, userId: user.role === "host" ? "host" : user.id, fromAddress: gEmail };
+  }
   const cfg = record && record.emailConfig && typeof record.emailConfig === "object" ? record.emailConfig : null;
   if (cfg && cfg.pass) {
     const smtpUser = String(cfg.user || signedEmail || "").trim().toLowerCase();
@@ -970,6 +1071,9 @@ function sendSmtpMail({ host, port, secure, user, pass, fromAddress, fromHeader,
 }
 
 async function sendDirectEmail(cfg, { senderName, toList, subject, text, attachment }) {
+  if (cfg.mode === "gmail_oauth") {
+    return sendGmailApiMail(cfg, { senderName, toList, subject, text, attachment });
+  }
   if (cfg.mode === "resend") {
     const payload = {
       from: cfg.fromHeader,
@@ -1076,6 +1180,8 @@ function summarizeUserSelf(user) {
       local: Boolean(user.local),
       hasEmailSend: Boolean(emailCfg),
       emailSendMode: emailCfg ? emailCfg.mode : "none",
+      gmailOAuthReady: Boolean(getGoogleOAuthConfig()),
+      gmailOAuthEmail: emailCfg && emailCfg.mode === "gmail_oauth" ? emailCfg.fromAddress : "",
     };
   }
   const stats = getGuestTodayStats(user);
@@ -1093,6 +1199,8 @@ function summarizeUserSelf(user) {
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
     hasEmailSend: Boolean(emailCfg),
     emailSendMode: emailCfg ? emailCfg.mode : "none",
+    gmailOAuthReady: Boolean(getGoogleOAuthConfig()),
+    gmailOAuthEmail: emailCfg && emailCfg.mode === "gmail_oauth" ? emailCfg.fromAddress : "",
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
     donatedHostCredits: sub ? donatedCredits : 0,
@@ -7405,6 +7513,151 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/email/oauth/config") {
+      if (!reqUser || reqUser.role !== "host") {
+        sendJson(res, 403, { error: "Host sign-in required." });
+        return;
+      }
+      const body = await readBody(req);
+      const settings = loadSettings();
+      if (body.clear) {
+        delete settings.googleOAuth;
+        saveSettings(settings);
+        sendJson(res, 200, { ok: true, user: summarizeUserSelf(reqUser) });
+        return;
+      }
+      const clientId = String(body.clientId || "").trim();
+      const clientSecret = String(body.clientSecret || "").trim();
+      if (!clientId || !clientSecret) {
+        sendJson(res, 400, { error: "Both Google OAuth Client ID and Client Secret are required." });
+        return;
+      }
+      settings.googleOAuth = { clientId, clientSecret, updatedAt: new Date().toISOString() };
+      saveSettings(settings);
+      sendJson(res, 200, { ok: true, user: summarizeUserSelf(reqUser) });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/email/gmail/start") {
+      if (!reqUser) {
+        sendHtml(res, 401, "<h3>Sign in to Model Collab Studio first.</h3>");
+        return;
+      }
+      const oauth = getGoogleOAuthConfig();
+      if (!oauth) {
+        sendHtml(res, 400, "<h3>Google OAuth is not configured yet.</h3>");
+        return;
+      }
+      const now = Date.now();
+      for (const [k, v] of gmailOAuthStates.entries()) {
+        if (now - v.createdAt > 10 * 60 * 1000) gmailOAuthStates.delete(k);
+      }
+      const origin = getRequestOrigin(req);
+      const redirectUri = `${origin}/api/email/gmail/callback`;
+      const stateToken = crypto.randomBytes(24).toString("hex");
+      const users = loadUsers();
+      const loginHint = reqUser.role === "host" ? resolveHostSignedInEmail(users) : String(reqUser.email || "").trim().toLowerCase();
+      gmailOAuthStates.set(stateToken, {
+        role: reqUser.role,
+        userId: reqUser.role === "host" ? "host" : reqUser.id,
+        redirectUri,
+        createdAt: now,
+      });
+      const authUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+      authUrl.searchParams.set("client_id", oauth.clientId);
+      authUrl.searchParams.set("redirect_uri", redirectUri);
+      authUrl.searchParams.set("response_type", "code");
+      authUrl.searchParams.set("scope", "https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email");
+      authUrl.searchParams.set("access_type", "offline");
+      authUrl.searchParams.set("prompt", "consent");
+      authUrl.searchParams.set("include_granted_scopes", "true");
+      if (loginHint && loginHint.includes("@") && loginHint !== "local@host") {
+        authUrl.searchParams.set("login_hint", loginHint);
+      }
+      authUrl.searchParams.set("state", stateToken);
+      res.writeHead(302, { Location: authUrl.toString(), "Cache-Control": "no-store" });
+      res.end();
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/email/gmail/callback") {
+      const errParam = url.searchParams.get("error");
+      const code = url.searchParams.get("code") || "";
+      const stateToken = url.searchParams.get("state") || "";
+      const st = gmailOAuthStates.get(stateToken);
+      gmailOAuthStates.delete(stateToken);
+      const renderPopupResult = (ok, email, msg) => {
+        const safePayload = JSON.stringify({ type: "mc-gmail-connected", ok, email: email || "", error: msg || "" }).replace(/</g, "\u003c");
+        return `<!doctype html><html><head><meta charset="utf-8"><title>Gmail Connection</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#16171a;color:#f3f4f6;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}.box{max-width:380px;background:#202227;border:1px solid #32353d;border-radius:14px;padding:24px}a{color:#93c5fd}</style></head><body><div class="box"><h3>${ok ? "Gmail Connected" : "Could Not Connect Gmail"}</h3><p>${ok ? `Connected ${email}. Returning to Model Collab Studio…` : (msg || "Authorization cancelled.")}</p><p><a href="/">Return to Model Collab Studio</a></p></div><script>try{if(window.opener){window.opener.postMessage(${safePayload}, window.location.origin);setTimeout(()=>window.close(), 350);}else if(${ok ? "true" : "false"}){setTimeout(()=>{window.location.href="/";}, 900);}}catch(e){}</script></body></html>`;
+      };
+      if (errParam) {
+        sendHtml(res, 200, renderPopupResult(false, "", errParam === "access_denied" ? "Google sign-in was cancelled." : errParam));
+        return;
+      }
+      if (!st || !code) {
+        sendHtml(res, 400, renderPopupResult(false, "", "Invalid or expired OAuth session. Please try again."));
+        return;
+      }
+      const oauth = getGoogleOAuthConfig();
+      if (!oauth) {
+        sendHtml(res, 400, renderPopupResult(false, "", "Google OAuth is not configured."));
+        return;
+      }
+      try {
+        const tokBody = new URLSearchParams({
+          code,
+          client_id: oauth.clientId,
+          client_secret: oauth.clientSecret,
+          redirect_uri: st.redirectUri,
+          grant_type: "authorization_code",
+        });
+        const tokResp = await fetch("https://oauth2.googleapis.com/token", {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: tokBody.toString(),
+          signal: AbortSignal.timeout(15000),
+        });
+        const tokData = await tokResp.json().catch(() => ({}));
+        if (!tokResp.ok || !tokData.access_token) {
+          sendHtml(res, 400, renderPopupResult(false, "", tokData.error_description || tokData.error || "Token exchange failed."));
+          return;
+        }
+        let gEmail = "";
+        const uiResp = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+          headers: { Authorization: `Bearer ${tokData.access_token}` },
+          signal: AbortSignal.timeout(10000),
+        }).catch(() => null);
+        if (uiResp && uiResp.ok) {
+          const uiData = await uiResp.json().catch(() => ({}));
+          gEmail = String(uiData.email || "").trim().toLowerCase();
+        }
+        const users = loadUsers();
+        const targetRecord = st.role === "host"
+          ? (users.host || (users.host = { email: gEmail || resolveHostSignedInEmail(users), name: "Host" }))
+          : users.guests.find((g) => g.id === st.userId);
+        if (!targetRecord) {
+          sendHtml(res, 404, renderPopupResult(false, "", "Account not found."));
+          return;
+        }
+        if (st.role === "host" && gEmail && (!targetRecord.email || targetRecord.email === "local@host")) {
+          targetRecord.email = gEmail;
+        }
+        const prevRefresh = targetRecord.gmailOAuth && targetRecord.gmailOAuth.refreshToken ? targetRecord.gmailOAuth.refreshToken : "";
+        targetRecord.gmailOAuth = {
+          email: gEmail || targetRecord.email || "",
+          accessToken: tokData.access_token,
+          refreshToken: tokData.refresh_token || prevRefresh,
+          expiresAt: Date.now() + (Number(tokData.expires_in) || 3500) * 1000,
+          updatedAt: new Date().toISOString(),
+        };
+        saveUsers(users);
+        sendHtml(res, 200, renderPopupResult(true, targetRecord.gmailOAuth.email, ""));
+      } catch (err) {
+        sendHtml(res, 500, renderPopupResult(false, "", err instanceof Error ? err.message : "OAuth error."));
+      }
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/email/config") {
       if (!reqUser) {
         sendJson(res, 401, { error: "Sign in required." });
@@ -7422,8 +7675,9 @@ const server = http.createServer(async (req, res) => {
       }
       if (clear) {
         delete targetRecord.emailConfig;
+        delete targetRecord.gmailOAuth;
         saveUsers(users);
-        sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...reqUser, emailConfig: null }) });
+        sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...reqUser, emailConfig: null, gmailOAuth: null }) });
         return;
       }
       const signedEmail = (reqUser.role === "host" ? resolveHostSignedInEmail(users) : String(reqUser.email || "").trim().toLowerCase());
