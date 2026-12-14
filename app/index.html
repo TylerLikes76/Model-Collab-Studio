@@ -6434,7 +6434,9 @@
           fitSelectWidthToCurrentText(soloResetEl);
         }
         state.scope = btn.dataset.scope;
+        document.getElementById("scopeToggle").style.opacity = "1";
         document.getElementById("directorToggle").style.opacity = state.scope === "all3" ? "1" : "0.4";
+        if (soloResetEl) soloResetEl.style.opacity = state.scope === "all3" ? "1" : "0.4";
       };
     });
 
@@ -6497,6 +6499,8 @@
       }
       document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.remove("active"));
       state.scope = picked;
+      e.target.style.opacity = "1";
+      document.getElementById("scopeToggle").style.opacity = "0.4";
       document.getElementById("directorToggle").style.opacity = "0.4";
     };
 
@@ -7710,7 +7714,12 @@
       state.depth = "auto";
       document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
       const secSel = document.getElementById("soloSecondarySelect");
-      if (secSel) secSel.value = "";
+      if (secSel) {
+        secSel.value = "";
+        secSel.style.opacity = "1";
+      }
+      const scopeToggleEl = document.getElementById("scopeToggle");
+      if (scopeToggleEl) scopeToggleEl.style.opacity = "1";
       const dirToggle = document.getElementById("directorToggle");
       if (dirToggle) {
         dirToggle.style.opacity = "1";
@@ -13610,7 +13619,10 @@
           soloSel.value = "";
           if (state.scope && state.scope !== "all3" && !["gemini", "claude", "codex", "mistral"].includes(state.scope)) {
             state.scope = "all3";
+            soloSel.style.opacity = "1";
             document.getElementById("allScopeBtn")?.classList.add("active");
+            const scopeToggle = document.getElementById("scopeToggle");
+            if (scopeToggle) scopeToggle.style.opacity = "1";
             const dirToggle = document.getElementById("directorToggle");
             if (dirToggle) dirToggle.style.opacity = "1";
           }
