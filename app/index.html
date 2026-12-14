@@ -33,19 +33,19 @@
       --text: #1c1b18;
       --muted: #656159;
       --border: #e2ded5;
-      --accent: #2c4a7c;
-      --accent-soft: #eaeff6;
+      --accent: #2557a7;
+      --accent-soft: #e6eef9;
       --user-bubble: #1e293b;
       --user-text: #ffffff;
-      --ok: #4a6b57;
-      --ok-bg: #ebf1ec;
-      --ok-border: #c5d4c9;
-      --warn: #8c6a3b;
-      --warn-bg: #f6f0e4;
-      --warn-border: #dfd0b4;
-      --danger: #8c4a47;
-      --danger-bg: #f5ebeb;
-      --danger-border: #d9bdbb;
+      --ok: #28744c;
+      --ok-bg: #e6f3ec;
+      --ok-border: #b2d7c2;
+      --warn: #a66c1a;
+      --warn-bg: #fbf2e1;
+      --warn-border: #e6cb99;
+      --danger: #a83232;
+      --danger-bg: #faeaea;
+      --danger-border: #e3b3b3;
       --answer-scale: 1;
       --reading-max-w: 860px;
     }
@@ -59,19 +59,19 @@
       --text: #ecebe6;
       --muted: #9da4b2;
       --border: #2c3342;
-      --accent: #7da0cc;
-      --accent-soft: #1e2a3b;
+      --accent: #6c9ee8;
+      --accent-soft: #1d2d44;
       --user-bubble: #2b4c7e;
       --user-text: #ffffff;
-      --ok: #7ea38b;
-      --ok-bg: #1e2a23;
-      --ok-border: rgba(126, 163, 139, 0.34);
-      --warn: #bfa270;
-      --warn-bg: #2b2419;
-      --warn-border: rgba(191, 162, 112, 0.35);
-      --danger: #c48480;
-      --danger-bg: rgba(196, 132, 128, 0.12);
-      --danger-border: rgba(196, 132, 128, 0.36);
+      --ok: #5db382;
+      --ok-bg: #182d22;
+      --ok-border: rgba(93, 179, 130, 0.38);
+      --warn: #d9a752;
+      --warn-bg: #2e2414;
+      --warn-border: rgba(217, 167, 82, 0.38);
+      --danger: #de7474;
+      --danger-bg: rgba(222, 116, 116, 0.14);
+      --danger-border: rgba(222, 116, 116, 0.40);
     }
     html[data-theme="oxford"] {
       --bg: #f5f0e6;
@@ -137,15 +137,15 @@
       --accent-soft: #332a1a;
       --user-bubble: #3c3121;
       --user-text: #fff8eb;
-      --ok: #7ea38b;
-      --ok-bg: #1e2a23;
-      --ok-border: rgba(126, 163, 139, 0.34);
-      --warn: #bfa270;
-      --warn-bg: #2b2419;
-      --warn-border: rgba(191, 162, 112, 0.35);
-      --danger: #c48480;
-      --danger-bg: rgba(196, 132, 128, 0.12);
-      --danger-border: rgba(196, 132, 128, 0.36);
+      --ok: #5db382;
+      --ok-bg: #182d22;
+      --ok-border: rgba(93, 179, 130, 0.38);
+      --warn: #d9a752;
+      --warn-bg: #2e2414;
+      --warn-border: rgba(217, 167, 82, 0.38);
+      --danger: #de7474;
+      --danger-bg: rgba(222, 116, 116, 0.14);
+      --danger-border: rgba(222, 116, 116, 0.40);
     }
     html[data-theme="midnight"],
     html[data-theme="obsidian"] {
@@ -1680,7 +1680,7 @@
       cursor: pointer;
       flex-shrink: 0;
     }
-    .task-action-btn:hover { background: rgba(140, 74, 71, 0.14); border-color: var(--danger); }
+    .task-action-btn:hover { background: rgba(168, 50, 50, 0.14); border-color: var(--danger); }
     .task-action-btn.close-mode {
       border-color: var(--border);
       background: var(--muted-bg);
@@ -1710,8 +1710,8 @@
       animation: lostFlash 1.8s ease-in-out infinite;
     }
     @keyframes lostFlash {
-      0%, 100% { border-color: var(--warn-border); box-shadow: 0 0 0 0 rgba(140, 106, 59, 0.25); }
-      50% { border-color: var(--danger); box-shadow: 0 0 0 4px rgba(140, 74, 71, 0.14); }
+      0%, 100% { border-color: var(--warn-border); box-shadow: 0 0 0 0 rgba(166, 108, 26, 0.28); }
+      50% { border-color: var(--danger); box-shadow: 0 0 0 4px rgba(168, 50, 50, 0.16); }
     }
     .lost-badge {
       display: inline-flex;
@@ -1745,7 +1745,7 @@
       cursor: pointer;
       flex-shrink: 0;
     }
-    .resume-btn:hover { background: #73562e; }
+    .resume-btn:hover { background: #8a5813; }
     .partial-btn {
       border: 1px solid var(--warn-border);
       background: var(--warn-bg);
@@ -1781,7 +1781,7 @@
       cursor: pointer;
       flex-shrink: 0;
     }
-    .cancel-btn:hover { background: rgba(140, 74, 71, 0.14); border-color: var(--danger); }
+    .cancel-btn:hover { background: rgba(168, 50, 50, 0.14); border-color: var(--danger); }
     .partial-card {
       border: 1.5px dashed var(--warn-border) !important;
       background: var(--warn-bg) !important;
@@ -1809,7 +1809,7 @@
     .spinner {
       width: 15px;
       height: 15px;
-      border: 2.5px solid rgba(44, 74, 124, 0.22);
+      border: 2.5px solid rgba(37, 87, 167, 0.24);
       border-top-color: var(--accent);
       border-radius: 50%;
       animation: spin 0.8s linear infinite;
@@ -2810,7 +2810,7 @@
       width: 7px;
       height: 7px;
       border-radius: 50%;
-      background: var(--accent, #2c4a7c);
+      background: var(--accent, #2557a7);
       flex-shrink: 0;
       margin-right: 2px;
       animation: voicePulse 1.4s ease-in-out infinite;
@@ -4466,7 +4466,7 @@
       border-color: var(--danger);
       color: var(--danger);
       background: var(--danger-bg);
-      box-shadow: 0 0 0 3px rgba(140, 74, 71, 0.14);
+      box-shadow: 0 0 0 3px rgba(168, 50, 50, 0.15);
       animation: voiceMicPulse 1.5s ease-in-out infinite;
     }
     .voice-field-mic-btn {
@@ -4492,8 +4492,8 @@
       background: var(--muted-bg);
     }
     @keyframes voiceMicPulse {
-      0%, 100% { box-shadow: 0 0 0 2px rgba(140, 74, 71, 0.12); }
-      50% { box-shadow: 0 0 0 5px rgba(140, 74, 71, 0.22); }
+      0%, 100% { box-shadow: 0 0 0 2px rgba(168, 50, 50, 0.13); }
+      50% { box-shadow: 0 0 0 5px rgba(168, 50, 50, 0.24); }
     }
     @media (max-width: 640px) {
       .mic-btn { width: 38px; height: 38px; border-radius: 999px; }
@@ -13040,8 +13040,8 @@
       soundOnDone: false,
     };
     const COLOR_SCHEMES = [
-      { id: "ivory", name: "Ivory Atelier", tag: "Default warm light", swatches: ["#f7f6f2", "#efede7", "#2c4a7c", "#1e293b"] },
-      { id: "midnight", name: "Midnight Studio", tag: "Deep dark mode", swatches: ["#12151a", "#1d222b", "#7da0cc", "#2b4c7e"] },
+      { id: "ivory", name: "Ivory Atelier", tag: "Default warm light", swatches: ["#f7f6f2", "#efede7", "#2557a7", "#1e293b"] },
+      { id: "midnight", name: "Midnight Studio", tag: "Deep dark mode", swatches: ["#12151a", "#1d222b", "#6c9ee8", "#2b4c7e"] },
       { id: "oxford", name: "Oxford Library", tag: "Cream & oxblood", swatches: ["#f5f0e6", "#ebe3d3", "#7c2d12", "#3b1d14"] },
       { id: "sage", name: "Botanical Sage", tag: "Soft mineral green", swatches: ["#f1f5f1", "#e5ede6", "#1f5c44", "#1d3a2f"] },
       { id: "slate", name: "Nordic Slate", tag: "Crisp cool mist", swatches: ["#eef2f7", "#e2e8f0", "#334e8c", "#1e293b"] },
