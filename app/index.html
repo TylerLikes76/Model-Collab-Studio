@@ -4004,7 +4004,7 @@
     }
 
     /* Mobile / Narrow Window (<= 860px): Symmetrical editorial composition with scroll-safe rows */
-    .mobile-icon-btn, .mobile-pill-btn, .mobile-drawer-nav, .mobile-composer-bar, .mobile-attach-icon-btn { display: none; }
+    .mobile-icon-btn, .mobile-pill-btn, .mobile-drawer-nav, .mobile-composer-bar, .mobile-attach-icon-btn, .mobile-signout-btn { display: none; }
     .mobile-scope-row { display: contents; }
     @media (max-width: 860px) {
       .topbar {
@@ -4204,6 +4204,25 @@
         text-overflow: ellipsis;
       }
       .mobile-drawer-nav button.hidden { display: none !important; }
+      .mobile-signout-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        width: 100%;
+        height: 34px;
+        margin-top: 8px;
+        padding: 0 10px;
+        border-radius: 9px;
+        border: 1px solid var(--border);
+        background: var(--card);
+        color: var(--text);
+        font-family: var(--font-ui);
+        font-size: 12px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .mobile-signout-btn.hidden { display: none !important; }
       .messages {
         padding: 12px 10px;
       }
@@ -5457,7 +5476,6 @@
       <button type="button" class="hidden" id="mobileDrawerGuestBtn">Guest</button>
       <button type="button" id="mobileDrawerArchiveBtn">Archive <span class="archive-badge" id="mobileDrawerArchiveCount">0</span></button>
       <button type="button" class="hidden" id="mobileDrawerInviteSubBtn">Invite Sub-Guest</button>
-      <button type="button" class="hidden" id="mobileDrawerSignOutBtn">Sign Out</button>
     </div>
     <div class="chat-list" id="chatList"></div>
     <div class="sidebar-foot">
@@ -5572,6 +5590,7 @@
           <span>Grant Host access to all work</span>
         </label>
       </div>
+      <button type="button" class="mobile-signout-btn hidden" id="mobileDrawerSignOutBtn">Sign Out</button>
     </div>
   </aside>
 
@@ -8753,14 +8772,11 @@
         showToast(ok ? "Answer copied to clipboard!" : "Could not copy text.", 2400);
       });
       addAction(SHARE_MENU_ICONS.print, "Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
-      addAction(SHARE_MENU_ICONS.print, "Print / Save full thread (PDF)", () => printFullChat());
-      addAction(SHARE_MENU_ICONS.copyThread, "Copy full conversation", () => copyFullChatText());
 
       addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "email");
       });
       addAction(SHARE_MENU_ICONS.message, "Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
-      addAction(SHARE_MENU_ICONS.file, "Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
 
       if (Array.isArray(m.panelists) && m.panelists.length) {
         const opt = document.createElement("label");
