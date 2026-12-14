@@ -1066,59 +1066,120 @@
     .share-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
     .share-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .share-item-icon { width: 14px; height: 14px; stroke: #4b4842; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-    .share-mail-prefs {
-      padding: 7px 9px 8px;
-      margin: 2px 6px 6px;
+    .email-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 260;
+      background: rgba(18, 17, 15, 0.56);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .email-modal-backdrop.open { display: flex; }
+    .email-modal-card {
+      width: min(500px, 100%);
+      max-height: calc(100dvh - 36px);
+      overflow-y: auto;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.28);
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .email-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .email-modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .email-field-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+      display: block;
+    }
+    .email-from-pill {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: 9px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      color: var(--text);
+    }
+    .email-attach-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 10px;
       border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      width: fit-content;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .email-setup-box {
+      padding: 12px 13px;
+      border-radius: 10px;
       background: var(--muted-bg);
       border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 8px;
     }
-    .share-mail-prefs-label {
-      font-size: 10.5px;
-      font-weight: 600;
+    .email-setup-note {
+      font-size: 12px;
+      line-height: 1.45;
       color: var(--muted);
-      letter-spacing: 0.02em;
     }
-    .share-mail-seg {
+    .email-setup-note a { color: var(--accent); text-decoration: underline; }
+    .email-modal-actions {
       display: flex;
       align-items: center;
-      gap: 3px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 2px;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
     }
-    .share-mail-seg button {
-      flex: 1;
+    .email-modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .email-text-link {
       border: none;
       background: transparent;
-      color: var(--muted);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 4px 5px;
-      border-radius: 5px;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .share-mail-seg button.active {
-      background: var(--text);
-      color: var(--card);
-    }
-    .share-email-input {
-      width: 100%;
-      box-sizing: border-box;
-      padding: 5px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
+      color: var(--accent);
       font-size: 11.5px;
-      outline: none;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      text-decoration: underline;
     }
-    .share-email-input:focus { border-color: var(--accent); }
     .view-wrap { position: relative; flex-shrink: 0; }
     .view-menu {
       position: absolute;
@@ -4939,7 +5000,7 @@
           <section class="host-pane" data-host-pane="guests">
             <form class="host-invite-card" id="hostInviteForm" novalidate>
               <div class="host-invite-title">Invite a Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Share Invitation</strong> on their card below to send via Mail, Messages, or any app. Status switches to &ldquo;Invited&rdquo; once sent.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below. Status switches to &ldquo;Invited&rdquo; once sent.</div>
               <div class="host-invite-row">
                 <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="inviteNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -5158,7 +5219,7 @@
           <section class="host-pane" data-mgr-pane="subguests">
             <form class="host-invite-card" id="mgrSubGuestInviteForm" novalidate>
               <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Share the invitation from their card below, then mark it sent.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below.</div>
               <div class="host-invite-row">
                 <input type="email" id="mgrSubGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="mgrSubGuestNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -5178,6 +5239,60 @@
     </div>
   </div>
 
+  <div class="email-modal-backdrop" id="emailComposeModal" aria-hidden="true">
+    <form class="email-modal-card" id="emailComposeForm" novalidate>
+      <div class="email-modal-head">
+        <div class="email-modal-title" id="emailModalTitle">Email PDF</div>
+        <button type="button" class="overlay-close-btn" id="emailModalCloseBtn" aria-label="Close Email" title="Close">✕</button>
+      </div>
+      <div>
+        <label class="email-field-label">From (your signed-in email)</label>
+        <div class="email-from-pill" id="emailModalFromPill">
+          <span id="emailModalFromText"></span>
+          <span id="emailModalFromBadge" style="font-size:11px; color:var(--ok); font-weight:600; display:none;">Connected</span>
+        </div>
+        <input type="email" id="emailModalFromInput" class="auth-input" placeholder="yourname@gmail.com" style="display:none; margin-top:6px;" autocomplete="email" />
+      </div>
+      <div>
+        <label class="email-field-label" for="emailModalTo">To</label>
+        <input type="text" id="emailModalTo" class="auth-input" placeholder="recipient@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
+      </div>
+      <div>
+        <label class="email-field-label" for="emailModalSubject">Subject</label>
+        <input type="text" id="emailModalSubject" class="auth-input" placeholder="Subject" />
+      </div>
+      <div>
+        <label class="email-field-label" for="emailModalBody">Message</label>
+        <textarea id="emailModalBody" class="auth-input" rows="3" placeholder="Optional note…"></textarea>
+      </div>
+      <div id="emailModalAttach" class="email-attach-pill" style="display:none;"></div>
+      <div id="emailModalSetup" class="email-setup-box" style="display:none;">
+        <div class="email-setup-note" id="emailModalSetupNote"></div>
+        <input type="password" id="emailModalAppPass" class="auth-input" placeholder="16-character App Password" autocomplete="off" />
+        <details style="font-size:11.5px; color:var(--muted);">
+          <summary style="cursor:pointer;">Custom mail server (optional)</summary>
+          <div style="display:flex; gap:6px; margin-top:6px;">
+            <input type="text" id="emailModalSmtpHost" class="auth-input" placeholder="smtp.gmail.com" style="flex:2;" />
+            <input type="number" id="emailModalSmtpPort" class="auth-input" placeholder="465" style="flex:1;" />
+          </div>
+        </details>
+      </div>
+      <div id="emailModalStatus" style="font-size:12px; display:none;"></div>
+      <div class="email-modal-actions">
+        <button type="button" class="share-btn" id="emailModalDeviceBtn" style="display:none;">Share via Device</button>
+        <button type="button" class="share-btn" id="emailModalCancelBtn">Cancel</button>
+        <button type="submit" class="send-btn" id="emailModalSendBtn" style="padding:8px 16px;">Send Email</button>
+      </div>
+      <div class="email-modal-footer" id="emailModalFooter" style="display:none;">
+        <span>Sends directly with PDF attached</span>
+        <div style="display:flex; gap:12px;">
+          <button type="button" class="email-text-link" id="emailModalChangePassBtn">Update password</button>
+          <button type="button" class="email-text-link" id="emailModalDisconnectBtn" style="color:var(--danger);">Disconnect</button>
+        </div>
+      </div>
+    </form>
+  </div>
+
   <div class="overlay-modal" id="subGuestModal">
     <div class="overlay-head host-head">
       <div class="host-brand-title">
@@ -5193,7 +5308,7 @@
       <div class="archive-inner">
         <form class="host-invite-card" id="subGuestInviteForm" novalidate>
           <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account. <strong>Step 2:</strong> Tap <strong>Share Invitation</strong> on their card below to send via Mail, Messages, or any app.</div>
+          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below.</div>
           <div class="host-invite-row">
             <input type="email" id="subGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
             <input type="text" id="subGuestNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -7795,37 +7910,266 @@
       showToast("Could not export PDF right now.");
     };
 
-    const SHARE_MAIL_CLIENT_KEY = "mc_share_mail_client";
-    const SHARE_FROM_EMAIL_KEY = "mc_share_from_email";
+    function getSignedInUserEmail() {
+      const e = String((state.user && state.user.email) || "").trim();
+      return e && e !== "local@host" ? e : "";
+    }
 
-    function getSavedMailClient() {
-      try {
-        const v = String(localStorage.getItem(SHARE_MAIL_CLIENT_KEY) || "").trim().toLowerCase();
-        if (v === "gmail" || v === "outlook" || v === "mail") return v;
-      } catch {}
-      return "gmail";
+    let activeEmailModalCtx = null;
+
+    function closeEmailComposeModal() {
+      const modal = document.getElementById("emailComposeModal");
+      if (modal) { modal.classList.remove("open"); modal.setAttribute("aria-hidden", "true"); }
+      activeEmailModalCtx = null;
     }
-    function getSavedFromEmail() {
-      try {
-        return String(localStorage.getItem(SHARE_FROM_EMAIL_KEY) || "").trim();
-      } catch {}
-      return "";
-    }
-    function buildWebmailComposeUrl(client, subject, bodyText, fromEmail) {
-      if (client === "outlook") {
-        const p = new URLSearchParams({ subject, body: bodyText });
-        return "https://outlook.live.com/mail/0/deeplink/compose?" + p.toString();
+
+    function openEmailComposeModal(ctx) {
+      const modal = document.getElementById("emailComposeModal");
+      if (!modal) return;
+      activeEmailModalCtx = ctx;
+      const signedEmail = getSignedInUserEmail();
+      const isConnected = Boolean(state.user && state.user.hasEmailSend);
+      const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+
+      const titleEl = document.getElementById("emailModalTitle");
+      const fromPill = document.getElementById("emailModalFromPill");
+      const fromText = document.getElementById("emailModalFromText");
+      const fromBadge = document.getElementById("emailModalFromBadge");
+      const fromInput = document.getElementById("emailModalFromInput");
+      const toEl = document.getElementById("emailModalTo");
+      const subjEl = document.getElementById("emailModalSubject");
+      const bodyEl = document.getElementById("emailModalBody");
+      const attachEl = document.getElementById("emailModalAttach");
+      const setupBox = document.getElementById("emailModalSetup");
+      const setupNote = document.getElementById("emailModalSetupNote");
+      const appPassEl = document.getElementById("emailModalAppPass");
+      const smtpHostEl = document.getElementById("emailModalSmtpHost");
+      const smtpPortEl = document.getElementById("emailModalSmtpPort");
+      const statusEl = document.getElementById("emailModalStatus");
+      const sendBtn = document.getElementById("emailModalSendBtn");
+      const deviceBtn = document.getElementById("emailModalDeviceBtn");
+      const footerEl = document.getElementById("emailModalFooter");
+
+      if (titleEl) titleEl.textContent = ctx.kind === "invite" ? "Email Invitation" : "Email PDF";
+      if (signedEmail) {
+        if (fromPill) fromPill.style.display = "flex";
+        if (fromText) fromText.textContent = signedEmail;
+        if (fromInput) { fromInput.style.display = "none"; fromInput.value = signedEmail; }
+      } else {
+        if (fromPill) fromPill.style.display = "none";
+        if (fromInput) { fromInput.style.display = "block"; fromInput.value = ""; }
       }
-      const p = new URLSearchParams({ view: "cm", fs: "1", su: subject, body: bodyText });
-      if (fromEmail) p.set("authuser", fromEmail);
-      return "https://mail.google.com/mail/?" + p.toString();
+      if (fromBadge) fromBadge.style.display = isConnected ? "inline" : "none";
+      if (toEl) toEl.value = ctx.to || "";
+      if (subjEl) subjEl.value = ctx.subject || "";
+      if (bodyEl) {
+        bodyEl.value = ctx.body || "";
+        bodyEl.rows = ctx.kind === "invite" ? 6 : 3;
+      }
+      if (attachEl) {
+        if (ctx.kind === "pdf" && ctx.fileName) {
+          attachEl.textContent = `PDF attached: ${ctx.fileName}`;
+          attachEl.style.display = "inline-flex";
+        } else {
+          attachEl.style.display = "none";
+        }
+      }
+      if (appPassEl) appPassEl.value = "";
+      if (smtpHostEl) smtpHostEl.value = "";
+      if (smtpPortEl) smtpPortEl.value = "";
+      if (statusEl) { statusEl.style.display = "none"; statusEl.textContent = ""; }
+      if (setupBox) setupBox.style.display = isConnected ? "none" : "flex";
+      if (footerEl) footerEl.style.display = isConnected ? "flex" : "none";
+      if (sendBtn) {
+        sendBtn.disabled = false;
+        sendBtn.textContent = isConnected ? "Send Email" : "Connect & Send Email";
+      }
+      if (setupNote) {
+        const who = signedEmail ? `<strong>${escapeHtml(signedEmail)}</strong>` : "your signed-in email";
+        const isGmailLike = !signedEmail || /@(gmail|googlemail)\.com$/i.test(signedEmail) || !/@(icloud|me|mac|outlook|hotmail|live|yahoo|fastmail)\./i.test(signedEmail);
+        setupNote.innerHTML = isGmailLike
+          ? `One-time setup: enter a 16-character <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Password</a> so Model Collab Studio can send directly from ${who} with the PDF genuinely attached.`
+          : `One-time setup: enter an App Password for ${who} so Model Collab Studio can send directly with the PDF genuinely attached.`;
+      }
+      if (deviceBtn) {
+        if (ctx.kind === "pdf" && (!isConnected || isLocalMac)) {
+          deviceBtn.textContent = isLocalMac ? "Open Apple Mail" : "Share PDF via Device";
+          deviceBtn.style.display = "inline-flex";
+        } else {
+          deviceBtn.style.display = "none";
+        }
+      }
+
+      modal.classList.add("open");
+      modal.setAttribute("aria-hidden", "false");
+      setTimeout(() => { (toEl && !toEl.value ? toEl : (isConnected ? sendBtn : appPassEl))?.focus(); }, 30);
     }
+
+    (() => {
+      const modal = document.getElementById("emailComposeModal");
+      const form = document.getElementById("emailComposeForm");
+      if (!modal || !form) return;
+      const setModalStatus = (msg, isError = false) => {
+        const el = document.getElementById("emailModalStatus");
+        if (!el) return;
+        el.textContent = msg;
+        el.style.color = isError ? "var(--danger)" : "var(--ok)";
+        el.style.display = msg ? "block" : "none";
+      };
+      document.getElementById("emailModalCloseBtn")?.addEventListener("click", closeEmailComposeModal);
+      document.getElementById("emailModalCancelBtn")?.addEventListener("click", closeEmailComposeModal);
+      modal.addEventListener("click", (e) => { if (e.target === modal) closeEmailComposeModal(); });
+
+      document.getElementById("emailModalChangePassBtn")?.addEventListener("click", () => {
+        const setupBox = document.getElementById("emailModalSetup");
+        const sendBtn = document.getElementById("emailModalSendBtn");
+        if (setupBox) setupBox.style.display = "flex";
+        if (sendBtn) sendBtn.textContent = "Save & Send Email";
+        document.getElementById("emailModalAppPass")?.focus(); }
+      );
+      document.getElementById("emailModalDisconnectBtn")?.addEventListener("click", async () => {
+        const res = await fetch("/api/email/config", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clear: true }),
+        }).catch(() => null);
+        if (res && res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (data.user) state.user = data.user;
+          const setupBox = document.getElementById("emailModalSetup");
+          const footerEl = document.getElementById("emailModalFooter");
+          const badge = document.getElementById("emailModalFromBadge");
+          const sendBtn = document.getElementById("emailModalSendBtn");
+          if (setupBox) setupBox.style.display = "flex";
+          if (footerEl) footerEl.style.display = "none";
+          if (badge) badge.style.display = "none";
+          if (sendBtn) sendBtn.textContent = "Connect & Send Email";
+          setModalStatus("Disconnected direct email password.");
+        }
+      });
+
+      document.getElementById("emailModalDeviceBtn")?.addEventListener("click", async () => {
+        const ctx = activeEmailModalCtx;
+        if (!ctx || ctx.kind !== "pdf") return;
+        const toVal = (document.getElementById("emailModalTo")?.value || "").trim();
+        const subjVal = (document.getElementById("emailModalSubject")?.value || "").trim();
+        const bodyVal = (document.getElementById("emailModalBody")?.value || "").trim();
+        const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+        if (isLocalMac) {
+          const res = await fetch("/api/share-mac", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "pdf",
+              chatId: state.chatId,
+              msgId: ctx.msg.id || "",
+              msgIndex: ctx.msgIndex,
+              includePanelists: ctx.includePanelists,
+              target: "mail",
+              fromEmail: getSignedInUserEmail(),
+              to: toVal,
+              subject: subjVal,
+              note: bodyVal,
+            }),
+          }).catch(() => null);
+          if (res && res.ok) {
+            closeEmailComposeModal();
+            showToast("Apple Mail opened from your signed-in email with the PDF attached.", 4800);
+            return;
+          }
+        }
+        try {
+          setModalStatus("Preparing PDF…");
+          const resp = await fetch(ctx.pdfUrl);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const file = new File([blob], ctx.fileName, { type: "application/pdf" });
+            if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+              await navigator.share({ title: subjVal || ctx.fileName, files: [file] });
+              closeEmailComposeModal();
+              return;
+            }
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = ctx.fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            closeEmailComposeModal();
+            showToast(`Saved ${ctx.fileName} to your device.`, 4000);
+          }
+        } catch (err) {
+          if (!err || err.name !== "AbortError") setModalStatus("Could not prepare PDF.", true);
+        }
+      });
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const ctx = activeEmailModalCtx;
+        if (!ctx) return;
+        const toVal = (document.getElementById("emailModalTo")?.value || "").trim();
+        const subjVal = (document.getElementById("emailModalSubject")?.value || "").trim();
+        const bodyVal = (document.getElementById("emailModalBody")?.value || "").trim();
+        const fromVal = getSignedInUserEmail() || (document.getElementById("emailModalFromInput")?.value || "").trim();
+        const setupBox = document.getElementById("emailModalSetup");
+        const needsConfig = setupBox && setupBox.style.display !== "none";
+        const appPass = (document.getElementById("emailModalAppPass")?.value || "").trim();
+        const smtpHost = (document.getElementById("emailModalSmtpHost")?.value || "").trim();
+        const smtpPort = (document.getElementById("emailModalSmtpPort")?.value || "").trim();
+        const sendBtn = document.getElementById("emailModalSendBtn");
+
+        if (!toVal || !toVal.includes("@")) {
+          setModalStatus("Enter a valid recipient email address.", true);
+          document.getElementById("emailModalTo")?.focus();
+          return;
+        }
+        if (needsConfig && !appPass) {
+          setModalStatus("Enter your App Password once to connect direct email sending.", true);
+          document.getElementById("emailModalAppPass")?.focus();
+          return;
+        }
+        if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = "Sending…"; }
+        setModalStatus("");
+        try {
+          if (needsConfig && appPass) {
+            const cfgRes = await fetch("/api/email/config", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: fromVal, pass: appPass, smtpHost, smtpPort: smtpPort ? Number(smtpPort) : undefined }),
+            });
+            const cfgData = await cfgRes.json().catch(() => ({}));
+            if (!cfgRes.ok) throw new Error(cfgData.error || "Could not save email setup.");
+            if (cfgData.user) state.user = cfgData.user;
+          }
+          const sendPayload = ctx.kind === "invite"
+            ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
+            : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, chatId: state.chatId, msgId: ctx.msg.id || "", msgIndex: ctx.msgIndex, includePanelists: ctx.includePanelists };
+          const sendRes = await fetch("/api/email/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(sendPayload),
+          });
+          const sendData = await sendRes.json().catch(() => ({}));
+          if (!sendRes.ok) throw new Error(sendData.error || "Could not send email.");
+          const onSentCb = ctx.onSent;
+          closeEmailComposeModal();
+          showToast(ctx.kind === "pdf"
+            ? `Emailed ${sendData.filename || "PDF"} to ${toVal} from ${sendData.sentFrom}.`
+            : `Emailed invitation to ${toVal} from ${sendData.sentFrom}.`, 5000);
+          if (typeof onSentCb === "function") await onSentCb(sendData);
+        } catch (err) {
+          setModalStatus(err instanceof Error ? err.message : "Could not send email.", true);
+          if (sendBtn) {
+            sendBtn.disabled = false;
+            sendBtn.textContent = (state.user && state.user.hasEmailSend) ? "Send Email" : "Connect & Send Email";
+          }
+        }
+      });
+    })();
 
     async function shareResponseAsPdf(msg, msgIndex, includePanelists, target) {
       const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
       const isEmailTarget = target === "email" || target === "gmail";
-      const mailClient = isEmailTarget ? getSavedMailClient() : "";
-      const fromEmail = isEmailTarget ? getSavedFromEmail() : "";
       const pdfUrl = buildPdfUrl(msg, msgIndex, includePanelists, false);
 
       if (target === "download") {
@@ -7840,38 +8184,41 @@
       const safeName = (getCurrentChatTitle().replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
       const fileName = `Model-Collab-${safeName}`;
 
-      if (isEmailTarget && (mailClient === "gmail" || mailClient === "outlook")) {
-        const subject = getCurrentChatTitle() || "Model Collab Studio Response";
-        const bodyText = `Please see the attached PDF (${fileName}).`;
-        const composeUrl = buildWebmailComposeUrl(mailClient, subject, bodyText, fromEmail);
-        const providerLabel = mailClient === "outlook" ? "Outlook" : "Gmail";
-        const composeWin = window.open(composeUrl, "_blank", "noopener");
-        showToast(`Preparing PDF & opening ${providerLabel}…`);
-        try {
-          const resp = await fetch(pdfUrl);
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            if (!composeWin) {
-              showInteractiveToast(`PDF saved — open ${providerLabel} to attach`, `Open ${providerLabel}`, () => {
-                window.open(composeUrl, "_blank", "noopener");
-              });
-            } else {
-              showToast(`PDF saved & ${providerLabel} compose opened — attach ${fileName} to send.`, 6000);
-            }
+      if (isEmailTarget) {
+        const hasDirect = Boolean(state.user && state.user.hasEmailSend);
+        if (isLocalMac && !hasDirect) {
+          const fromEmail = getSignedInUserEmail();
+          const res = await fetch("/api/share-mac", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "pdf",
+              chatId: state.chatId,
+              msgId: msg.id || "",
+              msgIndex,
+              includePanelists,
+              target: "mail",
+              fromEmail,
+              subject: getCurrentChatTitle() || "Model Collab Studio Response",
+              note: `Please see the attached PDF (${fileName}).`,
+            }),
+          }).catch(() => null);
+          if (res && res.ok) {
+            showToast(fromEmail ? `Mail opened from ${fromEmail} with ${fileName} attached.` : "Mail opened with the PDF attached.", 4800);
             return;
           }
-        } catch {}
-        if (!composeWin) {
-          showInteractiveToast(`Open ${providerLabel} compose`, `Open ${providerLabel}`, () => {
-            window.open(composeUrl, "_blank", "noopener");
-          });
         }
+        openEmailComposeModal({
+          kind: "pdf",
+          to: "",
+          subject: getCurrentChatTitle() || "Model Collab Studio Response",
+          body: `Please see the attached PDF (${fileName}).`,
+          fileName,
+          pdfUrl,
+          msg,
+          msgIndex,
+          includePanelists,
+        });
         return;
       }
 
@@ -7892,19 +8239,13 @@
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
-          const destHint = target === "messages" ? "Messages" : isEmailTarget ? "Mail" : "Share";
+          const destHint = target === "messages" ? "Messages" : "Share";
           showInteractiveToast(`PDF ready for ${destHint}`, "Tap to Share", async () => {
             try {
               await navigator.share({ title: getCurrentChatTitle(), files: [file] });
             } catch (e2) {
               if (!e2 || e2.name !== "AbortError") {
-                if (isLocalMac && isEmailTarget) {
-                  await fetch("/api/share-mac", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "mail" }),
-                  }).catch(() => {});
-                } else if (blob) {
+                if (blob) {
                   const a = document.createElement("a");
                   a.href = URL.createObjectURL(blob);
                   a.download = file.name;
@@ -7916,18 +8257,6 @@
               }
             }
           });
-          return;
-        }
-      }
-
-      if (isLocalMac && isEmailTarget) {
-        const res = await fetch("/api/share-mac", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "mail" }),
-        }).catch(() => null);
-        if (res && res.ok) {
-          showToast("Mail opened with the PDF attached.", 4800);
           return;
         }
       }
@@ -7957,14 +8286,7 @@
         document.body.appendChild(a);
         a.click();
         a.remove();
-        if (isEmailTarget) {
-          const subj = encodeURIComponent(getCurrentChatTitle() || "Model Collab Studio Response");
-          const mailBody = encodeURIComponent(`Please see the attached PDF (${file.name}).`);
-          window.location.href = `mailto:?subject=${subj}&body=${mailBody}`;
-          showToast("PDF downloaded & email draft opened — attach the PDF to send.", 6000);
-        } else {
-          showToast("PDF saved to your device.");
-        }
+        showToast("PDF saved to your device.");
       } else {
         showToast("Could not create PDF right now.");
       }
@@ -8128,51 +8450,6 @@
       addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "email");
       });
-
-      const mailPrefs = document.createElement("div");
-      mailPrefs.className = "share-mail-prefs";
-      mailPrefs.onclick = (e) => e.stopPropagation();
-      const prefsLabel = document.createElement("div");
-      prefsLabel.className = "share-mail-prefs-label";
-      prefsLabel.textContent = "Send email via";
-      const seg = document.createElement("div");
-      seg.className = "share-mail-seg";
-      const fromInput = document.createElement("input");
-      fromInput.type = "email";
-      fromInput.className = "share-email-input";
-      fromInput.placeholder = "Gmail account (optional)";
-      fromInput.value = getSavedFromEmail();
-      fromInput.oninput = () => {
-        try { localStorage.setItem(SHARE_FROM_EMAIL_KEY, fromInput.value.trim()); } catch {}
-      };
-      const syncMailPrefsUi = () => {
-        const cur = getSavedMailClient();
-        seg.querySelectorAll("button").forEach((b) => {
-          b.classList.toggle("active", b.dataset.client === cur);
-        });
-        fromInput.style.display = cur === "gmail" ? "block" : "none";
-      };
-      [
-        ["gmail", "Gmail"],
-        ["outlook", "Outlook"],
-        ["mail", "Mail App"],
-      ].forEach(([id, label]) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.dataset.client = id;
-        b.textContent = label;
-        b.onclick = () => {
-          try { localStorage.setItem(SHARE_MAIL_CLIENT_KEY, id); } catch {}
-          syncMailPrefsUi();
-        };
-        seg.appendChild(b);
-      });
-      syncMailPrefsUi();
-      mailPrefs.appendChild(prefsLabel);
-      mailPrefs.appendChild(seg);
-      mailPrefs.appendChild(fromInput);
-      menu.appendChild(mailPrefs);
-
       addAction(SHARE_MENU_ICONS.message, "Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
       addAction(SHARE_MENU_ICONS.file, "Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
 
@@ -11515,11 +11792,12 @@
       wrap.innerHTML = `
         <div class="host-invite-send-title">${isResend ? "Resend Invitation" : "Step 2: Send Invitation"}</div>
         <div class="host-invite-send-desc">${isResend
-          ? `Share a fresh invitation (including the <strong>Model Collab</strong> shortcut link) with <strong>${escapeHtml(guest.email)}</strong>.`
-          : `Tap <strong>Share Invitation</strong> to send this invite (with a link to add the <strong>Model Collab</strong> icon to their phone or desktop) to <strong>${escapeHtml(guest.email)}</strong>.`
+          ? `Send a fresh invitation (including the <strong>Model Collab</strong> shortcut link) to <strong>${escapeHtml(guest.email)}</strong>.`
+          : `Tap <strong>Email Invitation</strong> (or <strong>Share / Text</strong>) to send this invite — including the <strong>Model Collab</strong> shortcut link — to <strong>${escapeHtml(guest.email)}</strong>.`
         }</div>
         <div class="host-invite-send-actions">
-          <button type="button" class="send-btn invite-share-btn" style="padding:7px 14px; font-size:12.5px; touch-action:manipulation;">Share Invitation</button>
+          <button type="button" class="send-btn invite-email-btn" style="padding:7px 14px; font-size:12.5px; touch-action:manipulation;">Email Invitation</button>
+          <button type="button" class="share-btn invite-share-btn" style="touch-action:manipulation;">Share / Text</button>
           <button type="button" class="share-btn invite-copy-text-btn" style="touch-action:manipulation;">Copy Text</button>
           <button type="button" class="share-btn invite-shortcut-btn" style="touch-action:manipulation;">Shortcut Link</button>
           ${isResend ? "" : `<button type="button" class="share-btn invite-mark-sent-btn" style="touch-action:manipulation;">I Sent It <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg></button>`}
@@ -11542,6 +11820,78 @@
           fallbackBox.select();
         }
       };
+      const emailBtn = wrap.querySelector(".invite-email-btn");
+      if (emailBtn) {
+        emailBtn.onclick = async () => {
+          const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+          const hasDirect = Boolean(state.user && state.user.hasEmailSend);
+          if (hasDirect) {
+            emailBtn.disabled = true;
+            emailBtn.textContent = "Sending…";
+            try {
+              const res = await fetch("/api/email/send", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  kind: "invite",
+                  to: guest.email,
+                  subject: payload.title,
+                  body: payload.text,
+                  guestId: guest.id || "",
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || "Could not send invitation email.");
+              showToast(`Emailed invitation to ${guest.email} from ${data.sentFrom}.`, 4500);
+              if (!isResend && onMarkSent) {
+                await onMarkSent();
+              } else {
+                showBoxStatus(`Emailed invitation to ${guest.email} from ${data.sentFrom}.`);
+              }
+            } catch (err) {
+              showBoxStatus(err instanceof Error ? err.message : "Could not send email.", true);
+              emailBtn.disabled = false;
+              emailBtn.textContent = "Email Invitation";
+            }
+            return;
+          }
+          if (isLocalMac) {
+            const fromEmail = getSignedInUserEmail();
+            const res = await fetch("/api/share-mac", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                kind: "invite",
+                target: "mail",
+                fromEmail,
+                to: guest.email,
+                subject: payload.title,
+                body: payload.text,
+              }),
+            }).catch(() => null);
+            if (res && res.ok) {
+              if (!isResend && onMarkSent) {
+                await onMarkSent();
+              } else {
+                showBoxStatus(fromEmail ? `Opened Apple Mail from ${fromEmail} to ${guest.email}.` : `Opened Apple Mail to ${guest.email}.`);
+              }
+              showToast(fromEmail ? `Opened Apple Mail from ${fromEmail} to ${guest.email}.` : `Opened Apple Mail to ${guest.email}.`, 4500);
+              return;
+            }
+          }
+          openEmailComposeModal({
+            kind: "invite",
+            to: guest.email,
+            subject: payload.title,
+            body: payload.text,
+            guestId: guest.id || "",
+            onSent: async () => {
+              if (!isResend && onMarkSent) await onMarkSent();
+              else showBoxStatus(`Emailed invitation to ${guest.email}.`);
+            },
+          });
+        };
+      }
       const shareBtn = wrap.querySelector(".invite-share-btn");
       if (shareBtn) {
         shareBtn.onclick = async () => {
@@ -11846,7 +12196,7 @@
           nameInput.value = "";
           msgInput.value = "";
           renderSubGuests(data.subguests || []);
-          setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+          setInviteFormStatus(statusEl, `Added ${email}. Tap Email Invitation or Share / Text on their card below.`);
           showToast(`Added ${email}. Now share their invitation in Step 2 below.`, 4500);
           const listEl = document.getElementById("subGuestsList");
           if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -13598,7 +13948,7 @@
           if (nameEl) nameEl.value = "";
           if (msgEl) msgEl.value = "";
           renderSubGuests(data.subguests || []);
-          setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+          setInviteFormStatus(statusEl, `Added ${email}. Tap Email Invitation or Share / Text on their card below.`);
           showToast(`Step 1 done for ${email}. Now share their invitation from their card below.`, 5500);
           const listEl = document.getElementById("mgrSubGuestsList");
           if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -13646,7 +13996,7 @@
         nameEl.value = "";
         if (msgEl) msgEl.value = "";
         renderHostGuests(data.guests || []);
-        setInviteFormStatus(statusEl, `Added ${email}. Tap Share Invitation on their card below.`);
+        setInviteFormStatus(statusEl, `Added ${email}. Tap Email Invitation or Share / Text on their card below.`);
         showToast(`Added ${email}. Now share their invitation in Step 2 below.`, 4500);
         const listEl = document.getElementById("hostGuestsList");
         if (listEl && listEl.firstElementChild) listEl.firstElementChild.scrollIntoView({ behavior: "smooth", block: "nearest" });

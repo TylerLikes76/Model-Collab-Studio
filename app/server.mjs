@@ -8,6 +8,8 @@
 
 import http from "node:http";
 import https from "node:https";
+import net from "node:net";
+import tls from "node:tls";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
@@ -722,15 +724,358 @@ function summarizeGuestForHost(g) {
   };
 }
 
+function inferSmtpProvider(email) {
+  const domain = String(email || "").trim().toLowerCase().split("@")[1] || "";
+  if (domain === "icloud.com" || domain === "me.com" || domain === "mac.com") {
+    return { host: "smtp.mail.me.com", port: 587, secure: false, label: "iCloud Mail" };
+  }
+  if (domain === "outlook.com" || domain === "hotmail.com" || domain === "live.com" || domain === "msn.com") {
+    return { host: "smtp-mail.outlook.com", port: 587, secure: false, label: "Outlook" };
+  }
+  if (domain === "yahoo.com" || domain === "ymail.com") {
+    return { host: "smtp.mail.yahoo.com", port: 465, secure: true, label: "Yahoo Mail" };
+  }
+  if (domain === "fastmail.com" || domain === "fastmail.fm") {
+    return { host: "smtp.fastmail.com", port: 465, secure: true, label: "Fastmail" };
+  }
+  return { host: "smtp.gmail.com", port: 465, secure: true, label: "Gmail" };
+}
+
+function resolveHostSignedInEmail(users) {
+  const direct = (users && users.host && users.host.email) || HOST_EMAIL || "";
+  if (direct && direct !== "local@host") return direct.trim().toLowerCase();
+  try {
+    const csEmail = loadSettings()?.cloudSync?.email || "";
+    if (csEmail && csEmail.includes("@")) return csEmail.trim().toLowerCase();
+  } catch {}
+  return direct || "local@host";
+}
+
+function getEmailSendConfigForUser(user) {
+  if (!user) return null;
+  const users = loadUsers();
+  const record = user.role === "host"
+    ? users.host
+    : users.guests.find((g) => g.id === user.id);
+  const signedEmail = (user.role === "host" ? resolveHostSignedInEmail(users) : String(user.email || "").trim().toLowerCase());
+  const cfg = record && record.emailConfig && typeof record.emailConfig === "object" ? record.emailConfig : null;
+  if (cfg && cfg.pass) {
+    const smtpUser = String(cfg.user || signedEmail || "").trim().toLowerCase();
+    if (smtpUser && smtpUser.includes("@") && smtpUser !== "local@host") {
+      const inferred = inferSmtpProvider(smtpUser);
+      const host = String(cfg.host || inferred.host).trim();
+      const port = Number(cfg.port) || inferred.port;
+      const secure = typeof cfg.secure === "boolean" ? cfg.secure : (port === 465);
+      return { mode: "user_smtp", host, port, secure, user: smtpUser, pass: String(cfg.pass), fromAddress: smtpUser };
+    }
+  }
+  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (resendKey) {
+    const resendFrom = String(process.env.RESEND_FROM || "Model Collab Studio <onboarding@resend.dev>").trim();
+    return { mode: "resend", apiKey: resendKey, fromHeader: resendFrom, replyTo: signedEmail.includes("@") && signedEmail !== "local@host" ? signedEmail : "" };
+  }
+  const envUser = String(process.env.SMTP_USER || "").trim();
+  const envPass = String(process.env.SMTP_PASS || "").trim();
+  if (envUser && envPass) {
+    const inferred = inferSmtpProvider(envUser);
+    const host = String(process.env.SMTP_HOST || inferred.host).trim();
+    const port = Number(process.env.SMTP_PORT) || inferred.port;
+    const secure = process.env.SMTP_SECURE ? process.env.SMTP_SECURE === "true" : (port === 465);
+    return { mode: "host_smtp", host, port, secure, user: envUser, pass: envPass, fromAddress: envUser, replyTo: signedEmail.includes("@") && signedEmail !== "local@host" ? signedEmail : "" };
+  }
+  return null;
+}
+
+function wrapBase64(b64) {
+  return b64.replace(/.{1,76}/g, "$&\r\n").replace(/\r\n$/, "");
+}
+
+function encodeMimeHeader(str) {
+  const s = String(str || "").replace(/[\r\n]+/g, " ").trim();
+  if (/^[\x20-\x7E]*$/.test(s)) return s;
+  return `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`;
+}
+
+function buildMimeMessage({ fromHeader, toHeader, replyTo, subject, text, attachment }) {
+  const boundary = `mc_${crypto.randomBytes(12).toString("hex")}`;
+  const msgId = `<${crypto.randomBytes(12).toString("hex")}@modelcollabstudio.com>`;
+  const headers = [
+    `From: ${fromHeader}`,
+    `To: ${toHeader}`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
+    `Subject: ${encodeMimeHeader(subject)}`,
+    `Date: ${new Date().toUTCString()}`,
+    `Message-ID: ${msgId}`,
+    `MIME-Version: 1.0`,
+  ];
+  const textB64 = wrapBase64(Buffer.from(String(text || ""), "utf8").toString("base64"));
+  if (!attachment || !attachment.buffer) {
+    headers.push(`Content-Type: text/plain; charset="UTF-8"`, `Content-Transfer-Encoding: base64`);
+    return `${headers.join("\r\n")}\r\n\r\n${textB64}\r\n`;
+  }
+  const safeName = String(attachment.filename || "Model-Collab.pdf").replace(/["\r\n]/g, "_");
+  const attB64 = wrapBase64(attachment.buffer.toString("base64"));
+  headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
+  return [
+    headers.join("\r\n"),
+    "",
+    `--${boundary}`,
+    `Content-Type: text/plain; charset="UTF-8"`,
+    `Content-Transfer-Encoding: base64`,
+    "",
+    textB64,
+    `--${boundary}`,
+    `Content-Type: ${attachment.contentType || "application/pdf"}; name="${safeName}"`,
+    `Content-Disposition: attachment; filename="${safeName}"`,
+    `Content-Transfer-Encoding: base64`,
+    "",
+    attB64,
+    `--${boundary}--`,
+    "",
+  ].join("\r\n");
+}
+
+function sendSmtpMail({ host, port, secure, user, pass, fromAddress, fromHeader, toList, replyTo, subject, text, attachment }) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (err, val) => {
+      if (settled) return;
+      settled = true;
+      try { sock?.destroy(); } catch {}
+      if (err) reject(err);
+      else resolve(val);
+    };
+
+    let sock = secure
+      ? tls.connect({ host, port, servername: host, rejectUnauthorized: true })
+      : net.connect({ host, port });
+    sock.setTimeout(22000);
+
+    let buf = "";
+    let waitResolve = null;
+    let waitReject = null;
+
+    const attachSocketListeners = (s) => {
+      s.setEncoding("utf8");
+      s.on("data", (chunk) => {
+        buf += chunk;
+        while (waitResolve) {
+          const lines = buf.split("\r\n");
+          let completeIdx = -1;
+          for (let i = 0; i < lines.length - 1; i++) {
+            if (/^\d{3} /.test(lines[i])) {
+              completeIdx = i;
+              break;
+            }
+          }
+          if (completeIdx === -1) break;
+          const respLines = lines.slice(0, completeIdx + 1);
+          buf = lines.slice(completeIdx + 1).join("\r\n");
+          const code = Number(respLines[respLines.length - 1].slice(0, 3));
+          const full = respLines.join(" ");
+          const fn = waitResolve;
+          waitResolve = null;
+          waitReject = null;
+          fn({ code, text: full });
+        }
+      });
+      s.on("timeout", () => finish(new Error(`Timed out connecting to ${host}:${port}.`)));
+      s.on("error", (err) => {
+        const msg = err?.message || "SMTP connection error";
+        if (waitReject) {
+          const fn = waitReject;
+          waitResolve = null;
+          waitReject = null;
+          fn(new Error(msg));
+        }
+        finish(new Error(msg));
+      });
+    };
+
+    const readResp = () => new Promise((res, rej) => {
+      waitResolve = res;
+      waitReject = rej;
+      // Check if buffer already has a complete response
+      const lines = buf.split("\r\n");
+      for (let i = 0; i < lines.length - 1; i++) {
+        if (/^\d{3} /.test(lines[i])) {
+          const respLines = lines.slice(0, i + 1);
+          buf = lines.slice(i + 1).join("\r\n");
+          waitResolve = null;
+          waitReject = null;
+          res({ code: Number(respLines[respLines.length - 1].slice(0, 3)), text: respLines.join(" ") });
+          return;
+        }
+      }
+    });
+
+    const sendCmd = async (cmd, expectedCodes) => {
+      sock.write(`${cmd}\r\n`);
+      const r = await readResp();
+      if (!expectedCodes.includes(r.code)) {
+        if (r.code === 535 || r.code === 534) {
+          throw new Error("Email login was rejected. For Gmail, use a 16-character Google App Password (myaccount.google.com/apppasswords) rather than your regular password.");
+        }
+        throw new Error(`Mail server error (${r.code}): ${r.text}`);
+      }
+      return r;
+    };
+
+    attachSocketListeners(sock);
+
+    (async () => {
+      const greeting = await readResp();
+      if (greeting.code !== 220) throw new Error(`Mail server rejected connection (${greeting.code}).`);
+      await sendCmd("EHLO modelcollabstudio.com", [250]);
+      if (!secure) {
+        await sendCmd("STARTTLS", [220]);
+        const upgraded = tls.connect({ socket: sock, servername: host, rejectUnauthorized: true });
+        upgraded.setTimeout(22000);
+        sock.removeAllListeners("data");
+        sock.removeAllListeners("error");
+        sock.removeAllListeners("timeout");
+        sock = upgraded;
+        buf = "";
+        attachSocketListeners(sock);
+        await new Promise((res, rej) => {
+          sock.once("secureConnect", res);
+          sock.once("error", rej);
+        });
+        await sendCmd("EHLO modelcollabstudio.com", [250]);
+      }
+      await sendCmd("AUTH LOGIN", [334]);
+      await sendCmd(Buffer.from(user, "utf8").toString("base64"), [334]);
+      await sendCmd(Buffer.from(pass, "utf8").toString("base64"), [235]);
+      await sendCmd(`MAIL FROM:<${fromAddress}>`, [250]);
+      for (const rcpt of toList) {
+        await sendCmd(`RCPT TO:<${rcpt}>`, [250, 251]);
+      }
+      await sendCmd("DATA", [354]);
+      const rawMime = buildMimeMessage({
+        fromHeader,
+        toHeader: toList.join(", "),
+        replyTo,
+        subject,
+        text,
+        attachment,
+      });
+      const dotStuffed = rawMime.replace(/\r\n\./g, "\r\n..").replace(/^\./, "..");
+      sock.write(`${dotStuffed}\r\n.\r\n`);
+      const dataResp = await readResp();
+      if (dataResp.code !== 250) throw new Error(`Mail server failed to accept message (${dataResp.code}): ${dataResp.text}`);
+      try { await sendCmd("QUIT", [221, 250]); } catch {}
+      finish(null, { sentFrom: fromAddress });
+    })().catch((err) => finish(err));
+  });
+}
+
+async function sendDirectEmail(cfg, { senderName, toList, subject, text, attachment }) {
+  if (cfg.mode === "resend") {
+    const payload = {
+      from: cfg.fromHeader,
+      to: toList,
+      subject,
+      text,
+      ...(cfg.replyTo ? { reply_to: cfg.replyTo } : {}),
+      ...(attachment && attachment.buffer ? {
+        attachments: [{ filename: attachment.filename, content: attachment.buffer.toString("base64") }],
+      } : {}),
+    };
+    const resp = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(22000),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(data.message || data.error || `Resend failed (${resp.status})`);
+    }
+    return { sentFrom: cfg.replyTo || cfg.fromHeader };
+  }
+  const displayFrom = senderName
+    ? `${encodeMimeHeader(senderName)} <${cfg.fromAddress}>`
+    : cfg.fromAddress;
+  return sendSmtpMail({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
+    user: cfg.user,
+    pass: cfg.pass,
+    fromAddress: cfg.fromAddress,
+    fromHeader: displayFrom,
+    toList,
+    replyTo: cfg.replyTo || "",
+    subject,
+    text,
+    attachment,
+  });
+}
+
+function escapeAppleScriptString(s) {
+  return String(s || "").replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
+function openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath }) {
+  try {
+    const safeFrom = escapeAppleScriptString(fromEmail || "").toLowerCase();
+    const safeTo = escapeAppleScriptString(toEmail || "");
+    const safeSubj = escapeAppleScriptString(subject || "Model Collab Studio");
+    const safeBody = escapeAppleScriptString(bodyText || "");
+    const safeAttach = escapeAppleScriptString(attachmentPath || "");
+    const script = [
+      'tell application "Mail"',
+      '  set targetSender to ""',
+      safeFrom ? `  set desiredEmail to "${safeFrom}"` : '  set desiredEmail to ""',
+      '  if desiredEmail is not "" then',
+      '    try',
+      '      repeat with acc in accounts',
+      '        try',
+      '          repeat with addr in (email addresses of acc)',
+      '            if (addr as string) is equal to desiredEmail then',
+      '              set targetSender to (addr as string)',
+      '              exit repeat',
+      '            end if',
+      '          end repeat',
+      '        end try',
+      '        if targetSender is not "" then exit repeat',
+      '      end repeat',
+      '    end try',
+      '  end if',
+      `  set newMsg to make new outgoing message with properties {subject:"${safeSubj}", content:"${safeBody}" & return & return, visible:true}`,
+      '  tell newMsg',
+      '    if targetSender is not "" then',
+      '      set sender to targetSender',
+      '    end if',
+      safeTo ? `    make new to recipient at end of to recipients with properties {address:"${safeTo}"}` : '',
+      safeAttach ? `    make new attachment with properties {file name:POSIX file "${safeAttach}"} at after the last paragraph` : '',
+      '  end tell',
+      '  activate',
+      'end tell',
+    ].filter(Boolean).join("\n");
+    const r = spawnSync("/usr/bin/osascript", ["-"], { input: script, encoding: "utf8", timeout: 8000 });
+    return r.status === 0;
+  } catch {
+    return false;
+  }
+}
+
 function summarizeUserSelf(user) {
   if (!user) return null;
+  const emailCfg = getEmailSendConfigForUser(user);
   if (user.role === "host") {
+    const users = loadUsers();
     return {
       id: "host",
-      email: user.email || HOST_EMAIL || "local@host",
+      email: resolveHostSignedInEmail(users),
       name: user.name || "Host",
       role: "host",
       local: Boolean(user.local),
+      hasEmailSend: Boolean(emailCfg),
+      emailSendMode: emailCfg ? emailCfg.mode : "none",
     };
   }
   const stats = getGuestTodayStats(user);
@@ -746,6 +1091,8 @@ function summarizeUserSelf(user) {
     role: getGuestRole(user),
     apiMode: effectiveApiMode,
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
+    hasEmailSend: Boolean(emailCfg),
+    emailSendMode: emailCfg ? emailCfg.mode : "none",
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(user.hostApiDailyLimit)) ? Number(user.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
     donatedHostCredits: sub ? donatedCredits : 0,
@@ -828,7 +1175,7 @@ function getRequestUser(req) {
       id: "host",
       role: "host",
       name: localName,
-      email: (users.host && users.host.email) || HOST_EMAIL || "local@host",
+      email: resolveHostSignedInEmail(users),
       local: true,
     };
   }
@@ -7058,6 +7405,127 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/email/config") {
+      if (!reqUser) {
+        sendJson(res, 401, { error: "Sign in required." });
+        return;
+      }
+      const body = await readBody(req);
+      const users = loadUsers();
+      const clear = Boolean(body.clear);
+      const targetRecord = reqUser.role === "host"
+        ? (users.host || (users.host = { email: resolveHostSignedInEmail(users), name: reqUser.name || "Host" }))
+        : users.guests.find((g) => g.id === reqUser.id);
+      if (!targetRecord) {
+        sendJson(res, 404, { error: "Account not found." });
+        return;
+      }
+      if (clear) {
+        delete targetRecord.emailConfig;
+        saveUsers(users);
+        sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...reqUser, emailConfig: null }) });
+        return;
+      }
+      const signedEmail = (reqUser.role === "host" ? resolveHostSignedInEmail(users) : String(reqUser.email || "").trim().toLowerCase());
+      const userEmail = String(body.email || signedEmail || "").trim().toLowerCase();
+      if (!userEmail || !userEmail.includes("@") || userEmail === "local@host") {
+        sendJson(res, 400, { error: "Enter a valid email address for your account." });
+        return;
+      }
+      const pass = String(body.pass || "").trim().replace(/\s+/g, "");
+      if (!pass) {
+        sendJson(res, 400, { error: "Enter your email App Password." });
+        return;
+      }
+      const inferred = inferSmtpProvider(userEmail);
+      const smtpHost = String(body.smtpHost || inferred.host).trim();
+      const smtpPort = Number(body.smtpPort) || inferred.port;
+      if (reqUser.role === "host" && (!targetRecord.email || targetRecord.email === "local@host")) {
+        targetRecord.email = userEmail;
+      }
+      targetRecord.emailConfig = {
+        user: userEmail,
+        pass,
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        updatedAt: new Date().toISOString(),
+      };
+      saveUsers(users);
+      sendJson(res, 200, { ok: true, user: summarizeUserSelf({ ...reqUser, email: userEmail }) });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/email/send") {
+      if (!reqUser) {
+        sendJson(res, 401, { error: "Sign in required." });
+        return;
+      }
+      const body = await readBody(req);
+      const kind = String(body.kind || "pdf").trim();
+      const rawTo = String(body.to || "").trim();
+      const toList = rawTo.split(/[;,\s]+/).map((s) => s.trim()).filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s));
+      if (!toList.length) {
+        sendJson(res, 400, { error: "Enter at least one valid recipient email address." });
+        return;
+      }
+      const cfg = getEmailSendConfigForUser(reqUser);
+      if (!cfg) {
+        sendJson(res, 400, { error: "Direct email is not connected yet. Enter your App Password once to send directly from your signed-in email." });
+        return;
+      }
+      let subject = String(body.subject || "").trim();
+      let text = String(body.body || body.note || "").trim();
+      let attachment = null;
+      if (kind === "pdf") {
+        const chatId = String(body.chatId || "").trim();
+        const msgId = String(body.msgId || "").trim();
+        const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
+        const includePanelists = Boolean(body.includePanelists);
+        const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
+        if (!found) {
+          sendJson(res, 404, { error: "Response not found." });
+          return;
+        }
+        const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+        const filename = slugifyFilename(found.chat.title);
+        attachment = { filename, contentType: "application/pdf", buffer: pdfBuf };
+        if (!subject) subject = found.chat.title || "Model Collab Studio Response";
+        if (!text) text = `Please see the attached PDF (${filename}).`;
+      } else {
+        if (!subject) subject = "Model Collab Invitation";
+        if (!text) {
+          sendJson(res, 400, { error: "Email message body is required." });
+          return;
+        }
+      }
+      const senderName = String(reqUser.name || "").replace(/[\r\n"]/g, "").trim();
+      try {
+        const result = await sendDirectEmail(cfg, { senderName, toList, subject, text, attachment });
+        let markedInvited = false;
+        if (kind === "invite" && body.guestId) {
+          const users = loadUsers();
+          const g = users.guests.find((x) => x.id === String(body.guestId));
+          const canMark = g && (reqUser.role === "host" || (g.invitedByGuestId && g.invitedByGuestId === reqUser.id));
+          if (canMark && !g.inviteEmailSentAt) {
+            g.inviteEmailSentAt = new Date().toISOString();
+            saveUsers(users);
+            markedInvited = true;
+          }
+        }
+        sendJson(res, 200, {
+          ok: true,
+          sentFrom: result.sentFrom,
+          to: toList,
+          filename: attachment ? attachment.filename : "",
+          markedInvited,
+        });
+      } catch (err) {
+        sendJson(res, 502, { error: err instanceof Error ? err.message : "Could not send email." });
+      }
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/share-mac") {
       const remote = req.socket?.remoteAddress || "";
       const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
@@ -7066,11 +7534,22 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readBody(req);
+      const kind = String(body.kind || "pdf").trim();
+      const target = String(body.target || "mail");
+      const users = loadUsers();
+      const fromEmail = String(body.fromEmail || (reqUser ? (reqUser.role === "host" ? resolveHostSignedInEmail(users) : reqUser.email) : "")).trim();
+      const toEmail = String(body.to || "").trim();
+      if (kind === "invite" && target === "mail") {
+        const subject = String(body.subject || "Model Collab Invitation").trim();
+        const bodyText = String(body.body || "").trim();
+        const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: "" });
+        sendJson(res, 200, { ok: true, target: "mail", usedFrom: ok ? fromEmail : "" });
+        return;
+      }
       const chatId = String(body.chatId || "").trim();
       const msgId = String(body.msgId || "").trim();
       const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
       const includePanelists = Boolean(body.includePanelists);
-      const target = String(body.target || "mail");
       const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
       if (!found) {
         sendJson(res, 404, { error: "Response not found." });
@@ -7081,8 +7560,13 @@ const server = http.createServer(async (req, res) => {
       const outPath = path.join(os.tmpdir(), filename);
       fs.writeFileSync(outPath, pdfBuf);
       if (target === "mail") {
-        spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
-        sendJson(res, 200, { ok: true, target: "mail", filename });
+        const subject = String(body.subject || found.chat.title || "Model Collab Studio Response").trim();
+        const bodyText = String(body.note || "").trim() || `Please see the attached PDF (${filename}).`;
+        const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: outPath });
+        if (!ok) {
+          spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        }
+        sendJson(res, 200, { ok: true, target: "mail", filename, usedFrom: ok ? fromEmail : "" });
         return;
       }
       if (target === "messages") {
