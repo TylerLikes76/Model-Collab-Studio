@@ -1066,51 +1066,59 @@
     .share-btn:hover { background: #e8e4db; border-color: #cfc9bc; }
     .share-btn svg { width: 13px; height: 13px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .share-item-icon { width: 14px; height: 14px; stroke: #4b4842; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
-    .share-email-panel {
-      display: none;
-      padding: 8px 10px 9px;
+    .share-mail-prefs {
+      padding: 7px 9px 8px;
       margin: 2px 6px 6px;
       border-radius: 8px;
       background: var(--muted-bg);
       border: 1px solid var(--border);
-    }
-    .share-email-panel.open { display: block; }
-    .share-email-label {
-      display: block;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-    .share-email-row {
       display: flex;
-      align-items: center;
+      flex-direction: column;
       gap: 6px;
     }
-    .share-email-input {
+    .share-mail-prefs-label {
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+    .share-mail-seg {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .share-mail-seg button {
       flex: 1;
-      min-width: 0;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 5px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .share-mail-seg button.active {
+      background: var(--text);
+      color: var(--card);
+    }
+    .share-email-input {
+      width: 100%;
+      box-sizing: border-box;
       padding: 5px 8px;
       border-radius: 6px;
       border: 1px solid var(--border);
       background: var(--card);
       color: var(--text);
-      font-size: 12px;
+      font-size: 11.5px;
       outline: none;
     }
-    .share-email-input:focus { border-color: #9e9788; }
-    .share-email-send {
-      padding: 5px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--text);
-      background: var(--text);
-      color: var(--card);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .share-email-send:hover { opacity: 0.88; }
+    .share-email-input:focus { border-color: var(--accent); }
     .view-wrap { position: relative; flex-shrink: 0; }
     .view-menu {
       position: absolute;
@@ -7787,10 +7795,37 @@
       showToast("Could not export PDF right now.");
     };
 
-    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target, recipientEmail = "") {
+    const SHARE_MAIL_CLIENT_KEY = "mc_share_mail_client";
+    const SHARE_FROM_EMAIL_KEY = "mc_share_from_email";
+
+    function getSavedMailClient() {
+      try {
+        const v = String(localStorage.getItem(SHARE_MAIL_CLIENT_KEY) || "").trim().toLowerCase();
+        if (v === "gmail" || v === "outlook" || v === "mail") return v;
+      } catch {}
+      return "gmail";
+    }
+    function getSavedFromEmail() {
+      try {
+        return String(localStorage.getItem(SHARE_FROM_EMAIL_KEY) || "").trim();
+      } catch {}
+      return "";
+    }
+    function buildWebmailComposeUrl(client, subject, bodyText, fromEmail) {
+      if (client === "outlook") {
+        const p = new URLSearchParams({ subject, body: bodyText });
+        return "https://outlook.live.com/mail/0/deeplink/compose?" + p.toString();
+      }
+      const p = new URLSearchParams({ view: "cm", fs: "1", su: subject, body: bodyText });
+      if (fromEmail) p.set("authuser", fromEmail);
+      return "https://mail.google.com/mail/?" + p.toString();
+    }
+
+    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target) {
       const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
       const isEmailTarget = target === "email" || target === "gmail";
-      const toEmail = String(recipientEmail || (state.user && state.user.email) || "").trim();
+      const mailClient = isEmailTarget ? getSavedMailClient() : "";
+      const fromEmail = isEmailTarget ? getSavedFromEmail() : "";
       const pdfUrl = buildPdfUrl(msg, msgIndex, includePanelists, false);
 
       if (target === "download") {
@@ -7802,31 +7837,62 @@
         return;
       }
 
-      // First: try native Apple/OS Share Sheet with the PDF file attached
-      // (works on iPhone AND Mac Safari — directly attaches the PDF into Messages or Mail!)
+      const safeName = (getCurrentChatTitle().replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
+      const fileName = `Model-Collab-${safeName}`;
+
+      if (isEmailTarget && (mailClient === "gmail" || mailClient === "outlook")) {
+        const subject = getCurrentChatTitle() || "Model Collab Studio Response";
+        const bodyText = `Please see the attached PDF (${fileName}).`;
+        const composeUrl = buildWebmailComposeUrl(mailClient, subject, bodyText, fromEmail);
+        const providerLabel = mailClient === "outlook" ? "Outlook" : "Gmail";
+        const composeWin = window.open(composeUrl, "_blank", "noopener");
+        showToast(`Preparing PDF & opening ${providerLabel}…`);
+        try {
+          const resp = await fetch(pdfUrl);
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            if (!composeWin) {
+              showInteractiveToast(`PDF saved — open ${providerLabel} to attach`, `Open ${providerLabel}`, () => {
+                window.open(composeUrl, "_blank", "noopener");
+              });
+            } else {
+              showToast(`PDF saved & ${providerLabel} compose opened — attach ${fileName} to send.`, 6000);
+            }
+            return;
+          }
+        } catch {}
+        if (!composeWin) {
+          showInteractiveToast(`Open ${providerLabel} compose`, `Open ${providerLabel}`, () => {
+            window.open(composeUrl, "_blank", "noopener");
+          });
+        }
+        return;
+      }
+
       showToast("Preparing PDF…");
       let blob = null;
       let file = null;
-      const safeName = (getCurrentChatTitle().replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
       try {
         const resp = await fetch(pdfUrl);
         if (resp.ok) {
           blob = await resp.blob();
-          file = new File([blob], `Model-Collab-${safeName}`, { type: "application/pdf" });
+          file = new File([blob], fileName, { type: "application/pdf" });
         }
       } catch {}
 
       if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-        if (isEmailTarget && toEmail) {
-          try { await navigator.clipboard.writeText(toEmail); } catch {}
-        }
         try {
           await navigator.share({ title: getCurrentChatTitle(), files: [file] });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
-          // Safari/iOS expires the user click while generating the PDF — offer a 1-tap Share button
-          const destHint = target === "messages" ? "Messages" : isEmailTarget ? "Email" : "Share";
+          const destHint = target === "messages" ? "Messages" : isEmailTarget ? "Mail" : "Share";
           showInteractiveToast(`PDF ready for ${destHint}`, "Tap to Share", async () => {
             try {
               await navigator.share({ title: getCurrentChatTitle(), files: [file] });
@@ -7854,18 +7920,14 @@
         }
       }
 
-      // Desktop browsers without native file Share Sheet (e.g. Mac Chrome):
       if (isLocalMac && isEmailTarget) {
-        if (toEmail) {
-          try { await navigator.clipboard.writeText(toEmail); } catch {}
-        }
         const res = await fetch("/api/share-mac", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "mail" }),
         }).catch(() => null);
         if (res && res.ok) {
-          showToast(toEmail ? `Email opened with PDF attached (${toEmail} copied to clipboard).` : "Email opened with the PDF attached.", 5200);
+          showToast("Mail opened with the PDF attached.", 4800);
           return;
         }
       }
@@ -7898,8 +7960,8 @@
         if (isEmailTarget) {
           const subj = encodeURIComponent(getCurrentChatTitle() || "Model Collab Studio Response");
           const mailBody = encodeURIComponent(`Please see the attached PDF (${file.name}).`);
-          window.location.href = `mailto:${encodeURIComponent(toEmail)}?subject=${subj}&body=${mailBody}`;
-          showToast(toEmail ? `PDF downloaded & email draft opened for ${toEmail} — attach the PDF to send.` : "PDF downloaded & email draft opened — attach the PDF to send.", 6000);
+          window.location.href = `mailto:?subject=${subj}&body=${mailBody}`;
+          showToast("PDF downloaded & email draft opened — attach the PDF to send.", 6000);
         } else {
           showToast("PDF saved to your device.");
         }
@@ -7912,7 +7974,6 @@
     const ANSWER_SCALE_MAX = 1.6;
     const ANSWER_SCALE_STEP = 0.1;
     const ANSWER_SCALE_KEY = "mc_answer_font_scale";
-    const SHARE_EMAIL_KEY = "mc_share_email";
 
     function getAnswerFontScale() {
       try {
@@ -8064,60 +8125,53 @@
       addAction(SHARE_MENU_ICONS.print, "Print / Save full thread (PDF)", () => printFullChat());
       addAction(SHARE_MENU_ICONS.copyThread, "Copy full conversation", () => copyFullChatText());
 
-      const emailPanel = document.createElement("div");
-      emailPanel.className = "share-email-panel";
-      emailPanel.onclick = (e) => e.stopPropagation();
-      const emailLabel = document.createElement("label");
-      emailLabel.className = "share-email-label";
-      emailLabel.textContent = "Recipient email";
-      const emailRow = document.createElement("div");
-      emailRow.className = "share-email-row";
-      const emailInput = document.createElement("input");
-      emailInput.type = "email";
-      emailInput.className = "share-email-input";
-      emailInput.placeholder = "name@example.com";
-      const getDefaultShareEmail = () => {
-        const loginEmail = (state.user && state.user.email) ? String(state.user.email).trim() : "";
-        try {
-          const saved = localStorage.getItem(SHARE_EMAIL_KEY);
-          if (saved && saved.trim()) return saved.trim();
-        } catch {}
-        return loginEmail;
-      };
-      emailInput.value = getDefaultShareEmail();
-      const emailSendBtn = document.createElement("button");
-      emailSendBtn.type = "button";
-      emailSendBtn.className = "share-email-send";
-      emailSendBtn.textContent = "Send";
-      const triggerEmailShare = () => {
-        const chosen = emailInput.value.trim() || ((state.user && state.user.email) ? String(state.user.email).trim() : "");
-        if (chosen) {
-          try { localStorage.setItem(SHARE_EMAIL_KEY, chosen); } catch {}
-        }
-        closeAllShareMenus();
-        shareResponseAsPdf(m, msgIndex, includePanelists, "email", chosen);
-      };
-      emailSendBtn.onclick = triggerEmailShare;
-      emailInput.onkeydown = (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          triggerEmailShare();
-        }
-      };
-      emailRow.appendChild(emailInput);
-      emailRow.appendChild(emailSendBtn);
-      emailPanel.appendChild(emailLabel);
-      emailPanel.appendChild(emailRow);
-
       addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
-        const willOpen = !emailPanel.classList.contains("open");
-        emailPanel.classList.toggle("open", willOpen);
-        if (willOpen) {
-          if (!emailInput.value.trim()) emailInput.value = getDefaultShareEmail();
-          setTimeout(() => { emailInput.focus(); emailInput.select(); }, 0);
-        }
-      }, true);
-      menu.appendChild(emailPanel);
+        shareResponseAsPdf(m, msgIndex, includePanelists, "email");
+      });
+
+      const mailPrefs = document.createElement("div");
+      mailPrefs.className = "share-mail-prefs";
+      mailPrefs.onclick = (e) => e.stopPropagation();
+      const prefsLabel = document.createElement("div");
+      prefsLabel.className = "share-mail-prefs-label";
+      prefsLabel.textContent = "Send email via";
+      const seg = document.createElement("div");
+      seg.className = "share-mail-seg";
+      const fromInput = document.createElement("input");
+      fromInput.type = "email";
+      fromInput.className = "share-email-input";
+      fromInput.placeholder = "Gmail account (optional)";
+      fromInput.value = getSavedFromEmail();
+      fromInput.oninput = () => {
+        try { localStorage.setItem(SHARE_FROM_EMAIL_KEY, fromInput.value.trim()); } catch {}
+      };
+      const syncMailPrefsUi = () => {
+        const cur = getSavedMailClient();
+        seg.querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.client === cur);
+        });
+        fromInput.style.display = cur === "gmail" ? "block" : "none";
+      };
+      [
+        ["gmail", "Gmail"],
+        ["outlook", "Outlook"],
+        ["mail", "Mail App"],
+      ].forEach(([id, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.client = id;
+        b.textContent = label;
+        b.onclick = () => {
+          try { localStorage.setItem(SHARE_MAIL_CLIENT_KEY, id); } catch {}
+          syncMailPrefsUi();
+        };
+        seg.appendChild(b);
+      });
+      syncMailPrefsUi();
+      mailPrefs.appendChild(prefsLabel);
+      mailPrefs.appendChild(seg);
+      mailPrefs.appendChild(fromInput);
+      menu.appendChild(mailPrefs);
 
       addAction(SHARE_MENU_ICONS.message, "Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
       addAction(SHARE_MENU_ICONS.file, "Save / Open PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "download"));
