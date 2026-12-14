@@ -395,24 +395,22 @@
       gap: 13px;
     }
     .brand-row {
-      display: grid;
-      grid-template-columns: auto minmax(4px, 36fr) auto minmax(9px, 64fr);
+      display: flex;
       align-items: center;
-      margin-right: -20px;
-      padding: 3px 0;
+      justify-content: center;
+      gap: 10px;
+      padding: 3px 2px 3px 0;
       overflow-x: auto;
       scrollbar-width: none;
     }
     .brand-row::-webkit-scrollbar { display: none; }
     .brand-row img {
-      grid-column: 1;
       width: 40px;
       height: 40px;
       border-radius: 10px;
       flex-shrink: 0;
     }
     .brand-row strong {
-      grid-column: 3;
       font-family: var(--font-brand);
       font-size: 22.5px;
       font-weight: 800;
@@ -449,6 +447,7 @@
       display: block;
     }
     body.is-local-version .brand-row {
+      gap: 7px;
       padding-bottom: 11px;
       overflow-y: visible;
     }
