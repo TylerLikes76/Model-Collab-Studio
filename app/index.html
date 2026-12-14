@@ -5002,7 +5002,7 @@
           <section class="host-pane" data-host-pane="guests">
             <form class="host-invite-card" id="hostInviteForm" novalidate>
               <div class="host-invite-title">Invite a Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below. Status switches to &ldquo;Invited&rdquo; once sent.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below. Status switches to &ldquo;Invited&rdquo; once sent.</div>
               <div class="host-invite-row">
                 <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="inviteNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -5221,7 +5221,7 @@
           <section class="host-pane" data-mgr-pane="subguests">
             <form class="host-invite-card" id="mgrSubGuestInviteForm" novalidate>
               <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below.</div>
+              <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below.</div>
               <div class="host-invite-row">
                 <input type="email" id="mgrSubGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
                 <input type="text" id="mgrSubGuestNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -5248,7 +5248,7 @@
         <button type="button" class="overlay-close-btn" id="emailModalCloseBtn" aria-label="Close Email" title="Close">✕</button>
       </div>
       <div>
-        <label class="email-field-label">From (your signed-in email)</label>
+        <label class="email-field-label" id="emailModalFromLabel">From</label>
         <div class="email-from-pill" id="emailModalFromPill">
           <span id="emailModalFromText"></span>
           <span id="emailModalFromBadge" style="font-size:11px; color:var(--ok); font-weight:600; display:none;">Connected</span>
@@ -5276,7 +5276,7 @@
         <div id="emailModalOAuthHostBox" style="display:none; flex-direction:column; gap:8px;">
           <div class="email-setup-note" id="emailModalOAuthHostNote"></div>
           <input type="password" id="emailModalResendKey" class="auth-input" placeholder="Resend API Key (re_…)" autocomplete="off" />
-          <input type="text" id="emailModalResendFrom" class="auth-input" value="studio@modelcollabstudio.com" placeholder="From address (e.g. studio@modelcollabstudio.com)" autocomplete="off" />
+          <input type="text" id="emailModalResendFrom" class="auth-input" value="modelcollab@likesmanagement.com" placeholder="Verified Resend sender (e.g. modelcollab@likesmanagement.com)" autocomplete="off" />
           <button type="button" class="send-btn" id="emailModalSaveResendBtn" style="padding:9px 14px; font-size:13px;">Save Resend Key &amp; Enable Email</button>
         </div>
         <details id="emailModalSmtpDetails" style="font-size:11.5px; color:var(--muted);">
@@ -5321,7 +5321,7 @@
       <div class="archive-inner">
         <form class="host-invite-card" id="subGuestInviteForm" novalidate>
           <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
-          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends from your signed-in email) or <strong>Share / Text</strong> on their card below.</div>
+          <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below.</div>
           <div class="host-invite-row">
             <input type="email" id="subGuestEmailInput" class="auth-input" placeholder="subguest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
             <input type="text" id="subGuestNameInput" class="auth-input" placeholder="Name (optional)" />
@@ -8013,10 +8013,13 @@
       if (!modal) return;
       activeEmailModalCtx = ctx;
       const signedEmail = getSignedInUserEmail();
+      const actualSenderEmail = String((state.user && state.user.emailFromAddress) || "").trim() || signedEmail;
+      const replyToEmail = String((state.user && state.user.emailReplyTo) || "").trim();
       const isConnected = Boolean(state.user && state.user.hasEmailSend);
       const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
 
       const titleEl = document.getElementById("emailModalTitle");
+      const fromLabel = document.getElementById("emailModalFromLabel");
       const fromPill = document.getElementById("emailModalFromPill");
       const fromText = document.getElementById("emailModalFromText");
       const fromBadge = document.getElementById("emailModalFromBadge");
@@ -8035,10 +8038,15 @@
       const footerEl = document.getElementById("emailModalFooter");
 
       if (titleEl) titleEl.textContent = ctx.kind === "invite" ? "Email Invitation" : (ctx.kind === "media" ? "Email Attachment" : "Email PDF");
-      if (signedEmail) {
+      if (fromLabel) {
+        fromLabel.textContent = (isConnected && replyToEmail && actualSenderEmail && replyToEmail.toLowerCase() !== actualSenderEmail.toLowerCase())
+          ? `From (replies go to ${replyToEmail})`
+          : "From";
+      }
+      if (actualSenderEmail) {
         if (fromPill) fromPill.style.display = "flex";
-        if (fromText) fromText.textContent = signedEmail;
-        if (fromInput) { fromInput.style.display = "none"; fromInput.value = signedEmail; }
+        if (fromText) fromText.textContent = actualSenderEmail;
+        if (fromInput) { fromInput.style.display = "none"; fromInput.value = signedEmail || actualSenderEmail; }
       } else {
         if (fromPill) fromPill.style.display = "none";
         if (fromInput) { fromInput.style.display = "block"; fromInput.value = ""; }
@@ -8083,9 +8091,14 @@
         oauthHostNote.innerHTML = `<strong>One-time Studio setup (Resend):</strong> paste your <a href="https://resend.com/api-keys" target="_blank" rel="noopener">Resend API Key</a> once. After that, you and every Guest can send emails with PDFs in 1 click — no App Passwords, replies go straight to ${who}.`;
       }
       if (smtpDetails) smtpDetails.open = false;
+      const isResendMode = Boolean(state.user && state.user.emailSendMode === "resend");
+      const discBtn = document.getElementById("emailModalDisconnectBtn");
       if (footerEl) footerEl.style.display = isConnected ? "flex" : "none";
       if (changePassBtn) {
-        changePassBtn.style.display = (state.user && (state.user.emailSendMode === "gmail_oauth" || state.user.emailSendMode === "resend")) ? "none" : "";
+        changePassBtn.style.display = (state.user && (state.user.emailSendMode === "gmail_oauth" || isResendMode)) ? "none" : "";
+      }
+      if (discBtn) {
+        discBtn.style.display = isResendMode ? "none" : "";
       }
       if (sendBtn) {
         sendBtn.disabled = false;
@@ -8132,7 +8145,7 @@
 
       document.getElementById("emailModalSaveResendBtn")?.addEventListener("click", async () => {
         const apiKey = (document.getElementById("emailModalResendKey")?.value || "").trim();
-        const from = (document.getElementById("emailModalResendFrom")?.value || "studio@modelcollabstudio.com").trim();
+        const from = (document.getElementById("emailModalResendFrom")?.value || "modelcollab@likesmanagement.com").trim();
         if (!apiKey || !apiKey.startsWith("re_")) {
           setModalStatus("Enter a valid Resend API key (starts with re_).", true);
           return;
@@ -8152,12 +8165,24 @@
         const setupBox = document.getElementById("emailModalSetup");
         const footerEl = document.getElementById("emailModalFooter");
         const badge = document.getElementById("emailModalFromBadge");
+        const fromText = document.getElementById("emailModalFromText");
+        const fromLabel = document.getElementById("emailModalFromLabel");
         const changeBtn = document.getElementById("emailModalChangePassBtn");
+        const discBtn = document.getElementById("emailModalDisconnectBtn");
+        const newSender = String((state.user && state.user.emailFromAddress) || from).trim();
+        const newReply = String((state.user && state.user.emailReplyTo) || "").trim();
+        if (fromText && newSender) fromText.textContent = newSender;
+        if (fromLabel) {
+          fromLabel.textContent = (newReply && newSender && newReply.toLowerCase() !== newSender.toLowerCase())
+            ? `From (replies go to ${newReply})`
+            : "From";
+        }
         if (setupBox) setupBox.style.display = "none";
         if (footerEl) footerEl.style.display = "flex";
         if (badge) badge.style.display = "inline";
         if (changeBtn) changeBtn.style.display = "none";
-        setModalStatus("Resend connected — click Send Email.");
+        if (discBtn) discBtn.style.display = "none";
+        setModalStatus(`Resend connected (${newSender}) — click Send Email.`);
       });
 
       window.addEventListener("message", async (ev) => {
@@ -8204,10 +8229,30 @@
         if (res && res.ok) {
           const data = await res.json().catch(() => ({}));
           if (data.user) state.user = data.user;
+          const stillConnected = Boolean(state.user && state.user.hasEmailSend);
           const setupBox = document.getElementById("emailModalSetup");
           const footerEl = document.getElementById("emailModalFooter");
           const badge = document.getElementById("emailModalFromBadge");
+          const fromText = document.getElementById("emailModalFromText");
+          const fromLabel = document.getElementById("emailModalFromLabel");
           const sendBtn = document.getElementById("emailModalSendBtn");
+          const discBtn = document.getElementById("emailModalDisconnectBtn");
+          if (stillConnected) {
+            const actualSender = String(state.user.emailFromAddress || "").trim() || getSignedInUserEmail();
+            const replyAddr = String(state.user.emailReplyTo || "").trim();
+            if (fromText && actualSender) fromText.textContent = actualSender;
+            if (fromLabel) {
+              fromLabel.textContent = (replyAddr && actualSender && replyAddr.toLowerCase() !== actualSender.toLowerCase())
+                ? `From (replies go to ${replyAddr})`
+                : "From";
+            }
+            if (setupBox) setupBox.style.display = "none";
+            if (footerEl) footerEl.style.display = "flex";
+            if (badge) badge.style.display = "inline";
+            if (discBtn && state.user.emailSendMode === "resend") discBtn.style.display = "none";
+            setModalStatus(`Using Resend (${actualSender}).`);
+            return;
+          }
           if (setupBox) setupBox.style.display = "flex";
           if (footerEl) footerEl.style.display = "none";
           if (badge) badge.style.display = "none";

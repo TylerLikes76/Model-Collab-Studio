@@ -222,6 +222,8 @@ function loadSettings() {
     dismissedModelUpdateIds: [],
     secondaryModels: { hiddenBuiltin: [], custom: [] },
     cloudSync: sanitizeCloudSync(null),
+    resend: null,
+    googleOAuth: null,
   };
   try {
     if (!fs.existsSync(SETTINGS_PATH)) return defaults;
@@ -241,6 +243,20 @@ function loadSettings() {
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
       secondaryModels: sanitizeUserSecondaryConfig(parsed.secondaryModels),
       cloudSync: sanitizeCloudSync(parsed.cloudSync),
+      resend: (parsed.resend && typeof parsed.resend === "object" && typeof parsed.resend.apiKey === "string" && parsed.resend.apiKey.trim())
+        ? {
+            apiKey: parsed.resend.apiKey.trim(),
+            from: (typeof parsed.resend.from === "string" && parsed.resend.from.trim()) ? parsed.resend.from.trim() : "modelcollab@likesmanagement.com",
+            updatedAt: typeof parsed.resend.updatedAt === "string" ? parsed.resend.updatedAt : "",
+          }
+        : null,
+      googleOAuth: (parsed.googleOAuth && typeof parsed.googleOAuth === "object" && typeof parsed.googleOAuth.clientId === "string" && parsed.googleOAuth.clientId.trim())
+        ? {
+            clientId: parsed.googleOAuth.clientId.trim(),
+            clientSecret: typeof parsed.googleOAuth.clientSecret === "string" ? parsed.googleOAuth.clientSecret.trim() : "",
+            updatedAt: typeof parsed.googleOAuth.updatedAt === "string" ? parsed.googleOAuth.updatedAt : "",
+          }
+        : null,
     };
   } catch {
     return defaults;
@@ -854,6 +870,37 @@ function getEmailSendConfigForUser(user) {
     ? users.host
     : users.guests.find((g) => g.id === user.id);
   const signedEmail = (user.role === "host" ? resolveHostSignedInEmail(users) : String(user.email || "").trim().toLowerCase());
+  const settingsResend = (() => { try { return loadSettings()?.resend || null; } catch { return null; } })();
+  const resendKey = String(process.env.RESEND_API_KEY || (settingsResend && settingsResend.apiKey) || "").trim();
+  if (resendKey) {
+    const candidates = [
+      process.env.RESEND_FROM,
+      settingsResend && settingsResend.from,
+      "Model Collab Studio <modelcollab@likesmanagement.com>",
+    ];
+    let fromHeader = "Model Collab Studio <modelcollab@likesmanagement.com>";
+    let fromAddress = "modelcollab@likesmanagement.com";
+    for (const raw of candidates) {
+      let s = String(raw || "").trim();
+      if (!s) continue;
+      s = s.replace(/studioalikesmanagement\.com/gi, "studio@likesmanagement.com")
+           .replace(/modelcollabalikesmanagement\.com/gi, "modelcollab@likesmanagement.com");
+      const m = s.match(/<([^<>]+)>/);
+      const addr = (m ? m[1] : s).trim();
+      if (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(addr)) {
+        fromAddress = addr;
+        fromHeader = m ? s : `Model Collab Studio <${addr}>`;
+        break;
+      }
+    }
+    return {
+      mode: "resend",
+      apiKey: resendKey,
+      fromHeader,
+      fromAddress,
+      replyTo: signedEmail.includes("@") && signedEmail !== "local@host" ? signedEmail : "",
+    };
+  }
   const gAuth = record && record.gmailOAuth && typeof record.gmailOAuth === "object" ? record.gmailOAuth : null;
   if (gAuth && (gAuth.refreshToken || gAuth.accessToken) && getGoogleOAuthConfig()) {
     const gEmail = String(gAuth.email || signedEmail || "").trim().toLowerCase();
@@ -869,13 +916,6 @@ function getEmailSendConfigForUser(user) {
       const secure = typeof cfg.secure === "boolean" ? cfg.secure : (port === 465);
       return { mode: "user_smtp", host, port, secure, user: smtpUser, pass: String(cfg.pass), fromAddress: smtpUser };
     }
-  }
-  const settingsResend = (() => { try { return loadSettings()?.resend || null; } catch { return null; } })();
-  const resendKey = String(process.env.RESEND_API_KEY || (settingsResend && settingsResend.apiKey) || "").trim();
-  if (resendKey) {
-    const rawFrom = String(process.env.RESEND_FROM || (settingsResend && settingsResend.from) || "Model Collab Studio <studio@modelcollabstudio.com>").trim();
-    const resendFrom = rawFrom.includes("<") ? rawFrom : `Model Collab Studio <${rawFrom}>`;
-    return { mode: "resend", apiKey: resendKey, fromHeader: resendFrom, replyTo: signedEmail.includes("@") && signedEmail !== "local@host" ? signedEmail : "" };
   }
   const envUser = String(process.env.SMTP_USER || "").trim();
   const envPass = String(process.env.SMTP_PASS || "").trim();
@@ -1100,7 +1140,7 @@ async function sendDirectEmail(cfg, { senderName, toList, subject, text, attachm
     if (!resp.ok) {
       throw new Error(data.message || data.error || `Resend failed (${resp.status})`);
     }
-    return { sentFrom: cfg.replyTo || cfg.fromHeader };
+    return { sentFrom: cfg.fromAddress || cfg.fromHeader };
   }
   const displayFrom = senderName
     ? `${encodeMimeHeader(senderName)} <${cfg.fromAddress}>`
@@ -1182,6 +1222,8 @@ function summarizeUserSelf(user) {
       local: Boolean(user.local),
       hasEmailSend: Boolean(emailCfg),
       emailSendMode: emailCfg ? emailCfg.mode : "none",
+      emailFromAddress: emailCfg ? (emailCfg.fromAddress || "") : "",
+      emailReplyTo: emailCfg && emailCfg.replyTo ? emailCfg.replyTo : "",
       gmailOAuthReady: Boolean(getGoogleOAuthConfig()),
       gmailOAuthEmail: emailCfg && emailCfg.mode === "gmail_oauth" ? emailCfg.fromAddress : "",
     };
@@ -1201,6 +1243,8 @@ function summarizeUserSelf(user) {
     hasGuestApiKey: Boolean(user.guestOpenrouterApiKey),
     hasEmailSend: Boolean(emailCfg),
     emailSendMode: emailCfg ? emailCfg.mode : "none",
+    emailFromAddress: emailCfg ? (emailCfg.fromAddress || "") : "",
+    emailReplyTo: emailCfg && emailCfg.replyTo ? emailCfg.replyTo : "",
     gmailOAuthReady: Boolean(getGoogleOAuthConfig()),
     gmailOAuthEmail: emailCfg && emailCfg.mode === "gmail_oauth" ? emailCfg.fromAddress : "",
     grantHostWorkAccess: Boolean(user.grantHostWorkAccess),
@@ -7529,13 +7573,20 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const apiKey = String(body.apiKey || "").trim();
-      const from = String(body.from || "studio@modelcollabstudio.com").trim();
+      const from = String(body.from || "modelcollab@likesmanagement.com").trim();
       if (!apiKey || !apiKey.startsWith("re_")) {
         sendJson(res, 400, { error: "Enter a valid Resend API key (starts with re_)." });
         return;
       }
       settings.resend = { apiKey, from, updatedAt: new Date().toISOString() };
       saveSettings(settings);
+      try {
+        const users = loadUsers();
+        if (users.host && users.host.emailConfig) {
+          delete users.host.emailConfig;
+          saveUsers(users);
+        }
+      } catch {}
       sendJson(res, 200, { ok: true, user: summarizeUserSelf(reqUser) });
       return;
     }
@@ -7752,7 +7803,7 @@ const server = http.createServer(async (req, res) => {
       }
       const cfg = getEmailSendConfigForUser(reqUser);
       if (!cfg) {
-        sendJson(res, 400, { error: "Direct email is not connected yet. Enter your App Password once to send directly from your signed-in email." });
+        sendJson(res, 400, { error: "Email sending is not configured yet. Paste your Resend API key in the Email modal." });
         return;
       }
       let subject = String(body.subject || "").trim();
