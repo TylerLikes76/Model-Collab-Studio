@@ -4530,35 +4530,12 @@
       color: var(--text);
       background: var(--muted-bg);
     }
-    .mic-btn.recording,
-    .voice-field-mic-btn.recording {
+    .mic-btn.recording {
       border-color: var(--danger);
       color: var(--danger);
       background: var(--danger-bg);
       box-shadow: 0 0 0 3px rgba(168, 50, 50, 0.15);
       animation: voiceMicPulse 1.5s ease-in-out infinite;
-    }
-    .voice-field-mic-btn {
-      position: fixed;
-      z-index: 210;
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--muted);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
-    }
-    .voice-field-mic-btn.visible { display: inline-flex; }
-    .voice-field-mic-btn:hover {
-      border-color: var(--accent);
-      color: var(--text);
-      background: var(--muted-bg);
     }
     @keyframes voiceMicPulse {
       0%, 100% { box-shadow: 0 0 0 2px rgba(168, 50, 50, 0.13); }
@@ -4568,7 +4545,7 @@
       .mic-btn { width: 38px; height: 38px; border-radius: 999px; }
     }
     @media print {
-      .mic-btn, .voice-field-mic-btn { display: none !important; }
+      .mic-btn { display: none !important; }
     }
 
     /* Hybrid Read Aloud / Narrate Player Bar (Mozartian understated dock) */
@@ -8005,6 +7982,8 @@
     function closeEmailComposeModal() {
       const modal = document.getElementById("emailComposeModal");
       if (modal) { modal.classList.remove("open"); modal.setAttribute("aria-hidden", "true"); }
+      const sendBtn = document.getElementById("emailModalSendBtn");
+      if (sendBtn) { sendBtn.disabled = false; sendBtn.textContent = "Send Email"; }
       activeEmailModalCtx = null;
     }
 
@@ -12000,16 +11979,25 @@
               });
               const data = await res.json().catch(() => ({}));
               if (!res.ok) throw new Error(data.error || "Could not send invitation email.");
+              emailBtn.disabled = false;
+              emailBtn.textContent = "Email Invitation";
               showToast(`Emailed invitation to ${guest.email} from ${data.sentFrom}.`, 4500);
               if (!isResend && onMarkSent) {
-                await onMarkSent();
+                await onMarkSent({ silentToast: true });
+                if (wrap.parentElement) wrap.remove();
               } else {
                 showBoxStatus(`Emailed invitation to ${guest.email} from ${data.sentFrom}.`);
+                if (isResend && wrap.parentElement) {
+                  setTimeout(() => { if (wrap.parentElement) wrap.remove(); }, 1400);
+                }
               }
             } catch (err) {
               showBoxStatus(err instanceof Error ? err.message : "Could not send email.", true);
-              emailBtn.disabled = false;
-              emailBtn.textContent = "Email Invitation";
+            } finally {
+              if (emailBtn.isConnected) {
+                emailBtn.disabled = false;
+                emailBtn.textContent = "Email Invitation";
+              }
             }
             return;
           }
@@ -12020,8 +12008,15 @@
             body: payload.text,
             guestId: guest.id || "",
             onSent: async () => {
-              if (!isResend && onMarkSent) await onMarkSent();
-              else showBoxStatus(`Emailed invitation to ${guest.email}.`);
+              if (!isResend && onMarkSent) {
+                await onMarkSent({ silentToast: true });
+                if (wrap.parentElement) wrap.remove();
+              } else {
+                showBoxStatus(`Emailed invitation to ${guest.email}.`);
+                if (isResend && wrap.parentElement) {
+                  setTimeout(() => { if (wrap.parentElement) wrap.remove(); }, 1400);
+                }
+              }
             },
           });
         };
@@ -12103,7 +12098,14 @@
         markBtn.onclick = async () => {
           markBtn.disabled = true;
           markBtn.textContent = "Saving…";
-          await onMarkSent();
+          try {
+            await onMarkSent();
+          } finally {
+            if (markBtn.isConnected) {
+              markBtn.disabled = false;
+              markBtn.innerHTML = `I Sent It <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>`;
+            }
+          }
         };
       }
       return wrap;
@@ -12210,7 +12212,7 @@
         }
         const sendSlot = card.querySelector(".subguest-send-slot");
         if (sg.status === "pending_email" && sendSlot) {
-          sendSlot.appendChild(createInviteSendBox(sg, async () => {
+          sendSlot.appendChild(createInviteSendBox(sg, async (opts) => {
             const res = await fetch(`/api/guest/subguests/${encodeURIComponent(sg.id)}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
@@ -12219,7 +12221,7 @@
             const data = await res.json().catch(() => ({}));
             if (res.ok) {
               renderSubGuests(data.subguests || []);
-              showToast(`Marked ${sg.email} as Invited.`, 3000);
+              if (!(opts && opts.silentToast)) showToast(`Marked ${sg.email} as Invited.`, 3000);
             } else {
               showToast(data.error || "Could not update status.", 3500);
             }
@@ -12759,7 +12761,7 @@
 
         const hostSendSlot = card.querySelector(".host-invite-send-slot");
         if (g.status === "pending_email" && hostSendSlot) {
-          hostSendSlot.appendChild(createInviteSendBox(g, async () => {
+          hostSendSlot.appendChild(createInviteSendBox(g, async (opts) => {
             const res = await fetch(`/api/host/guests/${encodeURIComponent(g.id)}`, {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
@@ -12768,7 +12770,7 @@
             const data = await res.json().catch(() => ({}));
             if (res.ok) {
               renderHostGuests(data.guests || []);
-              showToast(`Marked ${g.email} as Invited.`, 3000);
+              if (!(opts && opts.silentToast)) showToast(`Marked ${g.email} as Invited.`, 3000);
             } else {
               showToast(data.error || "Could not update status.", 3500);
             }
@@ -14380,56 +14382,19 @@
     setInterval(watchForAppUpdates, 4000);
     setInterval(() => syncWorkspaceFromServer(), 4000);
     setInterval(() => { if (!isGuestLikeUser(state.user)) checkHostModelUpdates(false); }, 6 * 60 * 60 * 1000);
-    // Universal Talk-to-Text (Cloud Version + Local Version) at every text input level
+    // Prompt Talk-to-Text (Cloud Version + Local Version)
     (() => {
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-      const MIC_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>`;
       const mainMicBtn = document.getElementById("micBtn");
       const mainPromptEl = document.getElementById("promptInput");
-
-      const fieldMicBtn = document.createElement("button");
-      fieldMicBtn.type = "button";
-      fieldMicBtn.className = "voice-field-mic-btn";
-      fieldMicBtn.title = "Talk to text";
-      fieldMicBtn.setAttribute("aria-label", "Talk to text");
-      fieldMicBtn.innerHTML = MIC_SVG;
-      document.body.appendChild(fieldMicBtn);
 
       let activeRec = null;
       let activeTarget = null;
       let activeBtn = null;
-      let focusedField = null;
       let basePrefix = "";
       let baseSuffix = "";
       let committedText = "";
       let manualStop = false;
-
-      function isDictatableField(el) {
-        if (!el || el === mainPromptEl || el.disabled || el.readOnly) return false;
-        if (el.tagName === "TEXTAREA") return true;
-        if (el.tagName === "INPUT") {
-          const t = (el.type || "text").toLowerCase();
-          return t === "text" || t === "search" || t === "email" || t === "url";
-        }
-        return false;
-      }
-
-      function positionFieldMic(el) {
-        if (!el || !document.body.contains(el)) {
-          fieldMicBtn.classList.remove("visible");
-          return;
-        }
-        const r = el.getBoundingClientRect();
-        if (r.width < 40 || r.height < 18 || r.bottom < 0 || r.top > window.innerHeight) {
-          fieldMicBtn.classList.remove("visible");
-          return;
-        }
-        const top = el.tagName === "TEXTAREA" ? Math.max(6, r.top + 7) : Math.max(6, r.top + (r.height - 28) / 2);
-        const left = Math.min(window.innerWidth - 36, Math.max(6, r.right - 34));
-        fieldMicBtn.style.top = `${Math.round(top)}px`;
-        fieldMicBtn.style.left = `${Math.round(left)}px`;
-        fieldMicBtn.classList.add("visible");
-      }
 
       function stopDictation() {
         manualStop = true;
@@ -14566,26 +14531,6 @@
       if (mainMicBtn && mainPromptEl) {
         mainMicBtn.onclick = () => toggleDictation(mainPromptEl, mainMicBtn);
       }
-      fieldMicBtn.onmousedown = (e) => e.preventDefault();
-      fieldMicBtn.onclick = (e) => {
-        e.stopPropagation();
-        if (focusedField) toggleDictation(focusedField, fieldMicBtn);
-      };
-
-      document.addEventListener("focusin", (e) => {
-        const el = e.target;
-        if (isDictatableField(el)) {
-          focusedField = el;
-          positionFieldMic(el);
-        } else if (el !== fieldMicBtn) {
-          if (!activeRec || activeTarget === mainPromptEl) {
-            focusedField = null;
-            fieldMicBtn.classList.remove("visible");
-          }
-        }
-      });
-      document.addEventListener("scroll", () => { if (focusedField) positionFieldMic(focusedField); }, true);
-      window.addEventListener("resize", () => { if (focusedField) positionFieldMic(focusedField); });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && activeRec) stopDictation();
       });
