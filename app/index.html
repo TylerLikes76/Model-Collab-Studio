@@ -4762,8 +4762,9 @@
         <strong id="pdfModalTitle">PDF Preview</strong>
       </div>
       <div class="overlay-head-actions">
+        <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email PDF</button>
         <button type="button" class="share-btn" id="pdfModalPrintBtn">Print</button>
-        <button type="button" class="share-btn" id="pdfModalShareBtn">Save / Share PDF</button>
+        <button type="button" class="share-btn" id="pdfModalShareBtn">Save PDF</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
       </div>
     </div>
@@ -5279,7 +5280,6 @@
       </div>
       <div id="emailModalStatus" style="font-size:12px; display:none;"></div>
       <div class="email-modal-actions">
-        <button type="button" class="share-btn" id="emailModalDeviceBtn" style="display:none;">Share via Device</button>
         <button type="button" class="share-btn" id="emailModalCancelBtn">Cancel</button>
         <button type="submit" class="send-btn" id="emailModalSendBtn" style="padding:8px 16px;">Send Email</button>
       </div>
@@ -6463,7 +6463,7 @@
         }
         const params = new URLSearchParams({ chatId: c.id, msgIndex: String(idx) });
         if (msgs[idx].id) params.set("msgId", msgs[idx].id);
-        openPdfViewer(data.chat.title || c.title || "Model Collab Response", msgs[idx], userMsg, false, `/api/pdf?${params.toString()}`);
+        openPdfViewer(data.chat.title || c.title || "Model Collab Response", msgs[idx], userMsg, false, `/api/pdf?${params.toString()}`, { chatId: c.id, msgIndex: idx });
       } catch {
         showToast("Could not open share preview.");
       }
@@ -7831,15 +7831,24 @@
 
     let currentPdfViewerUrl = "";
     let currentPdfViewerTitle = "Model Collab Response";
+    let currentPdfViewerCtx = null;
 
     function closePdfViewer() {
       const modal = document.getElementById("pdfModal");
       if (modal) modal.classList.remove("open");
     }
 
-    function openPdfViewer(title, msg, userMsg, includePanelists, pdfUrl) {
+    function openPdfViewer(title, msg, userMsg, includePanelists, pdfUrl, meta = null) {
       currentPdfViewerUrl = pdfUrl;
       currentPdfViewerTitle = getFullPrintTitle(title || "Model Collab Response", userMsg);
+      currentPdfViewerCtx = {
+        chatId: (meta && meta.chatId) || state.chatId || "",
+        msg,
+        msgIndex: (meta && Number.isInteger(meta.msgIndex)) ? meta.msgIndex : -1,
+        includePanelists: Boolean(includePanelists),
+        title: currentPdfViewerTitle,
+        pdfUrl,
+      };
       const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
       const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
       const modeLabel = (msg.mode || "ask").toUpperCase();
@@ -7876,6 +7885,25 @@
       if (area && sheet) area.innerHTML = sheet.innerHTML;
       window.print();
     };
+    document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
+      const ctx = currentPdfViewerCtx;
+      const safeName = (ctx.title.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
+      const fileName = `Model-Collab-${safeName}`;
+      closePdfViewer();
+      openEmailComposeModal({
+        kind: "pdf",
+        to: "",
+        subject: ctx.title || "Model Collab Studio Response",
+        body: `Please see the attached PDF (${fileName}).`,
+        fileName,
+        pdfUrl: ctx.pdfUrl,
+        chatId: ctx.chatId,
+        msg: ctx.msg,
+        msgIndex: ctx.msgIndex,
+        includePanelists: ctx.includePanelists,
+      });
+    });
     document.getElementById("pdfModalShareBtn").onclick = async () => {
       if (!currentPdfViewerUrl) return;
       showToast("Preparing PDF…");
@@ -7884,22 +7912,9 @@
         if (resp.ok) {
           const blob = await resp.blob();
           const safeName = (currentPdfViewerTitle.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
-          const file = new File([blob], `Model-Collab-${safeName}`, { type: "application/pdf" });
-          if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({ title: currentPdfViewerTitle, files: [file] });
-              return;
-            } catch (err) {
-              if (err && err.name === "AbortError") return;
-              showInteractiveToast("PDF ready", "Tap to Share", async () => {
-                try { await navigator.share({ title: currentPdfViewerTitle, files: [file] }); } catch {}
-              });
-              return;
-            }
-          }
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
-          a.download = file.name;
+          a.download = `Model-Collab-${safeName}`;
           document.body.appendChild(a);
           a.click();
           a.remove();
@@ -7947,10 +7962,9 @@
       const smtpPortEl = document.getElementById("emailModalSmtpPort");
       const statusEl = document.getElementById("emailModalStatus");
       const sendBtn = document.getElementById("emailModalSendBtn");
-      const deviceBtn = document.getElementById("emailModalDeviceBtn");
       const footerEl = document.getElementById("emailModalFooter");
 
-      if (titleEl) titleEl.textContent = ctx.kind === "invite" ? "Email Invitation" : "Email PDF";
+      if (titleEl) titleEl.textContent = ctx.kind === "invite" ? "Email Invitation" : (ctx.kind === "media" ? "Email Attachment" : "Email PDF");
       if (signedEmail) {
         if (fromPill) fromPill.style.display = "flex";
         if (fromText) fromText.textContent = signedEmail;
@@ -7967,8 +7981,8 @@
         bodyEl.rows = ctx.kind === "invite" ? 6 : 3;
       }
       if (attachEl) {
-        if (ctx.kind === "pdf" && ctx.fileName) {
-          attachEl.textContent = `PDF attached: ${ctx.fileName}`;
+        if ((ctx.kind === "pdf" || ctx.kind === "media") && ctx.fileName) {
+          attachEl.textContent = ctx.kind === "pdf" ? `PDF attached: ${ctx.fileName}` : `File attached: ${ctx.fileName}`;
           attachEl.style.display = "inline-flex";
         } else {
           attachEl.style.display = "none";
@@ -7991,15 +8005,7 @@
           ? `One-time setup: enter a 16-character <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noopener">Google App Password</a> so Model Collab Studio can send directly from ${who} with the PDF genuinely attached.`
           : `One-time setup: enter an App Password for ${who} so Model Collab Studio can send directly with the PDF genuinely attached.`;
       }
-      if (deviceBtn) {
-        const canNativeShare = Boolean(navigator.share && navigator.canShare);
-        if (ctx.kind === "pdf" && !isConnected && canNativeShare && !isLocalMac) {
-          deviceBtn.textContent = "Share PDF via Device";
-          deviceBtn.style.display = "inline-flex";
-        } else {
-          deviceBtn.style.display = "none";
-        }
-      }
+
 
       modal.classList.add("open");
       modal.setAttribute("aria-hidden", "false");
@@ -8049,60 +8055,7 @@
         }
       });
 
-      document.getElementById("emailModalDeviceBtn")?.addEventListener("click", async () => {
-        const ctx = activeEmailModalCtx;
-        if (!ctx || ctx.kind !== "pdf") return;
-        const toVal = (document.getElementById("emailModalTo")?.value || "").trim();
-        const subjVal = (document.getElementById("emailModalSubject")?.value || "").trim();
-        const bodyVal = (document.getElementById("emailModalBody")?.value || "").trim();
-        const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-        if (isLocalMac) {
-          const res = await fetch("/api/share-mac", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind: "pdf",
-              chatId: state.chatId,
-              msgId: ctx.msg.id || "",
-              msgIndex: ctx.msgIndex,
-              includePanelists: ctx.includePanelists,
-              target: "mail",
-              fromEmail: getSignedInUserEmail(),
-              to: toVal,
-              subject: subjVal,
-              note: bodyVal,
-            }),
-          }).catch(() => null);
-          if (res && res.ok) {
-            closeEmailComposeModal();
-            showToast("Apple Mail opened from your signed-in email with the PDF attached.", 4800);
-            return;
-          }
-        }
-        try {
-          setModalStatus("Preparing PDF…");
-          const resp = await fetch(ctx.pdfUrl);
-          if (resp.ok) {
-            const blob = await resp.blob();
-            const file = new File([blob], ctx.fileName, { type: "application/pdf" });
-            if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-              await navigator.share({ title: subjVal || ctx.fileName, files: [file] });
-              closeEmailComposeModal();
-              return;
-            }
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = ctx.fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            closeEmailComposeModal();
-            showToast(`Saved ${ctx.fileName} to your device.`, 4000);
-          }
-        } catch (err) {
-          if (!err || err.name !== "AbortError") setModalStatus("Could not prepare PDF.", true);
-        }
-      });
+
 
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
@@ -8144,7 +8097,9 @@
           }
           const sendPayload = ctx.kind === "invite"
             ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
-            : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, chatId: state.chatId, msgId: ctx.msg.id || "", msgIndex: ctx.msgIndex, includePanelists: ctx.includePanelists };
+            : ctx.kind === "media"
+              ? { kind: "media", to: toVal, subject: subjVal, note: bodyVal, mediaUrl: ctx.mediaUrl || "", mediaTitle: ctx.mediaTitle || "" }
+              : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, includePanelists: ctx.includePanelists };
           const sendRes = await fetch("/api/email/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -8154,9 +8109,9 @@
           if (!sendRes.ok) throw new Error(sendData.error || "Could not send email.");
           const onSentCb = ctx.onSent;
           closeEmailComposeModal();
-          showToast(ctx.kind === "pdf"
-            ? `Emailed ${sendData.filename || "PDF"} to ${toVal} from ${sendData.sentFrom}.`
-            : `Emailed invitation to ${toVal} from ${sendData.sentFrom}.`, 5000);
+          showToast(ctx.kind === "invite"
+            ? `Emailed invitation to ${toVal} from ${sendData.sentFrom}.`
+            : `Emailed ${sendData.filename || "attachment"} to ${toVal} from ${sendData.sentFrom}.`, 5000);
           if (typeof onSentCb === "function") await onSentCb(sendData);
         } catch (err) {
           setModalStatus(err instanceof Error ? err.message : "Could not send email.", true);
@@ -8178,7 +8133,7 @@
         for (let j = msgIndex - 1; j >= 0; j--) {
           if (state.messages[j] && state.messages[j].role === "user") { userMsg = state.messages[j]; break; }
         }
-        openPdfViewer(getCurrentChatTitle(), msg, userMsg, includePanelists, pdfUrl);
+        openPdfViewer(getCurrentChatTitle(), msg, userMsg, includePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
         return;
       }
 
@@ -10846,12 +10801,22 @@
       saveMediaAsset(url, title);
     }
 
+    function openEmailMediaModal(url, title) {
+      closeMediaSendMenu();
+      const safeTitle = String(title || "Model Collab Media").trim();
+      openEmailComposeModal({
+        kind: "media",
+        to: "",
+        subject: safeTitle,
+        body: `Please see the attached file (${safeTitle}).`,
+        fileName: safeTitle,
+        mediaUrl: url,
+        mediaTitle: safeTitle,
+      });
+    }
+
     function openSendMediaMenu(anchorBtn, url, title, mimeHint) {
       closeMediaSendMenu();
-      if (!isLocalMacSession()) {
-        shareMediaViaWeb(url, title, mimeHint);
-        return;
-      }
       const menu = document.createElement("div");
       menu.id = "mediaSendMenu";
       menu.className = "media-send-menu";
@@ -10859,9 +10824,11 @@
       menu.style.left = `${Math.min(window.innerWidth - 175, Math.max(8, rect.left))}px`;
       menu.style.top = `${Math.min(window.innerHeight - 130, rect.bottom + 6)}px`;
       const items = [
-        { label: "Send via Mail", fn: () => shareMediaViaMac(url, title, "mail") },
-        { label: "Send via Messages", fn: () => shareMediaViaMac(url, title, "messages") },
-        { label: "Share / Copy", fn: () => shareMediaViaWeb(url, title, mimeHint) },
+        { label: "Email Attachment", fn: () => openEmailMediaModal(url, title) },
+        ...(isLocalMacSession()
+          ? [{ label: "Send via Messages", fn: () => shareMediaViaMac(url, title, "messages") }]
+          : []),
+        { label: "Save / Share", fn: () => shareMediaViaWeb(url, title, mimeHint) },
       ];
       for (const it of items) {
         const b = document.createElement("button");
@@ -10959,11 +10926,11 @@
       menu.style.left = `${Math.min(window.innerWidth - 185, Math.max(8, rect.left - 110))}px`;
       menu.style.top = `${Math.min(window.innerHeight - 175, rect.bottom + 6)}px`;
       const items = [
+        { label: "Email Attachment", fn: () => openEmailMediaModal(url, title) },
         { label: "Save / Download", fn: () => saveMediaAsset(url, title) },
         { label: "Copy", fn: () => copyMediaAsset(url, title, mimeHint) },
       ];
       if (isLocalMacSession()) {
-        items.push({ label: "Send via Mail", fn: () => shareMediaViaMac(url, title, "mail") });
         items.push({ label: "Send via Messages", fn: () => shareMediaViaMac(url, title, "messages") });
       } else {
         items.push({ label: "Share…", fn: () => shareMediaViaWeb(url, title, mimeHint) });

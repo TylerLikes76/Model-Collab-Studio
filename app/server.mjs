@@ -7492,6 +7492,35 @@ const server = http.createServer(async (req, res) => {
         attachment = { filename, contentType: "application/pdf", buffer: pdfBuf };
         if (!subject) subject = found.chat.title || "Model Collab Studio Response";
         if (!text) text = `Please see the attached PDF (${filename}).`;
+      } else if (kind === "media") {
+        const mediaUrl = String(body.mediaUrl || "").trim();
+        const rawTitle = String(body.mediaTitle || "Model_Collab_Media").replace(/[^a-zA-Z0-9._ -]/g, "_").slice(0, 64) || "Model_Collab_Media";
+        let buf = null;
+        let contentType = "application/octet-stream";
+        let filename = rawTitle;
+        if (mediaUrl.startsWith("/api/generated/")) {
+          const safeName = path.basename(mediaUrl.slice("/api/generated/".length));
+          const src = path.join(GENERATED_DIR, safeName);
+          if (!fs.existsSync(src)) { sendJson(res, 404, { error: "Media file not found." }); return; }
+          buf = fs.readFileSync(src);
+          const ext = (path.extname(safeName) || ".png").toLowerCase();
+          filename = rawTitle.toLowerCase().endsWith(ext) ? rawTitle : `${rawTitle}${ext}`;
+          contentType = ext === ".jpg" || ext === ".jpeg" ? "image/jpeg" : ext === ".webp" ? "image/webp" : ext === ".mp4" ? "video/mp4" : ext === ".webm" ? "video/webm" : "image/png";
+        } else if (/^https:\/\//i.test(mediaUrl)) {
+          const resp = await fetch(mediaUrl, { headers: { "User-Agent": "ModelCollabStudio/4.2" }, signal: AbortSignal.timeout(25000) }).catch(() => null);
+          if (!resp || !resp.ok) { sendJson(res, 502, { error: "Could not download media for emailing." }); return; }
+          const ct = (resp.headers.get("content-type") || "image/png").split(";")[0].trim().toLowerCase();
+          const ext = ct.includes("mp4") ? ".mp4" : ct.includes("webm") ? ".webm" : ct.includes("jpeg") ? ".jpg" : ct.includes("webp") ? ".webp" : ".png";
+          filename = rawTitle.toLowerCase().endsWith(ext) ? rawTitle : `${rawTitle}${ext}`;
+          contentType = ct || "image/png";
+          buf = Buffer.from(await resp.arrayBuffer());
+        } else {
+          sendJson(res, 400, { error: "Unsupported media URL." });
+          return;
+        }
+        attachment = { filename, contentType, buffer: buf };
+        if (!subject) subject = String(body.mediaTitle || "Model Collab Studio Media").trim();
+        if (!text) text = `Please see the attached file (${filename}).`;
       } else {
         if (!subject) subject = "Model Collab Invitation";
         if (!text) {
