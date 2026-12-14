@@ -2068,11 +2068,175 @@ function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600) {
   });
 }
 
-async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 600, apiKeyOverride = "", imageParts = []) {
+function computeOpenRouterMaxTokens(providerKey, runOpts = {}) {
+  if (Number(runOpts?.maxTokens) > 0) return Math.floor(Number(runOpts.maxTokens));
+  const depth = String(runOpts?.depth || "auto").toLowerCase();
+  const role = String(runOpts?.role || "").toLowerCase();
+  const isSecondary = role === "secondary" || (
+    role !== "solo" &&
+    role !== "director" &&
+    (["deepseek", "grok", "perplexity", "kimi", "ergo"].includes(providerKey) || String(providerKey || "").startsWith("custom_"))
+  );
+  if (depth === "brief") {
+    return isSecondary ? 1024 : 2500;
+  }
+  if (depth === "exhaustive") {
+    if (role === "director") return 20000;
+    return isSecondary ? 4096 : 16384;
+  }
+  if (role === "director") return 12288;
+  return isSecondary ? 1800 : 8192;
+}
+
+function sleepWithJitter(baseMs, jitterMs = 900) {
+  const wait = Math.max(250, Math.floor(baseMs + Math.random() * jitterMs));
+  return new Promise((resolve) => setTimeout(resolve, wait));
+}
+
+async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, openrouterId, userContent, timeoutSeconds = 600, openrouterApiKey, runOpts = {}, includeSources = true }) {
+  const started = Date.now();
+  const maxAttempts = 3;
+  let effMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
+  let omitMaxTokens = false;
+  let lastFailure = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const elapsedSec = Math.floor((Date.now() - started) / 1000);
+    const remTimeoutSec = Number(timeoutSeconds) > 0 ? Math.max(15, Number(timeoutSeconds) - elapsedSec) : 0;
+    const payload = {
+      model: openrouterId,
+      messages: [{ role: "user", content: userContent }],
+      stream: false,
+      usage: { include: true },
+      ...(!omitMaxTokens && effMaxTokens > 0 ? { max_tokens: effMaxTokens } : {}),
+    };
+    try {
+      const res = await postJsonFlexible(
+        "https://openrouter.ai/api/v1/chat/completions",
+        {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${openrouterApiKey}`,
+          "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
+          "X-Title": "Model Collab Studio",
+        },
+        payload,
+        remTimeoutSec
+      );
+      const raw = await res.text();
+      let data = null;
+      try { data = JSON.parse(raw); } catch {}
+
+      const embeddedErrorMsg = data?.error?.message ? String(data.error.message) : "";
+      if (!res.ok || embeddedErrorMsg) {
+        const status = !res.ok ? res.status : Number(data?.error?.code || 502);
+        const msg = embeddedErrorMsg || raw || `HTTP ${status}`;
+        const msgStr = String(msg);
+
+        // If a reasoning/provider endpoint dislikes max_tokens, immediately retry without it
+        if (!omitMaxTokens && status === 400 && /max_tokens|max_completion_tokens/i.test(msgStr) && attempt < maxAttempts) {
+          omitMaxTokens = true;
+          continue;
+        }
+
+        const isInFlightCreditLock = status === 402 && /in-flight requests|can only afford|fewer max_tokens/i.test(msgStr);
+        const isInFlightSpendLock = status === 400 && /spend limit does not cover/i.test(msgStr);
+        const isTransientUpstream = [408, 409, 425, 429, 500, 502, 503, 504, 520, 521, 522, 523, 524, 529].includes(status) || /overloaded|rate limit|temporarily unavailable|provider returned error|bad gateway|upstream/i.test(msgStr);
+
+        if (attempt < maxAttempts && (isInFlightCreditLock || isInFlightSpendLock || isTransientUpstream)) {
+          const affordMatch = msgStr.match(/can only afford\s+(\d+)/i);
+          if (affordMatch) {
+            const affordable = Number(affordMatch[1]);
+            if (Number.isFinite(affordable) && affordable >= 256) {
+              effMaxTokens = Math.max(256, affordable - 96);
+            }
+          } else if (isInFlightCreditLock || isInFlightSpendLock) {
+            effMaxTokens = Math.max(768, Math.floor(effMaxTokens * 0.5));
+          }
+          const waitBase = (isInFlightCreditLock || isInFlightSpendLock)
+            ? (attempt === 1 ? 3400 : 6200)
+            : (attempt * 1900);
+          await sleepWithJitter(waitBase, 1400);
+          continue;
+        }
+
+        const creditsExhausted = status === 402 || /insufficient credits|more credits|payment required|spend limit/i.test(msgStr);
+        return {
+          ok: false,
+          model: modelKey,
+          submodel: submodelLabel,
+          label,
+          elapsedMs: Date.now() - started,
+          creditsExhausted,
+          text: `${label} returned an error (${status}): ${msgStr}`,
+        };
+      }
+
+      let content = data?.choices?.[0]?.message?.content?.trim() || "";
+      if (!content && attempt < maxAttempts) {
+        await sleepWithJitter(attempt * 1500, 800);
+        continue;
+      }
+      if (!content) content = "(No text returned)";
+      if (includeSources) {
+        const annotations = data?.choices?.[0]?.message?.annotations;
+        const citations = data?.citations;
+        if (Array.isArray(annotations) && annotations.length) {
+          const links = annotations
+            .map((a) => a?.url_citation)
+            .filter((u) => u && u.url)
+            .slice(0, 8)
+            .map((u) => `- [${u.title || u.url}](${u.url})`);
+          if (links.length) content += `\n\n**Sources:**\n${links.join("\n")}`;
+        } else if (Array.isArray(citations) && citations.length) {
+          const links = citations.slice(0, 8).map((u) => `- ${u}`);
+          content += `\n\n**Sources:**\n${links.join("\n")}`;
+        }
+      }
+      const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
+      return {
+        ok: true,
+        model: modelKey,
+        submodel: submodelLabel,
+        label,
+        elapsedMs: Date.now() - started,
+        costUsd,
+        text: content,
+      };
+    } catch (err) {
+      const isAbort = err && err.name === "AbortError";
+      const errMsg = err instanceof Error ? err.message : String(err);
+      const isTransientSocket = !isAbort && /ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up|network|fetch failed/i.test(errMsg);
+      if (isTransientSocket && attempt < maxAttempts) {
+        await sleepWithJitter(attempt * 1800, 900);
+        continue;
+      }
+      lastFailure = {
+        ok: false,
+        model: modelKey,
+        submodel: submodelLabel,
+        label,
+        elapsedMs: Date.now() - started,
+        text: isAbort && Number(timeoutSeconds) > 0
+          ? `${label} timed out after ${timeoutSeconds}s.`
+          : `${label} connection error: ${errMsg}`,
+      };
+      return lastFailure;
+    }
+  }
+  return lastFailure || {
+    ok: false,
+    model: modelKey,
+    submodel: submodelLabel,
+    label,
+    elapsedMs: Date.now() - started,
+    text: `${label} returned an error: Request did not complete after retries.`,
+  };
+}
+
+async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, timeoutSeconds = 600, apiKeyOverride = "", imageParts = [], runOpts = {}) {
   const sub = resolveSubmodel(providerKey, submodelChoice);
   const label = `${displayName} · ${sub.label}`;
   const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
-  const started = Date.now();
   if (!openrouterApiKey) {
     return {
       ok: false,
@@ -2086,87 +2250,25 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
   const userContent = Array.isArray(imageParts) && imageParts.length > 0
     ? [{ type: "text", text: prompt }, ...imageParts]
     : prompt;
-  try {
-    const res = await postJsonFlexible(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${openrouterApiKey}`,
-        "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
-        "X-Title": "Model Collab Studio",
-      },
-      {
-        model: sub.openrouterId || sub.cliArg,
-        messages: [{ role: "user", content: userContent }],
-        stream: false,
-        usage: { include: true },
-      },
-      timeoutSeconds
-    );
-    const raw = await res.text();
-    let data = null;
-    try {
-      data = JSON.parse(raw);
-    } catch {}
-    if (!res.ok) {
-      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
-      const creditsExhausted = res.status === 402 || /insufficient credits|more credits|payment required/i.test(String(msg));
-      return {
-        ok: false,
-        model: providerKey,
-        submodel: sub.label,
-        label,
-        elapsedMs: Date.now() - started,
-        creditsExhausted,
-        text: `${label} returned an error (${res.status}): ${msg}`,
-      };
-    }
-    let content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
-    const annotations = data?.choices?.[0]?.message?.annotations;
-    const citations = data?.citations;
-    if (Array.isArray(annotations) && annotations.length) {
-      const links = annotations
-        .map((a) => a?.url_citation)
-        .filter((u) => u && u.url)
-        .slice(0, 8)
-        .map((u) => `- [${u.title || u.url}](${u.url})`);
-      if (links.length) content += `\n\n**Sources:**\n${links.join("\n")}`;
-    } else if (Array.isArray(citations) && citations.length) {
-      const links = citations.slice(0, 8).map((u) => `- ${u}`);
-      content += `\n\n**Sources:**\n${links.join("\n")}`;
-    }
-    const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
-    return {
-      ok: true,
-      model: providerKey,
-      submodel: sub.label,
-      label,
-      elapsedMs: Date.now() - started,
-      costUsd,
-      text: content,
-    };
-  } catch (err) {
-    const isAbort = err && err.name === "AbortError";
-    return {
-      ok: false,
-      model: providerKey,
-      submodel: sub.label,
-      label,
-      elapsedMs: Date.now() - started,
-      text: isAbort && Number(timeoutSeconds) > 0
-        ? `${label} timed out after ${timeoutSeconds}s.`
-        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
+  return executeOpenRouterChatRequest({
+    modelKey: providerKey,
+    submodelLabel: sub.label,
+    label,
+    openrouterId: sub.openrouterId || sub.cliArg,
+    userContent,
+    timeoutSeconds,
+    openrouterApiKey,
+    runOpts,
+    includeSources: true,
+  });
 }
 
-async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 600, apiKeyOverride = "", imageParts = []) {
+async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 600, apiKeyOverride = "", imageParts = [], runOpts = {}) {
   const key = customSpec.key;
   const displayName = customSpec.label || customSpec.modelId;
   const modelId = customSpec.modelId;
   const label = displayName;
   const openrouterApiKey = (apiKeyOverride || loadSettings().openrouterApiKey || "").trim();
-  const started = Date.now();
   if (!openrouterApiKey) {
     return {
       ok: false,
@@ -2180,69 +2282,23 @@ async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 600, api
   const userContent = Array.isArray(imageParts) && imageParts.length > 0
     ? [{ type: "text", text: prompt }, ...imageParts]
     : prompt;
-  try {
-    const res = await postJsonFlexible(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${openrouterApiKey}`,
-        "HTTP-Referer": process.env.PUBLIC_URL || `http://localhost:${PORT}`,
-        "X-Title": "Model Collab Studio",
-      },
-      {
-        model: modelId,
-        messages: [{ role: "user", content: userContent }],
-        stream: false,
-        usage: { include: true },
-      },
-      timeoutSeconds
-    );
-    const raw = await res.text();
-    let data = null;
-    try { data = JSON.parse(raw); } catch {}
-    if (!res.ok) {
-      const msg = data?.error?.message || raw || `HTTP ${res.status}`;
-      const creditsExhausted = res.status === 402 || /insufficient credits|more credits|payment required/i.test(String(msg));
-      return {
-        ok: false,
-        model: key,
-        submodel: modelId,
-        label,
-        elapsedMs: Date.now() - started,
-        creditsExhausted,
-        text: `${label} returned an error (${res.status}): ${msg}`,
-      };
-    }
-    const content = data?.choices?.[0]?.message?.content?.trim() || "(No text returned)";
-    const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
-    return {
-      ok: true,
-      model: key,
-      submodel: modelId,
-      label,
-      elapsedMs: Date.now() - started,
-      costUsd,
-      text: content,
-    };
-  } catch (err) {
-    const isAbort = err && err.name === "AbortError";
-    return {
-      ok: false,
-      model: key,
-      submodel: modelId,
-      label,
-      elapsedMs: Date.now() - started,
-      text: isAbort && Number(timeoutSeconds) > 0
-        ? `${label} timed out after ${timeoutSeconds}s.`
-        : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
+  return executeOpenRouterChatRequest({
+    modelKey: key,
+    submodelLabel: modelId,
+    label,
+    openrouterId: modelId,
+    userContent,
+    timeoutSeconds,
+    openrouterApiKey,
+    runOpts,
+    includeSources: false,
+  });
 }
 
-async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600) {
+async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {}) {
   const { deepseekApiKey, openrouterApiKey } = loadSettings();
   if (!deepseekApiKey && openrouterApiKey) {
-    return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+    return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
   }
   const sub = resolveSubmodel("deepseek", submodelChoice);
   const label = `DeepSeek · ${sub.label}`;
@@ -2279,7 +2335,7 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600) {
     } catch {}
     if (!res.ok) {
       if (openrouterApiKey) {
-        return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+        return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
       }
       const msg = data?.error?.message || raw || `HTTP ${res.status}`;
       return {
@@ -2302,7 +2358,7 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600) {
     };
   } catch (err) {
     if (openrouterApiKey) {
-      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds);
+      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
     }
     const isAbort = err && err.name === "AbortError";
     return {
@@ -2318,10 +2374,10 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600) {
   }
 }
 
-async function runGrok(prompt, submodelChoice, timeoutSeconds = 600) {
+async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {}) {
   const { grokApiKey, openrouterApiKey } = loadSettings();
   if (!grokApiKey && openrouterApiKey) {
-    return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+    return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
   }
   const sub = resolveSubmodel("grok", submodelChoice);
   const label = `Grok · ${sub.label}`;
@@ -2357,7 +2413,7 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600) {
     } catch {}
     if (!res.ok) {
       if (openrouterApiKey) {
-        return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+        return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
       }
       const msg = data?.error?.message || raw || `HTTP ${res.status}`;
       return {
@@ -2380,7 +2436,7 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600) {
     };
   } catch (err) {
     if (openrouterApiKey) {
-      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds);
+      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
     }
     const isAbort = err && err.name === "AbortError";
     return {
@@ -2396,10 +2452,10 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600) {
   }
 }
 
-async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, authCtx = null, imageParts = [], customSpec = null) {
+async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, authCtx = null, imageParts = [], customSpec = null, runOpts = {}) {
   const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
   if (customSpec && customSpec.modelId) {
-    return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts);
+    return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
   const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0 && loadSettings().openrouterApiKey));
   const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
@@ -2415,22 +2471,22 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     ergo: "Amazon Ergo",
   };
   if (modelKey === "mistral" || modelKey === "perplexity" || modelKey === "kimi" || modelKey === "ergo") {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
   if (modelKey === "deepseek") {
     if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
-      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
+      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
     }
-    return runDeepSeek(prompt, submodelChoice, timeoutSeconds);
+    return runDeepSeek(prompt, submodelChoice, timeoutSeconds, runOpts);
   }
   if (modelKey === "grok") {
     if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
-      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
+      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
     }
-    return runGrok(prompt, submodelChoice, timeoutSeconds);
+    return runGrok(prompt, submodelChoice, timeoutSeconds, runOpts);
   }
   if (useORPrimary && (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex")) {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts);
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
   const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds);
   if (
@@ -2458,7 +2514,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
     },
     codex: {
       cmd: "codex",
-      args: ["exec", "-m", sub.cliArg, prompt],
+      args: ["exec", "--skip-git-repo-check", "--ephemeral", "-m", sub.cliArg, prompt],
       label: `ChatGPT · ${sub.label}`,
     },
     gemini: {
@@ -2474,8 +2530,9 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
 
   return new Promise((resolve) => {
     const started = Date.now();
+    const cliWorkDir = fs.existsSync(UPLOADS_DIR) ? UPLOADS_DIR : os.tmpdir();
     const child = spawn(cfg.cmd, cfg.args, {
-      cwd: ROOT_DIR,
+      cwd: cliWorkDir,
       env: CLI_ENV,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -3408,6 +3465,201 @@ function buildAutoMediaVisualPrompt(prompt, variantIndex = 0) {
   return `${lead}: ${topic}. No watermarks or overlaid text.`;
 }
 
+const MEDIA_META_STOPWORDS = new Set([
+  "gemini", "claude", "chatgpt", "codex", "mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", "amazon ergo",
+  "openrouter", "model collab", "model collab studio", "primary ai", "primary models", "secondary models",
+  "core synthesis", "consensus", "where each primary ai stands", "part i", "part ii", "part iii", "part iv",
+  "introduction", "conclusion", "overview", "summary", "sources", "director", "fable", "astra", "carbon", "neon", "sonar",
+]);
+
+function extractAnswerExcerptForMedia(answerText, maxChars = 5400) {
+  let s = String(answerText || "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/\[MEDIA_PICK:[^\]]+\]/gi, " ")
+    .replace(/\*\*Sources:\*\*[\s\S]*$/i, " ")
+    .replace(/\s+\n/g, "\n")
+    .trim();
+  if (!s) return "";
+  if (s.length <= maxChars) return s;
+  const headLen = Math.floor(maxChars * 0.52);
+  const tailStart = Math.min(s.length - (maxChars - headLen), Math.floor(s.length * 0.42));
+  return `${s.slice(0, headLen)}\n\n[...]\n\n${s.slice(Math.max(headLen, tailStart), Math.max(headLen, tailStart) + (maxChars - headLen))}`;
+}
+
+function buildFallbackAnswerMediaPlan(userPrompt, answerText = "", roundOffset = 0, avoidTitles = []) {
+  const rawAns = String(answerText || "").trim();
+  const avoidLower = new Set((Array.isArray(avoidTitles) ? avoidTitles : []).map((t) => String(t || "").toLowerCase()));
+  const titleMatch = rawAns.match(/^\s*#\s+([^\n#]+)/m);
+  const essayHeading = titleMatch ? titleMatch[1].replace(/[*_`"“”]/g, "").trim() : "";
+  const subHeadings = [...rawAns.matchAll(/^\s*#{2,3}\s+(?:\d+\.\s*)?([^\n#]+)/gm)]
+    .map((m) => m[1].replace(/[*_`]/g, "").trim())
+    .filter((h) => h.length >= 5 && h.length <= 90 && !MEDIA_META_STOPWORDS.has(h.toLowerCase()) && !/^(part\s+[ivx0-9]+|where each|core synthesis|consensus|secondary)/i.test(h));
+
+  const plainAns = rawAns
+    .replace(/^\s*#{1,4}\s+.*$/gm, " ")
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/[*_`>#]/g, " ");
+
+  const entityCounts = new Map();
+  const entityRe = /\b([A-Z][a-zA-Z'’-]{2,}(?:\s+(?:of|the|in|on|at|de|von|van|du|la|le|and|&)\s+[A-Z][a-zA-Z'’-]{2,}|\s+[A-Z][a-zA-Z'’-]{2,}){0,3})\b/g;
+  const commonSentenceStarts = new Set(["The", "This", "That", "These", "Those", "When", "Where", "While", "What", "Why", "How", "First", "Second", "Third", "Finally", "However", "Moreover", "Furthermore", "Instead", "Rather", "Although", "Because", "Unlike", "Within", "Between", "Through", "Across", "Beyond", "Here", "There", "Both", "Each", "Every", "Many", "Most", "Some", "Such"]);
+  let em;
+  while ((em = entityRe.exec(plainAns)) !== null) {
+    const cand = em[1].trim();
+    if (commonSentenceStarts.has(cand)) continue;
+    const low = cand.toLowerCase();
+    if (low.length < 4 || MEDIA_META_STOPWORDS.has(low)) continue;
+    if (/^(gemini|claude|chatgpt|mistral|deepseek|grok|perplexity|kimi|ergo)\b/i.test(cand)) continue;
+    entityCounts.set(cand, (entityCounts.get(cand) || 0) + (cand.includes(" ") ? 2 : 1));
+  }
+  const topEntities = [...entityCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([name]) => name)
+    .slice(0, 8);
+
+  const sentences = plainAns
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.replace(/\s+/g, " ").trim())
+    .filter((s) => s.length >= 48 && s.length <= 240 && !/\b(primary ai|primary models|secondary model|consensus|gemini|claude|chatgpt)\b/i.test(s));
+
+  const pickSentence = (idx) => sentences.length ? sentences[(idx + Math.max(0, roundOffset) * 2) % sentences.length] : "";
+  const mainAnchor = essayHeading || subHeadings[0] || topEntities.slice(0, 2).join(" — ") || cleanAutoMediaQuery(userPrompt) || String(userPrompt || "").slice(0, 90);
+  const detailA = pickSentence(1) || subHeadings[1] || topEntities[1] || mainAnchor;
+  const detailB = pickSentence(Math.max(2, Math.floor(sentences.length / 2))) || subHeadings[2] || topEntities[2] || mainAnchor;
+  const entitiesTag = topEntities.slice(0, 4).join(", ");
+
+  const mkTitle = (prefix, fallback) => {
+    const base = String(prefix || fallback || mainAnchor).replace(/\s+/g, " ").trim().slice(0, 82);
+    return avoidLower.has(base.toLowerCase()) ? `${base.slice(0, 68)} (Detail ${roundOffset + 1})` : base;
+  };
+
+  const images = [
+    {
+      title: mkTitle(essayHeading || topEntities[0], mainAnchor),
+      prompt: `Create a richly specific, concrete editorial photograph or fine-art illustration capturing the central scene, setting, or dramatic thesis of: ${mainAnchor}${entitiesTag ? ` (featuring concrete physical details associated with ${entitiesTag})` : ""}. Avoid generic open books, desks, or abstract icons; depict tangible physical objects, architecture, atmosphere, and period/contextual detail. No overlaid text or watermarks.`,
+    },
+    {
+      title: mkTitle(subHeadings[0] || topEntities[1] || detailA.slice(0, 64), mainAnchor),
+      prompt: `Create a surprising, close-observed visual composition focused on a specific concrete detail, object, or telling moment evoked by this passage: "${detailA}". Focus on tactile physical reality, unexpected framing, and vivid lighting rather than generic clichés. No overlaid text or watermarks.`,
+    },
+    {
+      title: mkTitle(subHeadings[1] || topEntities[2] || detailB.slice(0, 64), mainAnchor),
+      prompt: `Create an atmospheric, oblique-angle fine-art visual scene inspired by this specific thread: "${detailB}". Emphasize concrete setting, period/material texture, and an unexpected visual perspective. No overlaid text or watermarks.`,
+    },
+  ];
+  const rot = Math.abs(Number(roundOffset || 0)) % images.length;
+  const rotatedImages = [...images.slice(rot), ...images.slice(0, rot)];
+  const webQ1 = (topEntities.slice(0, 2).join(" ") || cleanAutoMediaQuery(essayHeading) || cleanAutoMediaQuery(userPrompt)).slice(0, 90);
+  const webQ2 = (topEntities.slice(1, 3).join(" ") || cleanAutoMediaQuery(subHeadings[0] || "") || webQ1).slice(0, 90);
+  return {
+    images: rotatedImages,
+    video: {
+      title: mkTitle(topEntities[0] ? `${topEntities[0]} — atmospheric study` : essayHeading, mainAnchor),
+      prompt: `Create a concrete cinematic motion shot with subtle natural movement and camera drift evoking the physical setting and central atmosphere of: ${detailA || mainAnchor}. Depict real tangible scenery, light, weather, or period objects in motion—never generic books or floating text. No watermarks or overlaid text.`,
+    },
+    audio: {
+      title: mkTitle(topEntities[0] || essayHeading, mainAnchor),
+      prompt: `Perform a specific 10-second acoustic, period-instrument, or atmospheric soundscape vignette capturing the mood, era, and setting of: ${mainAnchor}${detailA ? ` — ${detailA.slice(0, 120)}` : ""}.`,
+    },
+    webQueries: [webQ1, webQ2].filter(Boolean),
+    costUsd: 0,
+  };
+}
+
+async function planAnswerDrivenMedia({ userPrompt, answerText = "", fileContextSnippet = "", apiKey = "", roundOffset = 0, avoidTitles = [] }) {
+  const fallback = buildFallbackAnswerMediaPlan(userPrompt, answerText || fileContextSnippet, roundOffset, avoidTitles);
+  const excerpt = extractAnswerExcerptForMedia(answerText || fileContextSnippet, 5400);
+  if (!apiKey || excerpt.length < 60) return fallback;
+
+  const avoidBlock = Array.isArray(avoidTitles) && avoidTitles.length
+    ? `\nALREADY USED MEDIA ANGLES (do NOT repeat these; pick different specific details/scenes from the answer):\n- ${avoidTitles.slice(0, 10).join("\n- ")}\n`
+    : "";
+
+  const directorPrompt = `You are a sharp, imaginative Art, Film & Sound Director illustrating an essay in Model Collab Studio.
+Read the ANSWER (your primary source — ~85% weight) and the USER PROMPT (~15% context), then design concrete, surprising, specific media briefs.
+
+CRITICAL RULES:
+1. GENERATE FROM THE ANSWER, NOT VAGUE PROMPT GENERALITIES: The user prompt may simply say "Read this book" or ask an abstract question. Base your scenes on the ACTUAL concrete contents, named places, characters, historical episodes, objects, architecture, landscapes, rituals, mechanisms, or vivid metaphors inside the ANSWER.
+2. BAN DUMB GENERIC CLICHÉS: Never depict generic "a book on a table", "an open book", "someone reading or writing at a desk", "library shelves", "glowing brains", or generic stock tropes. Step INSIDE the world, argument, or historical/literary setting of the answer.
+3. MAIN THRUST + SURPRISING LITTLE DETAILS:
+   - images[0] (THE CORE THRUST): Dramatize the central thesis, defining dramatic scene, or core tension of the answer through tangible physical specifics (exact setting, period texture, lighting, composition).
+   - images[1] (SURPRISING MICRO-DETAIL): Zoom in on an unexpected, intriguing little detail, specific physical artifact, side anecdote, or telling sensory contrast mentioned in the answer.
+   - images[2] (UNEXPECTED OBLIQUE ANGLE): Capture an evocative oblique perspective, secondary setting, natural/architectural detail, or concrete visual metaphor rooted in the answer.
+   - video: A concrete cinematic motion shot (real physical movement + subtle camera motion) depicting a specific scene, place, or phenomenon from the answer.
+   - audio: A specific 10-second musical motif (name exact instruments/style/tempo) or atmospheric soundscape evocative of the exact era, place, and mood of the answer.
+   - webQueries: 2 concise (2-5 word) archival/Wikimedia search queries naming real historical people, specific places, buildings, artworks, or artifacts discussed in the answer.
+4. Give every item a crisp 4-10 word editorial "title" naming the concrete subject (never start a title with "Create..." or "An image of..."). End visual prompts with "No overlaid text or watermarks."
+${roundOffset > 0 ? `5. VARIATION ROUND ${roundOffset + 1}: Dig deeper into fresh, overlooked concrete details in the answer.` : ""}${avoidBlock}
+USER PROMPT:
+${String(userPrompt || "").trim().slice(0, 500)}
+
+ANSWER:
+${excerpt}
+
+Return ONLY valid JSON matching this exact shape (no markdown fences, no commentary):
+{"images":[{"title":"...","prompt":"..."},{"title":"...","prompt":"..."},{"title":"...","prompt":"..."}],"video":{"title":"...","prompt":"..."},"audio":{"title":"...","prompt":"..."},"webQueries":["...","..."]}`;
+
+  const plannerModels = ["google/gemini-2.5-flash", "openai/gpt-4o-mini"];
+  let totalCost = 0;
+  for (const modelId of plannerModels) {
+    try {
+      const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
+        method: "POST",
+        headers: openrouterHeaders(apiKey),
+        body: JSON.stringify({
+          model: modelId,
+          temperature: 0.85,
+          max_tokens: 950,
+          response_format: { type: "json_object" },
+          messages: [{ role: "user", content: directorPrompt }],
+          usage: { include: true },
+        }),
+        signal: AbortSignal.timeout(11000),
+      });
+      if (!resp.ok) continue;
+      const data = await resp.json().catch(() => null);
+      totalCost += Number(data?.usage?.cost || 0);
+      let raw = String(data?.choices?.[0]?.message?.content || "").trim();
+      if (!raw) continue;
+      raw = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+      const firstBrace = raw.indexOf("{");
+      const lastBrace = raw.lastIndexOf("}");
+      if (firstBrace >= 0 && lastBrace > firstBrace) raw = raw.slice(firstBrace, lastBrace + 1);
+      const parsed = JSON.parse(raw);
+      const cleanBrief = (obj, fb) => {
+        const p = String(obj?.prompt || "").trim();
+        const t = String(obj?.title || "").trim();
+        if (p.length < 24) return fb;
+        const safePrompt = /no overlaid text|no watermarks/i.test(p) ? p : `${p.replace(/\.?$/, ".")} No overlaid text or watermarks.`;
+        return { title: (t || fb.title || p.slice(0, 72)).slice(0, 100), prompt: safePrompt.slice(0, 700) };
+      };
+      const imgs = Array.isArray(parsed?.images) ? parsed.images : [];
+      const finalImages = [
+        cleanBrief(imgs[0], fallback.images[0]),
+        cleanBrief(imgs[1], fallback.images[1]),
+        cleanBrief(imgs[2], fallback.images[2]),
+      ];
+      const finalVideo = cleanBrief(parsed?.video, fallback.video);
+      const audP = String(parsed?.audio?.prompt || "").trim();
+      const audT = String(parsed?.audio?.title || "").trim();
+      const finalAudio = audP.length >= 16
+        ? { title: (audT || fallback.audio.title).slice(0, 90), prompt: audP.slice(0, 420) }
+        : fallback.audio;
+      const wq = Array.isArray(parsed?.webQueries)
+        ? parsed.webQueries.map((q) => String(q || "").trim().slice(0, 90)).filter((q) => q.length >= 3)
+        : [];
+      return {
+        images: finalImages,
+        video: finalVideo,
+        audio: finalAudio,
+        webQueries: wq.length ? wq.slice(0, 3) : fallback.webQueries,
+        costUsd: totalCost,
+      };
+    } catch {}
+  }
+  return { ...fallback, costUsd: totalCost };
+}
+
 function detectImageGenRequest(prompt) {
   const text = String(prompt || "").trim();
   if (!text) return false;
@@ -3620,9 +3872,10 @@ async function getLineupImageModels(apiKey) {
   return result;
 }
 
-async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], timeoutMs = 45000) {
+async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], timeoutMs = 45000, titleOverride = "") {
   if (!apiKey || !entry?.id) return null;
   const headers = openrouterHeaders(apiKey);
+  const displayTitle = String(titleOverride || prompt || "").trim().slice(0, 100);
   const userContent =
     Array.isArray(imageParts) && imageParts.length
       ? [{ type: "text", text: prompt }, ...imageParts.slice(0, 2)]
@@ -3641,7 +3894,7 @@ async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], 
         const saved = await saveGeneratedMediaAsset(rawRef, "png", apiKey);
         if (saved) {
           return {
-            title: String(prompt).slice(0, 90),
+            title: displayTitle,
             url: saved.localUrl,
             thumbUrl: saved.localUrl,
             mimeType: saved.mimeType,
@@ -3669,7 +3922,7 @@ async function generateSingleModelImage(entry, prompt, apiKey, imageParts = [], 
         const saved = await saveGeneratedMediaAsset(rawRef, "png", apiKey);
         if (saved) {
           return {
-            title: String(prompt).slice(0, 90),
+            title: displayTitle,
             url: saved.localUrl,
             thumbUrl: saved.localUrl,
             mimeType: saved.mimeType,
@@ -3693,8 +3946,14 @@ async function generateLineupImages(prompt, apiKey, imageParts = [], opts = {}) 
   const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 90000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
+  const briefs = Array.isArray(opts.briefs) && opts.briefs.length ? opts.briefs : null;
   const settled = await Promise.allSettled(
-    models.map((entry) => generateSingleModelImage(entry, prompt, apiKey, imageParts, timeoutMs))
+    models.map((entry, idx) => {
+      const b = briefs ? briefs[idx % briefs.length] : null;
+      const effPrompt = (b && b.prompt) ? b.prompt : prompt;
+      const effTitle = (b && b.title) ? b.title : (opts.title || "");
+      return generateSingleModelImage(entry, effPrompt, apiKey, imageParts, timeoutMs, effTitle);
+    })
   );
   const images = [];
   let totalCostUsd = 0;
@@ -3755,9 +4014,10 @@ async function getLineupVideoModels(apiKey) {
   return result;
 }
 
-async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000) {
+async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000, titleOverride = "") {
   if (!apiKey || !entry?.id) return null;
   const headers = openrouterHeaders(apiKey);
+  const displayTitle = String(titleOverride || prompt || "").trim().slice(0, 100);
   const noTimeout = Number(timeoutMs) === 0;
   const deadline = noTimeout ? Infinity : Date.now() + Number(timeoutMs);
   try {
@@ -3806,7 +4066,7 @@ async function generateSingleModelVideo(entry, prompt, apiKey, timeoutMs = 95000
     const saved = await saveGeneratedMediaAsset(downloadUrl, "mp4", unsignedUrl || !signedUrl ? apiKey : "");
     if (!saved) return null;
     return {
-      title: String(prompt).slice(0, 90),
+      title: displayTitle,
       videoUrl: saved.localUrl,
       url: saved.localUrl,
       mimeType: saved.mimeType,
@@ -3828,8 +4088,15 @@ async function generateLineupVideos(prompt, apiKey, opts = {}) {
   const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 180000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
+  const singleBrief = opts.brief && typeof opts.brief === "object" ? opts.brief : null;
+  const briefs = Array.isArray(opts.briefs) && opts.briefs.length ? opts.briefs : (singleBrief ? [singleBrief] : null);
   const settled = await Promise.allSettled(
-    models.map((entry) => generateSingleModelVideo(entry, prompt, apiKey, timeoutMs))
+    models.map((entry, idx) => {
+      const b = briefs ? briefs[idx % briefs.length] : null;
+      const effPrompt = (b && b.prompt) ? b.prompt : prompt;
+      const effTitle = (b && b.title) ? b.title : (opts.title || "");
+      return generateSingleModelVideo(entry, effPrompt, apiKey, timeoutMs, effTitle);
+    })
   );
   const videos = [];
   let totalCostUsd = 0;
@@ -3883,10 +4150,15 @@ async function getLineupAudioModels(apiKey) {
   return result;
 }
 
-async function generateSingleModelAudio(entry, prompt, apiKey, timeoutMs = 28000) {
+async function generateSingleModelAudio(entry, prompt, apiKey, timeoutMs = 28000, titleOverride = "", isDirectBrief = false) {
   if (!apiKey || !entry?.id) return null;
   const headers = openrouterHeaders(apiKey);
-  const audioPrompt = `Create a short, expressive 10-second musical or atmospheric audio vignette (humming a brief motif or evocative musical narration) inspired by: ${String(prompt || "").slice(0, 220)}`;
+  const audioPrompt = isDirectBrief
+    ? `Create a short, expressive 10-second musical or atmospheric audio vignette: ${String(prompt || "").slice(0, 380)}`
+    : `Create a short, expressive 10-second musical or atmospheric audio vignette (humming a brief motif or evocative musical narration) inspired by: ${String(prompt || "").slice(0, 220)}`;
+  const displayTitle = titleOverride
+    ? (/^audio:/i.test(titleOverride) ? titleOverride.slice(0, 90) : `Audio: ${String(titleOverride).slice(0, 82)}`)
+    : `Audio: ${String(prompt).slice(0, 72)}`;
   try {
     const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
       method: "POST",
@@ -3907,7 +4179,7 @@ async function generateSingleModelAudio(entry, prompt, apiKey, timeoutMs = 28000
     const saved = await saveGeneratedMediaAsset(`data:audio/mpeg;base64,${b64}`, "mp3", apiKey);
     if (!saved) return null;
     return {
-      title: `Audio: ${String(prompt).slice(0, 72)}`,
+      title: displayTitle,
       url: saved.localUrl,
       mimeType: saved.mimeType,
       chosenBy: entry.label,
@@ -3928,8 +4200,16 @@ async function generateLineupAudio(prompt, apiKey, opts = {}) {
   const timeoutMs = opts.timeoutMs === 0 ? 0 : Number(opts.timeoutMs || 90000);
   const rotated = allModels.length ? [...allModels.slice(offset % allModels.length), ...allModels.slice(0, offset % allModels.length)] : [];
   const models = rotated.slice(0, limit);
+  const brief = opts.brief && typeof opts.brief === "object" ? opts.brief : null;
   const settled = await Promise.allSettled(
-    models.map((entry) => generateSingleModelAudio(entry, prompt, apiKey, timeoutMs))
+    models.map((entry) => generateSingleModelAudio(
+      entry,
+      (brief && brief.prompt) ? brief.prompt : prompt,
+      apiKey,
+      timeoutMs,
+      (brief && brief.title) ? brief.title : (opts.title || ""),
+      Boolean(brief && brief.prompt)
+    ))
   );
   const audio = [];
   let totalCostUsd = 0;
@@ -4031,7 +4311,6 @@ function pickDiverseMediaSlots(candidates, maxCount = 3, seenSet = new Set(), ex
 }
 
 async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, opts = {}) {
-  const cleanQ = cleanAutoMediaQuery(prompt);
   const openSlots = Math.max(1, Math.min(3, Number(opts.openSlots || 3)));
   const roundOffset = Math.max(1, Number(opts.roundOffset || 1));
   const seen = new Set();
@@ -4047,35 +4326,47 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
     videos: existingMedia?.videos?.length || 0,
     audio: existingMedia?.audio?.length || 0,
   };
+  const avoidTitles = [];
   for (const k of ["images", "videos", "audio", "files"]) {
     for (const it of existingMedia?.[k] || []) {
       for (const mk of collectMediaItemKeys(it)) seen.add(mk);
+      if (it && it.title) avoidTitles.push(String(it.title));
     }
   }
-  const visualPrompt = buildAutoMediaVisualPrompt(prompt, roundOffset);
+  const mediaPlan = await planAnswerDrivenMedia({
+    userPrompt: prompt,
+    answerText: String(opts.answerText || ""),
+    fileContextSnippet: String(opts.fileContextSnippet || ""),
+    apiKey,
+    roundOffset,
+    avoidTitles,
+  });
+  const primaryWebQ = (mediaPlan.webQueries && mediaPlan.webQueries[0]) || cleanAutoMediaQuery(prompt);
+  const secondaryWebQ = (mediaPlan.webQueries && mediaPlan.webQueries[1]) || "";
   const preferredKind = String(opts.preferredKind || "");
   const needImg = true;
   const needVid = existingCounts.videos === 0 || preferredKind === "videos" || openSlots > 1;
   const needAud = existingCounts.audio === 0 || preferredKind === "audio" || openSlots > 1;
 
-  const [imgRes, vidRes, audRes, webImgs, webVids, webAuds] = await Promise.all([
+  const [imgRes, vidRes, audRes, webImgsA, webImgsB, webVids, webAuds] = await Promise.all([
     apiKey && needImg
-      ? generateLineupImages(visualPrompt, apiKey, [], { limit: openSlots === 1 ? 1 : Math.min(3, openSlots + 1), offset: roundOffset, timeoutMs: 38000 }).catch(() => ({ images: [], totalCostUsd: 0 }))
+      ? generateLineupImages(prompt, apiKey, [], { limit: openSlots === 1 ? 1 : Math.min(3, openSlots + 1), offset: roundOffset, timeoutMs: 38000, briefs: mediaPlan.images }).catch(() => ({ images: [], totalCostUsd: 0 }))
       : Promise.resolve({ images: [], totalCostUsd: 0 }),
     apiKey && needVid
-      ? generateLineupVideos(visualPrompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 45000 }).catch(() => ({ videos: [], totalCostUsd: 0 }))
+      ? generateLineupVideos(prompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 45000, brief: mediaPlan.video }).catch(() => ({ videos: [], totalCostUsd: 0 }))
       : Promise.resolve({ videos: [], totalCostUsd: 0 }),
     apiKey && needAud
-      ? generateLineupAudio(prompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 26000 }).catch(() => ({ audio: [], totalCostUsd: 0 }))
+      ? generateLineupAudio(prompt, apiKey, { limit: 1, offset: roundOffset, timeoutMs: 26000, brief: mediaPlan.audio }).catch(() => ({ audio: [], totalCostUsd: 0 }))
       : Promise.resolve({ audio: [], totalCostUsd: 0 }),
-    cleanQ && needImg ? fetchWebImages(cleanQ, 8).catch(() => []) : Promise.resolve([]),
-    cleanQ && needVid ? fetchWebVideos(cleanQ, 8).catch(() => []) : Promise.resolve([]),
-    cleanQ && needAud ? fetchWebAudio(cleanQ, 8).catch(() => []) : Promise.resolve([]),
+    primaryWebQ && needImg ? fetchWebImages(primaryWebQ, 6).catch(() => []) : Promise.resolve([]),
+    secondaryWebQ && secondaryWebQ !== primaryWebQ && needImg ? fetchWebImages(secondaryWebQ, 4).catch(() => []) : Promise.resolve([]),
+    primaryWebQ && needVid ? fetchWebVideos(primaryWebQ, 6).catch(() => []) : Promise.resolve([]),
+    primaryWebQ && needAud ? fetchWebAudio(primaryWebQ, 6).catch(() => []) : Promise.resolve([]),
   ]);
 
   const picked = pickDiverseMediaSlots(
     {
-      images: [...(imgRes.images || []), ...(webImgs || [])],
+      images: [...(imgRes.images || []), ...(webImgsA || []), ...(webImgsB || [])],
       videos: [...(vidRes.videos || []), ...(webVids || [])],
       audio: [...(audRes.audio || []), ...(webAuds || [])],
     },
@@ -4087,7 +4378,7 @@ async function generateMoreMediaForPrompt(prompt, apiKey, existingMedia = null, 
     images: picked.images,
     videos: picked.videos,
     audio: picked.audio,
-    totalCostUsd: Number(imgRes.totalCostUsd || 0) + Number(vidRes.totalCostUsd || 0) + Number(audRes.totalCostUsd || 0),
+    totalCostUsd: Number(mediaPlan.costUsd || 0) + Number(imgRes.totalCostUsd || 0) + Number(vidRes.totalCostUsd || 0) + Number(audRes.totalCostUsd || 0),
   };
 }
 
@@ -4410,38 +4701,72 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const videoGenReq = detectVideoGenRequest(prompt);
     const peerMediaHint = mediaCurationHint(mediaReq, false);
     const dirMediaHint = mediaCurationHint(mediaReq, true);
-    const mediaPromise = fetchMediaForPrompt(prompt).catch(() => null);
+    const mediaPromise = mediaReq.needed ? fetchMediaForPrompt(prompt).catch(() => null) : Promise.resolve(null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
     const autoMediaEligible = !disableAutoMedia && !isBrief && String(prompt || "").trim().length >= 3;
     const autoMediaQuery = cleanAutoMediaQuery(prompt);
-    const autoVisualPrompt = buildAutoMediaVisualPrompt(prompt, 0);
     const imgTimeoutMs = isExhaustive ? 0 : isBrief ? 35000 : (wantImageGen ? 180000 : 90000);
     const vidTimeoutMs = isExhaustive ? 0 : isBrief ? 60000 : (videoGenReq.needed ? 300000 : 120000);
     const audTimeoutMs = isExhaustive ? 0 : isBrief ? 20000 : 90000;
-    const imageGenPromise = mediaOrKey && (wantImageGen || autoMediaEligible)
-      ? generateLineupImages(
-          wantImageGen ? prompt : autoVisualPrompt,
-          mediaOrKey,
-          fileImages,
-          wantImageGen ? { timeoutMs: imgTimeoutMs } : { limit: 3, timeoutMs: imgTimeoutMs }
-        ).catch(() => ({ images: [], totalCostUsd: 0 }))
+
+    // Only fire immediate prompt-direct generation when the user explicitly asked to draw/animate a prompt with no attached book/file.
+    // Otherwise, wait until the actual answer has made progress and generate concrete, surprising media FROM THE ANSWER.
+    const immediateExplicitImg = Boolean(mediaOrKey && wantImageGen && !fileContext);
+    const immediateExplicitVid = Boolean(mediaOrKey && videoGenReq.needed && !fileContext);
+    const directImageGenPromise = immediateExplicitImg
+      ? generateLineupImages(prompt, mediaOrKey, fileImages, { timeoutMs: imgTimeoutMs }).catch(() => ({ images: [], totalCostUsd: 0 }))
       : Promise.resolve({ images: [], totalCostUsd: 0 });
-    const videoGenPromise = mediaOrKey && (videoGenReq.needed || autoMediaEligible)
-      ? generateLineupVideos(
-          videoGenReq.needed ? prompt : autoVisualPrompt,
-          mediaOrKey,
-          videoGenReq.needed ? { timeoutMs: vidTimeoutMs } : { limit: 1, timeoutMs: vidTimeoutMs }
-        ).catch(() => ({ videos: [], totalCostUsd: 0 }))
+    const directVideoGenPromise = immediateExplicitVid
+      ? generateLineupVideos(prompt, mediaOrKey, { timeoutMs: vidTimeoutMs }).catch(() => ({ videos: [], totalCostUsd: 0 }))
       : Promise.resolve({ videos: [], totalCostUsd: 0 });
-    const audioGenPromise = mediaOrKey && autoMediaEligible
-      ? generateLineupAudio(prompt, mediaOrKey, { limit: 1, timeoutMs: audTimeoutMs }).catch(() => ({ audio: [], totalCostUsd: 0 }))
-      : Promise.resolve({ audio: [], totalCostUsd: 0 });
-    const warrantedVideosPromise = (videoGenReq.warranted || autoMediaEligible) && (videoGenReq.query || autoMediaQuery)
-      ? fetchWebVideos(videoGenReq.query || autoMediaQuery, videoGenReq.warranted ? 4 : 2).catch(() => [])
-      : Promise.resolve([]);
-    const autoWebAudioPromise = autoMediaEligible && autoMediaQuery
-      ? fetchWebAudio(autoMediaQuery, 2).catch(() => [])
-      : Promise.resolve([]);
+
+    let answerMediaStarted = false;
+    let answerMediaPromise = null;
+    const startAnswerDrivenMedia = (answerCorpus) => {
+      if (answerMediaStarted) return answerMediaPromise;
+      if (!autoMediaEligible && !(wantImageGen && fileContext) && !(videoGenReq.needed && fileContext)) return null;
+      answerMediaStarted = true;
+      answerMediaPromise = (async () => {
+        const plan = await planAnswerDrivenMedia({
+          userPrompt: prompt,
+          answerText: answerCorpus,
+          fileContextSnippet: fileContext ? fileContext.slice(0, 1400) : "",
+          apiKey: mediaOrKey,
+          roundOffset: 0,
+        });
+        const wq1 = (plan.webQueries && plan.webQueries[0]) || autoMediaQuery;
+        const wq2 = (plan.webQueries && plan.webQueries[1]) || "";
+        const needAnsImg = Boolean(mediaOrKey && !immediateExplicitImg && (autoMediaEligible || wantImageGen));
+        const needAnsVid = Boolean(mediaOrKey && !immediateExplicitVid && (autoMediaEligible || videoGenReq.needed));
+        const needAnsAud = Boolean(mediaOrKey && autoMediaEligible);
+        const [imgRes, vidRes, audRes, webImgs1, webImgs2, webVids, webAuds] = await Promise.all([
+          needAnsImg
+            ? generateLineupImages(prompt, mediaOrKey, fileImages, wantImageGen ? { timeoutMs: imgTimeoutMs, briefs: plan.images } : { limit: 3, timeoutMs: imgTimeoutMs, briefs: plan.images }).catch(() => ({ images: [], totalCostUsd: 0 }))
+            : Promise.resolve({ images: [], totalCostUsd: 0 }),
+          needAnsVid
+            ? generateLineupVideos(prompt, mediaOrKey, videoGenReq.needed ? { timeoutMs: vidTimeoutMs, brief: plan.video } : { limit: 1, timeoutMs: vidTimeoutMs, brief: plan.video }).catch(() => ({ videos: [], totalCostUsd: 0 }))
+            : Promise.resolve({ videos: [], totalCostUsd: 0 }),
+          needAnsAud
+            ? generateLineupAudio(prompt, mediaOrKey, { limit: 1, timeoutMs: audTimeoutMs, brief: plan.audio }).catch(() => ({ audio: [], totalCostUsd: 0 }))
+            : Promise.resolve({ audio: [], totalCostUsd: 0 }),
+          wq1 ? fetchWebImages(wq1, 4).catch(() => []) : Promise.resolve([]),
+          wq2 && wq2 !== wq1 ? fetchWebImages(wq2, 3).catch(() => []) : Promise.resolve([]),
+          (videoGenReq.warranted || autoMediaEligible) && wq1 ? fetchWebVideos(wq1, videoGenReq.warranted ? 4 : 2).catch(() => []) : Promise.resolve([]),
+          autoMediaEligible && wq1 ? fetchWebAudio(wq1, 2).catch(() => []) : Promise.resolve([]),
+        ]);
+        return {
+          query: wq1 || prompt.slice(0, 140),
+          genImages: imgRes.images || [],
+          genVideos: vidRes.videos || [],
+          genAudio: audRes.audio || [],
+          webImages: [...(webImgs1 || []), ...(webImgs2 || [])],
+          webVideos: webVids || [],
+          webAudio: webAuds || [],
+          totalCostUsd: Number(plan.costUsd || 0) + Number(imgRes.totalCostUsd || 0) + Number(vidRes.totalCostUsd || 0) + Number(audRes.totalCostUsd || 0),
+        };
+      })().catch(() => null);
+      return answerMediaPromise;
+    };
     const ESSAY_TITLE_INSTRUCTION = isBrief
       ? ""
       : "\n\nFormatting requirement for the final answer: On the very first line of your response, write a concise, publication-worthy title for the entire piece as a single level-1 Markdown heading (`# Title`). When appropriate, include a colon and a brief subtitle (`# Title: Subtitle`), e.g. `# The History of Islamic Toilet Etiquette: Making Sense of the Hadith in a Modern Context`. Follow it with a blank line and then the full body of your answer. Do not use `#` (level-1 heading) anywhere else in the body (use `##` or `###` for internal sections).";
@@ -4478,7 +4803,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}`;
       modelsUsedKeys = [scope];
-      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null);
+      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo" });
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
 
@@ -4508,6 +4833,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       }
       const soloCleanRaw = mediaReq.needed ? stripMediaTags(result.text) : result.text;
       const soloParsed = isBrief ? { essayTitle: "", essaySubtitle: "", bodyText: soloCleanRaw } : extractEssayTitleAndBody(soloCleanRaw);
+      if (result.ok && soloParsed.bodyText && (autoMediaEligible || (wantImageGen && fileContext) || (videoGenReq.needed && fileContext))) {
+        emit("media_start", {});
+        emit("status", { step: "Curating specific media from the answer..." });
+        startAnswerDrivenMedia([soloParsed.essayTitle, soloParsed.essaySubtitle, soloParsed.bodyText].filter(Boolean).join("\n\n"));
+      }
       const soloElapsed = Date.now() - runStartedAt;
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -4580,7 +4910,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
-            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null);
+            const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
+            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole });
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok) {
               completedMap[peerKey] = r;
@@ -4653,6 +4984,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           peerMediaBundle = await resolveModelMediaPicks(peerPicks, mediaReq.query).catch(() => null);
         }
       }
+      const primaryPeerCorpus = peerResults.filter((r) => r && r.ok && r.text && !secSet.has(r.model)).map((r) => r.text).join("\n\n");
+      const earlyAnswerCorpus = primaryPeerCorpus || peerResults.filter((r) => r && r.ok && r.text).map((r) => r.text).join("\n\n");
+      if (earlyAnswerCorpus.trim().length >= 80) {
+        startAnswerDrivenMedia(earlyAnswerCorpus);
+      }
       const dirSub = resolveSubmodel(director, submodels[director]);
       const directorLabel =
         director === "gemini"
@@ -4669,7 +5005,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[director], timeoutSec, runAuthCtx, fileImages);
+      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[director], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
       runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
@@ -4704,6 +5040,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       }
       const finalCleanRaw = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
       const finalParsed = isBrief ? { essayTitle: "", essaySubtitle: "", bodyText: finalCleanRaw } : extractEssayTitleAndBody(finalCleanRaw);
+      if (!answerMediaStarted && finalResult.ok && finalParsed.bodyText) {
+        emit("media_start", {});
+        emit("status", { step: "Curating specific media from the answer..." });
+        startAnswerDrivenMedia([finalParsed.essayTitle, finalParsed.essaySubtitle, finalParsed.bodyText].filter(Boolean).join("\n\n"));
+      }
 
       if (runAuthCtx.billingSource === "host" && (finalResult?.creditsExhausted || peerResults.some((r) => r?.creditsExhausted))) {
         hostCreditsExhausted = true;
@@ -4747,31 +5088,36 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const explicitMediaWait = wantImageGen || videoGenReq.needed;
-    const autoBudgetMs = isExhaustive ? 0 : isBrief ? 12000 : 45000;
+    const autoBudgetMs = isExhaustive ? 0 : isBrief ? 12000 : 55000;
     const explicitBudgetMs = isExhaustive ? 0 : isBrief ? 20000 : 180000;
-    const [fallbackMedia, genImgRes, genVidRes, genAudRes, warrantedVideos, autoWebAudio] = await Promise.all([
+    if (answerMediaPromise) {
+      emit("status", { step: "Finishing answer-driven media..." });
+    }
+    const [fallbackMedia, directImgRes, directVidRes, ansMediaRes] = await Promise.all([
       settleWithBudget(mediaPromise, null, explicitMediaWait ? explicitBudgetMs : autoBudgetMs),
-      explicitMediaWait ? imageGenPromise : settleWithBudget(imageGenPromise, { images: [], totalCostUsd: 0 }, autoBudgetMs),
-      explicitMediaWait ? videoGenPromise : settleWithBudget(videoGenPromise, { videos: [], totalCostUsd: 0 }, autoBudgetMs),
-      settleWithBudget(audioGenPromise, { audio: [], totalCostUsd: 0 }, autoBudgetMs),
-      settleWithBudget(warrantedVideosPromise, [], autoBudgetMs),
-      settleWithBudget(autoWebAudioPromise, [], autoBudgetMs),
+      explicitMediaWait ? directImageGenPromise : settleWithBudget(directImageGenPromise, { images: [], totalCostUsd: 0 }, autoBudgetMs),
+      explicitMediaWait ? directVideoGenPromise : settleWithBudget(directVideoGenPromise, { videos: [], totalCostUsd: 0 }, autoBudgetMs),
+      answerMediaPromise ? settleWithBudget(answerMediaPromise, null, explicitMediaWait ? explicitBudgetMs : autoBudgetMs) : Promise.resolve(null),
     ]);
-    runCostUsd += Number(genImgRes?.totalCostUsd || 0) + Number(genVidRes?.totalCostUsd || 0) + Number(genAudRes?.totalCostUsd || 0);
+    runCostUsd += Number(directImgRes?.totalCostUsd || 0) + Number(directVidRes?.totalCostUsd || 0) + Number(ansMediaRes?.totalCostUsd || 0);
 
     if ((runAuthCtx.role === "guest" || runAuthCtx.role === "subguest") && runAuthCtx.guestId) {
       recordGuestUsage(runAuthCtx.guestId, runAuthCtx.billingSource, modelsUsedKeys, Date.now() - runStartedAt, runCostUsd);
     }
 
+    const combinedGenImages = [...(directImgRes?.images || []), ...(ansMediaRes?.genImages || [])];
+    const combinedGenVideos = [...(directVidRes?.videos || []), ...(ansMediaRes?.genVideos || [])];
+    const combinedGenAudio = [...(ansMediaRes?.genAudio || [])];
+    const effectiveMediaQuery = ansMediaRes?.query || prompt.slice(0, 140);
     const generatedBundle =
-      (genImgRes?.images?.length || genVidRes?.videos?.length || genAudRes?.audio?.length)
-        ? { query: prompt.slice(0, 140), images: genImgRes.images || [], videos: genVidRes.videos || [], audio: genAudRes.audio || [], files: [] }
+      (combinedGenImages.length || combinedGenVideos.length || combinedGenAudio.length)
+        ? { query: effectiveMediaQuery, images: combinedGenImages, videos: combinedGenVideos, audio: combinedGenAudio, files: [] }
         : null;
-    const extraFallback = (warrantedVideos.length || autoWebAudio.length)
-      ? { query: videoGenReq.query || autoMediaQuery || prompt.slice(0, 140), images: [], videos: warrantedVideos, audio: autoWebAudio, files: [] }
+    const ansWebFallback = (ansMediaRes && (ansMediaRes.webImages?.length || ansMediaRes.webVideos?.length || ansMediaRes.webAudio?.length))
+      ? { query: effectiveMediaQuery, images: ansMediaRes.webImages || [], videos: ansMediaRes.webVideos || [], audio: ansMediaRes.webAudio || [], files: [] }
       : null;
-    const fallbackWithWarranted = extraFallback
-      ? mergeMediaBundles(fallbackMedia, extraFallback)
+    const fallbackWithWarranted = ansWebFallback
+      ? mergeMediaBundles(ansWebFallback, fallbackMedia)
       : fallbackMedia;
     const combinedCurated = generatedBundle ? mergeMediaBundles(generatedBundle, curatedMedia) : curatedMedia;
     const rawMergedMedia = mergeMediaBundles(combinedCurated, fallbackWithWarranted);
@@ -6776,11 +7122,13 @@ const server = http.createServer(async (req, res) => {
         ...(Array.isArray(msg.mediaSeenUrls) ? msg.mediaSeenUrls : []),
         ...(Array.isArray(store.blockedMediaUrls) ? store.blockedMediaUrls : []),
       ];
+      const answerTextForMore = [msg.essayTitle, msg.essaySubtitle, msg.text].filter(Boolean).join("\n\n");
       const more = await generateMoreMediaForPrompt(promptText, mediaOrKey, msg.media, {
         openSlots,
         roundOffset: nextRound,
         preferredKind,
         seenUrls: combinedSeenUrls,
+        answerText: answerTextForMore,
       });
       if (!msg.media.query) msg.media.query = promptText.slice(0, 140);
       msg.media.images = [...(msg.media.images || []), ...(more.images || [])];
@@ -7284,7 +7632,7 @@ const server = http.createServer(async (req, res) => {
       const listLines = candidates.map((c) => `- key: "${c.key}" (${c.label})`).join("\n");
       const routingPrompt = `You are a cost-conscious AI model router. Your ONLY job is to pick the single best-suited model from the available list below to answer the user's prompt. Do NOT answer the user's prompt itself.\n\nAvailable models:\n${listLines}\n\nUser prompt:\n${prompt.slice(0, 1200)}\n\nReply with ONLY valid JSON in this exact format:\n{"bestKey":"<one key from the list above>","reason":"<1-2 concise sentences explaining why this model is best suited for this specific prompt>"}`;
       const started = Date.now();
-      const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj);
+      const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj, { maxTokens: 450, role: "router" });
       if ((authCtx.role === "guest" || authCtx.role === "subguest") && authCtx.guestId) {
         recordGuestUsage(authCtx.guestId, authCtx.billingSource, [routerKey], Date.now() - started, Number(result?.costUsd || 0));
       }
