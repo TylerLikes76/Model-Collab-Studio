@@ -7992,8 +7992,9 @@
           : `One-time setup: enter an App Password for ${who} so Model Collab Studio can send directly with the PDF genuinely attached.`;
       }
       if (deviceBtn) {
-        if (ctx.kind === "pdf" && (!isConnected || isLocalMac)) {
-          deviceBtn.textContent = isLocalMac ? "Open Apple Mail" : "Share PDF via Device";
+        const canNativeShare = Boolean(navigator.share && navigator.canShare);
+        if (ctx.kind === "pdf" && !isConnected && canNativeShare && !isLocalMac) {
+          deviceBtn.textContent = "Share PDF via Device";
           deviceBtn.style.display = "inline-flex";
         } else {
           deviceBtn.style.display = "none";
@@ -8185,29 +8186,6 @@
       const fileName = `Model-Collab-${safeName}`;
 
       if (isEmailTarget) {
-        const hasDirect = Boolean(state.user && state.user.hasEmailSend);
-        if (isLocalMac && !hasDirect) {
-          const fromEmail = getSignedInUserEmail();
-          const res = await fetch("/api/share-mac", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              kind: "pdf",
-              chatId: state.chatId,
-              msgId: msg.id || "",
-              msgIndex,
-              includePanelists,
-              target: "mail",
-              fromEmail,
-              subject: getCurrentChatTitle() || "Model Collab Studio Response",
-              note: `Please see the attached PDF (${fileName}).`,
-            }),
-          }).catch(() => null);
-          if (res && res.ok) {
-            showToast(fromEmail ? `Mail opened from ${fromEmail} with ${fileName} attached.` : "Mail opened with the PDF attached.", 4800);
-            return;
-          }
-        }
         openEmailComposeModal({
           kind: "pdf",
           to: "",
@@ -11823,7 +11801,6 @@
       const emailBtn = wrap.querySelector(".invite-email-btn");
       if (emailBtn) {
         emailBtn.onclick = async () => {
-          const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
           const hasDirect = Boolean(state.user && state.user.hasEmailSend);
           if (hasDirect) {
             emailBtn.disabled = true;
@@ -11854,30 +11831,6 @@
               emailBtn.textContent = "Email Invitation";
             }
             return;
-          }
-          if (isLocalMac) {
-            const fromEmail = getSignedInUserEmail();
-            const res = await fetch("/api/share-mac", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                kind: "invite",
-                target: "mail",
-                fromEmail,
-                to: guest.email,
-                subject: payload.title,
-                body: payload.text,
-              }),
-            }).catch(() => null);
-            if (res && res.ok) {
-              if (!isResend && onMarkSent) {
-                await onMarkSent();
-              } else {
-                showBoxStatus(fromEmail ? `Opened Apple Mail from ${fromEmail} to ${guest.email}.` : `Opened Apple Mail to ${guest.email}.`);
-              }
-              showToast(fromEmail ? `Opened Apple Mail from ${fromEmail} to ${guest.email}.` : `Opened Apple Mail to ${guest.email}.`, 4500);
-              return;
-            }
           }
           openEmailComposeModal({
             kind: "invite",
