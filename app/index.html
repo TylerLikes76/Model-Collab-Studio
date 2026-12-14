@@ -1273,64 +1273,51 @@
     .media-ctrl-btn:disabled { opacity: 0.55; cursor: wait; }
     .media-strip-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 540px) { .media-strip-grid { grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); } }
-    .media-img-card, .media-video-card, .media-audio-card, .media-file-card { position: relative; background: var(--bg); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; transition: transform 0.14s ease, box-shadow 0.14s ease; }
-    .media-slot-loading { position: relative; background: var(--panel); border: 1px dashed var(--border); border-radius: 9px; min-height: 140px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
+    .media-img-card, .media-video-card, .media-audio-card, .media-file-card { position: relative; height: 128px; background: #161920; border: 1px solid rgba(28, 27, 24, 0.14); border-radius: 9px; overflow: hidden; display: block; cursor: pointer; transition: transform 0.14s ease, box-shadow 0.14s ease; }
+    @media (max-width: 540px) { .media-img-card, .media-video-card, .media-audio-card, .media-file-card { height: 114px; } }
+    .media-slot-loading { position: relative; background: var(--panel); border: 1px dashed var(--border); border-radius: 9px; height: 128px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 11.5px; font-weight: 600; letter-spacing: 0.02em; }
+    @media (max-width: 540px) { .media-slot-loading { height: 114px; } }
     .media-slot-spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--accent, #1b365d); border-radius: 50%; animation: mediaSlotSpin 0.8s linear infinite; }
     @keyframes mediaSlotSpin { to { transform: rotate(360deg); } }
-    .media-img-card { cursor: pointer; }
-    .media-img-card:hover, .media-video-card:hover, .media-audio-card:hover { transform: translateY(-1px); box-shadow: 0 3px 10px rgba(28,27,24,0.08); }
-    .media-img-card img { width: 100%; height: 102px; object-fit: cover; display: block; background: #e8e4db; }
-    .media-card-overlay-btns { position: absolute; top: 5px; right: 5px; z-index: 4; display: inline-flex; align-items: center; gap: 4px; }
-    .media-card-share, .media-card-del { width: 21px; height: 21px; border-radius: 999px; border: none; background: rgba(20, 22, 26, 0.72); color: #fff; font-size: 12px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background 0.14s ease, transform 0.12s ease; }
-    .media-card-share:hover { background: #1b365d; transform: scale(1.08); }
-    .media-card-del:hover { background: var(--danger); transform: scale(1.08); }
-    .media-card-body { padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; }
-    .media-pick-badge { display: inline-block; align-self: flex-start; font-size: 9.5px; font-weight: 700; color: #2a4770; background: #e8f0fa; border-radius: 4px; padding: 1px 5px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .media-card-title { font-size: 11.5px; font-weight: 600; color: var(--text); line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-    .media-card-note { font-size: 10.5px; color: var(--muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
-    .media-card-link { font-size: 10.5px; color: var(--accent); text-decoration: none; font-weight: 600; }
-    .media-card-link:hover { text-decoration: underline; }
-    .media-video-stage { position: relative; width: 100%; height: 102px; background: #14181f; overflow: hidden; cursor: pointer; }
-    .media-video-stage img, .media-video-stage video, .media-video-stage iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
-    .media-play-pill { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.28); }
-    .media-play-pill span { width: 32px; height: 32px; border-radius: 999px; background: rgba(28,27,24,0.86); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; padding-left: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.35); }
-    .media-audio-stage { height: 58px; background: linear-gradient(135deg, rgba(27,54,93,0.12), rgba(145,112,72,0.14)); display: flex; align-items: flex-end; justify-content: center; padding: 26px 8px 6px 8px; }
-    .media-audio-stage audio { width: 100%; height: 28px; }
-    .media-file-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 48px; }
-    .media-file-type { font-size: 9.5px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #242c37; color: #fff; letter-spacing: 0.04em; }
-    .media-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(16, 18, 22, 0.88); display: none; align-items: center; justify-content: center; padding: 24px; }
+    .media-img-card:hover, .media-video-card:hover, .media-audio-card:hover, .media-file-card:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(16, 18, 22, 0.16); }
+    .media-img-card img { width: 100%; height: 100%; object-fit: cover; display: block; background: #1c2028; }
+    .media-card-overlay-btns { position: absolute; top: 5px; right: 5px; z-index: 4; display: inline-flex; align-items: center; gap: 4px; opacity: 0.78; transition: opacity 0.14s ease; }
+    .media-img-card:hover .media-card-overlay-btns, .media-video-card:hover .media-card-overlay-btns, .media-audio-card:hover .media-card-overlay-btns, .media-file-card:hover .media-card-overlay-btns { opacity: 1; }
+    .media-card-share, .media-card-del { width: 20px; height: 20px; border-radius: 999px; border: none; background: rgba(16, 18, 22, 0.68); color: #fff; font-size: 11.5px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; transition: background 0.14s ease, transform 0.12s ease; }
+    .media-card-share:hover { background: var(--accent); transform: scale(1.07); }
+    .media-card-del:hover { background: var(--danger); transform: scale(1.07); }
+    .media-mtv-source { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; padding: 22px 9px 6px; background: linear-gradient(to top, rgba(10, 12, 16, 0.72) 0%, rgba(10, 12, 16, 0.24) 52%, rgba(10, 12, 16, 0) 100%); font-family: var(--font-ui); font-size: 10px; font-weight: 600; letter-spacing: 0.024em; line-height: 1.2; color: rgba(255, 255, 255, 0.94); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92), 0 0 8px rgba(0, 0, 0, 0.52); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+    .media-video-stage { position: relative; width: 100%; height: 100%; background: #14181f; overflow: hidden; }
+    .media-video-stage img, .media-video-stage video, .media-video-stage iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; pointer-events: none; }
+    .media-play-pill { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.18); pointer-events: none; }
+    .media-play-pill span { width: 30px; height: 30px; border-radius: 999px; background: rgba(18, 20, 24, 0.76); border: 1px solid rgba(255, 255, 255, 0.28); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.36); }
+    .media-audio-stage, .media-file-stage { position: relative; width: 100%; height: 100%; background: linear-gradient(145deg, #1b212c 0%, #27221d 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; color: rgba(255, 255, 255, 0.86); pointer-events: none; }
+    .media-stage-emblem { width: 32px; height: 32px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.07); display: flex; align-items: center; justify-content: center; }
+    .media-stage-emblem svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .media-file-type { font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.72); }
+    .media-lightbox { position: fixed; inset: 0; z-index: 9999; background: rgba(14, 16, 20, 0.84); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; padding: 20px; }
     .media-lightbox.open { display: flex; }
-    .media-lightbox-inner { max-width: min(960px, 94vw); max-height: 92vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .media-lightbox-inner img { max-width: 100%; max-height: 78vh; border-radius: 10px; box-shadow: 0 12px 36px rgba(0,0,0,0.45); background: #1c1b18; }
-    .media-lightbox-cap { color: #f5f3ee; font-family: var(--font-ui); font-size: 13.5px; text-align: center; max-width: 720px; }
-    .media-lightbox-cap a { color: #9ec5ff; margin-left: 8px; }
+    .media-detail-card { position: relative; width: min(860px, 94vw); max-height: 90vh; overflow-y: auto; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 22px 58px rgba(0, 0, 0, 0.45); display: flex; flex-direction: column; }
+    .media-detail-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    .media-detail-kicker { font-family: var(--font-ui); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+    .media-detail-stage { background: #12151b; display: flex; align-items: center; justify-content: center; min-height: 160px; max-height: 60vh; overflow: hidden; }
+    .media-detail-stage img { max-width: 100%; max-height: 60vh; width: auto; height: auto; object-fit: contain; display: block; }
+    .media-detail-stage video { max-width: 100%; max-height: 60vh; width: 100%; display: block; background: #0d1015; }
+    .media-detail-stage iframe { width: 100%; height: min(54vh, 460px); border: 0; display: block; }
+    .media-detail-audio-box { width: 100%; padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; background: linear-gradient(145deg, #181e29 0%, #24201b 100%); color: #f5f3ee; }
+    .media-detail-audio-box audio { width: min(520px, 100%); }
+    .media-detail-meta { padding: 15px 18px 16px; display: flex; flex-direction: column; gap: 8px; font-family: var(--font-ui); }
+    .media-detail-title { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.32; }
+    .media-detail-rows { display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.48; color: var(--muted); }
+    .media-detail-row strong { color: var(--text); font-weight: 600; margin-right: 5px; }
+    .media-detail-link { color: var(--accent); font-weight: 600; text-decoration: none; }
+    .media-detail-link:hover { text-decoration: underline; }
     @keyframes mediaPopIn {
       from { opacity: 0; transform: translateY(6px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
     }
     .media-gen-card {
       animation: mediaPopIn 0.24s ease-out both;
-      border-color: rgba(27, 54, 93, 0.24);
-      box-shadow: 0 2px 10px rgba(27, 54, 93, 0.06);
-    }
-    .media-gen-card img {
-      height: 102px;
-    }
-    .media-gen-badge {
-      display: inline-block;
-      align-self: flex-start;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 9.5px;
-      font-weight: 700;
-      color: #ffffff;
-      background: #1b365d;
-      padding: 1px 6px;
-      border-radius: 999px;
-      letter-spacing: 0.01em;
-      max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
     .media-action-row {
       display: flex;
@@ -1339,42 +1326,35 @@
       flex-wrap: wrap;
       margin-top: 8px;
       padding-top: 7px;
-      border-top: 1px solid rgba(17, 24, 39, 0.07);
+      border-top: 1px solid var(--border);
     }
     .media-act-btn {
       appearance: none;
-      border: 1px solid rgba(27, 54, 93, 0.2);
-      background: #ffffff;
-      color: #1b365d;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      font-size: 11px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 999px;
+      padding: 5px 12px;
+      border-radius: 8px;
       cursor: pointer;
       transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
     .media-act-btn:hover {
-      background: #1b365d;
-      border-color: #1b365d;
+      background: var(--accent);
+      border-color: var(--accent);
       color: #ffffff;
     }
     .media-lightbox-actions {
       display: flex;
       align-items: center;
       gap: 8px;
-      justify-content: center;
-      margin-top: 10px;
+      justify-content: flex-start;
+      margin-top: 6px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
       flex-wrap: wrap;
-    }
-    .media-lightbox-actions .media-act-btn {
-      background: rgba(255, 255, 255, 0.14);
-      border-color: rgba(255, 255, 255, 0.35);
-      color: #ffffff;
-    }
-    .media-lightbox-actions .media-act-btn:hover {
-      background: #ffffff;
-      color: #1b365d;
     }
     .media-send-menu {
       position: fixed;
@@ -4298,8 +4278,99 @@
         flex-shrink: 0;
         padding: 0;
       }
-      #composerAskMoreBtn {
+    }
+    .attached-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .attached-chips-row:empty {
+      display: none !important;
+    }
+    @media (min-width: 861px) {
+      .composer-wrap.reading-mode:not(:has(.composer.mobile-opts-open)) {
+        padding: 7px 24px max(9px, env(safe-area-inset-bottom));
+        cursor: pointer;
+      }
+      .composer.reading-collapsed {
+        gap: 5px;
+      }
+      .composer.reading-collapsed .mobile-composer-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 1px;
+        cursor: pointer;
+      }
+      .composer.reading-collapsed .mobile-pill-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        height: 28px;
+        padding: 0 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--font-ui);
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: border-color 0.14s ease, background 0.14s ease;
+      }
+      .composer.reading-collapsed .mobile-pill-btn:hover {
+        border-color: #cfc9bc;
+        background: var(--muted-bg);
+      }
+      .composer.reading-collapsed .mobile-chev {
+        font-size: 10px;
+        opacity: 0.72;
+        transition: transform 0.16s ease;
+      }
+      .composer.reading-collapsed .mobile-pill-btn.open .mobile-chev {
+        transform: rotate(180deg);
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) .mode-pills,
+      .composer.reading-collapsed:not(.mobile-opts-open) .streamline-bar {
         display: none !important;
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) .mobile-attach-icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        color: var(--text);
+        font-size: 19px;
+        font-weight: 500;
+        line-height: 1;
+        cursor: pointer;
+        flex-shrink: 0;
+        padding: 0;
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) .mobile-attach-icon-btn:hover {
+        background: var(--muted-bg);
+        border-color: #cfc9bc;
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) textarea {
+        min-height: 38px;
+        padding: 8px 13px;
+        font-size: 14.5px;
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) .mic-btn {
+        width: 36px;
+        height: 36px;
+        border-radius: 999px;
+      }
+      .composer.reading-collapsed:not(.mobile-opts-open) .send-btn {
+        padding: 8px 16px;
+        font-size: 13.5px;
+        border-radius: 10px;
       }
     }
     .add-shortcut-fab {
@@ -5636,7 +5707,6 @@
             <span id="attachFileLabelText">+ File</span>
             <input type="file" id="fileUploadInput" class="hidden" multiple />
           </label>
-          <span id="attachedChips" style="display:inline-flex; flex-wrap:wrap; gap:5px;"></span>
         </div>
         </div>
 
@@ -5661,11 +5731,12 @@
           <span>Asking more in this chat — your next question continues this thread</span>
           <button type="button" id="cancelFollowUpBtn" title="Cancel follow-up and start a new chat instead">×</button>
         </div>
+        <div id="attachedChips" class="attached-chips-row"></div>
         <div class="input-row" id="composerInputRow">
           <button type="button" class="mobile-attach-icon-btn" id="mobileAttachBtn" title="Attach PDFs, Word docs, Excel, text, or images" aria-label="Attach file">+</button>
           <textarea id="promptInput" rows="1" placeholder="Enter prompt"></textarea>
           <button type="button" class="mic-btn" id="micBtn" title="Talk to text (dictate prompt or voice commands)" aria-label="Talk to text"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg></button>
-          <button type="button" class="new-chat-inline-btn hidden" id="composerAskMoreBtn" title="Continue this chat with a follow-up question">Ask more</button>
+          <button type="button" class="send-btn hidden" id="composerAskMoreBtn" title="Continue this chat with a follow-up question">Ask more</button>
           <button class="send-btn" id="sendBtn">Send</button>
         </div>
 
@@ -6017,17 +6088,45 @@
     const mobileOptsBtnEl = document.getElementById("mobileOptsToggleBtn");
     const topbarEl = document.querySelector(".topbar");
     const composerBoxEl = document.getElementById("composerBox");
+    const composerWrapEl = composerBoxEl ? composerBoxEl.closest(".composer-wrap") : null;
+    function openMobileOptsPanel() {
+      if (composerBoxEl) composerBoxEl.classList.add("mobile-opts-open");
+      if (mobileOptsBtnEl) { mobileOptsBtnEl.classList.add("open"); mobileOptsBtnEl.setAttribute("aria-expanded", "true"); }
+    }
     function closeMobileOptsPanel() {
       if (composerBoxEl) composerBoxEl.classList.remove("mobile-opts-open");
       if (mobileOptsBtnEl) { mobileOptsBtnEl.classList.remove("open"); mobileOptsBtnEl.setAttribute("aria-expanded", "false"); }
     }
     if (mobileOptsBtnEl && composerBoxEl) {
-      mobileOptsBtnEl.onclick = () => {
+      mobileOptsBtnEl.onclick = (e) => {
+        e.stopPropagation();
         const willOpen = !composerBoxEl.classList.contains("mobile-opts-open");
-        composerBoxEl.classList.toggle("mobile-opts-open", willOpen);
-        mobileOptsBtnEl.classList.toggle("open", willOpen);
-        mobileOptsBtnEl.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (willOpen) openMobileOptsPanel();
+        else closeMobileOptsPanel();
       };
+    }
+    if (composerWrapEl && composerBoxEl) {
+      composerWrapEl.addEventListener("click", (e) => {
+        if (window.innerWidth <= 860) {
+          if (e.target.closest(".mobile-composer-bar") && !e.target.closest("#mobileOptsToggleBtn")) {
+            const willOpen = !composerBoxEl.classList.contains("mobile-opts-open");
+            if (willOpen) openMobileOptsPanel();
+            else closeMobileOptsPanel();
+          }
+          return;
+        }
+        if (!composerBoxEl.classList.contains("reading-collapsed") || composerBoxEl.classList.contains("mobile-opts-open")) return;
+        if (e.target.closest("#mobileOptsToggleBtn, #mobileAttachBtn, #micBtn, #composerAskMoreBtn, #sendBtn, #cancelFollowUpBtn, .file-chip button")) return;
+        openMobileOptsPanel();
+      });
+    }
+    const promptFocusExpandEl = document.getElementById("promptInput");
+    if (promptFocusExpandEl && composerBoxEl) {
+      promptFocusExpandEl.addEventListener("focus", () => {
+        if (window.innerWidth > 860 && composerBoxEl.classList.contains("reading-collapsed")) {
+          openMobileOptsPanel();
+        }
+      });
     }
     const mobileAttachBtnEl = document.getElementById("mobileAttachBtn");
     if (mobileAttachBtnEl) {
@@ -6054,21 +6153,29 @@
     });
     document.addEventListener("pointerdown", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
-        if (!e.target.closest("#mobileOptsToggleBtn, .mode-pills, #streamlineBar")) {
+        if (window.innerWidth <= 860) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #streamlineBar")) {
+            closeMobileOptsPanel();
+          }
+        } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
           closeMobileOptsPanel();
         }
       }
     });
     document.addEventListener("click", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
-        if (!e.target.closest("#mobileOptsToggleBtn, .mode-pills, #streamlineBar")) {
+        if (window.innerWidth <= 860) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #streamlineBar")) {
+            closeMobileOptsPanel();
+          }
+        } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
           closeMobileOptsPanel();
         }
       }
       if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle")) {
         setTimeout(() => { syncMobileChrome(); }, 0);
       }
-      if (e.target.closest("#depthToggle button") || e.target.closest(".mode-pill")) {
+      if (window.innerWidth <= 860 && (e.target.closest("#depthToggle button") || e.target.closest(".mode-pill"))) {
         setTimeout(() => { closeMobileOptsPanel(); }, 80);
       }
     });
@@ -9277,6 +9384,17 @@
       const showAskMore = hasFinishedAnswer && !isViewedChatBusy;
       const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
       if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
+      const sendBtnMainEl = document.getElementById("sendBtn");
+      if (sendBtnMainEl) sendBtnMainEl.classList.toggle("hidden", showAskMore);
+      const composerBoxMainEl = document.getElementById("composerBox");
+      const composerWrapMainEl = composerBoxMainEl ? composerBoxMainEl.closest(".composer-wrap") : null;
+      const prevReadingCollapsed = Boolean(composerBoxMainEl && composerBoxMainEl.classList.contains("reading-collapsed"));
+      if (composerBoxMainEl) composerBoxMainEl.classList.toggle("reading-collapsed", showAskMore);
+      if (composerWrapMainEl) composerWrapMainEl.classList.toggle("reading-mode", showAskMore);
+      if ((!showAskMore || !prevReadingCollapsed || opts.scrollToTop || opts.scrollToLastAssistantTop) && typeof closeMobileOptsPanel === "function") {
+        closeMobileOptsPanel();
+      }
+      if (typeof syncMobileChrome === "function") syncMobileChrome();
 
       const activeProj = state.projects.find((p) => p.id === state.projectId);
       const promptInputEl = document.getElementById("promptInput");
@@ -11063,36 +11181,129 @@
       }, 0);
     }
 
-    function openMediaLightbox(url, title, sourceUrl) {
+    function getCompactMediaSource(item, kind) {
+      if (!item) return "Media";
+      const raw = String(item.chosenBy || item.credit || "").trim();
+      if (raw) {
+        return raw.replace(/^Generated\s+by\s+/i, "").replace(/^Curated\s+by\s+/i, "").trim() || raw;
+      }
+      const refUrl = String(item.sourceUrl || item.url || item.videoUrl || item.embedUrl || "").trim();
+      if (/^https?:\/\//i.test(refUrl)) {
+        try {
+          const host = new URL(refUrl).hostname.replace(/^www\./i, "");
+          if (/wikimedia|wikipedia/i.test(host)) return "Wikimedia Commons";
+          if (/archive\.org/i.test(host)) return "Internet Archive";
+          if (/youtube|youtu\.be/i.test(host)) return "YouTube";
+          return host;
+        } catch {}
+      }
+      if (kind === "videos") return item.generated ? "AI Video" : "Video";
+      if (kind === "audio") return item.generated ? "AI Audio" : "Audio";
+      if (kind === "files") return item.fileType || "Archive";
+      return item.generated ? "AI Image" : "Image";
+    }
+
+    function closeMediaLightbox() {
+      const lb = document.getElementById("mediaLightbox");
+      if (!lb) return;
+      lb.classList.remove("open");
+      lb.querySelectorAll("video, audio").forEach((el) => { try { el.pause(); } catch {} });
+      const stage = lb.querySelector(".media-detail-stage");
+      if (stage) stage.innerHTML = "";
+    }
+
+    function openMediaDetailModal(entry) {
+      if (!entry || !entry.item) return;
+      const { kind, item } = entry;
+      const primaryUrl = item.url || item.videoUrl || item.embedUrl || item.thumbUrl || "";
+      const title = String(item.title || (kind === "videos" ? "Video" : kind === "audio" ? "Audio" : kind === "files" ? "Document" : "Image")).trim();
+      const sourceLabel = String(item.credit || (item.generated && item.chosenBy ? `Generated by ${item.chosenBy}` : item.chosenBy) || getCompactMediaSource(item, kind)).trim();
+      const typeLabel = kind === "videos"
+        ? (item.generated ? "AI-Generated Video" : "Archival / Web Video")
+        : kind === "audio"
+          ? (item.generated ? "AI-Generated Audio" : "Archival / Studio Audio")
+          : kind === "files"
+            ? (item.fileType ? `${item.fileType} Document` : "Archival Document")
+            : (item.generated ? "AI-Generated Image" : "Archival / Web Image");
+      const detailText = String(item.note || item.description || item.mediaPrompt || "").trim();
+      const mimeHint = item.mimeType || (kind === "videos" ? "video/mp4" : kind === "audio" ? "audio/mpeg" : kind === "files" ? "application/octet-stream" : "image/png");
+
       let lb = document.getElementById("mediaLightbox");
       if (!lb) {
         lb = document.createElement("div");
         lb.id = "mediaLightbox";
         lb.className = "media-lightbox";
-        lb.innerHTML = `<div class="media-lightbox-inner"><img alt="" /><div class="media-lightbox-cap"></div><div class="media-lightbox-actions"></div></div>`;
-        lb.onclick = (e) => { if (e.target === lb) lb.classList.remove("open"); };
-        document.addEventListener("keydown", (e) => { if (e.key === "Escape") lb.classList.remove("open"); });
+        lb.innerHTML = `<div class="media-detail-card" role="dialog" aria-modal="true"><div class="media-detail-head"><span class="media-detail-kicker"></span><button type="button" class="overlay-close-btn" aria-label="Close media info" title="Close">✕</button></div><div class="media-detail-stage"></div><div class="media-detail-meta"><h3 class="media-detail-title"></h3><div class="media-detail-rows"></div><div class="media-lightbox-actions"></div></div></div>`;
+        lb.onclick = (e) => { if (e.target === lb) closeMediaLightbox(); };
+        lb.querySelector(".overlay-close-btn").onclick = () => closeMediaLightbox();
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape" && lb.classList.contains("open")) closeMediaLightbox(); });
         document.body.appendChild(lb);
       }
-      lb.querySelector("img").src = url;
-      lb.querySelector("img").alt = title || "Image";
-      const cap = lb.querySelector(".media-lightbox-cap");
-      cap.innerHTML = `${escapeHtml(title || "")}${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : ""}`;
+
+      lb.querySelector(".media-detail-kicker").textContent = typeLabel;
+      lb.querySelector(".media-detail-title").textContent = title;
+
+      const stage = lb.querySelector(".media-detail-stage");
+      stage.innerHTML = "";
+      if (kind === "videos") {
+        if (item.videoUrl) {
+          stage.innerHTML = `<video controls autoplay playsinline ${item.thumbUrl ? `poster="${escapeHtml(item.thumbUrl)}"` : ""}><source src="${escapeHtml(item.videoUrl)}" type="${escapeHtml(mimeHint)}" /></video>`;
+        } else if (item.embedUrl) {
+          stage.innerHTML = `<iframe src="${escapeHtml(item.embedUrl)}" allowfullscreen></iframe>`;
+        } else if (primaryUrl) {
+          stage.innerHTML = `<video controls autoplay playsinline><source src="${escapeHtml(primaryUrl)}" type="${escapeHtml(mimeHint)}" /></video>`;
+        }
+      } else if (kind === "audio") {
+        stage.innerHTML = `<div class="media-detail-audio-box"><div class="media-stage-emblem" style="width:44px;height:44px;"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div><audio controls autoplay preload="auto"><source src="${escapeHtml(primaryUrl)}" type="${escapeHtml(mimeHint)}" /></audio></div>`;
+      } else if (kind === "files") {
+        stage.innerHTML = `<div class="media-detail-audio-box"><div class="media-stage-emblem" style="width:44px;height:44px;"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:20px;height:20px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><div style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase;opacity:0.8;">${escapeHtml(item.fileType || "Document")}</div></div>`;
+      } else {
+        stage.innerHTML = `<img src="${escapeHtml(primaryUrl)}" alt="${escapeHtml(title)}" />`;
+      }
+
+      const rows = lb.querySelector(".media-detail-rows");
+      const metaParts = [];
+      if (sourceLabel) metaParts.push(`<div class="media-detail-row"><strong>Source:</strong>${escapeHtml(sourceLabel)}</div>`);
+      if (detailText) {
+        const lbl = item.generated && item.mediaPrompt && !item.note && !item.description ? "Visual direction:" : "Details:";
+        metaParts.push(`<div class="media-detail-row"><strong>${lbl}</strong>${escapeHtml(detailText)}</div>`);
+      }
+      if (item.sourceUrl) {
+        metaParts.push(`<div class="media-detail-row"><strong>Reference:</strong><a class="media-detail-link" href="${escapeHtml(item.sourceUrl)}" target="_blank" rel="noopener noreferrer">Open original source ↗</a></div>`);
+      } else if (kind === "files" && primaryUrl) {
+        metaParts.push(`<div class="media-detail-row"><strong>Document:</strong><a class="media-detail-link" href="${escapeHtml(primaryUrl)}" target="_blank" rel="noopener noreferrer">Open document ↗</a></div>`);
+      }
+      rows.innerHTML = metaParts.join("");
+
       const actBar = lb.querySelector(".media-lightbox-actions");
       actBar.innerHTML = "";
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "media-act-btn";
-      saveBtn.textContent = "Save";
-      saveBtn.onclick = (e) => { e.stopPropagation(); saveMediaAsset(url, title); };
-      const sendBtn = document.createElement("button");
-      sendBtn.type = "button";
-      sendBtn.className = "media-act-btn";
-      sendBtn.textContent = "Send";
-      sendBtn.onclick = (e) => { e.stopPropagation(); openSendMediaMenu(sendBtn, url, title, "image/png"); };
-      actBar.appendChild(saveBtn);
-      actBar.appendChild(sendBtn);
+      if (primaryUrl) {
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "media-act-btn";
+        saveBtn.textContent = "Save / Download";
+        saveBtn.onclick = (e) => { e.stopPropagation(); saveMediaAsset(primaryUrl, title); };
+        actBar.appendChild(saveBtn);
+
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "media-act-btn";
+        copyBtn.textContent = "Copy";
+        copyBtn.onclick = (e) => { e.stopPropagation(); copyMediaAsset(primaryUrl, title, mimeHint); };
+        actBar.appendChild(copyBtn);
+
+        const sendBtn = document.createElement("button");
+        sendBtn.type = "button";
+        sendBtn.className = "media-act-btn";
+        sendBtn.textContent = "Send / Email";
+        sendBtn.onclick = (e) => { e.stopPropagation(); openSendMediaMenu(sendBtn, primaryUrl, title, mimeHint); };
+        actBar.appendChild(sendBtn);
+      }
       lb.classList.add("open");
+    }
+
+    function openMediaLightbox(url, title, sourceUrl) {
+      openMediaDetailModal({ kind: "images", item: { url, title, sourceUrl } });
     }
 
     function buildMediaActionRow(mediaUrl, title, mimeHint) {
@@ -11316,56 +11527,51 @@
             continue;
           }
           const { kind, item, key } = entry;
+          const mtvSource = escapeHtml(getCompactMediaSource(item, kind));
+          const playTriangleSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-left:1.5px;"><polygon points="6 4 20 12 6 20 6 4"/></svg>`;
           if (kind === "images") {
             const imgUrl = item.url || item.thumbUrl;
             const card = document.createElement("div");
             card.className = item.generated ? "media-img-card media-gen-card" : "media-img-card";
-            card.onclick = () => openMediaLightbox(imgUrl, item.title, item.sourceUrl);
-            const badgeHtml = item.generated
-              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Still")}</span>`
-              : (item.chosenBy ? `<span class="media-pick-badge">${escapeHtml(item.chosenBy)}</span>` : "");
-            card.innerHTML = `<img src="${escapeHtml(item.thumbUrl || item.url)}" alt="${escapeHtml(item.title || "Image")}" loading="lazy" /><div class="media-card-body">${badgeHtml}<div class="media-card-title" title="${escapeHtml(item.title || "Image")}">${escapeHtml(item.title || "Image")}</div></div>`;
+            card.title = "Click for full media info";
+            card.onclick = () => openMediaDetailModal(entry);
+            card.innerHTML = `<img src="${escapeHtml(item.thumbUrl || item.url)}" alt="${escapeHtml(item.title || "Image")}" loading="lazy" /><div class="media-mtv-source">${mtvSource}</div>`;
             card.appendChild(makeOverlayBtns(entry, imgUrl, item.title || "Image", item.mimeType || "image/png"));
             grid.appendChild(card);
           } else if (kind === "videos") {
             const card = document.createElement("div");
             card.className = item.generated ? "media-video-card media-gen-card" : "media-video-card";
+            card.title = "Click to play & view media info";
+            card.onclick = () => openMediaDetailModal(entry);
             const stage = document.createElement("div");
             stage.className = "media-video-stage";
             if (item.videoUrl) {
-              stage.innerHTML = `<video controls playsinline preload="metadata" ${item.thumbUrl ? `poster="${escapeHtml(item.thumbUrl)}"` : ""}><source src="${escapeHtml(item.videoUrl)}" type="${escapeHtml(item.mimeType || "video/mp4")}" /></video>`;
-            } else if (item.embedUrl) {
-              stage.innerHTML = `${item.thumbUrl ? `<img src="${escapeHtml(item.thumbUrl)}" alt="${escapeHtml(item.title || "Video")}" loading="lazy" />` : ""}<div class="media-play-pill"><span>▶</span></div>`;
-              stage.onclick = () => {
-                stage.innerHTML = `<iframe src="${escapeHtml(item.embedUrl)}" allowfullscreen loading="lazy"></iframe>`;
-                stage.onclick = null;
-              };
+              stage.innerHTML = `<video muted playsinline preload="metadata" ${item.thumbUrl ? `poster="${escapeHtml(item.thumbUrl)}"` : ""}><source src="${escapeHtml(item.videoUrl)}#t=0.1" type="${escapeHtml(item.mimeType || "video/mp4")}" /></video><div class="media-play-pill"><span>${playTriangleSvg}</span></div>`;
+            } else {
+              stage.innerHTML = `${item.thumbUrl ? `<img src="${escapeHtml(item.thumbUrl)}" alt="${escapeHtml(item.title || "Video")}" loading="lazy" />` : ""}<div class="media-play-pill"><span>${playTriangleSvg}</span></div>`;
             }
             card.appendChild(stage);
-            const info = document.createElement("div");
-            info.className = "media-card-body";
-            const vBadge = item.generated
-              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Video")}</span>`
-              : `<span class="media-pick-badge">${escapeHtml(item.chosenBy || "Video")}</span>`;
-            info.innerHTML = `${vBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Video")}">${escapeHtml(item.title || "Video")}</div>`;
-            card.appendChild(info);
+            const chyron = document.createElement("div");
+            chyron.className = "media-mtv-source";
+            chyron.textContent = getCompactMediaSource(item, kind);
+            card.appendChild(chyron);
             const shareVidUrl = item.videoUrl || item.url || item.embedUrl || "";
             card.appendChild(makeOverlayBtns(entry, shareVidUrl, item.title || "Video", item.mimeType || "video/mp4"));
             grid.appendChild(card);
           } else if (kind === "audio") {
             const card = document.createElement("div");
             card.className = item.generated ? "media-audio-card media-gen-card" : "media-audio-card";
-            const aBadge = item.generated
-              ? `<span class="media-gen-badge">${escapeHtml(item.chosenBy || "AI Audio")}</span>`
-              : `<span class="media-pick-badge">${escapeHtml(item.chosenBy || "Music / Audio")}</span>`;
-            card.innerHTML = `<div class="media-audio-stage"><audio controls preload="none"><source src="${escapeHtml(item.url)}" type="${escapeHtml(item.mimeType || "audio/mpeg")}" /></audio></div><div class="media-card-body">${aBadge}<div class="media-card-title" title="${escapeHtml(item.title || "Music & Audio")}">${escapeHtml(item.title || "Music & Audio")}</div></div>`;
+            card.title = "Click to listen & view media info";
+            card.onclick = () => openMediaDetailModal(entry);
+            card.innerHTML = `<div class="media-audio-stage"><div class="media-stage-emblem"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></div></div><div class="media-mtv-source">${mtvSource}</div>`;
             card.appendChild(makeOverlayBtns(entry, item.url || "", item.title || "Audio", item.mimeType || "audio/mpeg"));
             grid.appendChild(card);
           } else if (kind === "files") {
             const card = document.createElement("div");
             card.className = "media-file-card";
-            card.style.padding = "7px 8px";
-            card.innerHTML = `<div class="media-file-head"><span class="media-file-type">${escapeHtml(item.fileType || "FILE")}</span></div><div class="media-card-title" title="${escapeHtml(item.title || "Document")}">${escapeHtml(item.title || "Document")}</div>${item.url ? `<a class="media-card-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">Open ↗</a>` : ""}`;
+            card.title = "Click for full document info";
+            card.onclick = () => openMediaDetailModal(entry);
+            card.innerHTML = `<div class="media-file-stage"><div class="media-stage-emblem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div><span class="media-file-type">${escapeHtml(item.fileType || "DOC")}</span></div><div class="media-mtv-source">${mtvSource}</div>`;
             card.appendChild(makeOverlayBtns(entry, item.url || "", item.title || "Document", "application/octet-stream"));
             grid.appendChild(card);
           }
@@ -11563,7 +11769,12 @@
     promptEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        sendMessage();
+        const askMoreBtnNow = document.getElementById("composerAskMoreBtn");
+        if (askMoreBtnNow && !askMoreBtnNow.classList.contains("hidden")) {
+          triggerAskMore();
+        } else {
+          sendMessage();
+        }
       }
     });
 
