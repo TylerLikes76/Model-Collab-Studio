@@ -1649,6 +1649,64 @@
     .task-history.minimized .task-history-title:hover {
       opacity: 0.78;
     }
+    .task-history.detached-live {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 13px;
+      border-color: var(--accent);
+      background: var(--card);
+    }
+    .task-history.detached-live .task-step-line,
+    .task-history.detached-live .task-models,
+    .task-history.detached-live .task-summary-text,
+    .task-history.detached-live #taskModePill,
+    .task-history.detached-live #taskCloseBtn,
+    .task-history.detached-live #taskCheckBtn {
+      display: none !important;
+    }
+    .task-history.detached-live .task-history-head {
+      flex: 1 1 auto;
+      min-width: 0;
+      flex-wrap: nowrap;
+    }
+    .task-history.detached-live .task-history-title {
+      cursor: pointer;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .task-history.detached-live .task-history-title #taskTitleLabel {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .task-history.detached-live .task-history-title:hover {
+      color: var(--accent);
+    }
+    .task-history.detached-live .task-history-foot {
+      margin: 0;
+      padding: 0;
+      border-top: none;
+      flex-shrink: 0;
+    }
+    .task-return-btn {
+      border: 1px solid var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .task-return-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
     .task-history-head {
       display: flex;
       align-items: center;
@@ -2954,7 +3012,7 @@
       padding: 12px 16px;
       border-radius: 14px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: var(--card);
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -2967,7 +3025,9 @@
       gap: 10px;
       font-size: 13px;
       font-weight: 600;
-      color: var(--ink);
+      color: var(--text);
+      min-width: 0;
+      flex: 1 1 240px;
     }
     .running-prompt-spinner {
       width: 14px;
@@ -5790,7 +5850,7 @@
         <div class="task-history-title">
           <div class="spinner"></div>
           <span class="task-done-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg></span>
-          <span>Task history</span>
+          <span id="taskTitleLabel">Task history</span>
         </div>
         <div class="task-meta-pills">
           <span class="task-pill" id="taskModePill">Ask team</span>
@@ -5803,6 +5863,7 @@
       <div class="task-history-foot">
         <span class="task-summary-text" id="taskSummaryText">Preparing models…</span>
         <div class="task-foot-actions">
+          <button type="button" class="task-return-btn" id="taskReturnLiveBtn" style="display:none;">View Live Prompt</button>
           <button type="button" class="task-action-btn close-mode" id="taskCheckBtn" style="display:none;">Check Status</button>
           <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
         </div>
@@ -5938,6 +5999,8 @@
       pendingRun: null,
       runCheckNote: null,
       runningChatId: null,
+      runningPromptSnapshot: null,
+      runningPartialPeers: {},
       viewDetachedFromRun: false,
       collapsedProjects: {},
       selectedProjectId: null,
@@ -6520,7 +6583,7 @@
           }),
         });
         const data = await resp.json().catch(() => null);
-        closeTaskHistory();
+        closeTaskHistory({ force: true });
         if (!resp.ok || !data || !data.ok) {
           if (typeof showToast === "function") showToast(data?.error || "Could not route prompt in Streamline mode.");
           return;
@@ -6541,7 +6604,7 @@
           modal.classList.remove("hidden");
         }
       } catch (err) {
-        closeTaskHistory();
+        closeTaskHistory({ force: true });
         if (err && err.name === "AbortError") {
           if (typeof showToast === "function") showToast("Streamline cancelled.");
         } else if (typeof showToast === "function") {
@@ -7750,6 +7813,7 @@
             state.attachedFiles = [];
             state.partialPeers = {};
             state.showPartialResults = false;
+            if (state.busy) state.viewDetachedFromRun = true;
             state.collapsedProjects[p.id] = false;
             hidePauseBanner();
             closeTaskHistory();
@@ -7857,8 +7921,9 @@
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      if (state.busy && state.runningChatId) {
-        state.viewDetachedFromRun = (id !== state.runningChatId);
+      const isRunningTarget = Boolean(state.busy && state.runningChatId && id === state.runningChatId);
+      if (state.busy) {
+        state.viewDetachedFromRun = !isRunningTarget;
       } else {
         state.viewDetachedFromRun = false;
       }
@@ -7872,21 +7937,62 @@
       state.selectedProjectId = null;
       state.messages = data.chat.messages || [];
       state.pendingRun = data.chat.pendingRun || null;
-      state.partialPeers = (data.chat.pendingRun && data.chat.pendingRun.completedPeers) ? { ...data.chat.pendingRun.completedPeers } : {};
+      const serverCompletedPeers = (data.chat.pendingRun && data.chat.pendingRun.completedPeers) ? { ...data.chat.pendingRun.completedPeers } : {};
+      state.partialPeers = isRunningTarget
+        ? { ...serverCompletedPeers, ...(state.runningPartialPeers || {}) }
+        : serverCompletedPeers;
       state.showPartialResults = false;
-      if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
+      if (isRunningTarget) {
+        hidePauseBanner(false);
+        taskState.visible = true;
+        taskState.minimized = false;
+        if (taskState.status === "idle") taskState.status = "running";
+        if (taskState.status === "running" && !taskTimerInterval) startTaskTimer();
+        renderTaskHistory();
+      } else if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
         showPauseBanner(data.chat.pendingRun.pauseReason || "Paused — reconnect Wi-Fi to finish where we left off.");
+        renderTaskHistory();
       } else if (data.chat.pendingRun && data.chat.pendingRun.status === "running") {
         hidePauseBanner(false);
         if (!state.busy) startReconnectWatch(data.chat.id, state.messages.length);
+        renderTaskHistory();
       } else {
         hidePauseBanner();
-        if (!state.busy || state.viewDetachedFromRun) closeTaskHistory();
+        if (state.busy) renderTaskHistory();
+        else closeTaskHistory();
       }
       state.attachedFiles = [];
       renderAttachedChips();
       renderSidebar();
       renderMessages(isDifferentChat ? { scrollToTop: true } : { preserveScroll: true });
+    }
+
+    async function returnToRunningPrompt() {
+      if (!state.busy) return;
+      state.viewDetachedFromRun = false;
+      state.followUpMode = false;
+      state.followUpParentChatId = null;
+      updateFollowUpUI();
+      taskState.visible = true;
+      taskState.minimized = false;
+      if (taskState.status === "idle") taskState.status = "running";
+      if (taskState.status === "running" && !taskTimerInterval) startTaskTimer();
+      closeSidebar();
+      if (state.runningChatId && state.runningChatId !== "__pending__") {
+        await openChat(state.runningChatId);
+        return;
+      }
+      const snap = state.runningPromptSnapshot;
+      state.chatId = null;
+      state.parentChatId = (snap && snap.parentChatId) || null;
+      state.projectId = (snap && snap.projectId) || null;
+      state.messages = (snap && snap.prompt)
+        ? [{ role: "user", text: snap.prompt, files: Array.isArray(snap.files) ? [...snap.files] : [] }]
+        : [];
+      state.partialPeers = { ...(state.runningPartialPeers || {}) };
+      renderSidebar();
+      renderMessages({ scrollToTop: true });
+      renderTaskHistory();
     }
 
     function resetToHome() {
@@ -10302,7 +10408,53 @@
         || (currentChatObj && currentChatObj.isRunning)
         || (state.pendingRun && state.pendingRun.status === "running")
       );
-      if (lastMsgObj && lastMsgObj.role === "user" && !isThisChatRunning) {
+      if (lastMsgObj && lastMsgObj.role === "user" && isThisChatRunning) {
+        const liveCard = document.createElement("div");
+        liveCard.className = "running-prompt-card";
+        liveCard.id = "liveRunningPromptCard";
+        const elapsedNow = taskState.startedAt ? formatElapsed(Date.now() - taskState.startedAt) : "0:00";
+        const donePeersCount = Array.isArray(taskState.models) ? taskState.models.filter((m) => m.status === "done").length : 0;
+        const totalPeersCount = Array.isArray(taskState.models) ? taskState.models.length : 0;
+        const progressBit = totalPeersCount > 0 ? ` · ${donePeersCount} of ${totalPeersCount} models done` : "";
+        const stepLineText = taskState.step || "Analyzing your prompt…";
+        const noteObj = (state.runCheckNote && (!state.chatId || state.runCheckNote.chatId === state.chatId)) ? state.runCheckNote : null;
+        liveCard.innerHTML = `
+          <div class="running-prompt-left">
+            <span class="running-prompt-spinner" aria-hidden="true"></span>
+            <div class="running-prompt-copy">
+              <div>Analyzing prompt <span style="color:var(--muted);font-weight:500;" id="livePromptTimerText">(${escapeHtml(elapsedNow)}${escapeHtml(progressBit)})</span></div>
+              <div class="running-prompt-status${noteObj ? (noteObj.tone === "warn" ? " is-warn" : " is-ok") : ""}" id="livePromptStepText">${escapeHtml(noteObj ? noteObj.text : stepLineText)}</div>
+            </div>
+          </div>
+          <div class="running-prompt-actions"></div>
+        `;
+        const liveActions = liveCard.querySelector(".running-prompt-actions");
+        if (!taskState.visible || taskState.minimized) {
+          const expandThBtn = document.createElement("button");
+          expandThBtn.type = "button";
+          expandThBtn.className = "share-btn";
+          expandThBtn.textContent = "Show Task History";
+          expandThBtn.onclick = () => {
+            taskState.visible = true;
+            taskState.minimized = false;
+            if (taskState.status === "idle") taskState.status = "running";
+            if (!taskTimerInterval) startTaskTimer();
+            renderTaskHistory();
+            renderMessages({ preserveScroll: true });
+          };
+          liveActions.appendChild(expandThBtn);
+        }
+        const liveCheckBtn = document.createElement("button");
+        liveCheckBtn.type = "button";
+        liveCheckBtn.className = "share-btn";
+        liveCheckBtn.textContent = "Check Status";
+        liveCheckBtn.onclick = () => {
+          const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+          checkRunningPromptStatus(cid, liveCheckBtn);
+        };
+        liveActions.appendChild(liveCheckBtn);
+        box.appendChild(liveCard);
+      } else if (lastMsgObj && lastMsgObj.role === "user" && !isThisChatRunning) {
         const card = document.createElement("div");
         card.className = "interrupted-prompt-card";
         const isPaused = Boolean(state.pendingRun && state.pendingRun.status === "paused");
@@ -10727,28 +10879,79 @@
       }
     }
 
+    function updateLiveRunningCardInDom() {
+      const stepEl = document.getElementById("livePromptStepText");
+      const timerEl = document.getElementById("livePromptTimerText");
+      if (timerEl && taskState.startedAt) {
+        const donePeersCount = Array.isArray(taskState.models) ? taskState.models.filter((m) => m.status === "done").length : 0;
+        const totalPeersCount = Array.isArray(taskState.models) ? taskState.models.length : 0;
+        const progressBit = totalPeersCount > 0 ? ` · ${donePeersCount} of ${totalPeersCount} models done` : "";
+        timerEl.textContent = `(${formatElapsed(Date.now() - taskState.startedAt)}${progressBit})`;
+      }
+      if (stepEl && !(state.runCheckNote && (!state.chatId || state.runCheckNote.chatId === state.chatId))) {
+        stepEl.textContent = taskState.step || "Analyzing your prompt…";
+      }
+    }
+
     function startTaskTimer() {
       stopTaskTimer();
       taskTimerInterval = setInterval(() => {
         if (taskState.status !== "running") return;
         const pill = document.getElementById("taskTimerPill");
         if (pill && taskState.startedAt) pill.textContent = formatElapsed(Date.now() - taskState.startedAt);
+        updateLiveRunningCardInDom();
       }, 1000);
+    }
+
+    function getRunningPromptDisplayTitle() {
+      if (state.runningChatId && state.runningChatId !== "__pending__") {
+        const rc = (state.chats || []).find((c) => c.id === state.runningChatId);
+        if (rc && rc.title) return rc.title;
+      }
+      if (state.runningPromptSnapshot && state.runningPromptSnapshot.prompt) {
+        const raw = state.runningPromptSnapshot.prompt.replace(/\s+/g, " ").trim();
+        return raw.length > 44 ? raw.slice(0, 44) + "…" : raw;
+      }
+      return "New prompt";
     }
 
     function renderTaskHistory() {
       const box = document.getElementById("taskHistoryBox");
       if (!box) return;
       if (!taskState.visible) {
-        box.classList.remove("show", "complete", "minimized");
+        box.classList.remove("show", "complete", "minimized", "detached-live");
         return;
       }
+      const isDetachedLive = Boolean(state.busy && state.viewDetachedFromRun && taskState.status !== "complete");
       box.classList.add("show");
       box.classList.toggle("complete", taskState.status === "complete");
-      const isMinimized = Boolean(taskState.minimized && taskState.status !== "complete");
+      box.classList.toggle("detached-live", isDetachedLive);
+      const isMinimized = Boolean(!isDetachedLive && taskState.minimized && taskState.status !== "complete");
       box.classList.toggle("minimized", isMinimized);
       const titleEl = box.querySelector(".task-history-title");
-      if (titleEl) titleEl.title = isMinimized ? "Click to expand task history" : "";
+      const titleLblEl = document.getElementById("taskTitleLabel");
+      const returnLiveBtn = document.getElementById("taskReturnLiveBtn");
+      if (returnLiveBtn) {
+        returnLiveBtn.style.display = isDetachedLive ? "" : "none";
+      }
+      if (titleLblEl) {
+        if (isDetachedLive) {
+          const doneC = taskState.models.filter((m) => m.status === "done").length;
+          const totC = taskState.models.length;
+          const prog = totC > 0
+            ? (doneC < totC ? ` · ${doneC}/${totC} done` : " · synthesizing…")
+            : "";
+          titleLblEl.textContent = `Analyzing: “${getRunningPromptDisplayTitle()}”${prog}`;
+        } else {
+          titleLblEl.textContent = "Task history";
+        }
+      }
+      if (titleEl) {
+        titleEl.title = isDetachedLive
+          ? "Click to return to your live prompt and full task history"
+          : (isMinimized ? "Click to expand task history" : "");
+      }
+      updateLiveRunningCardInDom();
 
       const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
@@ -10884,7 +11087,13 @@
       renderTaskHistory();
     }
 
-    function closeTaskHistory() {
+    function closeTaskHistory(opts = {}) {
+      const force = Boolean(opts && opts.force);
+      if (state.busy && !force) {
+        taskState.visible = true;
+        renderTaskHistory();
+        return;
+      }
       stopTaskTimer();
       taskState.visible = false;
       taskState.minimized = false;
@@ -10894,7 +11103,7 @@
 
     function reopenTaskHistoryForMessage(msg) {
       if (state.busy) {
-        showToast("A task is currently running.");
+        showInteractiveToast("Task History is currently tracking your active prompt.", "View Live Prompt", () => returnToRunningPrompt(), 6000);
         return;
       }
       stopTaskTimer();
@@ -11212,9 +11421,12 @@
           renderTaskHistory();
         } else if (eventType === "peer") {
           if (payload && payload.model && payload.text && payload.ok !== false) {
-            state.partialPeers[payload.model] = payload;
-            updatePartialButton();
-            if (state.showPartialResults) renderMessages();
+            state.runningPartialPeers[payload.model] = payload;
+            if (!state.viewDetachedFromRun) {
+              state.partialPeers[payload.model] = payload;
+              updatePartialButton();
+              if (state.showPartialResults) renderMessages({ preserveScroll: true });
+            }
           }
           const found = taskState.models.find((m) => m.key === payload.model);
           if (found) {
@@ -11231,23 +11443,37 @@
           renderTaskHistory();
         } else if (eventType === "paused") {
           receivedPaused = true;
-          state.chatId = payload.chatId || state.chatId;
+          if (!state.viewDetachedFromRun) {
+            state.chatId = payload.chatId || state.chatId;
+          }
           if (payload.pendingRun && payload.pendingRun.completedPeers) {
-            state.partialPeers = { ...state.partialPeers, ...payload.pendingRun.completedPeers };
+            state.runningPartialPeers = { ...state.runningPartialPeers, ...payload.pendingRun.completedPeers };
+            if (!state.viewDetachedFromRun) {
+              state.partialPeers = { ...state.partialPeers, ...payload.pendingRun.completedPeers };
+            }
             for (const m of taskState.models) {
-              const saved = state.partialPeers[m.key];
+              const saved = state.runningPartialPeers[m.key];
               if (saved && saved.ok) { m.status = "done"; m.elapsedMs = saved.elapsedMs || m.elapsedMs; }
             }
           }
-          showPauseBanner(payload.reason || "Connection lost — reconnect Wi-Fi to continue where we left off.");
-          startReconnectWatch(state.chatId, prevMessageCount);
+          if (!state.viewDetachedFromRun) {
+            showPauseBanner(payload.reason || "Connection lost — reconnect Wi-Fi to continue where we left off.");
+          }
+          startReconnectWatch(payload.chatId || state.runningChatId || state.chatId, prevMessageCount);
         } else if (eventType === "done") {
           receivedDone = true;
-          const isViewingThisChat = !state.viewDetachedFromRun || (state.chatId && state.chatId === payload.chatId);
+          const isActivelyReadingOtherChat = Boolean(
+            state.viewDetachedFromRun && (
+              (state.chatId && state.chatId !== payload.chatId && state.messages.length > 0) ||
+              (state.followUpMode && state.followUpParentChatId)
+            )
+          );
           state.runningChatId = null;
+          state.runningPromptSnapshot = null;
+          state.runningPartialPeers = {};
           state.viewDetachedFromRun = false;
           state.pendingRun = null;
-          state.partialPeers = {};
+          if (!isActivelyReadingOtherChat) state.partialPeers = {};
           hidePauseBanner(true);
           state.projects = payload.projects || state.projects;
           state.chats = payload.chats || state.chats;
@@ -11263,11 +11489,16 @@
           }
           taskState.step = "Task complete — all responses saved.";
           stopTaskTimer();
-          closeTaskHistory();
-          if (isViewingThisChat) {
+          closeTaskHistory({ force: true });
+          if (!isActivelyReadingOtherChat) {
             state.chatId = payload.chatId;
+            state.parentChatId = payload.parentChatId !== undefined
+              ? (payload.parentChatId || null)
+              : state.parentChatId;
             state.projectId = payload.projectId || null;
-            if (payload.message) {
+            if (Array.isArray(payload.messages) && payload.messages.length) {
+              state.messages = payload.messages;
+            } else if (payload.message) {
               const alreadyHas = payload.message.id && state.messages.some((m) => m && m.id === payload.message.id);
               if (!alreadyHas) state.messages.push(payload.message);
             }
@@ -11276,8 +11507,8 @@
           } else {
             renderSidebar();
             const doneChat = (state.chats || []).find((c) => c.id === payload.chatId);
-            const doneTitle = (doneChat && doneChat.title) ? `“${doneChat.title.slice(0, 42)}”` : "your other chat";
-            showToast(`Response ready in ${doneTitle}.`, 5000);
+            const doneTitle = (doneChat && doneChat.title) ? `“${doneChat.title.slice(0, 42)}”` : "your new chat";
+            showInteractiveToast(`Response ready in ${doneTitle}`, "View Answer", () => openChat(payload.chatId), 14000);
           }
           if (payload.hostCreditsExhausted && isGuestLikeUser(state.user)) {
             openGuestCreditsModal("exhausted", "The Host's OpenRouter credits have run out. Add your own OpenRouter API key below to keep chatting right away.");
@@ -11308,6 +11539,7 @@
       const prevCount = state.messages.length;
       state.busy = true;
       state.runningChatId = chatId;
+      state.runningPartialPeers = { ...(state.partialPeers || {}) };
       state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
@@ -11330,7 +11562,7 @@
         });
         if (!res.ok) {
           hidePauseBanner(true);
-          closeTaskHistory();
+          closeTaskHistory({ force: true });
           return;
         }
         hidePauseBanner(false);
@@ -11348,6 +11580,8 @@
         activeFetchController = null;
         state.busy = false;
         state.runningChatId = null;
+        state.runningPromptSnapshot = null;
+        state.runningPartialPeers = {};
         state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
         renderSidebar();
@@ -11364,6 +11598,7 @@
       renderMessages();
       state.busy = true;
       state.runningChatId = chatId;
+      state.runningPartialPeers = { ...(state.partialPeers || {}) };
       state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
@@ -11379,7 +11614,7 @@
         });
         if (!res.ok) {
           hidePauseBanner(true);
-          closeTaskHistory();
+          closeTaskHistory({ force: true });
           return;
         }
         hidePauseBanner(false);
@@ -11405,24 +11640,30 @@
     }
 
     async function cancelPendingRun(chatId) {
+      const wasDetached = state.viewDetachedFromRun;
+      const isCancellingViewedChat = !wasDetached && (!state.chatId || !chatId || state.chatId === chatId);
       if (activeFetchController) {
         try { activeFetchController.abort(); } catch {}
         activeFetchController = null;
       }
       state.busy = false;
       state.runningChatId = null;
+      state.runningPromptSnapshot = null;
+      state.runningPartialPeers = {};
       state.viewDetachedFromRun = false;
-      state.pendingRun = null;
+      if (isCancellingViewedChat) {
+        state.pendingRun = null;
+        state.partialPeers = {};
+        state.showPartialResults = false;
+      }
       document.getElementById("sendBtn").disabled = false;
-      state.partialPeers = {};
-      state.showPartialResults = false;
       hidePauseBanner(true);
-      closeTaskHistory();
+      closeTaskHistory({ force: true });
       if (!chatId) {
-        if (state.messages.length && state.messages[state.messages.length - 1].role === "user") {
+        if (isCancellingViewedChat && state.messages.length && state.messages[state.messages.length - 1].role === "user") {
           state.messages.pop();
         }
-        renderMessages();
+        renderMessages({ preserveScroll: !isCancellingViewedChat });
         showToast("Operation cancelled.");
         return;
       }
@@ -11436,49 +11677,62 @@
           const data = await res.json();
           state.projects = data.projects || state.projects;
           state.chats = data.chats || state.chats;
-          if (data.chatDeleted) {
-            state.chatId = null;
-            state.messages = [];
-          } else if (data.chat) {
-            state.messages = data.chat.messages || [];
+          if (isCancellingViewedChat) {
+            if (data.chatDeleted) {
+              state.chatId = null;
+              state.messages = [];
+            } else if (data.chat) {
+              state.messages = data.chat.messages || [];
+            }
           }
           renderSidebar();
-          renderMessages();
+          renderMessages({ preserveScroll: !isCancellingViewedChat });
           showToast("Operation cancelled.");
         } else {
           showToast("Could not cancel right now — reconnect and try again.");
         }
       } catch {
-        if (state.messages.length && state.messages[state.messages.length - 1].role === "user") {
+        if (isCancellingViewedChat && state.messages.length && state.messages[state.messages.length - 1].role === "user") {
           state.messages.pop();
         }
-        renderMessages();
+        renderMessages({ preserveScroll: !isCancellingViewedChat });
         showToast("Operation cancelled locally.");
       }
     }
 
+    const taskReturnLiveBtnEl = document.getElementById("taskReturnLiveBtn");
+    if (taskReturnLiveBtnEl) {
+      taskReturnLiveBtnEl.onclick = () => returnToRunningPrompt();
+    }
+
     document.getElementById("taskActionBtn").onclick = () => {
       if (taskState.status === "complete") {
-        closeTaskHistory();
+        closeTaskHistory({ force: true });
       } else {
-        const targetId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
+        const targetId = (state.runningChatId && state.runningChatId !== "__pending__")
+          ? state.runningChatId
+          : (state.viewDetachedFromRun ? null : state.chatId);
         cancelPendingRun(targetId);
       }
     };
     document.getElementById("taskCloseBtn").onclick = () => {
       if (taskState.status === "complete") {
-        closeTaskHistory();
+        closeTaskHistory({ force: true });
       } else {
         taskState.minimized = true;
         renderTaskHistory();
+        renderMessages({ preserveScroll: true });
       }
     };
     const taskTitleEl = document.querySelector("#taskHistoryBox .task-history-title");
     if (taskTitleEl) {
       taskTitleEl.addEventListener("click", () => {
-        if (taskState.minimized) {
+        if (state.busy && state.viewDetachedFromRun) {
+          returnToRunningPrompt();
+        } else if (taskState.minimized) {
           taskState.minimized = false;
           renderTaskHistory();
+          renderMessages({ preserveScroll: true });
         }
       });
     }
@@ -11656,10 +11910,11 @@
       state.pendingRun = null;
       state.runCheckNote = null;
       state.startNewChatOnSend = false;
-      if (state.busy && state.runningChatId) state.viewDetachedFromRun = true;
+      if (state.busy) state.viewDetachedFromRun = true;
       renderSidebar();
       renderMessages({ scrollToTop: true });
       updateFollowUpUI();
+      if (state.busy) renderTaskHistory();
       if (inp) {
         inp.focus();
         inp.style.height = "auto";
@@ -12261,6 +12516,13 @@
 
       state.busy = true;
       state.runningChatId = state.chatId || "__pending__";
+      state.runningPromptSnapshot = {
+        prompt,
+        files: [...filesToSend],
+        parentChatId: state.parentChatId || null,
+        projectId: state.projectId || null,
+      };
+      state.runningPartialPeers = {};
       state.viewDetachedFromRun = false;
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
@@ -12340,10 +12602,12 @@
             if (errRaw) errMsg = errRaw;
           }
           if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) {
-            if (state.messages.length && state.messages[state.messages.length - 1].role === "user") {
+            if (!state.viewDetachedFromRun && state.messages.length && state.messages[state.messages.length - 1].role === "user") {
               state.messages.pop();
             }
-            closeTaskHistory();
+            state.runningPromptSnapshot = null;
+            state.runningPartialPeers = {};
+            closeTaskHistory({ force: true });
             renderMessages();
             showToast(errMsg, 6500);
             if (res.status === 401) openAuthModal("login", false);
@@ -16208,7 +16472,7 @@
           if (archModal && archModal.classList.contains("open") && typeof renderArchive === "function") {
             renderArchive();
           }
-          if (state.chatId && !state.running) {
+          if (state.chatId && !state.busy) {
             const nextActive = state.chats.find((c) => c.id === state.chatId);
             if (nextActive && Number(nextActive.messageCount || 0) !== prevCount && typeof openChat === "function") {
               openChat(state.chatId);
@@ -16306,19 +16570,20 @@
       }
 
       setInterval(async () => {
-        if (state.cloudMode || document.hidden || !state.cloudSync || !state.cloudSync.enabled) return;
+        if (state.cloudMode || state.busy || document.hidden || !state.cloudSync || !state.cloudSync.enabled) return;
         try {
           const [chatsRes, syncRes] = await Promise.all([
             fetch("/api/chats", { cache: "no-store" }),
             fetch("/api/sync/status", { cache: "no-store" }),
           ]);
+          if (state.busy) return;
           if (syncRes.ok) {
             const sData = await syncRes.json().catch(() => null);
             if (sData && sData.cloudSync) updateUi(sData.cloudSync);
           }
-          if (chatsRes.ok) {
+          if (chatsRes.ok && !state.busy) {
             const cData = await chatsRes.json().catch(() => null);
-            if (cData) applySyncedLists(cData);
+            if (cData && !state.busy) applySyncedLists(cData);
           }
         } catch {}
       }, 20000);

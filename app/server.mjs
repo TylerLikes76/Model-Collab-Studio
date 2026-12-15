@@ -5645,6 +5645,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     emit("done", {
       chatId,
       projectId: targetChat ? targetChat.projectId : chat.projectId,
+      parentChatId: targetChat ? (targetChat.parentChatId || null) : (chat.parentChatId || null),
+      messages: targetChat ? targetChat.messages : [...(chat.messages || []), assistantMsg],
       message: assistantMsg,
       totalElapsedMs: Date.now() - runStartedAt,
       projects: latestStore.projects,
