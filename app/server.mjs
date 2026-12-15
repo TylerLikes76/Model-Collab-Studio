@@ -2098,14 +2098,14 @@ function sendJson(res, status, data) {
   res.end(JSON.stringify(data));
 }
 
-function readBody(req, maxBytes = 15 * 1024 * 1024) {
+function readBody(req, maxBytes = 25 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
     const chunks = [];
     req.on("data", (chunk) => {
       size += chunk.length;
       if (size > maxBytes) {
-        reject(new Error("Request payload too large (max 15 MB)."));
+        reject(new Error("Request payload too large (max 25 MB)."));
         req.destroy();
         return;
       }
@@ -2121,6 +2121,37 @@ function readBody(req, maxBytes = 15 * 1024 * 1024) {
     });
     req.on("error", reject);
   });
+}
+
+function readRawBuffer(req, maxBytes = 25 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > maxBytes) {
+        reject(new Error("Binary payload too large (max 25 MB)."));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+const pdfExportCache = new Map();
+function prunePdfExportCache() {
+  const cutoff = Date.now() - 15 * 60 * 1000;
+  for (const [k, v] of pdfExportCache.entries()) {
+    if (!v || v.createdAt < cutoff) pdfExportCache.delete(k);
+  }
+  while (pdfExportCache.size > 24) {
+    const oldestKey = pdfExportCache.keys().next().value;
+    if (!oldestKey) break;
+    pdfExportCache.delete(oldestKey);
+  }
 }
 
 function checkCli(cmd) {
@@ -5865,6 +5896,16 @@ function slugifyFilename(str) {
   return `Model-Collab-${cleaned || "Response"}.pdf`;
 }
 
+function capPrintTitle(str, maxLen = 160) {
+  const clean = String(str || "").split(/\r?\n/).map((s) => s.trim()).find(Boolean) || "";
+  const norm = clean.replace(/\s+/g, " ").trim();
+  if (!norm) return "Model Collab Response";
+  if (norm.length <= maxLen) return norm;
+  const sliced = norm.slice(0, maxLen);
+  const sp = sliced.lastIndexOf(" ");
+  return `${(sp > 60 ? sliced.slice(0, sp) : sliced).trim()}…`;
+}
+
 function getFullPrintTitle(chat, userMsg = null) {
   const raw = String((chat && chat.title) || "").trim();
   if (!raw) return "Model Collab Response";
@@ -5878,14 +5919,24 @@ function getFullPrintTitle(chat, userMsg = null) {
     if (firstUser && firstUser.text) candidates.push(firstUser.text);
     for (const cand of candidates) {
       const norm = String(cand).replace(/\s+/g, " ").trim();
-      if (prefix && norm.startsWith(prefix)) return norm;
+      if (prefix && norm.startsWith(prefix)) return capPrintTitle(cand, 160);
     }
   }
-  return raw;
+  return capPrintTitle(raw, 160);
+}
+
+function formatPromptExcerptForPdf(rawPrompt) {
+  const txt = String(rawPrompt || "").trim();
+  if (!txt) return "";
+  if (txt.length <= 2400) return txt;
+  return `${txt.slice(0, 1600).trimEnd()}\n\n[… Full prompt text (${txt.length.toLocaleString()} chars) omitted from header …]`;
 }
 
 function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
-  const fullTitle = getFullPrintTitle(chat, userMsg);
+  const baseTitle = getFullPrintTitle(chat, userMsg);
+  const fullTitle = (msg && msg.isIndividualPeer && msg.directorLabel)
+    ? `${baseTitle} — ${msg.directorLabel}`
+    : baseTitle;
   const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
   const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
   const modeLabel = msg.mode ? msg.mode.toUpperCase() : "ASK";
@@ -5906,8 +5957,9 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
   const rawScale = parseFloat(styleOpts.scale);
   const scaleNum = Number.isFinite(rawScale) ? Math.min(1.6, Math.max(0.8, rawScale)) : 1;
 
-  const promptBlock = userMsg && userMsg.text
-    ? `<div class="prompt-box"><div class="prompt-label">Prompt</div><div class="prompt-text">${escapeHtmlServer(userMsg.text).replace(/\n/g, "<br />")}</div></div>`
+  const promptExcerpt = userMsg && userMsg.text ? formatPromptExcerptForPdf(userMsg.text) : "";
+  const promptBlock = promptExcerpt
+    ? `<div class="prompt-box"><div class="prompt-label">Prompt</div><div class="prompt-text">${escapeHtmlServer(promptExcerpt).replace(/\n/g, "<br />")}</div></div>`
     : "";
 
   const isBriefMsg = msg && msg.depth === "brief";
@@ -6400,14 +6452,17 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
   const tmpHtml = path.join(os.tmpdir(), `mc-export-${stamp}.html`);
   const tmpPdf = path.join(os.tmpdir(), `mc-export-${stamp}.pdf`);
   const tmpRtf = path.join(os.tmpdir(), `mc-export-${stamp}.rtf`);
+  const tmpProfile = path.join(os.tmpdir(), `mc-chrome-pdf-${stamp}`);
   try {
     fs.writeFileSync(tmpHtml, html, "utf8");
     const chrome = findChromeBinary();
     if (chrome) {
+      fs.mkdirSync(tmpProfile, { recursive: true });
       const r = spawnSync(
         chrome,
         [
           "--headless=new",
+          `--user-data-dir=${tmpProfile}`,
           "--disable-gpu",
           "--no-first-run",
           "--no-default-browser-check",
@@ -6438,17 +6493,23 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
     for (const f of [tmpHtml, tmpPdf, tmpRtf]) {
       try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
     }
+    try { if (fs.existsSync(tmpProfile)) fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
   }
   const plainParts = [];
-  if (userMsg && userMsg.text) plainParts.push(`Prompt: ${userMsg.text}\n`);
+  const promptExcerpt = userMsg && userMsg.text ? formatPromptExcerptForPdf(userMsg.text) : "";
+  if (promptExcerpt) plainParts.push(`Prompt: ${promptExcerpt}\n`);
   plainParts.push(msg.text || "");
   if (includePanelists && Array.isArray(msg.panelists)) {
     for (const p of msg.panelists) {
       plainParts.push(`\n--- ${p.label || "Model"} ---\n${p.text || ""}`);
     }
   }
+  const baseTitle = getFullPrintTitle(chat, userMsg);
+  const fallbackTitle = (msg && msg.isIndividualPeer && msg.directorLabel)
+    ? `${baseTitle} — ${msg.directorLabel}`
+    : baseTitle;
   return buildFallbackPdfBuffer(
-    getFullPrintTitle(chat, userMsg),
+    fallbackTitle,
     `${msg.directorLabel || "AI Team"} · Model Collab Studio`,
     plainParts.join("\n")
   );
@@ -6482,6 +6543,8 @@ function findMessageForExport(chatId, msgId, msgIndex, user = null, peerIndex = 
       essayTitle: "",
       essaySubtitle: "",
       panelists: [],
+      isIndividualPeer: true,
+      peerIndex,
     };
   }
   let userMsg = null;
@@ -8587,6 +8650,42 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/pdf-cache") {
+      prunePdfExportCache();
+      const rawName = String(url.searchParams.get("filename") || "Model-Collab-Response.pdf").trim();
+      const safeName = (rawName.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").replace(/\.pdf$/i, "").slice(0, 72) || "Model-Collab-Response") + ".pdf";
+      const buf = await readRawBuffer(req, 25 * 1024 * 1024);
+      if (!buf || buf.length < 100 || buf.subarray(0, 5).toString("ascii") !== "%PDF-") {
+        sendJson(res, 400, { error: "Invalid PDF payload." });
+        return;
+      }
+      const token = crypto.randomBytes(12).toString("hex");
+      pdfExportCache.set(token, { buffer: buf, filename: safeName, createdAt: Date.now() });
+      const basePath = `/api/pdf-cache/${token}/${encodeURIComponent(safeName)}`;
+      sendJson(res, 200, { ok: true, token, filename: safeName, inlineUrl: basePath, downloadUrl: `${basePath}?download=1` });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname.startsWith("/api/pdf-cache/")) {
+      prunePdfExportCache();
+      const parts = url.pathname.slice("/api/pdf-cache/".length).split("/").filter(Boolean);
+      const token = String(parts[0] || "").trim();
+      const entry = token ? pdfExportCache.get(token) : null;
+      if (!entry || !entry.buffer) {
+        sendJson(res, 404, { error: "Cached PDF expired or not found." });
+        return;
+      }
+      const download = url.searchParams.get("download") === "1";
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${entry.filename}"`,
+        "Content-Length": entry.buffer.length,
+        "Cache-Control": "private, max-age=600",
+      });
+      res.end(entry.buffer);
+      return;
+    }
+
     if (req.method === "GET" && url.pathname === "/api/pdf") {
       const chatId = String(url.searchParams.get("chatId") || "").trim();
       const msgId = String(url.searchParams.get("msgId") || "").trim();
@@ -8873,15 +8972,20 @@ const server = http.createServer(async (req, res) => {
         const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
         const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
         const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+        const clientPdfBuf = decodeClientPdfBase64(body.pdfBase64);
         const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
-        if (!found) {
+        if (!found && !clientPdfBuf) {
           sendJson(res, 404, { error: "Response not found." });
           return;
         }
-        const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
-        const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
+        const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+        const rawFname = String(body.fileName || "").trim();
+        const filename = found
+          ? slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title)
+          : slugifyFilename(rawFname.replace(/\.pdf$/i, "") || subject || "Response");
         attachment = { filename, contentType: "application/pdf", buffer: pdfBuf };
-        if (!subject) subject = found.chat.title || "Model Collab Studio Response";
+        if (!subject) subject = (found && found.chat && found.chat.title) || "Model Collab Studio Response";
+        subject = capPrintTitle(subject, 180);
         if (!text) text = `Please see the attached PDF (${filename}).`;
       } else if (kind === "media") {
         const mediaUrl = String(body.mediaUrl || "").trim();
@@ -8946,11 +9050,28 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === "POST" && url.pathname === "/api/share-mac") {
+    if ((req.method === "OPTIONS" || req.method === "POST") && url.pathname === "/api/share-mac") {
       const remote = req.socket?.remoteAddress || "";
       const isLoopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+      const reqOrigin = String(req.headers.origin || "");
+      const allowedOrigin = (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(reqOrigin) || /^https:\/\/(www\.)?modelcollabstudio\.com$/i.test(reqOrigin)) ? reqOrigin : "";
+      const corsHeaders = allowedOrigin ? {
+        "Access-Control-Allow-Origin": allowedOrigin,
+        "Access-Control-Allow-Methods": "POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Access-Control-Allow-Private-Network": "true",
+      } : {};
+      if (req.method === "OPTIONS") {
+        res.writeHead(204, corsHeaders);
+        res.end();
+        return;
+      }
+      const sendMacJson = (code, payload) => {
+        res.writeHead(code, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...corsHeaders });
+        res.end(JSON.stringify(payload));
+      };
       if (!isLoopback) {
-        sendJson(res, 403, { error: "Local share helper is only available in the Local Version." });
+        sendMacJson(403, { error: "Local share helper is only available in the Local Version." });
         return;
       }
       const body = await readBody(req);
@@ -8963,7 +9084,7 @@ const server = http.createServer(async (req, res) => {
         const subject = String(body.subject || "Model Collab Invitation").trim();
         const bodyText = String(body.body || "").trim();
         const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: "" });
-        sendJson(res, 200, { ok: true, target: "mail", usedFrom: ok ? fromEmail : "" });
+        sendMacJson(200, { ok: true, target: "mail", usedFrom: ok ? fromEmail : "" });
         return;
       }
       const chatId = String(body.chatId || "").trim();
@@ -8971,33 +9092,45 @@ const server = http.createServer(async (req, res) => {
       const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
       const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
       const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+      const clientPdfBuf = decodeClientPdfBase64(body.pdfBase64);
       const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
-      if (!found) {
-        sendJson(res, 404, { error: "Response not found." });
+      if (!found && !clientPdfBuf) {
+        sendMacJson(404, { error: "Response not found." });
         return;
       }
-      const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
-      const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
-      const outPath = path.join(os.tmpdir(), filename);
+      const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const rawFname = String(body.fileName || "").trim();
+      const filename = found
+        ? slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title)
+        : slugifyFilename(rawFname.replace(/\.pdf$/i, "") || body.title || "Response");
+      let outPath = path.join(os.tmpdir(), filename);
+      const downloadsDir = path.join(os.homedir(), "Downloads");
+      let savedToDownloads = false;
+      try {
+        if (fs.existsSync(downloadsDir)) {
+          outPath = path.join(downloadsDir, filename);
+          savedToDownloads = true;
+        }
+      } catch {}
       fs.writeFileSync(outPath, pdfBuf);
       if (target === "mail") {
-        const subject = String(body.subject || found.chat.title || "Model Collab Studio Response").trim();
+        const subject = capPrintTitle(String(body.subject || (found && found.chat && found.chat.title) || "Model Collab Studio Response").trim(), 180);
         const bodyText = String(body.note || "").trim() || `Please see the attached PDF (${filename}).`;
         const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: outPath });
         if (!ok) {
           spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
         }
-        sendJson(res, 200, { ok: true, target: "mail", filename, usedFrom: ok ? fromEmail : "" });
+        sendMacJson(200, { ok: true, target: "mail", filename, usedFrom: ok ? fromEmail : "", savedToDownloads });
         return;
       }
       if (target === "messages") {
         const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
         spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
         spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
-        sendJson(res, 200, { ok: true, target: "messages", filename });
+        sendMacJson(200, { ok: true, target: "messages", filename, savedToDownloads });
         return;
       }
-      sendJson(res, 400, { error: "Unsupported share target." });
+      sendMacJson(400, { error: "Unsupported share target." });
       return;
     }
 
