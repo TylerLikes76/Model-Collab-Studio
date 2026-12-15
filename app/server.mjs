@@ -2093,11 +2093,46 @@ function sleepWithJitter(baseMs, jitterMs = 900) {
   return new Promise((resolve) => setTimeout(resolve, wait));
 }
 
+function trimPromptToCharBudget(rawText, budgetChars) {
+  const str = String(rawText || "");
+  if (str.length <= budgetChars || budgetChars < 4000) return str;
+  const headChars = Math.floor(budgetChars * 0.72);
+  const tailChars = Math.max(1500, budgetChars - headChars - 240);
+  return (
+    str.slice(0, headChars) +
+    `\n\n[... Note: Middle ${(str.length - headChars - tailChars).toLocaleString()} characters omitted only because this specific model's hardware context window was exceeded ...]\n\n` +
+    str.slice(str.length - tailChars)
+  );
+}
+
+function applyContentCharBudget(userContent, budgetChars) {
+  if (typeof userContent === "string") return trimPromptToCharBudget(userContent, budgetChars);
+  if (Array.isArray(userContent)) {
+    return userContent.map((part) => {
+      if (part && part.type === "text" && typeof part.text === "string") {
+        return { ...part, text: trimPromptToCharBudget(part.text, budgetChars) };
+      }
+      return part;
+    });
+  }
+  return userContent;
+}
+
+function getContentCharLength(userContent) {
+  if (typeof userContent === "string") return userContent.length;
+  if (Array.isArray(userContent)) {
+    return userContent.reduce((sum, p) => sum + ((p && p.type === "text" && typeof p.text === "string") ? p.text.length : 0), 0);
+  }
+  return 0;
+}
+
 async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, openrouterId, userContent, timeoutSeconds = 600, openrouterApiKey, runOpts = {}, includeSources = true }) {
   const started = Date.now();
-  const maxAttempts = 3;
+  let maxAttempts = 4;
   let effMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
   let omitMaxTokens = false;
+  let effUserContent = userContent;
+  let reducedTokensForContext = false;
   let lastFailure = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -2105,7 +2140,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
     const remTimeoutSec = Number(timeoutSeconds) > 0 ? Math.max(15, Number(timeoutSeconds) - elapsedSec) : 0;
     const payload = {
       model: openrouterId,
-      messages: [{ role: "user", content: userContent }],
+      messages: [{ role: "user", content: effUserContent }],
       stream: false,
       usage: { include: true },
       ...(!omitMaxTokens && effMaxTokens > 0 ? { max_tokens: effMaxTokens } : {}),
@@ -2131,6 +2166,35 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
         const status = !res.ok ? res.status : Number(data?.error?.code || 502);
         const msg = embeddedErrorMsg || raw || `HTTP ${status}`;
         const msgStr = String(msg);
+
+        const isContextLengthErr =
+          (status === 400 || status === 413 || status === 422) &&
+          /maximum context length|context_length_exceeded|context length|prompt is too long|too many tokens|input is too long|exceeds the maximum|token limit/i.test(msgStr);
+
+        if (isContextLengthErr && attempt < maxAttempts) {
+          // Step 1: Keep 100% of the uploaded file intact and shrink/omit reserved output max_tokens so input + output fits the model's window
+          if (!reducedTokensForContext && !omitMaxTokens && effMaxTokens > 4096) {
+            reducedTokensForContext = true;
+            effMaxTokens = 4096;
+            continue;
+          }
+          // Step 2: Only if the input prompt alone exceeds this specific model's physical hardware token limit, fit to its ceiling
+          const curLen = getContentCharLength(effUserContent);
+          if (curLen > 48000) {
+            omitMaxTokens = true;
+            const limitMatch = msgStr.match(/(?:maximum context length is|limit(?: is|:)?|max(?:imum)?(?: of)?)\s*(\d{4,7})\s*tokens/i);
+            let targetChars = Math.floor(curLen * 0.72);
+            if (limitMatch) {
+              const maxTok = Number(limitMatch[1]);
+              if (Number.isFinite(maxTok) && maxTok >= 16000) {
+                const safeInputTokens = Math.max(12000, maxTok - 4500);
+                targetChars = Math.min(targetChars, Math.floor(safeInputTokens * 3.35));
+              }
+            }
+            effUserContent = applyContentCharBudget(effUserContent, Math.max(48000, targetChars));
+            continue;
+          }
+        }
 
         // If a reasoning/provider endpoint dislikes max_tokens, immediately retry without it
         if (!omitMaxTokens && status === 400 && /max_tokens|max_completion_tokens/i.test(msgStr) && attempt < maxAttempts) {
@@ -2489,6 +2553,9 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
   const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds);
+  if (!res.ok && /E2BIG|Argument list too long/i.test(res.text || "") && loadSettings().openrouterApiKey) {
+    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
+  }
   if (
     !res.ok &&
     modelKey === "codex" &&
@@ -2677,7 +2744,7 @@ function listWorkspaceFiles(user = null) {
   return files;
 }
 
-const MAX_ATTACHED_FILE_CHARS = 60000;
+const MAX_ATTACHED_FILE_CHARS = 750000;
 
 function decodeXmlEntities(str) {
   return String(str || "")
@@ -2762,7 +2829,7 @@ function extractOfficeText(buf, ext) {
     }
     const sheets = Object.keys(entries).filter((k) => k.startsWith("xl/worksheets/")).sort();
     return sheets.map((k, idx) => {
-      const rows = (entries[k].match(/<row[\s\S]*?<\/row>/g) || []).slice(0, 400).map((row) => {
+      const rows = (entries[k].match(/<row[\s\S]*?<\/row>/g) || []).slice(0, 5000).map((row) => {
         const cells = (row.match(/<c\b[\s\S]*?<\/c>/g) || []).map((c) => {
           const isShared = /\bt="s"/.test(c);
           const vMatch = c.match(/<v>([\s\S]*?)<\/v>/);
@@ -4703,7 +4770,23 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const historyContext = chat.parentChatId && rawHistoryContext
       ? `IMPORTANT — FOLLOW-UP REFINEMENT ('Ask More'): The user's current message is a direct follow-up asked strictly in relation to the previous post and answer below. Do NOT treat it as an unrelated standalone question — ground your answer directly in that prior discussion, refine or expand on it specifically, and resolve any implicit references using the previous post.\n\n${rawHistoryContext}`
       : rawHistoryContext;
-    const attachedPayload = extractAttachmentPayload(files || [], user);
+    let effectiveFiles = Array.isArray(files) && files.length ? [...files] : [];
+    if (!effectiveFiles.length && Array.isArray(priorMsgsForContext) && priorMsgsForContext.length) {
+      const seenPriorFiles = new Set();
+      for (let i = priorMsgsForContext.length - 1; i >= 0; i--) {
+        const pm = priorMsgsForContext[i];
+        if (pm && Array.isArray(pm.files) && pm.files.length) {
+          for (const pf of pm.files) {
+            if (pf && !seenPriorFiles.has(pf)) {
+              seenPriorFiles.add(pf);
+              effectiveFiles.push(pf);
+            }
+          }
+          if (effectiveFiles.length >= 6) break;
+        }
+      }
+    }
+    const attachedPayload = extractAttachmentPayload(effectiveFiles, user);
     const fileContext = attachedPayload.textContext;
     const fileImages = attachedPayload.imageParts;
     let modelsUsedKeys = [];
