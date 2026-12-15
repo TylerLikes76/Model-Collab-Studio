@@ -4397,20 +4397,21 @@ function depthInstruction(depth) {
 }
 
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
-  const { includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = teamFlags || {};
+  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = teamFlags || {};
   const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
   const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
   const lengthNote = depthInstruction(depth);
   const isExhaustive = depth === "exhaustive";
 
-  const directorName = director === "gemini" ? "Gemini" : director === "claude" ? "Claude" : "ChatGPT";
-  const corePeers =
-    director === "gemini"
-      ? ["claude", "codex"]
-      : director === "claude"
-      ? ["codex", "gemini"]
-      : ["gemini", "claude"];
-  if (includeMistral) corePeers.push("mistral");
+  const enabledCore = [];
+  if (includeGemini !== false) enabledCore.push("gemini");
+  if (includeClaude !== false) enabledCore.push("claude");
+  if (includeCodex !== false) enabledCore.push("codex");
+  if (includeMistral) enabledCore.push("mistral");
+  const effectiveDirector = enabledCore.includes(director) ? director : (enabledCore[0] || director);
+  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral" };
+  const directorName = primaryNameMap[effectiveDirector] || "Gemini";
+  const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
 
   const secondaryKeys = [];
   if (includeDeepSeek) secondaryKeys.push("deepseek");
@@ -4422,10 +4423,15 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   for (const c of customSecList) secondaryKeys.push(c.key);
   const peers = [...corePeers, ...secondaryKeys];
 
-  const primaryLabel = includeMistral
-    ? "the Primary Models (Gemini, Claude, ChatGPT, and Mistral)"
-    : "the Primary Models (Gemini, Claude, and ChatGPT)";
-  const otherPrimaryCount = includeMistral ? "other three" : "other two";
+  const enabledPrimaryNames = enabledCore.map((k) => primaryNameMap[k] || k);
+  const primaryLabel =
+    enabledPrimaryNames.length <= 1
+      ? (enabledPrimaryNames[0] || "the Primary Model")
+      : enabledPrimaryNames.length === 2
+        ? `the Primary Models (${enabledPrimaryNames[0]} and ${enabledPrimaryNames[1]})`
+        : `the Primary Models (${enabledPrimaryNames.slice(0, -1).join(", ")}, and ${enabledPrimaryNames[enabledPrimaryNames.length - 1]})`;
+  const otherCountWords = ["zero", "other", "other two", "other three"];
+  const otherPrimaryCount = otherCountWords[Math.max(0, enabledCore.length - 1)] || `other ${enabledCore.length - 1}`;
   const hasSecondary = secondaryKeys.length > 0;
   const secNameMap = { deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
   const customRoleTags = {};
@@ -4485,6 +4491,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (mode === "debate") {
     const style = isExhaustive ? "Develop every argument thoroughly and at full length" : "Be crisp and direct";
     return {
+      director: effectiveDirector,
       peers,
       peerPrompts: {
         codex: `You are part of the Primary AI debate team. Argue the strongest counterpoints, hidden risks, logic gaps, and practical edge cases on the following. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -4501,6 +4508,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (mode === "review") {
     const style = isExhaustive ? "Give an exhaustive, deeply reasoned analysis with full explanations and examples" : "Give concise, specific bullet points";
     return {
+      director: effectiveDirector,
       peers,
       peerPrompts: {
         codex: `Review the following for logic gaps, factual or internal inconsistencies, weak arguments, and edge cases. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -4517,6 +4525,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (mode === "brainstorm") {
     const style = isExhaustive ? "Develop each idea in rich, thorough detail" : "Keep each to 1-2 sentences";
     return {
+      director: effectiveDirector,
       peers,
       peerPrompts: {
         codex: `Generate 5 sharp, practical, or unconventional ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -4537,6 +4546,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     : "Provide a clear, insightful contribution";
 
   return {
+    director: effectiveDirector,
     peers,
     peerPrompts: {
       codex: `${contribStyle} focused on logic, precision, and accuracy for:${lengthNote}\n\n${fullTask}`,
@@ -4640,7 +4650,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const run = chat.pendingRun;
-    const { mode, depth, director, scope, submodels, prompt, files, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [], disableAutoMedia = false } = run;
+    const { mode, depth, director, scope, submodels, prompt, files, includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [], disableAutoMedia = false } = run;
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -4869,6 +4879,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       };
     } else {
       const plan = buildPrompts(mode, prompt, fileContext, historyContext, director, depth, {
+        includeGemini: includeGemini !== false,
+        includeClaude: includeClaude !== false,
+        includeCodex: includeCodex !== false,
         includeMistral: Boolean(includeMistral),
         includeDeepSeek: Boolean(includeDeepSeek),
         includeGrok: Boolean(includeGrok),
@@ -4877,13 +4890,16 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includeErgo: Boolean(includeErgo),
         customSecondaries: Object.values(customSecMap),
       });
+      const activeDirector = plan.director || director;
       const completedMap = { ...(run.completedPeers || {}) };
-      const dirSubInit = resolveSubmodel(director, submodels[director]);
+      const dirSubInit = resolveSubmodel(activeDirector, submodels[activeDirector]);
       const directorLabelInit =
-        director === "gemini"
+        activeDirector === "gemini"
           ? `Gemini · ${dirSubInit.label} (Director)`
-          : director === "claude"
+          : activeDirector === "claude"
           ? `Claude · ${dirSubInit.label} (Director)`
+          : activeDirector === "mistral"
+          ? `Mistral · ${dirSubInit.label} (Director)`
           : `ChatGPT · ${dirSubInit.label} (Director)`;
       const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
       emit("plan", {
@@ -4892,7 +4908,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         depth,
         scope: "all3",
         fileCount: (files || []).length,
-        director: { key: director, label: directorLabelInit, role: "director" },
+        director: { key: activeDirector, label: directorLabelInit, role: "director" },
         models: plan.peers.map((pKey) => ({
           key: pKey,
           label: prettyProviderName(pKey),
@@ -4993,15 +5009,18 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       if (earlyAnswerCorpus.trim().length >= 80) {
         startAnswerDrivenMedia(earlyAnswerCorpus);
       }
-      const dirSub = resolveSubmodel(director, submodels[director]);
+      const dirSub = resolveSubmodel(activeDirector, submodels[activeDirector]);
       const directorLabel =
-        director === "gemini"
+        activeDirector === "gemini"
           ? `Gemini · ${dirSub.label} (Director)`
-          : director === "claude"
+          : activeDirector === "claude"
           ? `Claude · ${dirSub.label} (Director)`
+          : activeDirector === "mistral"
+          ? `Mistral · ${dirSub.label} (Director)`
           : `ChatGPT · ${dirSub.label} (Director)`;
       const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length + Object.keys(customSecMap).length;
-      const primaryTeamWord = includeMistral ? "Primary 4" : "Primary 3";
+      const enabledPrimaryCount = [includeGemini !== false, includeClaude !== false, includeCodex !== false, Boolean(includeMistral)].filter(Boolean).length || 1;
+      const primaryTeamWord = `Primary ${enabledPrimaryCount}`;
       const synthNote = secCount
         ? `${directorLabel} is synthesizing the ${primaryTeamWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
         : `${directorLabel} is synthesizing the ${primaryTeamWord}...`;
@@ -5009,8 +5028,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      const finalResult = await runModel(director, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[director], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
-      modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), director];
+      const finalResult = await runModel(activeDirector, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+      modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), activeDirector];
       runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
       if (!finalResult.ok && isNetworkError(finalResult.text)) {
         const savedLabels = Object.values(completedMap)
@@ -5060,7 +5079,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         mode,
         depth,
         scope: "all3",
-        director,
+        director: activeDirector,
         directorLabel,
         billingSource: runAuthCtx.billingSource,
         essayTitle: finalParsed.essayTitle,
@@ -7695,24 +7714,35 @@ const server = http.createServer(async (req, res) => {
         : Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
       const userSecCfg = getUserSecondaryConfig(reqUser, settings);
       const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);
+      const includeGemini = body.submodels?.gemini !== "disabled" && body.includeGemini !== false;
+      const includeClaude = body.submodels?.claude !== "disabled" && body.includeClaude !== false;
+      const includeCodex = body.submodels?.codex !== "disabled" && body.includeCodex !== false;
       const includeMistral = Boolean(
-        hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+        body.submodels?.mistral !== "disabled" && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
       );
       const includeDeepSeek = Boolean(
-        !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+        body.submodels?.deepseek !== "disabled" && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
       );
       const includeGrok = Boolean(
-        !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+        body.submodels?.grok !== "disabled" && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
       );
       const includePerplexity = Boolean(
-        !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+        body.submodels?.perplexity !== "disabled" && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
       );
       const includeKimi = Boolean(
-        !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+        body.submodels?.kimi !== "disabled" && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
       );
       const includeErgo = Boolean(
-        !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+        body.submodels?.ergo !== "disabled" && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
       );
+      if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex && !includeMistral) {
+        sendJson(res, 400, { error: "At least one Primary Model must be enabled for a team run, or choose a Secondary Model solo." });
+        return;
+      }
+      if (scope !== "all3" && body.submodels?.[scope] === "disabled") {
+        sendJson(res, 400, { error: "That model is currently disabled in your sidebar model menu." });
+        return;
+      }
       const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
       const customSecondaries = hasOR
         ? (userSecCfg.custom || []).filter((c) => !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key)
@@ -7800,6 +7830,9 @@ const server = http.createServer(async (req, res) => {
         depth,
         director,
         scope,
+        includeGemini,
+        includeClaude,
+        includeCodex,
         includeMistral,
         includeDeepSeek,
         includeGrok,

@@ -667,6 +667,20 @@
     .model-label.ok .dot { background: var(--ok); }
     .model-label.off { color: var(--warn); }
     .model-label.off .dot { background: var(--warn); }
+    .model-label.disabled { color: var(--muted); }
+    .model-label.disabled .dot {
+      background: #ffffff;
+      border: 1.5px solid #9ca3af;
+      box-sizing: border-box;
+    }
+    #scopeToggle button.is-disabled-model,
+    #directorToggle button.is-disabled-model {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    #soloSecondarySelect option:disabled {
+      color: #9ca3af;
+    }
     .submodel-select {
       flex: 1;
       min-width: 0;
@@ -5488,6 +5502,7 @@
           <option value="gemini-4-neon">Gemini 4 Neon</option>
           <option value="gemini-4-carbon">Gemini 4 Carbon</option>
           <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
+          <option value="disabled">Gemini off</option>
         </select>
       </div>
       <div class="model-row">
@@ -5497,6 +5512,7 @@
           <option value="opus-5-5">Opus 5.5</option>
           <option value="sonnet-5-5">Sonnet 5.5</option>
           <option value="haiku-5-5">Haiku 5.5</option>
+          <option value="disabled">Claude off</option>
         </select>
       </div>
       <div class="model-row">
@@ -5507,12 +5523,14 @@
           <option value="gpt-6.2-sol">6.2 Sol</option>
           <option value="gpt-6.1-terra">6.1 Terra</option>
           <option value="gpt-5.4-mini">5.4 Mini</option>
+          <option value="disabled">ChatGPT off</option>
         </select>
       </div>
       <div class="model-row">
         <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
         <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
           <option value="large-4" selected>Large 4 (default)</option>
+          <option value="disabled">Mistral off</option>
         </select>
       </div>
       <div class="models-heading-row">
@@ -5524,6 +5542,7 @@
         <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
           <option value="v4-pro" selected>V4 Pro (default)</option>
           <option value="v4-flash">V4.1 Flash</option>
+          <option value="disabled">DeepSeek off</option>
         </select>
         <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key" aria-label="Optional direct DeepSeek API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
@@ -5532,6 +5551,7 @@
         <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
           <option value="grok-4.7" selected>Grok 4.7 (default)</option>
           <option value="grok-4.3">Grok 4.3</option>
+          <option value="disabled">Grok off</option>
         </select>
         <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key" aria-label="Optional direct Grok (xAI) API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
@@ -5540,6 +5560,7 @@
         <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
           <option value="sonar" selected>Sonar (default)</option>
           <option value="sonar-pro-search">Sonar Pro Search</option>
+          <option value="disabled">Perplexity off</option>
         </select>
       </div>
       <div class="model-row" data-builtin-sec="kimi">
@@ -5547,12 +5568,14 @@
         <select id="kimiSubmodel" class="submodel-select" title="Choose Kimi model">
           <option value="k3.1-pro" selected>K3.1 Pro (default)</option>
           <option value="k3">K3</option>
+          <option value="disabled">Kimi off</option>
         </select>
       </div>
       <div class="model-row" data-builtin-sec="ergo">
         <span class="model-label" id="dockErgoHead" title="Amazon Ergo (systems engineering &amp; deep reasoning)"><span class="dot"></span>Ergo</span>
         <select id="ergoSubmodel" class="submodel-select" title="Choose Amazon Ergo model">
           <option value="ergo-1.0" selected>Ergo 1.0 (default)</option>
+          <option value="disabled">Ergo off</option>
         </select>
       </div>
       <div id="customSecondaryDockRows"></div>
@@ -5883,12 +5906,81 @@
       ergo: "ergoSubmodel",
     };
 
+    const PROVIDER_DISPLAY_NAMES = {
+      gemini: "Gemini",
+      claude: "Claude",
+      codex: "ChatGPT",
+      mistral: "Mistral",
+      deepseek: "DeepSeek",
+      grok: "Grok",
+      perplexity: "Perplexity",
+      kimi: "Kimi",
+      ergo: "Ergo",
+    };
+
+    const PROVIDER_HEAD_IDS = {
+      gemini: "dockGeminiHead",
+      claude: "dockClaudeHead",
+      codex: "dockCodexHead",
+      mistral: "dockMistralHead",
+      deepseek: "dockDeepSeekHead",
+      grok: "dockGrokHead",
+      perplexity: "dockPerplexityHead",
+      kimi: "dockKimiHead",
+      ergo: "dockErgoHead",
+    };
+
+    function syncDisabledModelsUi() {
+      for (const [provider, headId] of Object.entries(PROVIDER_HEAD_IDS)) {
+        const isDis = state.submodels[provider] === "disabled";
+        const head = document.getElementById(headId);
+        if (head) head.classList.toggle("disabled", isDis);
+      }
+      for (const pKey of ["gemini", "claude", "codex", "mistral"]) {
+        const isDis = state.submodels[pKey] === "disabled";
+        document.querySelector(`#scopeToggle button[data-scope="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
+        if (pKey !== "mistral") {
+          document.querySelector(`#directorToggle button[data-director="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
+        }
+      }
+      if (state.submodels[state.director] === "disabled") {
+        const fallbackDir = ["gemini", "claude", "codex"].find((k) => state.submodels[k] !== "disabled");
+        if (fallbackDir) {
+          state.director = fallbackDir;
+          document.querySelectorAll("#directorToggle button").forEach((b) => {
+            b.classList.toggle("active", b.dataset.director === fallbackDir);
+          });
+        }
+      }
+      const soloSel = document.getElementById("soloSecondarySelect");
+      if (soloSel) {
+        for (const opt of soloSel.options) {
+          if (!opt.value) continue;
+          opt.disabled = state.submodels[opt.value] === "disabled";
+        }
+      }
+      if (state.scope && state.scope !== "all3" && state.submodels[state.scope] === "disabled") {
+        state.scope = "all3";
+        document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
+        const scopeToggle = document.getElementById("scopeToggle");
+        if (scopeToggle) scopeToggle.style.opacity = "1";
+        const dirToggle = document.getElementById("directorToggle");
+        if (dirToggle) dirToggle.style.opacity = "1";
+        if (soloSel) {
+          soloSel.value = "";
+          soloSel.style.opacity = "1";
+        }
+      }
+      updateAllScopeLabel();
+    }
+
     for (const [provider, selId] of Object.entries(SUBMODEL_SELECT_IDS)) {
       const el = document.getElementById(selId);
       if (el) {
         el.onchange = (e) => {
           state.submodels[provider] = e.target.value;
           state.userManuallyPickedSubmodel[provider] = true;
+          syncDisabledModelsUi();
         };
       }
     }
@@ -5918,24 +6010,34 @@
           ? [defKey, ...keys.filter((k) => k !== defKey)]
           : keys;
         const prevVal = state.submodels[provider];
+        const disableLabel = `${PROVIDER_DISPLAY_NAMES[provider] || provider} off`;
         sel.innerHTML = orderedKeys.map((k) => {
           const label = catalog[k]?.label || k;
           const text = k === defKey ? `${label} (default)` : label;
           return `<option value="${escapeHtml(k)}">${escapeHtml(text)}</option>`;
-        }).join("");
-        const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !catalog[prevVal];
-        const nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (catalog[prevVal] ? prevVal : orderedKeys[0]);
+        }).join("") + `<option value="disabled">${escapeHtml(disableLabel)}</option>`;
+        const isValidPrev = prevVal === "disabled" || Boolean(catalog[prevVal]);
+        const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !isValidPrev;
+        const nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (isValidPrev ? prevVal : orderedKeys[0]);
         state.submodels[provider] = nextVal;
         sel.value = nextVal;
         if (forceUseDefaults) state.userManuallyPickedSubmodel[provider] = false;
       }
+      syncDisabledModelsUi();
     }
 
     function updateAllScopeLabel() {
       const allBtn = document.getElementById("allScopeBtn");
       if (!allBtn) return;
       const customCount = state.openrouterHasKey && Array.isArray(state.secondaryModels?.custom) ? state.secondaryModels.custom.length : 0;
-      const secCount = [state.includeDeepSeek, state.includeGrok, state.includePerplexity, state.includeKimi, state.includeErgo].filter(Boolean).length + customCount;
+      const secPairs = [
+        [state.includeDeepSeek, "deepseek"],
+        [state.includeGrok, "grok"],
+        [state.includePerplexity, "perplexity"],
+        [state.includeKimi, "kimi"],
+        [state.includeErgo, "ergo"],
+      ];
+      const secCount = secPairs.filter(([inc, k]) => Boolean(inc) && state.submodels[k] !== "disabled").length + customCount;
       allBtn.textContent = secCount ? "Primary +" : "Primary";
     }
 
@@ -6002,7 +6104,7 @@
         }
       }
       if (typeof syncSecondaryModelsUi === "function") syncSecondaryModelsUi();
-      updateAllScopeLabel();
+      syncDisabledModelsUi();
     }
 
     async function promptOpenRouterKey() {
@@ -6408,6 +6510,10 @@
 
     document.querySelectorAll("#directorToggle button").forEach((btn) => {
       btn.onclick = () => {
+        if (state.submodels[btn.dataset.director] === "disabled") {
+          showToast(`${PROVIDER_DISPLAY_NAMES[btn.dataset.director] || btn.dataset.director} is disabled in the sidebar model menu.`, 3000);
+          return;
+        }
         document.querySelectorAll("#directorToggle button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.director = btn.dataset.director;
@@ -6416,6 +6522,10 @@
 
     document.querySelectorAll("#scopeToggle button").forEach((btn) => {
       btn.onclick = async () => {
+        if (btn.dataset.scope !== "all3" && state.submodels[btn.dataset.scope] === "disabled") {
+          showToast(`${PROVIDER_DISPLAY_NAMES[btn.dataset.scope] || btn.dataset.scope} is disabled in the sidebar model menu.`, 3000);
+          return;
+        }
         const isSub = !!(state.user && state.user.role === "subguest");
         const isGuest = !!(state.user && (state.user.role === "guest" || state.user.role === "subguest"));
         if (btn.dataset.scope === "mistral" && !state.mistralHasKey) {
@@ -11698,12 +11808,15 @@
             depth: state.depth,
             director: state.director,
             scope: effectiveScope,
-            includeMistral: state.includeMistral,
-            includeDeepSeek: state.includeDeepSeek,
-            includeGrok: state.includeGrok,
-            includePerplexity: state.includePerplexity,
-            includeKimi: state.includeKimi,
-            includeErgo: state.includeErgo,
+            includeGemini: state.submodels.gemini !== "disabled",
+            includeClaude: state.submodels.claude !== "disabled",
+            includeCodex: state.submodels.codex !== "disabled",
+            includeMistral: Boolean(state.includeMistral && state.submodels.mistral !== "disabled"),
+            includeDeepSeek: Boolean(state.includeDeepSeek && state.submodels.deepseek !== "disabled"),
+            includeGrok: Boolean(state.includeGrok && state.submodels.grok !== "disabled"),
+            includePerplexity: Boolean(state.includePerplexity && state.submodels.perplexity !== "disabled"),
+            includeKimi: Boolean(state.includeKimi && state.submodels.kimi !== "disabled"),
+            includeErgo: Boolean(state.includeErgo && state.submodels.ergo !== "disabled"),
             customSecondaryKeys: (state.secondaryModels && Array.isArray(state.secondaryModels.custom))
               ? state.secondaryModels.custom.map((c) => c.key)
               : [],
@@ -13605,6 +13718,7 @@
           const opt = document.createElement("option");
           opt.value = key;
           opt.textContent = `${label} (solo)`;
+          if (state.submodels[key] === "disabled") opt.disabled = true;
           soloSel.appendChild(opt);
         }
         for (const item of (cfg.custom || [])) {
