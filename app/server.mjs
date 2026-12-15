@@ -2318,6 +2318,38 @@ function stitchContinuationText(existingText, nextRawChunk) {
   return prev + " " + nextTrimStart;
 }
 
+function classifyOpenRouterLimitError(status, msgStr) {
+  const raw = String(msgStr || "").trim();
+  const isGuardrail =
+    (status === 403 && /budget limit|guardrail|limit exceeded|spend limit|key limit/i.test(raw)) ||
+    /api key budget limit|guardrail|daily limit|weekly limit|monthly limit/i.test(raw);
+  const isCredits =
+    status === 402 ||
+    /insufficient credits|more credits|payment required|exceed your available credits|spend limit|out of credits/i.test(raw);
+  if (!isGuardrail && !isCredits) return null;
+
+  const kind = isGuardrail ? "guardrail" : "credits";
+  const usageMatch = raw.match(/\$([\d.,]+)\s+of\s+\$([\d.,]+)\s+used/i);
+  const periodMatch = raw.match(/\((daily|weekly|monthly)\s+limit\)/i);
+  const resetMatch = raw.match(/resets\s+([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z)/i);
+  const urlMatch = raw.match(/https:\/\/openrouter\.ai\/[^\s.,;)]+/i);
+
+  return {
+    kind,
+    status: Number(status) || 0,
+    message: raw,
+    used: usageMatch ? `$${usageMatch[1]}` : null,
+    limit: usageMatch ? `$${usageMatch[2]}` : null,
+    period: periodMatch ? periodMatch[1].toLowerCase() : null,
+    resetsAt: resetMatch ? resetMatch[1] : null,
+    manageUrl: urlMatch
+      ? urlMatch[0].replace(/[.)]+$/, "")
+      : (kind === "guardrail"
+          ? "https://openrouter.ai/workspaces/default/guardrails"
+          : "https://openrouter.ai/settings/credits"),
+  };
+}
+
 async function executeOpenRouterSingleTurn({
   modelKey,
   submodelLabel,
@@ -2431,10 +2463,12 @@ async function executeOpenRouterSingleTurn({
           continue;
         }
 
-        const creditsExhausted = status === 402 || /insufficient credits|more credits|payment required|spend limit/i.test(msgStr);
+        const openrouterLimit = classifyOpenRouterLimitError(status, msgStr);
+        const creditsExhausted = Boolean(openrouterLimit);
         return {
           ok: false,
           creditsExhausted,
+          openrouterLimit,
           errorText: `${label} returned an error (${status}): ${msgStr}`,
         };
       }
@@ -2528,6 +2562,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       label,
       elapsedMs: Date.now() - started,
       creditsExhausted: Boolean(firstTurn.creditsExhausted),
+      openrouterLimit: firstTurn.openrouterLimit || null,
       text: firstTurn.errorText,
     };
   }
@@ -5109,6 +5144,30 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     let modelsUsedKeys = [];
     let runCostUsd = 0;
     let hostCreditsExhausted = false;
+    let openrouterLimitWarning = null;
+    const recordOpenRouterLimit = (resObj) => {
+      const lim = resObj && resObj.openrouterLimit;
+      if (!lim) return;
+      const modelLabel = String(resObj.label || resObj.model || "OpenRouter model").trim();
+      if (!openrouterLimitWarning) {
+        openrouterLimitWarning = {
+          ...lim,
+          billingSource: runAuthCtx.billingSource || "host",
+          affectedModels: modelLabel ? [modelLabel] : [],
+        };
+      } else {
+        if (lim.kind === "guardrail" && openrouterLimitWarning.kind !== "guardrail") {
+          openrouterLimitWarning = {
+            ...lim,
+            billingSource: runAuthCtx.billingSource || "host",
+            affectedModels: [...(openrouterLimitWarning.affectedModels || [])],
+          };
+        }
+        if (modelLabel && !openrouterLimitWarning.affectedModels.includes(modelLabel)) {
+          openrouterLimitWarning.affectedModels.push(modelLabel);
+        }
+      }
+    };
 
     const mediaReq = detectMediaRequest(prompt);
     const wantImageGen = detectImageGenRequest(prompt);
@@ -5220,6 +5279,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo" });
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
+      recordOpenRouterLimit(result);
 
       if (!result.ok && isNetworkError(result.text)) {
         const reason = `Connection lost while asking ${singleLabel}. Reconnect Wi-Fi to continue where we left off.`;
@@ -5491,6 +5551,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       if (runAuthCtx.billingSource === "host" && (finalResult?.creditsExhausted || peerResults.some((r) => r?.creditsExhausted))) {
         hostCreditsExhausted = true;
       }
+      recordOpenRouterLimit(finalResult);
+      for (const pr of peerResults) recordOpenRouterLimit(pr);
       const teamElapsed = Date.now() - runStartedAt;
       const teamInvolvedSet = new Set([activeDirector, ...peerResults.map((r) => r.model)].filter(Boolean));
       const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
@@ -5653,6 +5715,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       chats: summarizeChats(latestStore.chats),
       user: updatedGuestSelf,
       hostCreditsExhausted,
+      openrouterLimitWarning,
     });
     if (!res.writableEnded) res.end();
   } catch (err) {

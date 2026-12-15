@@ -1947,6 +1947,98 @@
       flex-shrink: 0;
     }
     .resume-btn:hover { background: #8a5813; }
+    .or-limit-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--warn-bg);
+      border: 1.5px solid var(--warn-border);
+      color: var(--warn);
+      font-size: 13px;
+      max-width: 780px;
+      width: calc(100% - 24px);
+      margin: 0 auto 8px;
+      flex-shrink: 0;
+      box-shadow: 0 3px 12px rgba(166, 108, 26, 0.12);
+    }
+    .or-limit-banner.show { display: flex; }
+    .or-limit-body {
+      flex: 1 1 320px;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .or-limit-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+    .or-limit-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+    .or-limit-detail {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-soft, #5c5346);
+      line-height: 1.4;
+    }
+    .or-limit-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .or-limit-link-btn {
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      border: 1px solid var(--warn-border);
+      background: #fff;
+      color: var(--warn);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .or-limit-link-btn:hover { background: #fdf6e9; }
+    .or-limit-link-btn.primary {
+      background: var(--warn);
+      border-color: var(--warn);
+      color: #fff;
+    }
+    .or-limit-link-btn.primary:hover { background: #8a5813; }
+    .or-limit-dismiss-btn {
+      border: 1px solid rgba(166, 108, 26, 0.3);
+      background: transparent;
+      color: var(--warn);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .or-limit-dismiss-btn:hover { background: rgba(166, 108, 26, 0.1); }
     .partial-btn {
       border: 1px solid var(--warn-border);
       background: var(--warn-bg);
@@ -2310,7 +2402,7 @@
       }
       .topbar-left::-webkit-scrollbar, .topbar-right::-webkit-scrollbar { display: none; }
       .topbar-left > *, .topbar-right > * { flex-shrink: 0; }
-      .task-history, .pause-banner { width: calc(100% - 16px); padding: 9px 11px; }
+      .task-history, .pause-banner, .or-limit-banner { width: calc(100% - 16px); padding: 9px 11px; }
       .project-select { padding: 5px 8px; font-size: 12px; max-width: 155px; }
       .segmented button { padding: 5px 8px; font-size: 12px; white-space: nowrap; }
       .messages { padding: 14px 10px; gap: 12px; -webkit-overflow-scrolling: touch; }
@@ -5876,6 +5968,20 @@
         <button class="partial-btn hidden" id="showPartialBtn">Show Partial Results</button>
         <button class="restart-btn" id="restartBtn">Restart</button>
         <button class="cancel-btn" id="cancelBtn">Cancel</button>
+      </div>
+    </div>
+    <div class="or-limit-banner" id="orLimitBanner" role="alert">
+      <div class="or-limit-body">
+        <div class="or-limit-top">
+          <span class="or-limit-badge" id="orLimitBadge">OpenRouter Limit</span>
+          <span id="orLimitTitle">OpenRouter spending limit reached.</span>
+        </div>
+        <div class="or-limit-detail" id="orLimitDetail"></div>
+      </div>
+      <div class="or-limit-actions">
+        <a class="or-limit-link-btn primary" id="orLimitPrimaryLink" href="https://openrouter.ai/workspaces/default/guardrails" target="_blank" rel="noopener noreferrer">Open Guardrails ↗</a>
+        <a class="or-limit-link-btn" id="orLimitSecondaryLink" href="https://openrouter.ai/settings/credits" target="_blank" rel="noopener noreferrer">Credits ↗</a>
+        <button type="button" class="or-limit-dismiss-btn" id="orLimitDismissBtn" title="Dismiss warning">Dismiss</button>
       </div>
     </div>
 
@@ -11182,6 +11288,93 @@
       }
     }
 
+    let activeOpenRouterLimit = null;
+    function formatOpenRouterResetTime(isoStr) {
+      if (!isoStr) return "";
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return isoStr;
+        return d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZoneName: "short",
+        });
+      } catch {
+        return isoStr;
+      }
+    }
+
+    function showOpenRouterLimitBanner(warning, { mergeModel = "" } = {}) {
+      if (!warning) return;
+      const banner = document.getElementById("orLimitBanner");
+      if (!banner) return;
+      const incomingModels = Array.isArray(warning.affectedModels) ? warning.affectedModels.filter(Boolean) : [];
+      if (mergeModel && !incomingModels.includes(mergeModel)) incomingModels.push(mergeModel);
+      if (activeOpenRouterLimit && banner.classList.contains("show")) {
+        const mergedModels = [...(activeOpenRouterLimit.affectedModels || [])];
+        for (const m of incomingModels) { if (!mergedModels.includes(m)) mergedModels.push(m); }
+        const preferIncoming = warning.kind === "guardrail" || activeOpenRouterLimit.kind !== "guardrail";
+        activeOpenRouterLimit = {
+          ...(preferIncoming ? warning : activeOpenRouterLimit),
+          affectedModels: mergedModels,
+        };
+      } else {
+        activeOpenRouterLimit = { ...warning, affectedModels: incomingModels };
+      }
+
+      const w = activeOpenRouterLimit;
+      const isGuardrail = w.kind === "guardrail";
+      const badgeEl = document.getElementById("orLimitBadge");
+      const titleEl = document.getElementById("orLimitTitle");
+      const detailEl = document.getElementById("orLimitDetail");
+      const primaryLink = document.getElementById("orLimitPrimaryLink");
+      const secondaryLink = document.getElementById("orLimitSecondaryLink");
+      const dismissBtn = document.getElementById("orLimitDismissBtn");
+
+      if (badgeEl) badgeEl.textContent = isGuardrail ? "OpenRouter Guardrail" : "OpenRouter Credits";
+      if (titleEl) {
+        if (isGuardrail) {
+          const periodTxt = w.period ? `${w.period} ` : "";
+          const usageTxt = (w.used && w.limit) ? ` (${w.used} of ${w.limit} used)` : "";
+          titleEl.textContent = `OpenRouter ${periodTxt}spending guardrail reached${usageTxt}.`;
+        } else {
+          titleEl.textContent = "OpenRouter credits are exhausted or spend limit was reached.";
+        }
+      }
+      if (detailEl) {
+        const parts = [];
+        if (w.resetsAt) parts.push(`Resets ${formatOpenRouterResetTime(w.resetsAt)}`);
+        if (w.affectedModels && w.affectedModels.length) {
+          const shown = w.affectedModels.slice(0, 4).join(", ");
+          const more = w.affectedModels.length > 4 ? ` +${w.affectedModels.length - 4} more` : "";
+          parts.push(`Affected: ${shown}${more}`);
+        }
+        parts.push("Direct-key models (such as Grok and DeepSeek) remain unaffected.");
+        detailEl.textContent = parts.join(" · ");
+      }
+      if (primaryLink) {
+        primaryLink.href = w.manageUrl || (isGuardrail ? "https://openrouter.ai/workspaces/default/guardrails" : "https://openrouter.ai/settings/credits");
+        primaryLink.textContent = isGuardrail ? "Raise Guardrail ↗" : "Add Credits ↗";
+      }
+      if (secondaryLink) {
+        secondaryLink.href = isGuardrail ? "https://openrouter.ai/settings/credits" : "https://openrouter.ai/workspaces/default/guardrails";
+        secondaryLink.textContent = isGuardrail ? "Credits ↗" : "Guardrails ↗";
+      }
+      if (dismissBtn && !dismissBtn.dataset.bound) {
+        dismissBtn.dataset.bound = "1";
+        dismissBtn.addEventListener("click", () => hideOpenRouterLimitBanner());
+      }
+      banner.classList.add("show");
+    }
+
+    function hideOpenRouterLimitBanner() {
+      const banner = document.getElementById("orLimitBanner");
+      if (banner) banner.classList.remove("show");
+      activeOpenRouterLimit = null;
+    }
+
     async function checkRunningPromptStatus(targetChatId, triggerBtn) {
       const chatId = (targetChatId && targetChatId !== "__pending__")
         ? targetChatId
@@ -11433,8 +11626,15 @@
             found.status = payload.ok === false ? "error" : "done";
             found.elapsedMs = payload.elapsedMs || 0;
           }
+          if (payload && payload.openrouterLimit) {
+            showOpenRouterLimitBanner(payload.openrouterLimit, { mergeModel: payload.label || payload.model });
+          }
           taskState.step = payload.ok === false
-            ? `${payload.label} returned an error.`
+            ? (payload.openrouterLimit
+                ? (payload.openrouterLimit.kind === "guardrail"
+                    ? `${payload.label} hit OpenRouter guardrail limit.`
+                    : `${payload.label} is out of OpenRouter credits.`)
+                : `${payload.label} returned an error.`)
             : `${payload.label} finished (${Math.round((payload.elapsedMs || 0) / 1000)}s) — done and saved.`;
           renderTaskHistory();
         } else if (eventType === "synth_start") {
@@ -11510,8 +11710,14 @@
             const doneTitle = (doneChat && doneChat.title) ? `“${doneChat.title.slice(0, 42)}”` : "your new chat";
             showInteractiveToast(`Response ready in ${doneTitle}`, "View Answer", () => openChat(payload.chatId), 14000);
           }
+          if (payload.openrouterLimitWarning) {
+            showOpenRouterLimitBanner(payload.openrouterLimitWarning);
+          }
           if (payload.hostCreditsExhausted && isGuestLikeUser(state.user)) {
-            openGuestCreditsModal("exhausted", "The Host's OpenRouter credits have run out. Add your own OpenRouter API key below to keep chatting right away.");
+            const guestMsg = (payload.openrouterLimitWarning && payload.openrouterLimitWarning.kind === "guardrail")
+              ? "The Host's OpenRouter spending guardrail has been reached. Add your own OpenRouter API key below to keep chatting right away."
+              : "The Host's OpenRouter credits have run out. Add your own OpenRouter API key below to keep chatting right away.";
+            openGuestCreditsModal("exhausted", guestMsg);
           }
         }
       };
