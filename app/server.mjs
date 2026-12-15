@@ -2078,14 +2078,15 @@ function computeOpenRouterMaxTokens(providerKey, runOpts = {}) {
     (["deepseek", "grok", "perplexity", "kimi", "ergo"].includes(providerKey) || String(providerKey || "").startsWith("custom_"))
   );
   if (depth === "brief") {
-    return isSecondary ? 1024 : 2500;
+    return isSecondary ? 2048 : 4096;
   }
   if (depth === "exhaustive") {
-    if (role === "director") return 20000;
-    return isSecondary ? 4096 : 16384;
+    if (role === "solo" || role === "director") return 32768;
+    return isSecondary ? 8192 : 24576;
   }
-  if (role === "director") return 12288;
-  return isSecondary ? 1800 : 8192;
+  if (role === "solo") return 24576;
+  if (role === "director") return 20000;
+  return isSecondary ? 4096 : 16384;
 }
 
 function sleepWithJitter(baseMs, jitterMs = 900) {
@@ -2126,21 +2127,64 @@ function getContentCharLength(userContent) {
   return 0;
 }
 
-async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, openrouterId, userContent, timeoutSeconds = 600, openrouterApiKey, runOpts = {}, includeSources = true }) {
-  const started = Date.now();
-  let maxAttempts = 4;
-  let effMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
+function stitchContinuationText(existingText, nextRawChunk) {
+  const prev = String(existingText || "");
+  let next = String(nextRawChunk || "");
+  if (!prev) return next;
+  if (!next.trim()) return prev;
+
+  // Strip accidental meta-preamble line only if followed by actual content
+  next = next.replace(/^(?:Sure[,!]?\s*)?(?:Here(?:'s| is) the continuation[^:\n]*:\s*\n+)/i, "");
+
+  const nextTrimStart = next.replace(/^[ \t\r\n]+/, "");
+  // 1. Exact suffix-to-prefix overlap check (4..280 chars), also tolerating up to 40 chars of leading quote/ellipsis wrapper
+  const headWindow = nextTrimStart.slice(0, 340);
+  const maxOverlap = Math.min(280, prev.length, headWindow.length);
+  for (let len = maxOverlap; len >= 5; len--) {
+    const suffix = prev.slice(prev.length - len);
+    const pos = headWindow.indexOf(suffix);
+    if (pos === 0 || (pos > 0 && pos <= 12 && /^[."“”'‘’…\-–—\s]+$/.test(headWindow.slice(0, pos)))) {
+      return prev + nextTrimStart.slice(pos + len);
+    }
+  }
+
+  // 2. Fallback join if the model did not repeat the anchor
+  if (/^\s/.test(next) || /\s$/.test(prev)) {
+    return prev + next;
+  }
+  const lastCh = prev[prev.length - 1];
+  if (/[-–—/([{"“‘]/.test(lastCh) || /^[.,!?;:)\]}"”’—–-]/.test(nextTrimStart)) {
+    return prev + nextTrimStart;
+  }
+  return prev + " " + nextTrimStart;
+}
+
+async function executeOpenRouterSingleTurn({
+  modelKey,
+  submodelLabel,
+  label,
+  openrouterId,
+  messages,
+  initialMaxTokens,
+  startedAtMs,
+  timeoutSeconds = 600,
+  openrouterApiKey,
+  onShrinkUserContent = null,
+}) {
+  const maxAttempts = 4;
+  let effMaxTokens = initialMaxTokens;
   let omitMaxTokens = false;
-  let effUserContent = userContent;
-  let reducedTokensForContext = false;
+  let curMessages = messages;
+  let stepDownIdx = 0;
+  const contextTokenSteps = [16384, 10240, 6144];
   let lastFailure = null;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const elapsedSec = Math.floor((Date.now() - started) / 1000);
+    const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
     const remTimeoutSec = Number(timeoutSeconds) > 0 ? Math.max(15, Number(timeoutSeconds) - elapsedSec) : 0;
     const payload = {
       model: openrouterId,
-      messages: [{ role: "user", content: effUserContent }],
+      messages: curMessages,
       stream: false,
       usage: { include: true },
       ...(!omitMaxTokens && effMaxTokens > 0 ? { max_tokens: effMaxTokens } : {}),
@@ -2172,31 +2216,36 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
           /maximum context length|context_length_exceeded|context length|prompt is too long|too many tokens|input is too long|exceeds the maximum|token limit/i.test(msgStr);
 
         if (isContextLengthErr && attempt < maxAttempts) {
-          // Step 1: Keep 100% of the uploaded file intact and shrink/omit reserved output max_tokens so input + output fits the model's window
-          if (!reducedTokensForContext && !omitMaxTokens && effMaxTokens > 4096) {
-            reducedTokensForContext = true;
-            effMaxTokens = 4096;
+          // Check if the provider stated exact context limit & prompt token count (e.g. "maximum context length is 131072 tokens. However, you requested 140000 tokens (115424 in the messages, 24576 in the completion)")
+          const exactPair = msgStr.match(/maximum context length is\s*(\d+)[^]*?\((\d+)\s+in the messages/i);
+          if (exactPair && !omitMaxTokens) {
+            const maxCtx = Number(exactPair[1]);
+            const msgToks = Number(exactPair[2]);
+            const availOut = maxCtx - msgToks - 256;
+            if (Number.isFinite(availOut) && availOut >= 2048) {
+              effMaxTokens = availOut;
+              continue;
+            }
+          }
+          // Step down effMaxTokens gradually first so 100% of the uploaded file stays intact
+          while (stepDownIdx < contextTokenSteps.length && contextTokenSteps[stepDownIdx] >= effMaxTokens) {
+            stepDownIdx++;
+          }
+          if (!omitMaxTokens && stepDownIdx < contextTokenSteps.length) {
+            effMaxTokens = contextTokenSteps[stepDownIdx++];
             continue;
           }
-          // Step 2: Only if the input prompt alone exceeds this specific model's physical hardware token limit, fit to its ceiling
-          const curLen = getContentCharLength(effUserContent);
-          if (curLen > 48000) {
-            omitMaxTokens = true;
-            const limitMatch = msgStr.match(/(?:maximum context length is|limit(?: is|:)?|max(?:imum)?(?: of)?)\s*(\d{4,7})\s*tokens/i);
-            let targetChars = Math.floor(curLen * 0.72);
-            if (limitMatch) {
-              const maxTok = Number(limitMatch[1]);
-              if (Number.isFinite(maxTok) && maxTok >= 16000) {
-                const safeInputTokens = Math.max(12000, maxTok - 4500);
-                targetChars = Math.min(targetChars, Math.floor(safeInputTokens * 3.35));
-              }
+          // Only if the input prompt alone exceeds this specific model's physical hardware token limit, fit to its ceiling
+          if (typeof onShrinkUserContent === "function") {
+            const shrunk = onShrinkUserContent(msgStr);
+            if (shrunk) {
+              omitMaxTokens = true;
+              curMessages = shrunk;
+              continue;
             }
-            effUserContent = applyContentCharBudget(effUserContent, Math.max(48000, targetChars));
-            continue;
           }
         }
 
-        // If a reasoning/provider endpoint dislikes max_tokens, immediately retry without it
         if (!omitMaxTokens && status === 400 && /max_tokens|max_completion_tokens/i.test(msgStr) && attempt < maxAttempts) {
           omitMaxTokens = true;
           continue;
@@ -2214,7 +2263,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
               effMaxTokens = Math.max(256, affordable - 96);
             }
           } else if (isInFlightCreditLock || isInFlightSpendLock) {
-            effMaxTokens = Math.max(768, Math.floor(effMaxTokens * 0.5));
+            effMaxTokens = Math.max(1024, Math.floor(effMaxTokens * 0.55));
           }
           const waitBase = (isInFlightCreditLock || isInFlightSpendLock)
             ? (attempt === 1 ? 3400 : 6200)
@@ -2226,45 +2275,32 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
         const creditsExhausted = status === 402 || /insufficient credits|more credits|payment required|spend limit/i.test(msgStr);
         return {
           ok: false,
-          model: modelKey,
-          submodel: submodelLabel,
-          label,
-          elapsedMs: Date.now() - started,
           creditsExhausted,
-          text: `${label} returned an error (${status}): ${msgStr}`,
+          errorText: `${label} returned an error (${status}): ${msgStr}`,
         };
       }
 
-      let content = data?.choices?.[0]?.message?.content?.trim() || "";
-      if (!content && attempt < maxAttempts) {
+      const choice = data?.choices?.[0];
+      const rawContent = typeof choice?.message?.content === "string" ? choice.message.content : "";
+      if (!rawContent.trim() && attempt < maxAttempts) {
         await sleepWithJitter(attempt * 1500, 800);
         continue;
       }
-      if (!content) content = "(No text returned)";
-      if (includeSources) {
-        const annotations = data?.choices?.[0]?.message?.annotations;
-        const citations = data?.citations;
-        if (Array.isArray(annotations) && annotations.length) {
-          const links = annotations
-            .map((a) => a?.url_citation)
-            .filter((u) => u && u.url)
-            .slice(0, 8)
-            .map((u) => `- [${u.title || u.url}](${u.url})`);
-          if (links.length) content += `\n\n**Sources:**\n${links.join("\n")}`;
-        } else if (Array.isArray(citations) && citations.length) {
-          const links = citations.slice(0, 8).map((u) => `- ${u}`);
-          content += `\n\n**Sources:**\n${links.join("\n")}`;
-        }
-      }
+      const finishReason = String(choice?.finish_reason || "").toLowerCase();
+      const nativeFinishReason = String(choice?.native_finish_reason || "").toLowerCase();
+      const hitLengthLimit =
+        finishReason === "length" ||
+        finishReason === "max_tokens" ||
+        nativeFinishReason === "length" ||
+        nativeFinishReason === "max_tokens";
       const costUsd = Number.isFinite(Number(data?.usage?.cost)) ? Number(data.usage.cost) : 0;
       return {
         ok: true,
-        model: modelKey,
-        submodel: submodelLabel,
-        label,
-        elapsedMs: Date.now() - started,
+        rawContent,
+        hitLengthLimit,
+        effMaxTokens,
+        data,
         costUsd,
-        text: content,
       };
     } catch (err) {
       const isAbort = err && err.name === "AbortError";
@@ -2276,11 +2312,8 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       }
       lastFailure = {
         ok: false,
-        model: modelKey,
-        submodel: submodelLabel,
-        label,
-        elapsedMs: Date.now() - started,
-        text: isAbort && Number(timeoutSeconds) > 0
+        creditsExhausted: false,
+        errorText: isAbort && Number(timeoutSeconds) > 0
           ? `${label} timed out after ${timeoutSeconds}s.`
           : `${label} connection error: ${errMsg}`,
       };
@@ -2289,11 +2322,127 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   }
   return lastFailure || {
     ok: false,
+    creditsExhausted: false,
+    errorText: `${label} returned an error: Request did not complete after retries.`,
+  };
+}
+
+async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, openrouterId, userContent, timeoutSeconds = 600, openrouterApiKey, runOpts = {}, includeSources = true }) {
+  const started = Date.now();
+  const depth = String(runOpts?.depth || "auto").toLowerCase();
+  const role = String(runOpts?.role || "").toLowerCase();
+  let effUserContent = userContent;
+  const initialMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
+
+  const firstTurn = await executeOpenRouterSingleTurn({
+    modelKey,
+    submodelLabel,
+    label,
+    openrouterId,
+    messages: [{ role: "user", content: effUserContent }],
+    initialMaxTokens,
+    startedAtMs: started,
+    timeoutSeconds,
+    openrouterApiKey,
+    onShrinkUserContent: (msgStr) => {
+      const curLen = getContentCharLength(effUserContent);
+      if (curLen <= 48000) return null;
+      const limitMatch = msgStr.match(/(?:maximum context length is|limit(?: is|:)?|max(?:imum)?(?: of)?)\s*(\d{4,7})\s*tokens/i);
+      let targetChars = Math.floor(curLen * 0.75);
+      if (limitMatch) {
+        const maxTok = Number(limitMatch[1]);
+        if (Number.isFinite(maxTok) && maxTok >= 16000) {
+          const safeInputTokens = Math.max(12000, maxTok - 6000);
+          targetChars = Math.min(targetChars, Math.floor(safeInputTokens * 3.35));
+        }
+      }
+      effUserContent = applyContentCharBudget(effUserContent, Math.max(48000, targetChars));
+      return [{ role: "user", content: effUserContent }];
+    },
+  });
+
+  if (!firstTurn.ok) {
+    return {
+      ok: false,
+      model: modelKey,
+      submodel: submodelLabel,
+      label,
+      elapsedMs: Date.now() - started,
+      creditsExhausted: Boolean(firstTurn.creditsExhausted),
+      text: firstTurn.errorText,
+    };
+  }
+
+  let accumulated = firstTurn.rawContent.replace(/\s+$/, "");
+  let totalCostUsd = firstTurn.costUsd || 0;
+  let lastData = firstTurn.data;
+  let needsContinuation = Boolean(firstTurn.hitLengthLimit && accumulated.trim().length > 0);
+  const maxContinuations = depth === "brief" ? 1 : (role === "solo" || role === "director" || depth === "exhaustive" ? 5 : 3);
+
+  for (let seg = 1; seg <= maxContinuations && needsContinuation; seg++) {
+    const elapsedSec = Math.floor((Date.now() - started) / 1000);
+    if (Number(timeoutSeconds) > 0 && elapsedSec >= Number(timeoutSeconds) - 20) break;
+
+    const tailAnchor = accumulated.slice(-48).replace(/^\S*\s/, "").trim() || accumulated.slice(-32);
+    const contMessages = [
+      { role: "user", content: effUserContent },
+      { role: "assistant", content: accumulated },
+      {
+        role: "user",
+        content:
+          `Your previous message was cut off mid-stream by an output token limit. Begin by repeating the exact final phrase "${tailAnchor}" and continue seamlessly from there to the end of your complete response, with zero preamble or commentary.`,
+      },
+    ];
+
+    const nextTurn = await executeOpenRouterSingleTurn({
+      modelKey,
+      submodelLabel,
+      label,
+      openrouterId,
+      messages: contMessages,
+      initialMaxTokens,
+      startedAtMs: started,
+      timeoutSeconds,
+      openrouterApiKey,
+    });
+
+    if (!nextTurn.ok || !nextTurn.rawContent || !nextTurn.rawContent.trim()) {
+      break;
+    }
+    totalCostUsd += nextTurn.costUsd || 0;
+    lastData = nextTurn.data || lastData;
+    const prevLen = accumulated.length;
+    accumulated = stitchContinuationText(accumulated, nextTurn.rawContent.replace(/\s+$/, ""));
+    // Guard against degenerate zero-progress loops
+    if (accumulated.length - prevLen < 12) break;
+    needsContinuation = Boolean(nextTurn.hitLengthLimit);
+  }
+
+  let content = accumulated.trim() || "(No text returned)";
+  if (includeSources && lastData) {
+    const annotations = lastData?.choices?.[0]?.message?.annotations;
+    const citations = lastData?.citations;
+    if (Array.isArray(annotations) && annotations.length) {
+      const links = annotations
+        .map((a) => a?.url_citation)
+        .filter((u) => u && u.url)
+        .slice(0, 8)
+        .map((u) => `- [${u.title || u.url}](${u.url})`);
+      if (links.length) content += `\n\n**Sources:**\n${links.join("\n")}`;
+    } else if (Array.isArray(citations) && citations.length) {
+      const links = citations.slice(0, 8).map((u) => `- ${u}`);
+      content += `\n\n**Sources:**\n${links.join("\n")}`;
+    }
+  }
+
+  return {
+    ok: true,
     model: modelKey,
     submodel: submodelLabel,
     label,
     elapsedMs: Date.now() - started,
-    text: `${label} returned an error: Request did not complete after retries.`,
+    costUsd: totalCostUsd,
+    text: content,
   };
 }
 
