@@ -5379,15 +5379,54 @@ function getFullPrintTitle(chat, userMsg = null) {
   return raw;
 }
 
-function buildPdfHtml(chat, msg, userMsg, includePanelists) {
+function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
   const fullTitle = getFullPrintTitle(chat, userMsg);
   const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
   const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
   const modeLabel = msg.mode ? msg.mode.toUpperCase() : "ASK";
   const depthLabel = msg.depth && msg.depth !== "auto" ? ` · ${msg.depth.toUpperCase()}` : "";
+  const fontMap = {
+    editorial: '"Newsreader", Georgia, "Iowan Old Style", serif',
+    sans: '"Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+    book: 'Georgia, "Iowan Old Style", "Palatino Linotype", serif',
+    palatino: '"Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif',
+    humanist: '"Avenir Next", "Segoe UI", -apple-system, sans-serif',
+    mono: '"SF Mono", ui-monospace, Menlo, "Courier New", monospace',
+  };
+  const spacingMap = { tight: "1.42", standard: "1.64", relaxed: "1.86", double: "2.08" };
+  const chosenFont = fontMap[styleOpts.font] || fontMap.editorial;
+  const chosenLineHeight = spacingMap[styleOpts.spacing] || "1.66";
+  const chosenAlign = styleOpts.justify === "justify" ? "justify" : (styleOpts.justify === "center" ? "center" : "left");
+  const hyphenCss = styleOpts.justify === "justify" ? "hyphens: auto; -webkit-hyphens: auto;" : "";
+  const rawScale = parseFloat(styleOpts.scale);
+  const scaleNum = Number.isFinite(rawScale) ? Math.min(1.6, Math.max(0.8, rawScale)) : 1;
+
   const promptBlock = userMsg && userMsg.text
     ? `<div class="prompt-box"><div class="prompt-label">Prompt</div><div class="prompt-text">${escapeHtmlServer(userMsg.text).replace(/\n/g, "<br />")}</div></div>`
     : "";
+
+  const isBriefMsg = msg && msg.depth === "brief";
+  let essayTitle = isBriefMsg ? "" : String((msg && msg.essayTitle) || "").trim();
+  let essaySubtitle = isBriefMsg ? "" : String((msg && msg.essaySubtitle) || "").trim();
+  let essayBodyText = String((msg && msg.text) || "");
+  if (!isBriefMsg && !essayTitle) {
+    const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+    if (hm) {
+      const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+      const ci = fullT.indexOf(": ");
+      if (ci >= 3 && fullT.length - ci - 2 >= 3) {
+        essayTitle = fullT.slice(0, ci).trim();
+        essaySubtitle = fullT.slice(ci + 2).trim();
+      } else {
+        essayTitle = fullT;
+      }
+      essayBodyText = essayBodyText.slice(hm[0].length).replace(/^\s+/, "");
+    }
+  }
+  const essayTitleBlock = essayTitle
+    ? `<header class="essay-title-block"><h1 class="essay-main-title">${escapeHtmlServer(essayTitle)}</h1>${essaySubtitle ? `<p class="essay-subtitle">${escapeHtmlServer(essaySubtitle)}</p>` : ""}</header>`
+    : "";
+
   let panelistsBlock = "";
   if (includePanelists && Array.isArray(msg.panelists) && msg.panelists.length) {
     const items = msg.panelists.map((p) =>
@@ -5400,22 +5439,29 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
 <head>
 <meta charset="UTF-8" />
 <title>${escapeHtmlServer(fullTitle || "Model Collab Studio")}</title>
+<link rel="preconnect" href="https://fonts.bunny.net" />
+<link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800|newsreader:400,400i,500,600,700&display=swap" rel="stylesheet" />
 <style>
-  @page { size: letter; margin: 0.72in 0.75in; }
+  @page { size: letter; margin: 0.65in 0.68in; }
   * { box-sizing: border-box; }
+  :root {
+    --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-reading: ${chosenFont};
+    --answer-scale: ${scaleNum};
+  }
   body {
     margin: 0;
     color: #1c1b18;
-    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
-    font-size: 11pt;
-    line-height: 1.62;
+    font-family: var(--font-reading);
+    font-size: calc(11.5pt * var(--answer-scale, 1));
+    line-height: ${chosenLineHeight};
     background: #ffffff;
   }
   .doc-header {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-ui);
     border-bottom: 1.5px solid #e2ded5;
-    padding-bottom: 12px;
-    margin-bottom: 18px;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
   }
   .kicker {
     font-size: 8.5pt;
@@ -5426,8 +5472,8 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     margin-bottom: 4px;
   }
   .doc-title {
-    margin: 0 0 6px;
-    font-size: 17pt;
+    margin: 0 0 5px;
+    font-size: 16pt;
     line-height: 1.3;
     color: #111;
     font-weight: 700;
@@ -5447,8 +5493,8 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     margin-bottom: 18px;
   }
   .prompt-label {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 8.5pt;
+    font-family: var(--font-ui);
+    font-size: 8pt;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -5456,58 +5502,96 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     margin-bottom: 4px;
   }
   .prompt-text {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    font-size: 10pt;
-    line-height: 1.5;
-    color: #2c2a26;
+    font-family: var(--font-reading);
+    font-size: 10.5pt;
+    line-height: 1.54;
+    color: #1c1b18;
     white-space: normal;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .prose > *:first-child { margin-top: 0; }
-  .prose p { margin: 0 0 10px; }
-  .prose h1, .prose h2, .prose h3 {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  .essay-title-block {
+    text-align: center;
+    margin: 20px auto 24px;
+    padding: 4px 16px 18px;
+    max-width: 92%;
+  }
+  .essay-title-block::after {
+    content: "";
+    display: block;
+    width: 56px;
+    height: 1.5px;
+    background: #5f748e;
+    opacity: 0.45;
+    margin: 15px auto 0;
+    border-radius: 2px;
+  }
+  .essay-main-title {
+    margin: 0;
+    font-family: var(--font-reading);
+    font-size: 1.62em;
+    font-weight: 700;
+    line-height: 1.24;
+    letter-spacing: -0.015em;
     color: #111;
+  }
+  .essay-subtitle {
+    margin: 8px auto 0;
+    font-family: var(--font-reading);
+    font-size: 1.04em;
+    font-weight: 400;
+    font-style: italic;
+    line-height: 1.42;
+    color: #656159;
+    max-width: 88%;
+  }
+  .prose > *:first-child { margin-top: 0; }
+  .prose p { margin: 0 0 10px; text-align: ${chosenAlign}; ${hyphenCss} }
+  .prose h1, .prose h2, .prose h3 {
+    font-family: var(--font-reading);
+    color: #111;
+    font-weight: 700;
     page-break-after: avoid;
     break-after: avoid;
   }
-  .prose h1 { font-size: 14.5pt; margin: 18px 0 8px; }
-  .prose h2 { font-size: 12.5pt; margin: 16px 0 6px; }
-  .prose h3 { font-size: 11pt; margin: 13px 0 5px; }
+  .prose h1 { font-size: calc(15.5pt * var(--answer-scale, 1)); margin: 16px 0 8px; line-height: 1.3; }
+  .prose h2 { font-size: calc(13pt * var(--answer-scale, 1)); margin: 14px 0 6px; line-height: 1.35; }
+  .prose h3 { font-size: calc(11.5pt * var(--answer-scale, 1)); margin: 12px 0 5px; line-height: 1.4; }
   .prose ul, .prose ol { margin: 0 0 10px; padding-left: 22px; }
-  .prose li { margin-bottom: 4px; }
+  .prose li { margin-bottom: 5px; text-align: ${chosenAlign}; ${hyphenCss} }
+  .prose strong { font-weight: 700; color: #111; }
   .prose blockquote {
     margin: 10px 0;
-    padding: 6px 12px;
-    border-left: 2.5px solid #cbd5e1;
-    color: #4f4b44;
+    padding: 7px 13px;
+    border-left: 3px solid #5f748e;
+    color: #3a3731;
     background: #faf9f6;
   }
   .prose code {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 9.2pt;
-    background: #f1efe9;
+    font-size: calc(9.2pt * var(--answer-scale, 1));
+    background: #f4f3ef;
     padding: 1px 4px;
     border-radius: 4px;
+    border: 1px solid #d9d5cc;
   }
   .prose pre {
     background: #f4f3ef;
-    border: 1px solid #e2ded5;
+    border: 1px solid #d9d5cc;
     padding: 10px 12px;
     border-radius: 6px;
     overflow-x: auto;
-    font-size: 8.8pt;
+    font-size: calc(9pt * var(--answer-scale, 1));
     line-height: 1.45;
     page-break-inside: avoid;
   }
-  .prose pre code { background: transparent; padding: 0; }
+  .prose pre code { background: transparent; padding: 0; border: none; }
   .prose table {
     width: 100%;
     border-collapse: collapse;
     margin: 12px 0;
-    font-size: 9.5pt;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: calc(9.5pt * var(--answer-scale, 1));
+    font-family: var(--font-reading);
   }
   .prose th, .prose td {
     border: 1px solid #d9d5cc;
@@ -5515,12 +5599,13 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     text-align: left;
     vertical-align: top;
   }
-  .prose th { background: #f5f3ed; font-weight: 700; }
-  .prose a { color: #1d4ed8; text-decoration: underline; }
+  .prose th { background: #f5f3ed; font-weight: 700; color: #111; }
+  .prose tr:nth-child(even) td { background: #fcfbf8; }
+  .prose a { color: #2557a7; text-decoration: underline; }
   .prose hr { border: none; border-top: 1px solid #e2ded5; margin: 14px 0; }
   .panelists-wrap { margin-top: 24px; padding-top: 14px; border-top: 1.5px solid #e2ded5; }
   .section-divider {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-ui);
     font-size: 9.5pt;
     font-weight: 700;
     text-transform: uppercase;
@@ -5531,10 +5616,10 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
   .panelist { margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid #ece8df; }
   .panelist:last-child { border-bottom: none; }
   .panelist h3 {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--font-ui);
     font-size: 11.5pt;
     margin: 0 0 8px;
-    color: #1c1b18;
+    color: #111;
   }
 </style>
 </head>
@@ -5545,7 +5630,8 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists) {
     <div class="doc-meta">${escapeHtmlServer(msg.directorLabel || "AI Team")} · ${escapeHtmlServer(modeLabel + depthLabel)}</div>
   </header>
   ${promptBlock}
-  <article class="prose">${renderMarkdownServer(msg.text || "")}</article>
+  ${essayTitleBlock}
+  <article class="prose">${renderMarkdownServer(essayBodyText)}</article>
   ${panelistsBlock}
 </body>
 </html>`;
@@ -5794,8 +5880,17 @@ function findChromeBinary() {
   return null;
 }
 
-function generatePdfBuffer(chat, msg, userMsg, includePanelists) {
-  const html = buildPdfHtml(chat, msg, userMsg, includePanelists);
+function decodeClientPdfBase64(rawBase64) {
+  if (!rawBase64 || typeof rawBase64 !== "string") return null;
+  try {
+    const buf = Buffer.from(rawBase64.trim(), "base64");
+    if (buf.length > 100 && buf.subarray(0, 5).toString("ascii") === "%PDF-") return buf;
+  } catch {}
+  return null;
+}
+
+function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {}) {
+  const html = buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts);
   const stamp = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
   const tmpHtml = path.join(os.tmpdir(), `mc-export-${stamp}.html`);
   const tmpPdf = path.join(os.tmpdir(), `mc-export-${stamp}.pdf`);
@@ -7932,7 +8027,13 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: "Response not found." });
         return;
       }
-      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const styleOpts = {
+        font: String(url.searchParams.get("font") || "").trim(),
+        spacing: String(url.searchParams.get("spacing") || "").trim(),
+        justify: String(url.searchParams.get("justify") || "").trim(),
+        scale: String(url.searchParams.get("scale") || "").trim(),
+      };
+      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, styleOpts);
       const filename = slugifyFilename(found.chat.title);
       res.writeHead(200, {
         "Content-Type": "application/pdf",
@@ -8204,7 +8305,7 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 404, { error: "Response not found." });
           return;
         }
-        const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+        const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
         const filename = slugifyFilename(found.chat.title);
         attachment = { filename, contentType: "application/pdf", buffer: pdfBuf };
         if (!subject) subject = found.chat.title || "Model Collab Studio Response";
@@ -8301,7 +8402,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: "Response not found." });
         return;
       }
-      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
       const filename = slugifyFilename(found.chat.title);
       const outPath = path.join(os.tmpdir(), filename);
       fs.writeFileSync(outPath, pdfBuf);

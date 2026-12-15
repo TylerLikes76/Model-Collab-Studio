@@ -14,6 +14,8 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <link rel="preconnect" href="https://fonts.bunny.net" />
   <link href="https://fonts.bunny.net/css?family=plus-jakarta-sans:400,500,600,700,800|newsreader:400,400i,500,600,700&display=swap" rel="stylesheet" />
+  <script defer src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
   <title>Model Collab Studio</title>
   <style>
     :root {
@@ -274,32 +276,88 @@
     }
     html[data-output-font="editorial"] .bubble.assistant .md-body,
     html[data-output-font="editorial"] .bubble.assistant .essay-main-title,
-    html[data-output-font="editorial"] .bubble.assistant .essay-subtitle { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
+    html[data-output-font="editorial"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="editorial"] .pdf-sheet .md-body,
+    html[data-output-font="editorial"] .pdf-sheet .essay-main-title,
+    html[data-output-font="editorial"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="editorial"] #printArea .md-body,
+    html[data-output-font="editorial"] #printArea .essay-main-title,
+    html[data-output-font="editorial"] #printArea .essay-subtitle { font-family: "Newsreader", Georgia, "Iowan Old Style", serif; }
     html[data-output-font="sans"] .bubble.assistant .md-body,
     html[data-output-font="sans"] .bubble.assistant .essay-main-title,
-    html[data-output-font="sans"] .bubble.assistant .essay-subtitle { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    html[data-output-font="sans"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="sans"] .pdf-sheet .md-body,
+    html[data-output-font="sans"] .pdf-sheet .essay-main-title,
+    html[data-output-font="sans"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="sans"] #printArea .md-body,
+    html[data-output-font="sans"] #printArea .essay-main-title,
+    html[data-output-font="sans"] #printArea .essay-subtitle { font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     html[data-output-font="book"] .bubble.assistant .md-body,
     html[data-output-font="book"] .bubble.assistant .essay-main-title,
-    html[data-output-font="book"] .bubble.assistant .essay-subtitle { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
+    html[data-output-font="book"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="book"] .pdf-sheet .md-body,
+    html[data-output-font="book"] .pdf-sheet .essay-main-title,
+    html[data-output-font="book"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="book"] #printArea .md-body,
+    html[data-output-font="book"] #printArea .essay-main-title,
+    html[data-output-font="book"] #printArea .essay-subtitle { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
     html[data-output-font="palatino"] .bubble.assistant .md-body,
     html[data-output-font="palatino"] .bubble.assistant .essay-main-title,
-    html[data-output-font="palatino"] .bubble.assistant .essay-subtitle { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
+    html[data-output-font="palatino"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="palatino"] .pdf-sheet .md-body,
+    html[data-output-font="palatino"] .pdf-sheet .essay-main-title,
+    html[data-output-font="palatino"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="palatino"] #printArea .md-body,
+    html[data-output-font="palatino"] #printArea .essay-main-title,
+    html[data-output-font="palatino"] #printArea .essay-subtitle { font-family: "Palatino Linotype", "Book Antiqua", Palatino, "Hoefler Text", serif; }
     html[data-output-font="humanist"] .bubble.assistant .md-body,
     html[data-output-font="humanist"] .bubble.assistant .essay-main-title,
-    html[data-output-font="humanist"] .bubble.assistant .essay-subtitle { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
+    html[data-output-font="humanist"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="humanist"] .pdf-sheet .md-body,
+    html[data-output-font="humanist"] .pdf-sheet .essay-main-title,
+    html[data-output-font="humanist"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="humanist"] #printArea .md-body,
+    html[data-output-font="humanist"] #printArea .essay-main-title,
+    html[data-output-font="humanist"] #printArea .essay-subtitle { font-family: "Avenir Next", "Segoe UI", -apple-system, sans-serif; }
     html[data-output-font="mono"] .bubble.assistant .md-body,
     html[data-output-font="mono"] .bubble.assistant .essay-main-title,
-    html[data-output-font="mono"] .bubble.assistant .essay-subtitle { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
-    html[data-line-spacing="tight"] .bubble.assistant .md-body { line-height: 1.42; }
-    html[data-line-spacing="standard"] .bubble.assistant .md-body { line-height: 1.64; }
-    html[data-line-spacing="relaxed"] .bubble.assistant .md-body { line-height: 1.86; }
-    html[data-line-spacing="double"] .bubble.assistant .md-body { line-height: 2.08; }
+    html[data-output-font="mono"] .bubble.assistant .essay-subtitle,
+    html[data-output-font="mono"] .pdf-sheet .md-body,
+    html[data-output-font="mono"] .pdf-sheet .essay-main-title,
+    html[data-output-font="mono"] .pdf-sheet .essay-subtitle,
+    html[data-output-font="mono"] #printArea .md-body,
+    html[data-output-font="mono"] #printArea .essay-main-title,
+    html[data-output-font="mono"] #printArea .essay-subtitle { font-family: "SF Mono", ui-monospace, Menlo, "Courier New", monospace; }
+    html[data-line-spacing="tight"] .bubble.assistant .md-body,
+    html[data-line-spacing="tight"] .pdf-sheet .md-body,
+    html[data-line-spacing="tight"] #printArea .md-body { line-height: 1.42; }
+    html[data-line-spacing="standard"] .bubble.assistant .md-body,
+    html[data-line-spacing="standard"] .pdf-sheet .md-body,
+    html[data-line-spacing="standard"] #printArea .md-body { line-height: 1.64; }
+    html[data-line-spacing="relaxed"] .bubble.assistant .md-body,
+    html[data-line-spacing="relaxed"] .pdf-sheet .md-body,
+    html[data-line-spacing="relaxed"] #printArea .md-body { line-height: 1.86; }
+    html[data-line-spacing="double"] .bubble.assistant .md-body,
+    html[data-line-spacing="double"] .pdf-sheet .md-body,
+    html[data-line-spacing="double"] #printArea .md-body { line-height: 2.08; }
     html[data-justify="left"] .bubble.assistant .md-body p,
-    html[data-justify="left"] .bubble.assistant .md-body li { text-align: left; }
+    html[data-justify="left"] .bubble.assistant .md-body li,
+    html[data-justify="left"] .pdf-sheet .md-body p,
+    html[data-justify="left"] .pdf-sheet .md-body li,
+    html[data-justify="left"] #printArea .md-body p,
+    html[data-justify="left"] #printArea .md-body li { text-align: left; }
     html[data-justify="justify"] .bubble.assistant .md-body p,
-    html[data-justify="justify"] .bubble.assistant .md-body li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
+    html[data-justify="justify"] .bubble.assistant .md-body li,
+    html[data-justify="justify"] .pdf-sheet .md-body p,
+    html[data-justify="justify"] .pdf-sheet .md-body li,
+    html[data-justify="justify"] #printArea .md-body p,
+    html[data-justify="justify"] #printArea .md-body li { text-align: justify; hyphens: auto; -webkit-hyphens: auto; }
     html[data-justify="center"] .bubble.assistant .md-body p,
-    html[data-justify="center"] .bubble.assistant .md-body li { text-align: center; }
+    html[data-justify="center"] .bubble.assistant .md-body li,
+    html[data-justify="center"] .pdf-sheet .md-body p,
+    html[data-justify="center"] .pdf-sheet .md-body li,
+    html[data-justify="center"] #printArea .md-body p,
+    html[data-justify="center"] #printArea .md-body li { text-align: center; }
     html[data-width="focused"] { --reading-max-w: 720px; }
     html[data-width="wide"] { --reading-max-w: 1080px; }
     .messages-inner { max-width: var(--reading-max-w); }
@@ -1261,12 +1319,14 @@
     }
     .view-reset-btn:hover:not(:disabled) { background: var(--muted-bg); color: var(--text); }
     .view-reset-btn:disabled { opacity: 0.45; cursor: default; }
-    .msg-row.assistant .md-body { font-size: calc(16.5px * var(--answer-scale, 1)); }
-    .msg-row.assistant .md-body h1 { font-size: calc(22px * var(--answer-scale, 1)); }
-    .msg-row.assistant .md-body h2 { font-size: calc(18.5px * var(--answer-scale, 1)); }
-    .msg-row.assistant .md-body h3 { font-size: calc(16.5px * var(--answer-scale, 1)); }
-    .msg-row.assistant .md-body code, .msg-row.assistant .md-body pre code { font-size: calc(13px * var(--answer-scale, 1)); }
-    .msg-row.assistant .md-body table { font-size: calc(13.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body, .pdf-sheet .md-body, #printArea .md-body { font-size: calc(16.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h1, .pdf-sheet .md-body h1, #printArea .md-body h1 { font-size: calc(22px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h2, .pdf-sheet .md-body h2, #printArea .md-body h2 { font-size: calc(18.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body h3, .pdf-sheet .md-body h3, #printArea .md-body h3 { font-size: calc(16.5px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body code, .msg-row.assistant .md-body pre code,
+    .pdf-sheet .md-body code, .pdf-sheet .md-body pre code,
+    #printArea .md-body code, #printArea .md-body pre code { font-size: calc(13px * var(--answer-scale, 1)); }
+    .msg-row.assistant .md-body table, .pdf-sheet .md-body table, #printArea .md-body table { font-size: calc(13.5px * var(--answer-scale, 1)); }
     .msg-row.assistant details .peer-body { font-size: calc(15.5px * var(--answer-scale, 1)); }
     .prompt-action-row { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 5px; padding-right: 4px; font-family: var(--font-ui); }
     .prompt-action-btn { background: transparent; border: none; font-family: var(--font-ui); font-size: 12px; font-weight: 500; color: var(--muted); padding: 2px 6px; border-radius: 5px; cursor: pointer; transition: color 0.14s ease, background 0.14s ease; }
@@ -1476,42 +1536,57 @@
     #printArea { display: none; }
     @media print {
       @page { margin: 0.65in; }
-      html, body { height: auto !important; overflow: visible !important; background: #fff !important; color: #1c1b18 !important; display: block !important; }
-      .sidebar, .main, .backdrop, .toast, .overlay-modal, .auth-overlay, .row-menu, .media-lightbox, .media-send-menu, .streamline-modal-backdrop, .add-shortcut-fab, .update-banner { display: none !important; }
+      html, body {
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        color: #1c1b18 !important;
+        display: block !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      body > *:not(#printArea) { display: none !important; }
       #printArea {
         display: block !important;
+        --bg: #ffffff;
+        --card: #ffffff;
+        --muted-bg: #f1efe9;
+        --text: #1c1b18;
+        --muted: #656159;
+        --border: #e2ded5;
+        --accent: #2557a7;
         color: #1c1b18 !important;
-        font-family: var(--font-reading);
-        font-size: 11pt;
-        line-height: 1.65;
         padding: 0;
+        margin: 0;
       }
-      #printArea .md-body { font-size: 11pt; line-height: 1.65; color: #1c1b18 !important; }
+      #printArea .md-body { color: #1c1b18 !important; }
       #printArea .md-body strong { color: #111 !important; }
-      #printArea .md-body h1 { font-size: 15.5pt; font-weight: 700; margin: 14pt 0 6pt; page-break-after: avoid; color: #111 !important; }
-      #printArea .md-body h2 { font-size: 13pt; font-weight: 700; margin: 12pt 0 5pt; page-break-after: avoid; color: #111 !important; }
-      #printArea .md-body h3 { font-size: 11.5pt; font-weight: 700; margin: 10pt 0 4pt; page-break-after: avoid; color: #111 !important; }
-      #printArea .md-body p { margin: 0 0 9pt; }
-      #printArea .md-body ul, #printArea .md-body ol { margin: 0 0 9pt; padding-left: 18pt; }
-      #printArea .md-body li { margin-bottom: 4pt; }
+      #printArea .md-body h1 { font-weight: 700; margin: 18px 0 10px; line-height: 1.3; page-break-after: avoid; break-after: avoid; color: #111 !important; }
+      #printArea .md-body h2 { font-weight: 700; margin: 16px 0 8px; line-height: 1.35; page-break-after: avoid; break-after: avoid; color: #111 !important; }
+      #printArea .md-body h3 { font-weight: 700; margin: 14px 0 6px; line-height: 1.4; page-break-after: avoid; break-after: avoid; color: #111 !important; }
+      #printArea .md-body p { margin: 0 0 12px; }
+      #printArea .md-body ul, #printArea .md-body ol { margin: 0 0 12px; padding-left: 22px; }
+      #printArea .md-body li { margin-bottom: 6px; }
       #printArea .md-body pre, #printArea .md-body code { background: #f4f3ef !important; color: #1c1b18 !important; border: 1px solid #d9d5cc; }
+      #printArea .md-body pre code { border: none; background: transparent !important; }
       #printArea .md-body blockquote { background: #faf9f6 !important; color: #3a3731 !important; border-left: 3px solid #5f748e !important; }
+      #printArea .md-body th { background: #f5f3ed !important; color: #111 !important; }
+      #printArea .md-body tr:nth-child(even) td { background: #fcfbf8 !important; }
+      #printArea .essay-title-block { text-align: center; margin: 18px auto 24px; padding: 4px 14px 18px; max-width: 92%; }
+      #printArea .essay-title-block::after { content: ""; display: block; width: 56px; height: 1.5px; background: #5f748e; opacity: 0.45; margin: 14px auto 0; border-radius: 2px; }
+      #printArea .essay-main-title { color: #111 !important; }
+      #printArea .essay-subtitle { color: #656159 !important; }
       #printArea .p-head { border-bottom: 1.5px solid #e2ded5; padding-bottom: 10px; margin-bottom: 16px; }
-      #printArea .p-kicker, #printArea .archive-reader-kicker { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #5f748e !important; margin-bottom: 3px; }
-      #printArea .p-title, #printArea .archive-reader-h1 { margin: 0 0 4px; font-size: 16pt; line-height: 1.3; color: #111 !important; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-      #printArea .p-meta, #printArea .archive-reader-meta, #printArea .archive-reader-answer-meta { font-size: 9.5pt; color: #656159 !important; }
-      #printArea .archive-reader-meta { border-bottom: 1.5px solid #e2ded5; padding-bottom: 10px; margin-bottom: 16px; }
-      #printArea .archive-folder-tag { background: #f1efe9 !important; color: #3a3731 !important; border: 1px solid #d9d5cc !important; }
-      #printArea .p-prompt, #printArea .archive-reader-prompt { background: #f7f6f2 !important; color: #1c1b18 !important; border-left: 3px solid #5f748e !important; padding: 9px 13px; margin-bottom: 16px; font-size: 10pt; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
-      #printArea .p-prompt-lbl, #printArea .archive-reader-prompt-lbl { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5f748e !important; margin-bottom: 3px; }
-      #printArea .archive-reader-answer { color: #1c1b18 !important; }
-      #printArea .archive-reader-panelists { border-top: 1px solid #d9d5cc !important; margin-top: 14px; padding-top: 10px; }
-      #printArea .archive-reader-panelists summary { color: #5f748e !important; }
-      #printArea .archive-reader-panelist-item { background: #faf9f6 !important; border: 1px solid #e2ded5 !important; color: #1c1b18 !important; }
+      #printArea .p-kicker { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #5f748e !important; margin-bottom: 3px; }
+      #printArea .p-title { margin: 0 0 4px; font-size: 16pt; line-height: 1.3; color: #111 !important; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      #printArea .p-meta { font-size: 9.5pt; color: #656159 !important; }
+      #printArea .p-prompt { background: #f7f6f2 !important; color: #1c1b18 !important; border-left: 3px solid #5f748e !important; padding: 9px 13px; margin-bottom: 16px; font-size: 10pt; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+      #printArea .p-prompt-lbl { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5f748e !important; margin-bottom: 3px; }
       #printArea .p-panel-div { margin-top: 22px; padding-top: 12px; border-top: 1.5px solid #e2ded5; font-size: 9.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #5f748e; }
       #printArea .p-panel { margin-top: 12px; padding-bottom: 10px; border-bottom: 1px solid #ece8df; }
       #printArea .p-panel:last-child { border-bottom: none; }
-      #printArea .p-panel h3 { font-size: 11.5pt; margin: 0 0 6px; }
+      #printArea .p-panel h3 { font-size: 11.5pt; margin: 0 0 6px; color: #111 !important; }
     }
 
     details {
@@ -2369,16 +2444,32 @@
       max-width: 780px;
       margin: 0 auto;
       background: #ffffff;
-      border: 1px solid var(--border);
+      --bg: #ffffff;
+      --card: #ffffff;
+      --muted-bg: #f1efe9;
+      --text: #1c1b18;
+      --muted: #656159;
+      --border: #e2ded5;
+      color: #1c1b18;
+      border: 1px solid #e2ded5;
       border-radius: 12px;
       padding: 24px 22px;
       box-shadow: 0 2px 12px rgba(0,0,0,0.06);
     }
+    .pdf-sheet .md-body { color: #1c1b18; }
+    .pdf-sheet .md-body strong { color: #111; }
+    .pdf-sheet .md-body blockquote { background: #faf9f6; color: #3a3731; border-left: 3px solid #5f748e; }
+    .pdf-sheet .md-body code, .pdf-sheet .md-body pre { background: #f4f3ef; color: #1c1b18; }
+    .pdf-sheet .md-body pre code { background: transparent; }
+    .pdf-sheet .md-body th { background: #f5f3ed; color: #111; }
+    .pdf-sheet .md-body tr:nth-child(even) td { background: #fcfbf8; }
+    .pdf-sheet .essay-main-title { color: #111; }
+    .pdf-sheet .essay-subtitle { color: #656159; }
     .pdf-sheet .p-head { border-bottom: 1.5px solid #e2ded5; padding-bottom: 10px; margin-bottom: 16px; }
     .pdf-sheet .p-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #5f748e; margin-bottom: 4px; }
     .pdf-sheet .p-title { margin: 0 0 4px; font-size: 20px; line-height: 1.3; color: #111; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
     .pdf-sheet .p-meta { font-size: 12.5px; color: #656159; }
-    .pdf-sheet .p-prompt { font-family: var(--font-reading); background: #f7f6f2; border-left: 3px solid #5f748e; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-bottom: 16px; font-size: 15px; line-height: 1.56; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
+    .pdf-sheet .p-prompt { font-family: var(--font-reading); background: #f7f6f2; color: #1c1b18; border-left: 3px solid #5f748e; padding: 10px 14px; border-radius: 0 8px 8px 0; margin-bottom: 16px; font-size: 15px; line-height: 1.56; white-space: normal; overflow-wrap: anywhere; word-break: break-word; }
     .pdf-sheet .p-prompt-lbl { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #5f748e; margin-bottom: 3px; }
     .pdf-sheet .p-panel-div { margin-top: 22px; padding-top: 12px; border-top: 1.5px solid #e2ded5; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #5f748e; }
     .pdf-sheet .p-panel { margin-top: 14px; padding-bottom: 12px; border-bottom: 1px solid #ece8df; }
@@ -4883,8 +4974,7 @@
       </div>
       <div class="overlay-head-actions">
         <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email PDF</button>
-        <button type="button" class="share-btn" id="pdfModalTextBtn">Text / Share</button>
-        <button type="button" class="share-btn" id="pdfModalPrintBtn">Print</button>
+        <button type="button" class="share-btn" id="pdfModalTextBtn" title="Share or print this PDF"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Share / Print PDF</span></button>
         <button type="button" class="share-btn" id="pdfModalShareBtn">Save PDF</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
       </div>
@@ -4923,7 +5013,6 @@
         <button type="button" class="archive-pin-btn" id="archiveReaderPinBtn" title="Pin to top of Archive">Pin</button>
         <button type="button" class="share-btn" id="archiveReaderCopyBtn" title="Copy formatted text">Copy</button>
         <button type="button" class="share-btn" id="archiveReaderShareBtn" title="Share or download PDF">Share</button>
-        <button type="button" class="share-btn" id="archiveReaderPrintBtn" title="Print or save as PDF">Print</button>
         <button type="button" class="share-btn" id="archiveReaderWorkspaceBtn" title="Open in main chat workspace">Workspace</button>
         <button type="button" class="overlay-close-btn" id="archiveReaderCloseBtn" aria-label="Close Reader" title="Close Reader">✕</button>
       </div>
@@ -6874,7 +6963,6 @@
       const backBtn = document.getElementById("archiveReaderBackBtn");
       const copyBtn = document.getElementById("archiveReaderCopyBtn");
       const shareBtn = document.getElementById("archiveReaderShareBtn");
-      const printBtn = document.getElementById("archiveReaderPrintBtn");
       const wsBtn = document.getElementById("archiveReaderWorkspaceBtn");
 
       backBtn.textContent = fromProject ? `← ${fromProject.name}` : "← Archive";
@@ -6886,7 +6974,6 @@
       sheet.innerHTML = `<div class="archive-empty">Loading document…</div>`;
       copyBtn.style.display = "";
       shareBtn.style.display = "";
-      printBtn.style.display = "";
       wsBtn.style.display = "";
       modal.classList.add("open");
       document.getElementById("archiveReaderBody").scrollTop = 0;
@@ -6995,11 +7082,6 @@
           showToast(ok ? "Copied document text to clipboard." : "Could not copy text.");
         };
         shareBtn.onclick = () => shareChatFromList({ ...c, id: chat.id || c.id, title });
-        printBtn.onclick = () => {
-          const area = document.getElementById("printArea");
-          if (area && sheet) area.innerHTML = sheet.innerHTML;
-          window.print();
-        };
         wsBtn.onclick = async () => {
           closeArchiveReader();
           closeArchiveModal();
@@ -7019,7 +7101,6 @@
       const backBtn = document.getElementById("archiveReaderBackBtn");
       const copyBtn = document.getElementById("archiveReaderCopyBtn");
       const shareBtn = document.getElementById("archiveReaderShareBtn");
-      const printBtn = document.getElementById("archiveReaderPrintBtn");
       const wsBtn = document.getElementById("archiveReaderWorkspaceBtn");
 
       backBtn.textContent = "← Archive";
@@ -7027,7 +7108,6 @@
       headTitle.textContent = p.name || "Archived Project";
       copyBtn.style.display = "none";
       shareBtn.style.display = "none";
-      printBtn.style.display = "none";
       wsBtn.style.display = "none";
       const pinBtnProj = document.getElementById("archiveReaderPinBtn");
       if (pinBtnProj) {
@@ -8044,65 +8124,345 @@
     }
 
     function buildPdfUrl(msg, msgIndex, includePanelists, download = false) {
+      const root = document.documentElement;
       const params = new URLSearchParams();
       params.set("chatId", state.chatId || "");
-      if (msg.id) params.set("msgId", msg.id);
+      if (msg && msg.id) params.set("msgId", msg.id);
       params.set("msgIndex", String(msgIndex));
       if (includePanelists) params.set("panelists", "1");
       if (download) params.set("download", "1");
+      const outFont = root.getAttribute("data-output-font") || "";
+      const lineSpacing = root.getAttribute("data-line-spacing") || "";
+      const justify = root.getAttribute("data-justify") || "";
+      const scale = getComputedStyle(root).getPropertyValue("--answer-scale").trim() || "";
+      if (outFont) params.set("font", outFont);
+      if (lineSpacing) params.set("spacing", lineSpacing);
+      if (justify) params.set("justify", justify);
+      if (scale) params.set("scale", scale);
       return `/api/pdf?${params.toString()}`;
     }
 
-    function printSingleResponse(msg, msgIndex, includePanelists) {
-      let userMsg = null;
+    function findPromptMessageBefore(messages, msgIndex) {
+      if (!Array.isArray(messages)) return null;
       for (let j = msgIndex - 1; j >= 0; j--) {
-        if (state.messages[j] && state.messages[j].role === "user") { userMsg = state.messages[j]; break; }
+        if (messages[j] && messages[j].role === "user") return messages[j];
       }
-      const title = getFullPrintTitle(getCurrentChatTitle(), userMsg);
-      const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
+      return null;
+    }
+
+    function buildPdfSheetInnerHtml(title, msg, userMsg, includePanelists) {
+      const fullTitle = getFullPrintTitle(title || "Model Collab Response", userMsg);
+      const dateObj = (msg && msg.timestamp) ? new Date(msg.timestamp) : new Date();
       const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      const modeLabel = (msg.mode || "ask").toUpperCase();
-      const depthLabel = msg.depth && msg.depth !== "auto" ? ` · ${msg.depth.toUpperCase()}` : "";
+      const modeLabel = ((msg && msg.mode) || "ask").toUpperCase();
+      const depthLabel = (msg && msg.depth && msg.depth !== "auto") ? ` · ${msg.depth.toUpperCase()}` : "";
       const promptHtml = userMsg && userMsg.text
         ? `<div class="p-prompt"><div class="p-prompt-lbl">Prompt</div><div>${escapeHtml(userMsg.text).replace(/\n/g, "<br />")}</div></div>`
         : "";
+      const isBriefMsg = msg && msg.depth === "brief";
+      let essayTitle = isBriefMsg ? "" : ((msg && msg.essayTitle) || "").trim();
+      let essaySubtitle = isBriefMsg ? "" : ((msg && msg.essaySubtitle) || "").trim();
+      let essayBodyText = (msg && msg.text) || "";
+      if (!isBriefMsg && !essayTitle && typeof essayBodyText === "string") {
+        const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+        if (hm) {
+          const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+          const ci = fullT.indexOf(": ");
+          if (ci >= 3 && fullT.length - ci - 2 >= 3) {
+            essayTitle = fullT.slice(0, ci).trim();
+            essaySubtitle = fullT.slice(ci + 2).trim();
+          } else {
+            essayTitle = fullT;
+          }
+          essayBodyText = essayBodyText.slice(hm[0].length).replace(/^\s+/, "");
+        }
+      }
+      const essayTitleHtml = essayTitle
+        ? `<header class="essay-title-block"><h1 class="essay-main-title">${escapeHtml(essayTitle)}</h1>${essaySubtitle ? `<p class="essay-subtitle">${escapeHtml(essaySubtitle)}</p>` : ""}</header>`
+        : "";
       let panelHtml = "";
-      if (includePanelists && Array.isArray(msg.panelists) && msg.panelists.length) {
+      if (includePanelists && msg && Array.isArray(msg.panelists) && msg.panelists.length) {
         panelHtml = `<div class="p-panel-div">Individual Model Replies</div>` +
           msg.panelists.map((p) =>
             `<div class="p-panel"><h3>${escapeHtml(p.label || "Model")}</h3><div class="md-body">${renderMarkdown(p.text || "")}</div></div>`
           ).join("");
       }
-      const area = document.getElementById("printArea");
-      area.innerHTML = `
+      return `
         <div class="p-head">
           <div class="p-kicker">Model Collab Studio · ${escapeHtml(dateStr)}</div>
-          <h1 class="p-title">${escapeHtml(title)}</h1>
-          <div class="p-meta">${escapeHtml(msg.directorLabel || "AI Team")} · ${escapeHtml(modeLabel + depthLabel)}</div>
+          <h1 class="p-title">${escapeHtml(fullTitle)}</h1>
+          <div class="p-meta">${escapeHtml((msg && msg.directorLabel) || "AI Team")} · ${escapeHtml(modeLabel + depthLabel)}</div>
         </div>
         ${promptHtml}
-        <div class="md-body">${renderMarkdown(msg.text || "")}</div>
+        ${essayTitleHtml}
+        <div class="md-body">${renderMarkdown(essayBodyText)}</div>
         ${panelHtml}`;
-      window.print();
     }
 
-    function buildFullChatPrintHtml() {
-      const title = getFullPrintTitle(getCurrentChatTitle());
-      const dateStr = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      const blocks = (state.messages || []).map((m) => {
-        if (m.role === "user") {
-          return `<div class="p-prompt"><div class="p-prompt-lbl">Prompt</div><div>${escapeHtml(m.text || "").replace(/\n/g, "<br />")}</div></div>`;
+    let pdfLibsPromise = null;
+    function loadExternalScriptOnce(src) {
+      return new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = src;
+        s.async = true;
+        s.onload = () => resolve();
+        s.onerror = () => reject(new Error(`Failed to load ${src}`));
+        document.head.appendChild(s);
+      });
+    }
+
+    async function ensurePdfRenderLibs() {
+      if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return true;
+      if (!pdfLibsPromise) {
+        pdfLibsPromise = (async () => {
+          if (!window.html2canvas) {
+            await loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js")
+              .catch(() => loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"));
+          }
+          if (!(window.jspdf && window.jspdf.jsPDF)) {
+            await loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js")
+              .catch(() => loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"));
+          }
+          return Boolean(window.html2canvas && window.jspdf && window.jspdf.jsPDF);
+        })().catch(() => {
+          pdfLibsPromise = null;
+          return false;
+        });
+      }
+      return pdfLibsPromise;
+    }
+
+    function isRowVisuallyBlank(imgData, width, rowIdx) {
+      const rowOffset = rowIdx * width * 4;
+      // Check pixels right of any left blockquote/prompt accent bar (x >= 24px at scale 2)
+      const startX = Math.min(28, Math.floor(width * 0.04));
+      const baseR = imgData[rowOffset + startX * 4];
+      const baseG = imgData[rowOffset + startX * 4 + 1];
+      const baseB = imgData[rowOffset + startX * 4 + 2];
+      // Background must be light paper/tint (not dark code/image block)
+      if (baseR < 236 || baseG < 235 || baseB < 230) return false;
+      for (let x = startX; x < width - 8; x += 3) {
+        const idx = rowOffset + x * 4;
+        if (
+          Math.abs(imgData[idx] - baseR) > 7 ||
+          Math.abs(imgData[idx + 1] - baseG) > 7 ||
+          Math.abs(imgData[idx + 2] - baseB) > 7
+        ) {
+          return false;
         }
-        return `<div style="margin-bottom:18px;"><div class="p-meta" style="margin-bottom:6px;">${escapeHtml(m.directorLabel || "AI Team")}</div><div class="md-body">${renderMarkdown(m.text || "")}</div></div>`;
-      }).join("");
-      return `<div class="p-head"><div class="p-kicker">Model Collab Studio · Full Conversation · ${escapeHtml(dateStr)}</div><h1 class="p-title">${escapeHtml(title)}</h1></div>${blocks}`;
+      }
+      return true;
     }
 
-    function printFullChat() {
-      if (!state.messages || !state.messages.length) { showToast("No messages to print yet."); return; }
-      const area = document.getElementById("printArea");
-      area.innerHTML = buildFullChatPrintHtml();
-      window.print();
+    function findCleanCanvasPageBreak(ctx, canvasWidth, curY, maxPagePx, totalHeight) {
+      const targetY = curY + maxPagePx;
+      if (targetY >= totalHeight) return totalHeight;
+      const searchWindow = Math.min(340, Math.floor(maxPagePx * 0.34));
+      const startY = Math.max(curY + Math.floor(maxPagePx * 0.55), targetY - searchWindow);
+      const bandHeight = targetY - startY;
+      if (bandHeight <= 8) return targetY;
+      const imgData = ctx.getImageData(0, startY, canvasWidth, bandHeight).data;
+
+      const gaps = [];
+      let runEnd = -1;
+      for (let r = bandHeight - 1; r >= 0; r--) {
+        if (isRowVisuallyBlank(imgData, canvasWidth, r)) {
+          if (runEnd < 0) runEnd = r;
+        } else if (runEnd >= 0) {
+          const runStart = r + 1;
+          gaps.push({ start: runStart, end: runEnd, len: runEnd - runStart + 1 });
+          runEnd = -1;
+        }
+      }
+      if (runEnd >= 0) {
+        gaps.push({ start: 0, end: runEnd, len: runEnd + 1 });
+      }
+      if (!gaps.length) return targetY;
+
+      // Prefer a paragraph gap (>= 16px at scale 2) within the bottom ~110 css px if available
+      const nearThreshold = bandHeight - Math.min(bandHeight, 220);
+      const paraGap = gaps.find((g) => g.len >= 16 && g.end >= nearThreshold);
+      if (paraGap) {
+        return startY + Math.floor((paraGap.start + paraGap.end) / 2);
+      }
+      // Otherwise pick the closest clean line gap (>= 4px) to targetY
+      const lineGap = gaps.find((g) => g.len >= 4) || gaps[0];
+      return startY + Math.floor((lineGap.start + lineGap.end) / 2);
+    }
+
+    async function buildExactScreenPdfBlob({ title, msg, userMsg, includePanelists, pdfUrl }) {
+      const libsOk = await ensurePdfRenderLibs();
+      if (libsOk && msg) {
+        let stage = null;
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]);
+          }
+          stage = document.createElement("div");
+          stage.style.cssText = "position:fixed; left:-99999px; top:0; width:700px; background:#ffffff; color:#1c1b18; padding:0; margin:0; z-index:-1; pointer-events:none;";
+          const sheet = document.createElement("div");
+          sheet.className = "pdf-sheet";
+          sheet.style.cssText = "max-width:700px; width:700px; margin:0; border:none; box-shadow:none; border-radius:0; padding:4px 6px 12px; background:#ffffff; color:#1c1b18;";
+          sheet.innerHTML = buildPdfSheetInnerHtml(title, msg, userMsg, includePanelists);
+          stage.appendChild(sheet);
+          document.body.appendChild(stage);
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+
+          const canvas = await window.html2canvas(sheet, {
+            scale: 2,
+            backgroundColor: "#ffffff",
+            useCORS: true,
+            logging: false,
+            windowWidth: 820,
+          });
+          stage.remove();
+          stage = null;
+
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter", compress: true });
+          const pageW = 612;
+          const pageH = 792;
+          const marginX = 46;
+          const marginY = 48;
+          const usableW = pageW - marginX * 2;
+          const usableH = pageH - marginY * 2;
+          const maxPageCanvasPx = Math.floor(canvas.width * (usableH / usableW));
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+          let curY = 0;
+          let pageCount = 0;
+          while (curY < canvas.height - 4) {
+            if (pageCount > 0) {
+              // Trim leading blank whitespace at the top of continuation pages
+              const trimCheckH = Math.min(80, canvas.height - curY);
+              if (trimCheckH > 4) {
+                const topData = ctx.getImageData(0, curY, canvas.width, trimCheckH).data;
+                let trimRows = 0;
+                while (trimRows < trimCheckH - 2 && isRowVisuallyBlank(topData, canvas.width, trimRows)) {
+                  trimRows++;
+                }
+                if (trimRows > 2) curY += (trimRows - 2);
+              }
+              if (curY >= canvas.height - 4) break;
+            }
+
+            const nextY = findCleanCanvasPageBreak(ctx, canvas.width, curY, maxPageCanvasPx, canvas.height);
+            const sliceH = Math.max(1, nextY - curY);
+
+            const sliceCanvas = document.createElement("canvas");
+            sliceCanvas.width = canvas.width;
+            sliceCanvas.height = sliceH;
+            const sCtx = sliceCanvas.getContext("2d");
+            sCtx.fillStyle = "#ffffff";
+            sCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
+            sCtx.drawImage(canvas, 0, curY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+
+            const imgDataUrl = sliceCanvas.toDataURL("image/jpeg", 0.93);
+            const renderedH = (sliceH / canvas.width) * usableW;
+            if (pageCount > 0) pdf.addPage("letter", "portrait");
+            pdf.addImage(imgDataUrl, "JPEG", marginX, marginY, usableW, renderedH, undefined, "FAST");
+            pageCount++;
+            curY = nextY;
+          }
+
+          return pdf.output("blob");
+        } catch (err) {
+          if (stage) { try { stage.remove(); } catch {} }
+          console.warn("Client WYSIWYG PDF render fell back to server:", err);
+        }
+      }
+      if (pdfUrl) {
+        const resp = await fetch(pdfUrl);
+        if (resp.ok) return await resp.blob();
+      }
+      throw new Error("Could not generate PDF.");
+    }
+
+    function blobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const res = String(reader.result || "");
+          const comma = res.indexOf(",");
+          resolve(comma >= 0 ? res.slice(comma + 1) : res);
+        };
+        reader.onerror = () => reject(new Error("Could not encode PDF."));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function isMobileTouchDevice() {
+      const ua = navigator.userAgent || "";
+      if (/iPhone|iPad|iPod|Android/i.test(ua)) return true;
+      if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true;
+      return false;
+    }
+
+    function isIosStandalonePwa() {
+      return Boolean(window.navigator && window.navigator.standalone === true);
+    }
+
+    function makeSafePdfFileName(rawTitle) {
+      const safe = (String(rawTitle || "").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 44) || "Response") + ".pdf";
+      return `Model-Collab-${safe}`;
+    }
+
+    async function shareOrOpenPdfForPrint({ title, msg, userMsg, includePanelists, pdfUrl }) {
+      const fullTitle = getFullPrintTitle(title || "Model Collab Response", userMsg);
+      const fileName = makeSafePdfFileName(fullTitle);
+      const useNativeMobileShare = isMobileTouchDevice() && Boolean(navigator.share && navigator.canShare);
+
+      // On Desktop, open the PDF viewer tab synchronously on click so popup blockers never block it
+      let desktopPdfWin = null;
+      if (!useNativeMobileShare) {
+        desktopPdfWin = window.open("", "_blank");
+        if (desktopPdfWin && desktopPdfWin.document) {
+          try {
+            desktopPdfWin.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(fullTitle)}</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f6f2;color:#43403a;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:15px;font-weight:500;}</style></head><body>Preparing PDF…</body></html>`);
+            desktopPdfWin.document.close();
+          } catch {}
+        }
+      }
+
+      showToast("Preparing PDF…", 2200);
+      let blob = null;
+      try {
+        blob = await buildExactScreenPdfBlob({ title: fullTitle, msg, userMsg, includePanelists, pdfUrl });
+      } catch {
+        if (desktopPdfWin) { try { desktopPdfWin.close(); } catch {} }
+        showToast("Could not prepare PDF right now.");
+        return;
+      }
+
+      const file = new File([blob], fileName, { type: "application/pdf" });
+
+      if (useNativeMobileShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: fullTitle, files: [file] });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+          showInteractiveToast("PDF ready to print or share", "Tap to Share / Print", async () => {
+            try { await navigator.share({ title: fullTitle, files: [file] }); } catch {}
+          });
+          return;
+        }
+      }
+
+      const blobUrl = URL.createObjectURL(blob);
+      if (desktopPdfWin && !desktopPdfWin.closed) {
+        desktopPdfWin.location.replace(blobUrl);
+        showToast("PDF opened — use the PDF viewer's Print button (or Cmd+P) to print.", 3800);
+        return;
+      }
+
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      showToast("PDF saved to your device.");
     }
 
     async function copyFullChatText() {
@@ -8122,16 +8482,8 @@
       if (pdfModal && pdfModal.classList.contains("open")) {
         const sheet = document.getElementById("pdfModalSheet");
         if (sheet && area) area.innerHTML = sheet.innerHTML;
-        return;
-      }
-      const readerModal = document.getElementById("archiveReaderModal");
-      if (readerModal && readerModal.classList.contains("open")) {
-        const sheet = document.getElementById("archiveReaderSheet");
-        if (sheet && area) area.innerHTML = sheet.innerHTML;
-        return;
-      }
-      if (area && !area.innerHTML.trim() && state.messages && state.messages.length) {
-        area.innerHTML = buildFullChatPrintHtml();
+      } else if (area) {
+        area.innerHTML = "";
       }
     });
     window.addEventListener("afterprint", () => {
@@ -8154,52 +8506,24 @@
       currentPdfViewerCtx = {
         chatId: (meta && meta.chatId) || state.chatId || "",
         msg,
+        userMsg: userMsg || null,
         msgIndex: (meta && Number.isInteger(meta.msgIndex)) ? meta.msgIndex : -1,
         includePanelists: Boolean(includePanelists),
         title: currentPdfViewerTitle,
         pdfUrl,
       };
-      const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
-      const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      const modeLabel = (msg.mode || "ask").toUpperCase();
-      const depthLabel = msg.depth && msg.depth !== "auto" ? ` · ${msg.depth.toUpperCase()}` : "";
-      const promptHtml = userMsg && userMsg.text
-        ? `<div class="p-prompt"><div class="p-prompt-lbl">Prompt</div><div>${escapeHtml(userMsg.text).replace(/\n/g, "<br />")}</div></div>`
-        : "";
-      let panelHtml = "";
-      if (includePanelists && Array.isArray(msg.panelists) && msg.panelists.length) {
-        panelHtml = `<div class="p-panel-div">Individual Model Replies</div>` +
-          msg.panelists.map((p) =>
-            `<div class="p-panel"><h3>${escapeHtml(p.label || "Model")}</h3><div class="md-body">${renderMarkdown(p.text || "")}</div></div>`
-          ).join("");
-      }
       document.getElementById("pdfModalTitle").textContent = currentPdfViewerTitle;
-      document.getElementById("pdfModalSheet").innerHTML = `
-        <div class="p-head">
-          <div class="p-kicker">Model Collab Studio · ${escapeHtml(dateStr)}</div>
-          <h1 class="p-title">${escapeHtml(currentPdfViewerTitle)}</h1>
-          <div class="p-meta">${escapeHtml(msg.directorLabel || "AI Team")} · ${escapeHtml(modeLabel + depthLabel)}</div>
-        </div>
-        ${promptHtml}
-        <div class="md-body">${renderMarkdown(msg.text || "")}</div>
-        ${panelHtml}`;
+      document.getElementById("pdfModalSheet").innerHTML = buildPdfSheetInnerHtml(currentPdfViewerTitle, msg, userMsg, includePanelists);
       document.getElementById("pdfModal").classList.add("open");
       document.querySelector("#pdfModal .pdf-body").scrollTop = 0;
     }
 
     document.getElementById("pdfTopCloseBtn").onclick = closePdfViewer;
     document.getElementById("pdfBottomCloseBtn").onclick = closePdfViewer;
-    document.getElementById("pdfModalPrintBtn").onclick = () => {
-      const area = document.getElementById("printArea");
-      const sheet = document.getElementById("pdfModalSheet");
-      if (area && sheet) area.innerHTML = sheet.innerHTML;
-      window.print();
-    };
     document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
       if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
       const ctx = currentPdfViewerCtx;
-      const safeName = (ctx.title.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
-      const fileName = `Model-Collab-${safeName}`;
+      const fileName = makeSafePdfFileName(ctx.title);
       closePdfViewer();
       openEmailComposeModal({
         kind: "pdf",
@@ -8210,84 +8534,56 @@
         pdfUrl: ctx.pdfUrl,
         chatId: ctx.chatId,
         msg: ctx.msg,
+        userMsg: ctx.userMsg || null,
         msgIndex: ctx.msgIndex,
         includePanelists: ctx.includePanelists,
       });
     });
     document.getElementById("pdfModalTextBtn")?.addEventListener("click", async () => {
-      if (!currentPdfViewerUrl) return;
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
       const ctx = currentPdfViewerCtx;
-      const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-      showToast("Preparing PDF…");
-      try {
-        const resp = await fetch(currentPdfViewerUrl);
-        if (resp.ok) {
-          const blob = await resp.blob();
-          const safeName = (currentPdfViewerTitle.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
-          const fileName = `Model-Collab-${safeName}`;
-          const file = new File([blob], fileName, { type: "application/pdf" });
-          if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({ title: currentPdfViewerTitle, files: [file] });
-              return;
-            } catch (err) {
-              if (err && err.name === "AbortError") return;
-              showInteractiveToast("PDF ready to text", "Tap to Share", async () => {
-                try { await navigator.share({ title: currentPdfViewerTitle, files: [file] }); } catch {}
-              });
-              return;
-            }
-          }
-          if (isLocalMac && ctx) {
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = fileName;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-            await fetch("/api/share-mac", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                chatId: ctx.chatId || state.chatId,
-                msgId: (ctx.msg && ctx.msg.id) || "",
-                msgIndex: ctx.msgIndex,
-                includePanelists: ctx.includePanelists,
-                target: "messages",
-              }),
-            }).catch(() => {});
-            showToast("Messages opened and PDF saved — drag the PDF into a conversation.", 6000);
-            return;
-          }
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = fileName;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          showToast("PDF saved to your device.");
-          return;
-        }
-      } catch {}
-      showToast("Could not prepare PDF right now.");
+      await shareOrOpenPdfForPrint({
+        title: ctx.title,
+        msg: ctx.msg,
+        userMsg: ctx.userMsg,
+        includePanelists: ctx.includePanelists,
+        pdfUrl: ctx.pdfUrl,
+      });
     });
     document.getElementById("pdfModalShareBtn").onclick = async () => {
-      if (!currentPdfViewerUrl) return;
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
+      const ctx = currentPdfViewerCtx;
       showToast("Preparing PDF…");
       try {
-        const resp = await fetch(currentPdfViewerUrl);
-        if (resp.ok) {
-          const blob = await resp.blob();
-          const safeName = (currentPdfViewerTitle.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
-          const a = document.createElement("a");
-          a.href = URL.createObjectURL(blob);
-          a.download = `Model-Collab-${safeName}`;
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-          showToast("PDF saved to your device.");
-          return;
+        const blob = await buildExactScreenPdfBlob({
+          title: ctx.title,
+          msg: ctx.msg,
+          userMsg: ctx.userMsg,
+          includePanelists: ctx.includePanelists,
+          pdfUrl: ctx.pdfUrl,
+        });
+        const fileName = makeSafePdfFileName(ctx.title);
+        const file = new File([blob], fileName, { type: "application/pdf" });
+        if (isIosStandalonePwa() && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({ title: ctx.title, files: [file] });
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            showInteractiveToast("PDF ready to save or print", "Tap to Save / Print", async () => {
+              try { await navigator.share({ title: ctx.title, files: [file] }); } catch {}
+            });
+            return;
+          }
         }
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast("PDF saved to your device.");
+        return;
       } catch {}
       showToast("Could not export PDF right now.");
     };
@@ -8608,11 +8904,24 @@
             if (!cfgRes.ok) throw new Error(cfgData.error || "Could not save email setup.");
             if (cfgData.user) state.user = cfgData.user;
           }
+          let pdfBase64 = "";
+          if (ctx.kind === "pdf" && ctx.msg) {
+            try {
+              const pBlob = await buildExactScreenPdfBlob({
+                title: subjVal || ctx.subject || getCurrentChatTitle(),
+                msg: ctx.msg,
+                userMsg: ctx.userMsg || findPromptMessageBefore(state.messages, ctx.msgIndex),
+                includePanelists: Boolean(ctx.includePanelists),
+                pdfUrl: ctx.pdfUrl || "",
+              });
+              if (pBlob) pdfBase64 = await blobToBase64(pBlob);
+            } catch {}
+          }
           const sendPayload = ctx.kind === "invite"
             ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
             : ctx.kind === "media"
               ? { kind: "media", to: toVal, subject: subjVal, note: bodyVal, mediaUrl: ctx.mediaUrl || "", mediaTitle: ctx.mediaTitle || "" }
-              : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, includePanelists: ctx.includePanelists };
+              : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, includePanelists: ctx.includePanelists, pdfBase64 };
           const sendRes = await fetch("/api/email/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -8640,28 +8949,37 @@
       const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
       const isEmailTarget = target === "email" || target === "gmail";
       const pdfUrl = buildPdfUrl(msg, msgIndex, includePanelists, false);
+      const userMsg = findPromptMessageBefore(state.messages, msgIndex);
+      const fullTitle = getFullPrintTitle(getCurrentChatTitle(), userMsg);
 
-      if (target === "download") {
-        let userMsg = null;
-        for (let j = msgIndex - 1; j >= 0; j--) {
-          if (state.messages[j] && state.messages[j].role === "user") { userMsg = state.messages[j]; break; }
-        }
-        openPdfViewer(getCurrentChatTitle(), msg, userMsg, includePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
+      if (target === "preview") {
+        openPdfViewer(fullTitle, msg, userMsg, includePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
         return;
       }
 
-      const safeName = (getCurrentChatTitle().replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "Response") + ".pdf";
-      const fileName = `Model-Collab-${safeName}`;
+      if (target === "print" || target === "share_print") {
+        await shareOrOpenPdfForPrint({
+          title: fullTitle,
+          msg,
+          userMsg,
+          includePanelists,
+          pdfUrl,
+        });
+        return;
+      }
+
+      const fileName = makeSafePdfFileName(fullTitle);
 
       if (isEmailTarget) {
         openEmailComposeModal({
           kind: "pdf",
           to: "",
-          subject: getCurrentChatTitle() || "Model Collab Studio Response",
+          subject: fullTitle || "Model Collab Studio Response",
           body: `Please see the attached PDF (${fileName}).`,
           fileName,
           pdfUrl,
           msg,
+          userMsg,
           msgIndex,
           includePanelists,
         });
@@ -8672,23 +8990,28 @@
       let blob = null;
       let file = null;
       try {
-        const resp = await fetch(pdfUrl);
-        if (resp.ok) {
-          blob = await resp.blob();
+        blob = await buildExactScreenPdfBlob({
+          title: fullTitle,
+          msg,
+          userMsg,
+          includePanelists,
+          pdfUrl,
+        });
+        if (blob) {
           file = new File([blob], fileName, { type: "application/pdf" });
         }
       } catch {}
 
-      if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+      if (file && isMobileTouchDevice() && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
         try {
-          await navigator.share({ title: getCurrentChatTitle(), files: [file] });
+          await navigator.share({ title: fullTitle, files: [file] });
           return;
         } catch (err) {
           if (err && err.name === "AbortError") return;
           const destHint = target === "messages" ? "Messages" : "Share";
           showInteractiveToast(`PDF ready for ${destHint}`, "Tap to Share", async () => {
             try {
-              await navigator.share({ title: getCurrentChatTitle(), files: [file] });
+              await navigator.share({ title: fullTitle, files: [file] });
             } catch (e2) {
               if (!e2 || e2.name !== "AbortError") {
                 if (blob) {
@@ -8708,6 +9031,10 @@
       }
 
       if (isLocalMac && target === "messages") {
+        let pdfBase64 = "";
+        if (blob) {
+          try { pdfBase64 = await blobToBase64(blob); } catch {}
+        }
         if (blob && file) {
           const a = document.createElement("a");
           a.href = URL.createObjectURL(blob);
@@ -8719,10 +9046,19 @@
         await fetch("/api/share-mac", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "messages" }),
+          body: JSON.stringify({ chatId: state.chatId, msgId: msg.id || "", msgIndex, includePanelists, target: "messages", pdfBase64 }),
         }).catch(() => {});
-        showToast("Messages opened and PDF saved — drag the PDF into a conversation (or open this app in Safari for 1-click native Share).", 6500);
+        showToast("Messages opened and PDF saved — drag or paste the PDF into a conversation.", 6000);
         return;
+      }
+
+      if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ title: fullTitle, files: [file] });
+          return;
+        } catch (err) {
+          if (err && err.name === "AbortError") return;
+        }
       }
 
       if (blob && file) {
@@ -8860,7 +9196,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "share-btn";
-      btn.title = "Copy, print, email, or text this response";
+      btn.title = "Copy, share, print, email, or text as PDF";
       btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Share</span>`;
 
       const menu = document.createElement("div");
@@ -8889,8 +9225,10 @@
         const ok = await copyTextReliable(m.text || "");
         showToast(ok ? "Answer copied to clipboard!" : "Could not copy text.", 2400);
       });
-      addAction(SHARE_MENU_ICONS.print, "Print this answer", () => printSingleResponse(m, msgIndex, includePanelists));
 
+      addAction(SHARE_MENU_ICONS.file, "Share / Print PDF", () => {
+        shareResponseAsPdf(m, msgIndex, includePanelists, "share_print");
+      });
       addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "email");
       });
