@@ -1602,8 +1602,13 @@
       font-size: 12.5px;
       color: var(--muted);
     }
-    details .peer-body {
+    details .peer-meta {
       margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+    details .peer-body {
+      margin-top: 8px;
       font-family: var(--font-reading);
       font-size: 15.5px;
       line-height: 1.64;
@@ -1649,64 +1654,7 @@
     .task-history.minimized .task-history-title:hover {
       opacity: 0.78;
     }
-    .task-history.detached-live {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 8px 13px;
-      border-color: var(--accent);
-      background: var(--card);
-    }
-    .task-history.detached-live .task-step-line,
-    .task-history.detached-live .task-models,
-    .task-history.detached-live .task-summary-text,
-    .task-history.detached-live #taskModePill,
-    .task-history.detached-live #taskCloseBtn,
-    .task-history.detached-live #taskCheckBtn {
-      display: none !important;
-    }
-    .task-history.detached-live .task-history-head {
-      flex: 1 1 auto;
-      min-width: 0;
-      flex-wrap: nowrap;
-    }
-    .task-history.detached-live .task-history-title {
-      cursor: pointer;
-      min-width: 0;
-      overflow: hidden;
-    }
-    .task-history.detached-live .task-history-title #taskTitleLabel {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .task-history.detached-live .task-history-title:hover {
-      color: var(--accent);
-    }
-    .task-history.detached-live .task-history-foot {
-      margin: 0;
-      padding: 0;
-      border-top: none;
-      flex-shrink: 0;
-    }
-    .task-return-btn {
-      border: 1px solid var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
-      font-size: 12px;
-      font-weight: 700;
-      padding: 5px 11px;
-      border-radius: 8px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: background 0.14s ease, color 0.14s ease;
-    }
-    .task-return-btn:hover {
-      background: var(--accent);
-      color: #ffffff;
-    }
+
     .task-history-head {
       display: flex;
       align-items: center;
@@ -3098,61 +3046,7 @@
       align-items: center;
       gap: 8px;
     }
-    .running-prompt-card {
-      margin: 10px auto 14px;
-      max-width: 780px;
-      padding: 12px 16px;
-      border-radius: 14px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .running-prompt-left {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      min-width: 0;
-      flex: 1 1 240px;
-    }
-    .running-prompt-spinner {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 2px solid var(--border);
-      border-top-color: var(--accent, var(--ink));
-      animation: spin 0.85s linear infinite;
-      flex-shrink: 0;
-    }
-    .running-prompt-copy {
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }
-    .running-prompt-status {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--muted);
-      line-height: 1.35;
-    }
-    .running-prompt-status.is-ok {
-      color: var(--ink);
-    }
-    .running-prompt-status.is-warn {
-      color: var(--warn);
-    }
-    .running-prompt-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+
     .task-foot-actions {
       display: inline-flex;
       align-items: center;
@@ -5955,7 +5849,6 @@
       <div class="task-history-foot">
         <span class="task-summary-text" id="taskSummaryText">Preparing models…</span>
         <div class="task-foot-actions">
-          <button type="button" class="task-return-btn" id="taskReturnLiveBtn" style="display:none;">View Live Prompt</button>
           <button type="button" class="task-action-btn close-mode" id="taskCheckBtn" style="display:none;">Check Status</button>
           <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
         </div>
@@ -8027,7 +7920,14 @@
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      const isRunningTarget = Boolean(state.busy && state.runningChatId && id === state.runningChatId);
+      const hasServerRunning = Boolean(data.chat.pendingRun && data.chat.pendingRun.status === "running");
+      const isRunningTarget = Boolean(
+        (state.busy && state.runningChatId && id === state.runningChatId)
+        || (state.busy && state.runningChatId === "__pending__" && hasServerRunning)
+      );
+      if (isRunningTarget && state.runningChatId === "__pending__") {
+        state.runningChatId = data.chat.id;
+      }
       if (state.busy) {
         state.viewDetachedFromRun = !isRunningTarget;
       } else {
@@ -8052,14 +7952,42 @@
         hidePauseBanner(false);
         taskState.visible = true;
         taskState.minimized = false;
-        if (taskState.status === "idle") taskState.status = "running";
+        if (taskState.status === "idle" || taskState.status === "complete") taskState.status = "running";
         if (taskState.status === "running" && !taskTimerInterval) startTaskTimer();
         renderTaskHistory();
       } else if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
         showPauseBanner(data.chat.pendingRun.pauseReason || "Paused — reconnect Wi-Fi to finish where we left off.");
         renderTaskHistory();
-      } else if (data.chat.pendingRun && data.chat.pendingRun.status === "running") {
+      } else if (hasServerRunning) {
         hidePauseBanner(false);
+        const pr = data.chat.pendingRun;
+        taskState.visible = true;
+        taskState.minimized = false;
+        taskState.status = "running";
+        taskState.startedAt = pr.startedAt || Date.now();
+        taskState.finishedAt = 0;
+        taskState.mode = pr.mode || "ask";
+        taskState.depth = pr.depth || "auto";
+        taskState.fileCount = Array.isArray(pr.files) ? pr.files.length : 0;
+        const dirKey = pr.director || state.director || "gemini";
+        const dirLabel = PROVIDER_DISPLAY_NAMES[dirKey] || dirKey;
+        taskState.director = { key: dirKey, label: dirLabel, role: (pr.scope && pr.scope !== "all3") ? "solo" : "director", phase: "coordinator" };
+        const completedMap = pr.completedPeers || {};
+        const peerKeys = Object.keys(completedMap);
+        if (peerKeys.length) {
+          taskState.models = peerKeys.map((k) => {
+            const cp = completedMap[k];
+            return {
+              key: k,
+              label: (cp && cp.label) || PROVIDER_DISPLAY_NAMES[k] || k,
+              role: ["deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
+              status: cp && cp.ok === false ? "error" : "done",
+              elapsedMs: (cp && cp.elapsedMs) || 0,
+            };
+          });
+        }
+        taskState.step = pr.step || "Analyzing your prompt…";
+        if (!taskTimerInterval) startTaskTimer();
         if (!state.busy) startReconnectWatch(data.chat.id, state.messages.length);
         renderTaskHistory();
       } else {
@@ -10398,14 +10326,65 @@
           body.innerHTML = renderMarkdown(essayBodyText);
           bubble.appendChild(body);
 
-          for (const p of m.panelists || []) {
+          (m.panelists || []).forEach((p, peerIdx) => {
             const det = document.createElement("details");
             if (typeof userOptions !== "undefined" && userOptions.autoExpandPanelists) det.open = true;
             const secs = Math.round((p.elapsedMs || 0) / 1000);
-            det.innerHTML = `<summary>See ${escapeHtml(p.label || "Model")}'s individual reply (${secs}s)</summary><div class="peer-body md-body"></div>`;
-            det.querySelector(".peer-body").innerHTML = renderMarkdown(p.text || "");
+            const sum = document.createElement("summary");
+            sum.textContent = `See ${p.label || "Model"}'s individual reply (${secs}s)`;
+            det.appendChild(sum);
+
+            const peerMeta = document.createElement("div");
+            peerMeta.className = "bubble-meta peer-meta";
+            const peerNameSpan = document.createElement("span");
+            peerNameSpan.textContent = p.label || "Model";
+            peerMeta.appendChild(peerNameSpan);
+
+            const peerActions = document.createElement("div");
+            peerActions.style.cssText = "display:inline-flex; align-items:center; flex-wrap:wrap; gap:6px; margin-left:auto;";
+            peerActions.appendChild(buildViewControl());
+            if (p.text && p.text.trim()) {
+              const peerListenKey = `${state.chatId || "chat"}:${msgIndex}:peer:${peerIdx}`;
+              const peerListenBtn = document.createElement("button");
+              peerListenBtn.type = "button";
+              peerListenBtn.className = "share-btn listen-answer-btn";
+              peerListenBtn.dataset.listenKey = peerListenKey;
+              const isPlayingPeer = Boolean(window.ReadAloud && window.ReadAloud.isActiveKey(peerListenKey));
+              if (isPlayingPeer) peerListenBtn.classList.add("listen-active");
+              peerListenBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg><span>${isPlayingPeer ? "Stop" : "Listen"}</span>`;
+              peerListenBtn.title = `Read ${p.label || "Model"}'s reply aloud (AI Voice or Device)`;
+              peerListenBtn.onclick = () => {
+                if (!window.ReadAloud) return;
+                if (window.ReadAloud.isActiveKey(peerListenKey)) {
+                  window.ReadAloud.stop();
+                } else {
+                  window.ReadAloud.start({ key: peerListenKey, title: `${p.label || "Model"} Reply`, text: p.text || "", panelists: [] });
+                }
+              };
+              peerActions.appendChild(peerListenBtn);
+            }
+            if (state.chatId) {
+              const peerMsgObj = {
+                ...m,
+                directorLabel: p.label || "Model",
+                text: p.text || "",
+                essayTitle: "",
+                essaySubtitle: "",
+                panelists: [],
+                media: null,
+                isIndividualPeer: true,
+              };
+              peerActions.appendChild(buildShareControl(peerMsgObj, msgIndex));
+            }
+            peerMeta.appendChild(peerActions);
+            det.appendChild(peerMeta);
+
+            const peerBody = document.createElement("div");
+            peerBody.className = "peer-body md-body";
+            peerBody.innerHTML = renderMarkdown(p.text || "");
+            det.appendChild(peerBody);
             bubble.appendChild(det);
-          }
+          });
 
           const footActions = document.createElement("div");
           footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
@@ -10514,53 +10493,7 @@
         || (currentChatObj && currentChatObj.isRunning)
         || (state.pendingRun && state.pendingRun.status === "running")
       );
-      if (lastMsgObj && lastMsgObj.role === "user" && isThisChatRunning) {
-        const liveCard = document.createElement("div");
-        liveCard.className = "running-prompt-card";
-        liveCard.id = "liveRunningPromptCard";
-        const elapsedNow = taskState.startedAt ? formatElapsed(Date.now() - taskState.startedAt) : "0:00";
-        const donePeersCount = Array.isArray(taskState.models) ? taskState.models.filter((m) => m.status === "done").length : 0;
-        const totalPeersCount = Array.isArray(taskState.models) ? taskState.models.length : 0;
-        const progressBit = totalPeersCount > 0 ? ` · ${donePeersCount} of ${totalPeersCount} models done` : "";
-        const stepLineText = taskState.step || "Analyzing your prompt…";
-        const noteObj = (state.runCheckNote && (!state.chatId || state.runCheckNote.chatId === state.chatId)) ? state.runCheckNote : null;
-        liveCard.innerHTML = `
-          <div class="running-prompt-left">
-            <span class="running-prompt-spinner" aria-hidden="true"></span>
-            <div class="running-prompt-copy">
-              <div>Analyzing prompt <span style="color:var(--muted);font-weight:500;" id="livePromptTimerText">(${escapeHtml(elapsedNow)}${escapeHtml(progressBit)})</span></div>
-              <div class="running-prompt-status${noteObj ? (noteObj.tone === "warn" ? " is-warn" : " is-ok") : ""}" id="livePromptStepText">${escapeHtml(noteObj ? noteObj.text : stepLineText)}</div>
-            </div>
-          </div>
-          <div class="running-prompt-actions"></div>
-        `;
-        const liveActions = liveCard.querySelector(".running-prompt-actions");
-        if (!taskState.visible || taskState.minimized) {
-          const expandThBtn = document.createElement("button");
-          expandThBtn.type = "button";
-          expandThBtn.className = "share-btn";
-          expandThBtn.textContent = "Show Task History";
-          expandThBtn.onclick = () => {
-            taskState.visible = true;
-            taskState.minimized = false;
-            if (taskState.status === "idle") taskState.status = "running";
-            if (!taskTimerInterval) startTaskTimer();
-            renderTaskHistory();
-            renderMessages({ preserveScroll: true });
-          };
-          liveActions.appendChild(expandThBtn);
-        }
-        const liveCheckBtn = document.createElement("button");
-        liveCheckBtn.type = "button";
-        liveCheckBtn.className = "share-btn";
-        liveCheckBtn.textContent = "Check Status";
-        liveCheckBtn.onclick = () => {
-          const cid = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
-          checkRunningPromptStatus(cid, liveCheckBtn);
-        };
-        liveActions.appendChild(liveCheckBtn);
-        box.appendChild(liveCard);
-      } else if (lastMsgObj && lastMsgObj.role === "user" && !isThisChatRunning) {
+      if (lastMsgObj && lastMsgObj.role === "user" && !isThisChatRunning) {
         const card = document.createElement("div");
         card.className = "interrupted-prompt-card";
         const isPaused = Boolean(state.pendingRun && state.pendingRun.status === "paused");
@@ -10985,79 +10918,33 @@
       }
     }
 
-    function updateLiveRunningCardInDom() {
-      const stepEl = document.getElementById("livePromptStepText");
-      const timerEl = document.getElementById("livePromptTimerText");
-      if (timerEl && taskState.startedAt) {
-        const donePeersCount = Array.isArray(taskState.models) ? taskState.models.filter((m) => m.status === "done").length : 0;
-        const totalPeersCount = Array.isArray(taskState.models) ? taskState.models.length : 0;
-        const progressBit = totalPeersCount > 0 ? ` · ${donePeersCount} of ${totalPeersCount} models done` : "";
-        timerEl.textContent = `(${formatElapsed(Date.now() - taskState.startedAt)}${progressBit})`;
-      }
-      if (stepEl && !(state.runCheckNote && (!state.chatId || state.runCheckNote.chatId === state.chatId))) {
-        stepEl.textContent = taskState.step || "Analyzing your prompt…";
-      }
-    }
-
     function startTaskTimer() {
       stopTaskTimer();
       taskTimerInterval = setInterval(() => {
         if (taskState.status !== "running") return;
         const pill = document.getElementById("taskTimerPill");
         if (pill && taskState.startedAt) pill.textContent = formatElapsed(Date.now() - taskState.startedAt);
-        updateLiveRunningCardInDom();
       }, 1000);
-    }
-
-    function getRunningPromptDisplayTitle() {
-      if (state.runningChatId && state.runningChatId !== "__pending__") {
-        const rc = (state.chats || []).find((c) => c.id === state.runningChatId);
-        if (rc && rc.title) return rc.title;
-      }
-      if (state.runningPromptSnapshot && state.runningPromptSnapshot.prompt) {
-        const raw = state.runningPromptSnapshot.prompt.replace(/\s+/g, " ").trim();
-        return raw.length > 44 ? raw.slice(0, 44) + "…" : raw;
-      }
-      return "New prompt";
     }
 
     function renderTaskHistory() {
       const box = document.getElementById("taskHistoryBox");
       if (!box) return;
-      if (!taskState.visible) {
-        box.classList.remove("show", "complete", "minimized", "detached-live");
+      const isDetachedFromActiveRun = Boolean(state.busy && state.viewDetachedFromRun && taskState.status !== "complete");
+      if (!taskState.visible || isDetachedFromActiveRun) {
+        box.classList.remove("show", "complete", "minimized");
         return;
       }
-      const isDetachedLive = Boolean(state.busy && state.viewDetachedFromRun && taskState.status !== "complete");
       box.classList.add("show");
       box.classList.toggle("complete", taskState.status === "complete");
-      box.classList.toggle("detached-live", isDetachedLive);
-      const isMinimized = Boolean(!isDetachedLive && taskState.minimized && taskState.status !== "complete");
+      const isMinimized = Boolean(taskState.minimized && taskState.status !== "complete");
       box.classList.toggle("minimized", isMinimized);
       const titleEl = box.querySelector(".task-history-title");
       const titleLblEl = document.getElementById("taskTitleLabel");
-      const returnLiveBtn = document.getElementById("taskReturnLiveBtn");
-      if (returnLiveBtn) {
-        returnLiveBtn.style.display = isDetachedLive ? "" : "none";
-      }
-      if (titleLblEl) {
-        if (isDetachedLive) {
-          const doneC = taskState.models.filter((m) => m.status === "done").length;
-          const totC = taskState.models.length;
-          const prog = totC > 0
-            ? (doneC < totC ? ` · ${doneC}/${totC} done` : " · synthesizing…")
-            : "";
-          titleLblEl.textContent = `Analyzing: “${getRunningPromptDisplayTitle()}”${prog}`;
-        } else {
-          titleLblEl.textContent = "Task history";
-        }
-      }
+      if (titleLblEl) titleLblEl.textContent = "Task history";
       if (titleEl) {
-        titleEl.title = isDetachedLive
-          ? "Click to return to your live prompt and full task history"
-          : (isMinimized ? "Click to expand task history" : "");
+        titleEl.title = isMinimized ? "Click to expand task history" : "";
       }
-      updateLiveRunningCardInDom();
 
       const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
@@ -11906,11 +11793,6 @@
       }
     }
 
-    const taskReturnLiveBtnEl = document.getElementById("taskReturnLiveBtn");
-    if (taskReturnLiveBtnEl) {
-      taskReturnLiveBtnEl.onclick = () => returnToRunningPrompt();
-    }
-
     document.getElementById("taskActionBtn").onclick = () => {
       if (taskState.status === "complete") {
         closeTaskHistory({ force: true });
@@ -11933,9 +11815,7 @@
     const taskTitleEl = document.querySelector("#taskHistoryBox .task-history-title");
     if (taskTitleEl) {
       taskTitleEl.addEventListener("click", () => {
-        if (state.busy && state.viewDetachedFromRun) {
-          returnToRunningPrompt();
-        } else if (taskState.minimized) {
+        if (taskState.minimized) {
           taskState.minimized = false;
           renderTaskHistory();
           renderMessages({ preserveScroll: true });
