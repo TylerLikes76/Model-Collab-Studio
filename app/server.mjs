@@ -1900,6 +1900,142 @@ function saveStore(store, user = null, opts = {}) {
   }
 }
 
+const BUILTIN_MODEL_KEYS = new Set([
+  "gemini",
+  "claude",
+  "codex",
+  "mistral",
+  "deepseek",
+  "grok",
+  "perplexity",
+  "kimi",
+  "ergo",
+]);
+
+function extractChatEnsemble(chatObj) {
+  if (!chatObj || typeof chatObj !== "object") return null;
+  const msgs = Array.isArray(chatObj.messages) ? chatObj.messages : [];
+  const firstAssistant = msgs.find((m) => m && m.role === "assistant");
+  if (firstAssistant) {
+    if (firstAssistant.ensemble && typeof firstAssistant.ensemble === "object" && firstAssistant.ensemble.scope) {
+      return firstAssistant.ensemble;
+    }
+    const thDir = firstAssistant.taskHistory && firstAssistant.taskHistory.director;
+    const rawScope = String(
+      firstAssistant.scope ||
+      (thDir && thDir.role === "solo" && thDir.key ? thDir.key : "all3")
+    ).trim();
+    if (rawScope && rawScope !== "all3") {
+      const soloLabel = String(
+        firstAssistant.directorLabel || (thDir && thDir.label) || rawScope
+      ).trim();
+      return {
+        scope: rawScope,
+        director: rawScope,
+        directorLabel: soloLabel,
+        models: [rawScope],
+        labels: [soloLabel],
+        includeGemini: rawScope === "gemini",
+        includeClaude: rawScope === "claude",
+        includeCodex: rawScope === "codex",
+        includeMistral: rawScope === "mistral",
+        includeDeepSeek: rawScope === "deepseek",
+        includeGrok: rawScope === "grok",
+        includePerplexity: rawScope === "perplexity",
+        includeKimi: rawScope === "kimi",
+        includeErgo: rawScope === "ergo",
+        customSecondaryKeys: BUILTIN_MODEL_KEYS.has(rawScope) ? [] : [rawScope],
+        customSecondaries: [],
+        submodels: null,
+      };
+    }
+    const dirKey = String(firstAssistant.director || (thDir && thDir.key) || "gemini").trim();
+    const peerItems = Array.isArray(firstAssistant.panelists) && firstAssistant.panelists.length
+      ? firstAssistant.panelists.map((p) => ({ key: String(p.model || "").trim(), label: String(p.label || p.model || "").trim() })).filter((x) => x.key)
+      : Array.isArray(firstAssistant.taskHistory && firstAssistant.taskHistory.models)
+      ? firstAssistant.taskHistory.models.map((m) => ({ key: String(m.key || "").trim(), label: String(m.label || m.key || "").trim() })).filter((x) => x.key)
+      : [];
+    const involved = new Set([dirKey, ...peerItems.map((x) => x.key)].filter(Boolean));
+    const dirLabel = String(firstAssistant.directorLabel || (thDir && thDir.label) || dirKey).trim();
+    return {
+      scope: "all3",
+      director: dirKey,
+      directorLabel: dirLabel,
+      models: [dirKey, ...peerItems.map((x) => x.key).filter((k) => k && k !== dirKey)],
+      labels: [dirLabel, ...peerItems.filter((x) => x.key !== dirKey).map((x) => x.label)],
+      includeGemini: involved.has("gemini"),
+      includeClaude: involved.has("claude"),
+      includeCodex: involved.has("codex"),
+      includeMistral: involved.has("mistral"),
+      includeDeepSeek: involved.has("deepseek"),
+      includeGrok: involved.has("grok"),
+      includePerplexity: involved.has("perplexity"),
+      includeKimi: involved.has("kimi"),
+      includeErgo: involved.has("ergo"),
+      customSecondaryKeys: [...involved].filter((k) => !BUILTIN_MODEL_KEYS.has(k)),
+      customSecondaries: [],
+      submodels: null,
+    };
+  }
+  if (chatObj.pendingRun && typeof chatObj.pendingRun === "object") {
+    const pr = chatObj.pendingRun;
+    const prScope = String(pr.scope || "all3");
+    if (prScope !== "all3") {
+      return {
+        scope: prScope,
+        director: prScope,
+        directorLabel: prScope,
+        models: [prScope],
+        labels: [prScope],
+        includeGemini: prScope === "gemini",
+        includeClaude: prScope === "claude",
+        includeCodex: prScope === "codex",
+        includeMistral: prScope === "mistral",
+        includeDeepSeek: prScope === "deepseek",
+        includeGrok: prScope === "grok",
+        includePerplexity: prScope === "perplexity",
+        includeKimi: prScope === "kimi",
+        includeErgo: prScope === "ergo",
+        customSecondaryKeys: BUILTIN_MODEL_KEYS.has(prScope) ? [] : [prScope],
+        customSecondaries: Array.isArray(pr.customSecondaries) ? pr.customSecondaries.filter((c) => c && c.key === prScope) : [],
+        submodels: pr.submodels || null,
+      };
+    }
+    const prCust = Array.isArray(pr.customSecondaries) ? pr.customSecondaries.filter((c) => c && c.key) : [];
+    const prModels = [];
+    if (pr.includeGemini !== false) prModels.push("gemini");
+    if (pr.includeClaude !== false) prModels.push("claude");
+    if (pr.includeCodex !== false) prModels.push("codex");
+    if (pr.includeMistral) prModels.push("mistral");
+    if (pr.includeDeepSeek) prModels.push("deepseek");
+    if (pr.includeGrok) prModels.push("grok");
+    if (pr.includePerplexity) prModels.push("perplexity");
+    if (pr.includeKimi) prModels.push("kimi");
+    if (pr.includeErgo) prModels.push("ergo");
+    for (const c of prCust) prModels.push(c.key);
+    return {
+      scope: "all3",
+      director: pr.director || "gemini",
+      directorLabel: pr.director || "gemini",
+      models: prModels,
+      labels: prModels,
+      includeGemini: pr.includeGemini !== false,
+      includeClaude: pr.includeClaude !== false,
+      includeCodex: pr.includeCodex !== false,
+      includeMistral: Boolean(pr.includeMistral),
+      includeDeepSeek: Boolean(pr.includeDeepSeek),
+      includeGrok: Boolean(pr.includeGrok),
+      includePerplexity: Boolean(pr.includePerplexity),
+      includeKimi: Boolean(pr.includeKimi),
+      includeErgo: Boolean(pr.includeErgo),
+      customSecondaryKeys: prCust.map((c) => c.key),
+      customSecondaries: prCust,
+      submodels: pr.submodels || null,
+    };
+  }
+  return null;
+}
+
 function summarizeChats(chats) {
   return chats
     .map((c) => {
@@ -1909,11 +2045,33 @@ function summarizeChats(chats) {
       const hasAnswer = msgs.some((m) => m && m.role === "assistant");
       const isPaused = Boolean(c.pendingRun && c.pendingRun.status === "paused");
       const isInterrupted = Boolean(!isRunning && lastMsg && lastMsg.role === "user");
+      const ens = extractChatEnsemble(c);
+      const ensembleSummary = ens
+        ? {
+            scope: ens.scope,
+            director: ens.director,
+            directorLabel: ens.directorLabel,
+            models: ens.models,
+            labels: ens.labels,
+            includeGemini: Boolean(ens.includeGemini),
+            includeClaude: Boolean(ens.includeClaude),
+            includeCodex: Boolean(ens.includeCodex),
+            includeMistral: Boolean(ens.includeMistral),
+            includeDeepSeek: Boolean(ens.includeDeepSeek),
+            includeGrok: Boolean(ens.includeGrok),
+            includePerplexity: Boolean(ens.includePerplexity),
+            includeKimi: Boolean(ens.includeKimi),
+            includeErgo: Boolean(ens.includeErgo),
+            customSecondaryKeys: Array.isArray(ens.customSecondaryKeys) ? ens.customSecondaryKeys : [],
+            submodels: ens.submodels || null,
+          }
+        : null;
       return {
         id: c.id,
         title: c.title,
         projectId: c.projectId || null,
         parentChatId: c.parentChatId || null,
+        followUpFromChatId: c.followUpFromChatId || null,
         archived: Boolean(c.archived),
         archiveFolderId: c.archiveFolderId || null,
         archivePinned: Boolean(c.archivePinned),
@@ -1926,6 +2084,7 @@ function summarizeChats(chats) {
         updatedAt: c.updatedAt,
         createdAt: c.createdAt,
         messageCount: msgs.length,
+        ensemble: ensembleSummary,
       };
     })
     .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
@@ -4903,14 +5062,23 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
     let priorMsgsForContext = [];
     if (chat.parentChatId) {
-      const rootParentChat = initialStore.chats.find((c) => c.id === chat.parentChatId);
-      if (rootParentChat && Array.isArray(rootParentChat.messages)) {
-        priorMsgsForContext = priorMsgsForContext.concat(rootParentChat.messages);
+      const ancestorChain = [];
+      const seenChatIds = new Set([chat.id]);
+      let cursorId = chat.followUpFromChatId || chat.parentChatId;
+      while (cursorId && !seenChatIds.has(cursorId)) {
+        seenChatIds.add(cursorId);
+        const anc = initialStore.chats.find((c) => c.id === cursorId);
+        if (!anc) break;
+        ancestorChain.unshift(anc);
+        cursorId = anc.followUpFromChatId || (anc.id !== chat.parentChatId ? anc.parentChatId : null);
       }
-      if (chat.followUpFromChatId && chat.followUpFromChatId !== chat.parentChatId) {
-        const prevSubChat = initialStore.chats.find((c) => c.id === chat.followUpFromChatId);
-        if (prevSubChat && Array.isArray(prevSubChat.messages)) {
-          priorMsgsForContext = priorMsgsForContext.concat(prevSubChat.messages);
+      if (!seenChatIds.has(chat.parentChatId)) {
+        const rootParentChat = initialStore.chats.find((c) => c.id === chat.parentChatId);
+        if (rootParentChat) ancestorChain.unshift(rootParentChat);
+      }
+      for (const anc of ancestorChain) {
+        if (Array.isArray(anc.messages)) {
+          priorMsgsForContext = priorMsgsForContext.concat(anc.messages);
         }
       }
     }
@@ -5099,6 +5267,25 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         text: soloParsed.bodyText,
         ok: result.ok,
         panelists: [],
+        ensemble: {
+          scope,
+          director: scope,
+          directorLabel: singleLabel,
+          models: [scope],
+          labels: [singleLabel],
+          includeGemini: scope === "gemini",
+          includeClaude: scope === "claude",
+          includeCodex: scope === "codex",
+          includeMistral: scope === "mistral",
+          includeDeepSeek: scope === "deepseek",
+          includeGrok: scope === "grok",
+          includePerplexity: scope === "perplexity",
+          includeKimi: scope === "kimi",
+          includeErgo: scope === "ergo",
+          customSecondaryKeys: customSecMap[scope] ? [scope] : [],
+          customSecondaries: customSecMap[scope] ? [{ ...customSecMap[scope] }] : [],
+          submodels: { ...submodels },
+        },
         taskHistory: {
           mode,
           depth,
@@ -5305,6 +5492,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         hostCreditsExhausted = true;
       }
       const teamElapsed = Date.now() - runStartedAt;
+      const teamInvolvedSet = new Set([activeDirector, ...peerResults.map((r) => r.model)].filter(Boolean));
+      const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
       assistantMsg = {
         id: crypto.randomUUID(),
         role: "assistant",
@@ -5319,6 +5508,25 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         text: finalParsed.bodyText,
         ok: finalResult.ok,
         panelists: peerResults,
+        ensemble: {
+          scope: "all3",
+          director: activeDirector,
+          directorLabel,
+          models: [activeDirector, ...peerResults.map((r) => r.model).filter((k) => k && k !== activeDirector)],
+          labels: [directorLabel, ...peerResults.map((r) => r.label)],
+          includeGemini: teamInvolvedSet.has("gemini"),
+          includeClaude: teamInvolvedSet.has("claude"),
+          includeCodex: teamInvolvedSet.has("codex"),
+          includeMistral: teamInvolvedSet.has("mistral"),
+          includeDeepSeek: teamInvolvedSet.has("deepseek"),
+          includeGrok: teamInvolvedSet.has("grok"),
+          includePerplexity: teamInvolvedSet.has("perplexity"),
+          includeKimi: teamInvolvedSet.has("kimi"),
+          includeErgo: teamInvolvedSet.has("ergo"),
+          customSecondaryKeys: teamUsedCustomSecs.map((c) => c.key),
+          customSecondaries: teamUsedCustomSecs,
+          submodels: { ...submodels },
+        },
         taskHistory: {
           mode,
           depth,
@@ -8027,11 +8235,36 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readBody(req);
-      const mode = String(body.mode || "ask");
-      const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
-      const director = body.director === "claude" ? "claude" : body.director === "codex" ? "codex" : "gemini";
-      const scope = String(body.scope || "all3");
       const prompt = String(body.prompt || "").trim();
+      if (!prompt) {
+        sendJson(res, 400, { error: "Please enter a message." });
+        return;
+      }
+      let chatId = typeof body.chatId === "string" && body.chatId.trim() ? body.chatId.trim() : "";
+      const requestedProjectId =
+        typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : null;
+      const requestedParentChatId =
+        typeof body.parentChatId === "string" && body.parentChatId.trim() ? body.parentChatId.trim() : null;
+
+      const store = loadStore(reqUser);
+      let chat = chatId ? store.chats.find((c) => c.id === chatId) : null;
+
+      let lockedEns = null;
+      if (!chat && requestedParentChatId) {
+        const sourceChatForEns = store.chats.find((c) => c.id === requestedParentChatId);
+        if (sourceChatForEns) {
+          const rootParentIdForEns = sourceChatForEns.parentChatId || sourceChatForEns.id;
+          const rootParentForEns = store.chats.find((c) => c.id === rootParentIdForEns) || sourceChatForEns;
+          lockedEns = extractChatEnsemble(rootParentForEns) || extractChatEnsemble(sourceChatForEns);
+        }
+      }
+
+      let mode = String(body.mode || "ask");
+      if (lockedEns && mode === "streamline") mode = "ask";
+      const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
+      const rawDirector = lockedEns ? lockedEns.director : body.director;
+      const director = ["gemini", "claude", "codex", "mistral"].includes(rawDirector) ? rawDirector : "gemini";
+      const scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const settings = loadSettings();
       const isGuest = isGuestLike(reqUser);
@@ -8041,63 +8274,91 @@ const server = http.createServer(async (req, res) => {
         : Boolean(authCtx.openrouterApiKeyOverride || settings.openrouterApiKey);
       const userSecCfg = getUserSecondaryConfig(reqUser, settings);
       const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);
-      const includeGemini = body.submodels?.gemini !== "disabled" && body.includeGemini !== false;
-      const includeClaude = body.submodels?.claude !== "disabled" && body.includeClaude !== false;
-      const includeCodex = body.submodels?.codex !== "disabled" && body.includeCodex !== false;
-      const includeMistral = Boolean(
-        body.submodels?.mistral !== "disabled" && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
-      );
-      const includeDeepSeek = Boolean(
-        body.submodels?.deepseek !== "disabled" && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
-      );
-      const includeGrok = Boolean(
-        body.submodels?.grok !== "disabled" && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
-      );
-      const includePerplexity = Boolean(
-        body.submodels?.perplexity !== "disabled" && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
-      );
-      const includeKimi = Boolean(
-        body.submodels?.kimi !== "disabled" && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
-      );
-      const includeErgo = Boolean(
-        body.submodels?.ergo !== "disabled" && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
-      );
+
+      let includeGemini, includeClaude, includeCodex, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo;
+      if (lockedEns) {
+        includeGemini = Boolean(lockedEns.includeGemini);
+        includeClaude = Boolean(lockedEns.includeClaude);
+        includeCodex = Boolean(lockedEns.includeCodex);
+        includeMistral = Boolean(lockedEns.includeMistral && hasOR);
+        includeDeepSeek = Boolean(lockedEns.includeDeepSeek && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)));
+        includeGrok = Boolean(lockedEns.includeGrok && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)));
+        includePerplexity = Boolean(lockedEns.includePerplexity && hasOR);
+        includeKimi = Boolean(lockedEns.includeKimi && hasOR);
+        includeErgo = Boolean(lockedEns.includeErgo && hasOR);
+      } else {
+        includeGemini = body.submodels?.gemini !== "disabled" && body.includeGemini !== false;
+        includeClaude = body.submodels?.claude !== "disabled" && body.includeClaude !== false;
+        includeCodex = body.submodels?.codex !== "disabled" && body.includeCodex !== false;
+        includeMistral = Boolean(
+          body.submodels?.mistral !== "disabled" && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+        );
+        includeDeepSeek = Boolean(
+          body.submodels?.deepseek !== "disabled" && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+        );
+        includeGrok = Boolean(
+          body.submodels?.grok !== "disabled" && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+        );
+        includePerplexity = Boolean(
+          body.submodels?.perplexity !== "disabled" && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+        );
+        includeKimi = Boolean(
+          body.submodels?.kimi !== "disabled" && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+        );
+        includeErgo = Boolean(
+          body.submodels?.ergo !== "disabled" && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+        );
+      }
+
       if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex && !includeMistral) {
         sendJson(res, 400, { error: "At least one Primary Model must be enabled for a team run, or choose a Secondary Model solo." });
         return;
       }
-      if (scope !== "all3" && body.submodels?.[scope] === "disabled") {
+      if (!lockedEns && scope !== "all3" && body.submodels?.[scope] === "disabled") {
         sendJson(res, 400, { error: "That model is currently disabled in your sidebar model menu." });
         return;
       }
-      const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
-      const customSecondaries = hasOR
-        ? (userSecCfg.custom || []).filter((c) => !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key)
-        : [];
-      const submodels = {
-        gemini: resolveSubmodel("gemini", body.submodels?.gemini).key,
-        claude: resolveSubmodel("claude", body.submodels?.claude).key,
-        codex: resolveSubmodel("codex", body.submodels?.codex).key,
-        mistral: resolveSubmodel("mistral", body.submodels?.mistral).key,
-        deepseek: resolveSubmodel("deepseek", body.submodels?.deepseek).key,
-        grok: resolveSubmodel("grok", body.submodels?.grok).key,
-        perplexity: resolveSubmodel("perplexity", body.submodels?.perplexity).key,
-        kimi: resolveSubmodel("kimi", body.submodels?.kimi).key,
-        ergo: resolveSubmodel("ergo", body.submodels?.ergo).key,
-      };
-      let chatId = typeof body.chatId === "string" && body.chatId.trim() ? body.chatId.trim() : "";
-      const requestedProjectId =
-        typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : null;
-      const requestedParentChatId =
-        typeof body.parentChatId === "string" && body.parentChatId.trim() ? body.parentChatId.trim() : null;
 
-      if (!prompt) {
-        sendJson(res, 400, { error: "Please enter a message." });
-        return;
+      let customSecondaries = [];
+      if (hasOR) {
+        if (lockedEns) {
+          const lockedCustKeys = new Set([
+            ...(Array.isArray(lockedEns.customSecondaryKeys) ? lockedEns.customSecondaryKeys : []),
+            ...(!BUILTIN_MODEL_KEYS.has(scope) && scope !== "all3" ? [scope] : []),
+          ]);
+          const byKey = new Map();
+          for (const c of (Array.isArray(lockedEns.customSecondaries) ? lockedEns.customSecondaries : [])) {
+            if (c && c.key && lockedCustKeys.has(c.key)) byKey.set(c.key, c);
+          }
+          for (const c of (userSecCfg.custom || [])) {
+            if (c && c.key && lockedCustKeys.has(c.key)) byKey.set(c.key, c);
+          }
+          customSecondaries = [...byKey.values()];
+        } else {
+          const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
+          customSecondaries = (userSecCfg.custom || []).filter((c) => !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key);
+        }
       }
 
-      const store = loadStore(reqUser);
-      let chat = chatId ? store.chats.find((c) => c.id === chatId) : null;
+      const pickSubKey = (prov) => {
+        if (lockedEns && lockedEns.submodels && lockedEns.submodels[prov] && lockedEns.submodels[prov] !== "disabled") {
+          return lockedEns.submodels[prov];
+        }
+        const reqVal = body.submodels?.[prov];
+        if (reqVal && reqVal !== "disabled") return reqVal;
+        return settings.defaults?.[prov] || undefined;
+      };
+      const submodels = {
+        gemini: resolveSubmodel("gemini", pickSubKey("gemini")).key,
+        claude: resolveSubmodel("claude", pickSubKey("claude")).key,
+        codex: resolveSubmodel("codex", pickSubKey("codex")).key,
+        mistral: resolveSubmodel("mistral", pickSubKey("mistral")).key,
+        deepseek: resolveSubmodel("deepseek", pickSubKey("deepseek")).key,
+        grok: resolveSubmodel("grok", pickSubKey("grok")).key,
+        perplexity: resolveSubmodel("perplexity", pickSubKey("perplexity")).key,
+        kimi: resolveSubmodel("kimi", pickSubKey("kimi")).key,
+        ergo: resolveSubmodel("ergo", pickSubKey("ergo")).key,
+      };
       const nowIso = new Date().toISOString();
 
       if (!chat && requestedParentChatId) {

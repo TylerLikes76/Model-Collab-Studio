@@ -9913,12 +9913,18 @@
         crumb.onclick = () => openChat(state.followUpParentChatId || rootId);
         box.appendChild(crumb);
 
+        const subEns = typeof resolveFollowUpEnsemble === "function"
+          ? resolveFollowUpEnsemble(state.followUpParentChatId || rootId)
+          : null;
+        const subLineupHtml = subEns && subEns.lineupText
+          ? ` Answered by the same AI lineup: <strong>${escapeHtml(subEns.lineupText)}</strong>.`
+          : "";
         const subEmpty = document.createElement("div");
         subEmpty.className = "empty-state";
         subEmpty.innerHTML = `
           ${buildMozartGeometrySvg()}
           <h2 style="margin-top:8px;">Sub-chat: ${escapeHtml(parentLabel)}</h2>
-          <p class="empty-sub">Enter your follow-up prompt below. It will automatically start and save as a sub-chat nested under <strong>${escapeHtml(parentLabel)}</strong> with the original conversation context carried over.</p>
+          <p class="empty-sub">Enter your follow-up prompt below. It will automatically start and save as a sub-chat nested under <strong>${escapeHtml(parentLabel)}</strong> with the original conversation context carried over.${subLineupHtml}</p>
           <div style="margin-top:14px;">
             <button type="button" class="share-btn" id="backToOriginalChatBtn">Back to Original Chat</button>
           </div>
@@ -10862,6 +10868,7 @@
     }
 
     function openTaskHistory({ mode, depth, fileCount, step }) {
+      if (typeof window.stopPromptDictation === "function") window.stopPromptDictation();
       taskState.visible = true;
       taskState.minimized = false;
       taskState.status = "running";
@@ -11496,6 +11503,114 @@
       }
     });
 
+    const CLIENT_BUILTIN_MODEL_KEYS = new Set([
+      "gemini", "claude", "codex", "mistral", "deepseek", "grok", "perplexity", "kimi", "ergo",
+    ]);
+
+    function extractEnsembleFromAssistantMessage(msg) {
+      if (!msg || typeof msg !== "object") return null;
+      if (msg.ensemble && typeof msg.ensemble === "object" && msg.ensemble.scope) {
+        return msg.ensemble;
+      }
+      const thDir = msg.taskHistory && msg.taskHistory.director;
+      const rawScope = String(
+        msg.scope || (thDir && thDir.role === "solo" && thDir.key ? thDir.key : "all3")
+      ).trim();
+      if (rawScope && rawScope !== "all3") {
+        const soloLabel = String(msg.directorLabel || (thDir && thDir.label) || PROVIDER_DISPLAY_NAMES[rawScope] || rawScope).trim();
+        return {
+          scope: rawScope,
+          director: rawScope,
+          directorLabel: soloLabel,
+          models: [rawScope],
+          labels: [soloLabel],
+          includeGemini: rawScope === "gemini",
+          includeClaude: rawScope === "claude",
+          includeCodex: rawScope === "codex",
+          includeMistral: rawScope === "mistral",
+          includeDeepSeek: rawScope === "deepseek",
+          includeGrok: rawScope === "grok",
+          includePerplexity: rawScope === "perplexity",
+          includeKimi: rawScope === "kimi",
+          includeErgo: rawScope === "ergo",
+          customSecondaryKeys: CLIENT_BUILTIN_MODEL_KEYS.has(rawScope) ? [] : [rawScope],
+          submodels: null,
+        };
+      }
+      const dirKey = String(msg.director || (thDir && thDir.key) || "gemini").trim();
+      const peerItems = Array.isArray(msg.panelists) && msg.panelists.length
+        ? msg.panelists.map((p) => ({ key: String(p.model || "").trim(), label: String(p.label || p.model || "").trim() })).filter((x) => x.key)
+        : Array.isArray(msg.taskHistory && msg.taskHistory.models)
+        ? msg.taskHistory.models.map((m) => ({ key: String(m.key || "").trim(), label: String(m.label || m.key || "").trim() })).filter((x) => x.key)
+        : [];
+      const involved = new Set([dirKey, ...peerItems.map((x) => x.key)].filter(Boolean));
+      const dirLabel = String(msg.directorLabel || (thDir && thDir.label) || dirKey).trim();
+      return {
+        scope: "all3",
+        director: dirKey,
+        directorLabel: dirLabel,
+        models: [dirKey, ...peerItems.map((x) => x.key).filter((k) => k && k !== dirKey)],
+        labels: [dirLabel, ...peerItems.filter((x) => x.key !== dirKey).map((x) => x.label)],
+        includeGemini: involved.has("gemini"),
+        includeClaude: involved.has("claude"),
+        includeCodex: involved.has("codex"),
+        includeMistral: involved.has("mistral"),
+        includeDeepSeek: involved.has("deepseek"),
+        includeGrok: involved.has("grok"),
+        includePerplexity: involved.has("perplexity"),
+        includeKimi: involved.has("kimi"),
+        includeErgo: involved.has("ergo"),
+        customSecondaryKeys: [...involved].filter((k) => !CLIENT_BUILTIN_MODEL_KEYS.has(k)),
+        submodels: null,
+      };
+    }
+
+    function formatEnsembleShortLineup(ens) {
+      if (!ens) return "";
+      const friendly = {
+        gemini: "Gemini",
+        claude: "Claude",
+        codex: "ChatGPT",
+        mistral: "Mistral",
+        deepseek: "DeepSeek",
+        grok: "Grok",
+        perplexity: "Perplexity",
+        kimi: "Kimi",
+        ergo: "Amazon Ergo",
+      };
+      const customList = (state.secondaryModels && Array.isArray(state.secondaryModels.custom)) ? state.secondaryModels.custom : [];
+      for (const c of customList) {
+        if (c && c.key) friendly[c.key] = c.label || c.modelId || c.key;
+      }
+      if (ens.scope && ens.scope !== "all3") {
+        const cleanLbl = String(ens.directorLabel || "").replace(/\s*\((Solo|Director)\)\s*$/i, "").trim();
+        return cleanLbl || friendly[ens.scope] || ens.scope;
+      }
+      const keys = Array.isArray(ens.models) && ens.models.length ? ens.models : [];
+      const names = keys.map((k) => friendly[k] || k);
+      if (!names.length) return "";
+      if (names.length === 1) return names[0];
+      if (names.length === 2) return `${names[0]} & ${names[1]}`;
+      return `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+    }
+
+    function resolveFollowUpEnsemble(sourceChatId) {
+      if (!sourceChatId) return null;
+      const srcChat = (state.chats || []).find((c) => c.id === sourceChatId);
+      const rootId = (srcChat && srcChat.parentChatId) || sourceChatId;
+      const rootChat = (state.chats || []).find((c) => c.id === rootId) || srcChat;
+      let ens = (rootChat && rootChat.ensemble) || (srcChat && srcChat.ensemble) || null;
+      if (!ens && (state.chatId === sourceChatId || state.chatId === rootId) && Array.isArray(state.messages)) {
+        const firstAst = state.messages.find((m) => m && m.role === "assistant");
+        if (firstAst) ens = extractEnsembleFromAssistantMessage(firstAst);
+      }
+      if (!ens) return null;
+      return {
+        ...ens,
+        lineupText: formatEnsembleShortLineup(ens),
+      };
+    }
+
     function updateFollowUpUI() {
       const banner = document.getElementById("followUpBanner");
       const inputRow = document.getElementById("composerInputRow");
@@ -11508,7 +11623,9 @@
         if (spanEl && active) {
           const srcChat = state.chats.find((c) => c.id === targetId);
           const srcTitle = srcChat && srcChat.title ? ` (“${srcChat.title.slice(0, 38)}${srcChat.title.length > 38 ? "…" : ""}”)` : "";
-          spanEl.textContent = `Ask More sub-chat${srcTitle} — refines the previous post`;
+          const ens = resolveFollowUpEnsemble(targetId);
+          const who = ens && ens.lineupText ? ` — answered by ${ens.lineupText}` : " — refines the previous post";
+          spanEl.textContent = `Ask More sub-chat${srcTitle}${who}`;
         }
       }
       if (inputRow) inputRow.classList.toggle("followup-active", active);
@@ -11527,6 +11644,7 @@
       const inp = document.getElementById("promptInput");
       const hasText = inp && inp.value.trim().length > 0;
       if ((hasText || state.attachedFiles.length > 0) && !state.busy) {
+        if (typeof window.stopPromptDictation === "function") window.stopPromptDictation();
         sendMessage({ followUp: true, parentChatId: targetChatId });
         return;
       }
@@ -12089,18 +12207,24 @@
         prompt = "Please review and summarize the attached file(s).";
       }
       if (!prompt) return;
+      if (typeof window.stopPromptDictation === "function") window.stopPromptDictation();
 
       const followUpSourceId = (opts && opts.parentChatId)
         || (state.followUpMode ? (state.followUpParentChatId || state.chatId) : null)
         || ((opts && opts.followUp) ? state.chatId : null);
 
-      if (state.mode === "streamline" && !(opts && opts.skipStreamline)) {
-        await runStreamlineRoute(prompt, activeFiles, followUpSourceId);
+      if (!followUpSourceId && state.mode === "streamline" && !(opts && opts.skipStreamline)) {
+        await runStreamlineRoute(prompt, activeFiles, null);
         return;
       }
 
-      const effectiveScope = (opts && opts.overrideScope) ? opts.overrideScope : state.scope;
-      const effectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
+      const inheritedEns = followUpSourceId ? resolveFollowUpEnsemble(followUpSourceId) : null;
+      const effectiveScope = inheritedEns
+        ? inheritedEns.scope
+        : ((opts && opts.overrideScope) ? opts.overrideScope : state.scope);
+      const effectiveDirector = inheritedEns ? (inheritedEns.director || state.director) : state.director;
+      const rawEffectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
+      const effectiveMode = (inheritedEns && rawEffectiveMode === "streamline") ? "ask" : rawEffectiveMode;
 
       const isSubChatFollowUp = Boolean(followUpSourceId);
       const isProjectContinue = Boolean(!isSubChatFollowUp && state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend);
@@ -12141,7 +12265,11 @@
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
       renderMessages();
-      const soloOverrideLabel = (opts && opts.overrideLabel) ? opts.overrideLabel : (effectiveScope !== "all3" ? effectiveScope : "");
+      const soloOverrideLabel = (opts && opts.overrideLabel)
+        ? opts.overrideLabel
+        : (effectiveScope !== "all3"
+            ? ((inheritedEns && inheritedEns.lineupText) || PROVIDER_DISPLAY_NAMES[effectiveScope] || effectiveScope)
+            : "");
       openTaskHistory({
         mode: effectiveMode,
         depth: state.depth,
@@ -12154,6 +12282,18 @@
         renderTaskHistory();
       }
 
+      const reqSubmodels = { ...state.submodels };
+      if (inheritedEns) {
+        const involvedModels = new Set(Array.isArray(inheritedEns.models) ? inheritedEns.models : [effectiveScope]);
+        for (const k of involvedModels) {
+          if (inheritedEns.submodels && inheritedEns.submodels[k] && inheritedEns.submodels[k] !== "disabled") {
+            reqSubmodels[k] = inheritedEns.submodels[k];
+          } else if (reqSubmodels[k] === "disabled") {
+            delete reqSubmodels[k];
+          }
+        }
+      }
+
       try {
         const res = await fetch("/api/run", {
           method: "POST",
@@ -12164,21 +12304,23 @@
             projectId: state.projectId,
             mode: effectiveMode,
             depth: state.depth,
-            director: state.director,
+            director: effectiveDirector,
             scope: effectiveScope,
-            includeGemini: state.submodels.gemini !== "disabled",
-            includeClaude: state.submodels.claude !== "disabled",
-            includeCodex: state.submodels.codex !== "disabled",
-            includeMistral: Boolean(state.includeMistral && state.submodels.mistral !== "disabled"),
-            includeDeepSeek: Boolean(state.includeDeepSeek && state.submodels.deepseek !== "disabled"),
-            includeGrok: Boolean(state.includeGrok && state.submodels.grok !== "disabled"),
-            includePerplexity: Boolean(state.includePerplexity && state.submodels.perplexity !== "disabled"),
-            includeKimi: Boolean(state.includeKimi && state.submodels.kimi !== "disabled"),
-            includeErgo: Boolean(state.includeErgo && state.submodels.ergo !== "disabled"),
-            customSecondaryKeys: (state.secondaryModels && Array.isArray(state.secondaryModels.custom))
-              ? state.secondaryModels.custom.map((c) => c.key)
-              : [],
-            submodels: state.submodels,
+            includeGemini: inheritedEns ? Boolean(inheritedEns.includeGemini) : (state.submodels.gemini !== "disabled"),
+            includeClaude: inheritedEns ? Boolean(inheritedEns.includeClaude) : (state.submodels.claude !== "disabled"),
+            includeCodex: inheritedEns ? Boolean(inheritedEns.includeCodex) : (state.submodels.codex !== "disabled"),
+            includeMistral: inheritedEns ? Boolean(inheritedEns.includeMistral) : Boolean(state.includeMistral && state.submodels.mistral !== "disabled"),
+            includeDeepSeek: inheritedEns ? Boolean(inheritedEns.includeDeepSeek) : Boolean(state.includeDeepSeek && state.submodels.deepseek !== "disabled"),
+            includeGrok: inheritedEns ? Boolean(inheritedEns.includeGrok) : Boolean(state.includeGrok && state.submodels.grok !== "disabled"),
+            includePerplexity: inheritedEns ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity && state.submodels.perplexity !== "disabled"),
+            includeKimi: inheritedEns ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi && state.submodels.kimi !== "disabled"),
+            includeErgo: inheritedEns ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo && state.submodels.ergo !== "disabled"),
+            customSecondaryKeys: inheritedEns
+              ? (Array.isArray(inheritedEns.customSecondaryKeys) ? inheritedEns.customSecondaryKeys : [])
+              : ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
+                  ? state.secondaryModels.custom.map((c) => c.key)
+                  : []),
+            submodels: reqSubmodels,
             prompt,
             files: filesToSend,
             disableAutoMedia: Boolean(typeof userOptions !== "undefined" && userOptions.disableAutoMedia),
@@ -15133,14 +15275,25 @@
 
       function stopDictation() {
         manualStop = true;
-        if (activeRec) {
-          try { activeRec.stop(); } catch {}
-        }
-        if (activeBtn) activeBtn.classList.remove("recording");
+        const recToStop = activeRec;
+        const btnToReset = activeBtn;
         activeRec = null;
         activeTarget = null;
         activeBtn = null;
+        basePrefix = "";
+        baseSuffix = "";
+        committedText = "";
+        if (btnToReset) btnToReset.classList.remove("recording");
+        if (mainMicBtn) mainMicBtn.classList.remove("recording");
+        if (recToStop) {
+          recToStop.onresult = null;
+          recToStop.onerror = null;
+          recToStop.onend = null;
+          try { recToStop.abort(); } catch {}
+          try { recToStop.stop(); } catch {}
+        }
       }
+      window.stopPromptDictation = stopDictation;
 
       function applyDictatedValue(target, text) {
         const sep = basePrefix && !/[\s\n]$/.test(basePrefix) && text ? " " : "";
@@ -15270,7 +15423,9 @@
         if (e.key === "Escape" && activeRec) stopDictation();
       });
       const sendBtnEl = document.getElementById("sendBtn");
-      if (sendBtnEl) sendBtnEl.addEventListener("click", () => { if (activeTarget === mainPromptEl) stopDictation(); });
+      if (sendBtnEl) sendBtnEl.addEventListener("click", () => { if (activeRec) stopDictation(); });
+      const askMoreComposerEl = document.getElementById("composerAskMoreBtn");
+      if (askMoreComposerEl) askMoreComposerEl.addEventListener("click", () => { if (activeRec) stopDictation(); });
     })();
 
     document.addEventListener("visibilitychange", () => {
