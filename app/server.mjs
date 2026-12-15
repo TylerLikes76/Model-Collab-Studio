@@ -6454,7 +6454,7 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
   );
 }
 
-function findMessageForExport(chatId, msgId, msgIndex, user = null) {
+function findMessageForExport(chatId, msgId, msgIndex, user = null, peerIndex = -1) {
   const store = loadStore(user);
   const chat = store.chats.find((c) => c.id === chatId);
   if (!chat || !Array.isArray(chat.messages)) return null;
@@ -6469,13 +6469,26 @@ function findMessageForExport(chatId, msgId, msgIndex, user = null) {
     }
   }
   if (idx < 0) return null;
-  const msg = chat.messages[idx];
+  let msg = chat.messages[idx];
   if (!msg || msg.role !== "assistant") return null;
+  let peerLabel = "";
+  if (Number.isInteger(peerIndex) && peerIndex >= 0 && Array.isArray(msg.panelists) && msg.panelists[peerIndex]) {
+    const p = msg.panelists[peerIndex];
+    peerLabel = String(p.label || "Model").trim();
+    msg = {
+      ...msg,
+      directorLabel: peerLabel,
+      text: p.text || "",
+      essayTitle: "",
+      essaySubtitle: "",
+      panelists: [],
+    };
+  }
   let userMsg = null;
   for (let j = idx - 1; j >= 0; j--) {
     if (chat.messages[j].role === "user") { userMsg = chat.messages[j]; break; }
   }
-  return { chat, msg, userMsg };
+  return { chat, msg, userMsg, peerLabel };
 }
 
 const server = http.createServer(async (req, res) => {
@@ -8578,9 +8591,10 @@ const server = http.createServer(async (req, res) => {
       const chatId = String(url.searchParams.get("chatId") || "").trim();
       const msgId = String(url.searchParams.get("msgId") || "").trim();
       const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
-      const includePanelists = url.searchParams.get("panelists") === "1";
+      const peerIndex = url.searchParams.has("peerIndex") ? Number(url.searchParams.get("peerIndex")) : -1;
+      const includePanelists = peerIndex >= 0 ? false : (url.searchParams.get("panelists") === "1");
       const download = url.searchParams.get("download") === "1";
-      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1);
       if (!found) {
         sendJson(res, 404, { error: "Response not found." });
         return;
@@ -8592,7 +8606,7 @@ const server = http.createServer(async (req, res) => {
         scale: String(url.searchParams.get("scale") || "").trim(),
       };
       const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, styleOpts);
-      const filename = slugifyFilename(found.chat.title);
+      const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
       res.writeHead(200, {
         "Content-Type": "application/pdf",
         "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${filename}"`,
@@ -8857,14 +8871,15 @@ const server = http.createServer(async (req, res) => {
         const chatId = String(body.chatId || "").trim();
         const msgId = String(body.msgId || "").trim();
         const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
-        const includePanelists = Boolean(body.includePanelists);
-        const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
+        const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
+        const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+        const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
         if (!found) {
           sendJson(res, 404, { error: "Response not found." });
           return;
         }
         const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
-        const filename = slugifyFilename(found.chat.title);
+        const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
         attachment = { filename, contentType: "application/pdf", buffer: pdfBuf };
         if (!subject) subject = found.chat.title || "Model Collab Studio Response";
         if (!text) text = `Please see the attached PDF (${filename}).`;
@@ -8954,14 +8969,15 @@ const server = http.createServer(async (req, res) => {
       const chatId = String(body.chatId || "").trim();
       const msgId = String(body.msgId || "").trim();
       const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
-      const includePanelists = Boolean(body.includePanelists);
-      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser);
+      const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
+      const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
       if (!found) {
         sendJson(res, 404, { error: "Response not found." });
         return;
       }
       const pdfBuf = decodeClientPdfBase64(body.pdfBase64) || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
-      const filename = slugifyFilename(found.chat.title);
+      const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
       const outPath = path.join(os.tmpdir(), filename);
       fs.writeFileSync(outPath, pdfBuf);
       if (target === "mail") {
