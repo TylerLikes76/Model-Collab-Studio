@@ -775,6 +775,38 @@
       accent-color: #5f748e;
       cursor: pointer;
     }
+    .grok-stance-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      margin: -1px 0 2px 6px;
+      padding: 4px 8px 4px 9px;
+      border-left: 2px solid var(--border);
+      border-radius: 0 7px 7px 0;
+      font-size: 11px;
+      line-height: 1.32;
+      font-weight: 500;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .grok-stance-row:hover {
+      color: var(--text);
+      border-left-color: #b7b1a4;
+      background: rgba(127, 127, 127, 0.06);
+    }
+    .grok-stance-row.active {
+      color: var(--accent);
+      border-left-color: var(--accent);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+    .grok-stance-row .model-check {
+      margin-top: 1.5px;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+    }
     .or-btn {
       display: flex;
       align-items: center;
@@ -5679,7 +5711,7 @@
         </select>
       </div>
       <div class="model-row" data-builtin-sec="deepseek">
-        <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (non-Western perspective)"><span class="dot"></span>DeepSeek</span>
+        <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (independent deep-reasoning &amp; analytical perspective)"><span class="dot"></span>DeepSeek</span>
         <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
           <option value="v4-pro" selected>V4 Pro (default)</option>
           <option value="v4-flash">V4.1 Flash</option>
@@ -5696,6 +5728,10 @@
         </select>
         <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key" aria-label="Optional direct Grok (xAI) API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
+      <label class="grok-stance-row hidden" id="grokBeYourselfWrap" title="Applies to your next prompt only: tells Grok to give its candid natural judgment—free to agree when consensus is right—instead of reflexively attacking the consensus view, then resets back to Contrarian afterward.">
+        <input type="checkbox" id="grokBeYourselfCheck" class="model-check" />
+        <span>Be yourself this time, not just an attack dog against the consensus view</span>
+      </label>
       <div class="model-row" data-builtin-sec="perplexity">
         <span class="model-label" id="dockPerplexityHead" title="Perplexity (live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
         <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
@@ -6015,6 +6051,7 @@
       deepseekHasKey: false,
       includeGrok: false,
       grokHasKey: false,
+      grokBeYourself: false,
       includePerplexity: false,
       perplexityHasKey: false,
       includeKimi: false,
@@ -6127,6 +6164,39 @@
         }
       }
       updateAllScopeLabel();
+      if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
+    }
+
+    function setGrokBeYourself(val) {
+      state.grokBeYourself = Boolean(val);
+      const chk = document.getElementById("grokBeYourselfCheck");
+      const wrap = document.getElementById("grokBeYourselfWrap");
+      const head = document.getElementById("dockGrokHead");
+      if (chk) chk.checked = state.grokBeYourself;
+      if (wrap) wrap.classList.toggle("active", state.grokBeYourself);
+      if (head) {
+        head.title = state.grokBeYourself
+          ? "Grok — 'Be yourself this time' active for next prompt"
+          : "Grok (contrarian & social media lens)";
+      }
+    }
+
+    function syncGrokStanceUi() {
+      const wrap = document.getElementById("grokBeYourselfWrap");
+      if (!wrap) return;
+      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
+      const grokReady = Boolean(state.grokHasKey) && !hiddenSet.has("grok") && state.submodels.grok !== "disabled";
+      wrap.classList.toggle("hidden", !grokReady);
+      wrap.classList.toggle("active", Boolean(state.grokBeYourself));
+      const chk = document.getElementById("grokBeYourselfCheck");
+      if (chk) chk.checked = Boolean(state.grokBeYourself);
+    }
+
+    const grokBeYourselfCheckEl = document.getElementById("grokBeYourselfCheck");
+    if (grokBeYourselfCheckEl) {
+      grokBeYourselfCheckEl.onchange = (e) => {
+        setGrokBeYourself(Boolean(e.target.checked));
+      };
     }
 
     for (const [provider, selId] of Object.entries(SUBMODEL_SELECT_IDS)) {
@@ -12867,6 +12937,7 @@
         }
       }
 
+      const grokBeYourselfThisTurn = Boolean(state.grokBeYourself);
       try {
         const res = await fetch("/api/run", {
           method: "POST",
@@ -12888,6 +12959,7 @@
             includePerplexity: inheritedEns ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity && state.submodels.perplexity !== "disabled"),
             includeKimi: inheritedEns ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi && state.submodels.kimi !== "disabled"),
             includeErgo: inheritedEns ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo && state.submodels.ergo !== "disabled"),
+            grokBeYourself: grokBeYourselfThisTurn,
             customSecondaryKeys: inheritedEns
               ? (Array.isArray(inheritedEns.customSecondaryKeys) ? inheritedEns.customSecondaryKeys : [])
               : ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
@@ -12928,6 +13000,9 @@
             return;
           }
           throw new Error(errMsg);
+        }
+        if (grokBeYourselfThisTurn) {
+          setGrokBeYourself(false);
         }
 
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
@@ -14771,6 +14846,7 @@
         const row = document.querySelector(`.model-row[data-builtin-sec="${key}"]`);
         if (row) row.classList.toggle("hidden", isHidden);
       }
+      if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
       const customDock = document.getElementById("customSecondaryDockRows");
       if (customDock) {
         customDock.innerHTML = "";
@@ -14854,8 +14930,8 @@
       const builtinOrder = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
       const fallbackMeta = {
         mistral: { label: "Mistral", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
-        deepseek: { label: "DeepSeek", desc: "Non-Western historical, cultural, and philosophical lens" },
-        grok: { label: "Grok", desc: "Frank contrarian takes and public-discourse angle" },
+        deepseek: { label: "DeepSeek", desc: "Independent deep reasoning, structural nuance, and analytical perspective" },
+        grok: { label: "Grok", desc: "Frank contrarian takes and public-discourse angle (with 'Be yourself this time' toggle)" },
         perplexity: { label: "Perplexity", desc: "Live web fact-checking, dates, and verifiable citations" },
         kimi: { label: "Kimi", desc: "Long-document structural synthesis and technical depth" },
         ergo: { label: "Amazon Ergo", desc: "Systems architecture and formal logical verification" },

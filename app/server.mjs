@@ -208,8 +208,8 @@ function formatPartialPreservedText(rawText) {
 const BUILTIN_SECONDARY_KEYS = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
 const BUILTIN_SECONDARY_META = {
   mistral: { key: "mistral", label: "Mistral", roleTag: "Continental European Historical, Literary & Philosophical Specialist", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
-  deepseek: { key: "deepseek", label: "DeepSeek", roleTag: "Non-Western Perspective Specialist", desc: "Non-Western historical, cultural, and philosophical lens" },
-  grok: { key: "grok", label: "Grok", roleTag: "Contrarian & Social Media Specialist", desc: "Frank contrarian takes and public-discourse angle" },
+  deepseek: { key: "deepseek", label: "DeepSeek", roleTag: "Independent Deep-Reasoning & Analytical Specialist", desc: "Independent deep reasoning, structural nuance, and analytical perspective" },
+  grok: { key: "grok", label: "Grok", roleTag: "Contrarian & Social Media Specialist", desc: "Frank contrarian takes and public-discourse angle (with 'Be yourself this time' toggle)" },
   perplexity: { key: "perplexity", label: "Perplexity", roleTag: "Live Web Fact-Check & Citation Scout", desc: "Live web fact-checking, dates, and verifiable citations" },
   kimi: { key: "kimi", label: "Kimi", roleTag: "Long-Manuscript & Coding Specialist", desc: "Long-document structural synthesis and technical depth" },
   ergo: { key: "ergo", label: "Amazon Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
@@ -5661,7 +5661,7 @@ function depthInstruction(depth) {
 }
 
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
-  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [] } = teamFlags || {};
+  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, grokBeYourself = false, customSecondaries = [] } = teamFlags || {};
   const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
   const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
   const lengthNote = depthInstruction(depth);
@@ -5713,8 +5713,8 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     if (secResults.length) {
       const roleTags = {
         mistral: "Continental European Historical, Literary & Philosophical Specialist",
-        deepseek: "Non-Western Perspective Specialist",
-        grok: "Contrarian & Social Media Specialist",
+        deepseek: "Independent Deep-Reasoning & Analytical Specialist",
+        grok: grokBeYourself ? "Candid Independent Voice & Public-Discourse Specialist" : "Contrarian & Social Media Specialist",
         perplexity: "Live Web Fact-Check & Citation Scout",
         kimi: "Long-Manuscript & Coding Specialist",
         ergo: "Systems Engineering & Deep Reasoning Specialist",
@@ -5741,8 +5741,10 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
 
   const secondaryPrompts = {
     mistral: `You are being consulted as a secondary specialist appendix for your Continental European historical, philosophical, literary, and multilingual perspective. Do NOT duplicate a generic summary—focus strictly on distinct European intellectual, historical, cultural, literary, or linguistic nuances and counterpoints that enrich or challenge standard Anglo-American framing. If the topic genuinely has little dimension where that lens adds distinct value, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    deepseek: `You are being consulted as a secondary specialist appendix for ONE specific strength: your non-Western perspective (Chinese, East Asian, South Asian, or broader non-Western philosophical, historical, cultural, literary, or geopolitical framing and assumptions that Western models often take for granted). Do NOT duplicate a generic summary—focus strictly on what a non-Western lens reveals, reframes, or challenges here. If the topic genuinely has little non-Western dimension, say so honestly in 2-3 sentences rather than forcing one. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    grok: `You are being consulted as a secondary specialist appendix for TWO specific strengths: (1) frank, unfiltered, contrarian takes that challenge polite consensus or hidden sacred cows, and (2) insight into the social media / online public-discourse dimension of the matter (how this plays out on X/social media, viral narratives, cultural undercurrents, or audience/reputational dynamics, wherever applicable). Do NOT write a generic summary—deliver only the sharpest contrarian pushback and any genuinely relevant social media angle (skip the social media angle if it doesn't apply here). ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    deepseek: `You are being consulted as a secondary specialist appendix for your own independent reasoning, analytical rigor, and fresh perspective. Answer naturally in your own voice without adopting any prescribed cultural persona or self-consciously framing your reply as a "non-Western lens." Do NOT duplicate a generic summary—focus strictly on substantive insights, overlooked nuances, structural distinctions, or historical, philosophical, literary, or technical angles that add genuine value beyond a standard overview. If you have nothing genuinely distinct to add beyond the obvious, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    grok: grokBeYourself
+      ? `You are being consulted as a secondary specialist appendix—and for this prompt the user specifically asked you to "be yourself this time, not just an attack dog against the consensus view." Give your genuine, candid, unvarnished take in your own natural voice: you are completely free to agree with the mainstream or consensus view wherever it is actually right, refine it where it needs nuance, push back only where something truly doesn't hold up, and bring in any live social-media or public-discourse insight only if it naturally applies. Do NOT manufacture contrarian opposition for its own sake and do NOT write a generic textbook summary—just give your sharpest honest judgment. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`
+      : `You are being consulted as a secondary specialist appendix for TWO specific strengths: (1) frank, unfiltered, contrarian takes that challenge polite consensus or hidden sacred cows, and (2) insight into the social media / online public-discourse dimension of the matter (how this plays out on X/social media, viral narratives, cultural undercurrents, or audience/reputational dynamics, wherever applicable). Do NOT write a generic summary—deliver only the sharpest contrarian pushback and any genuinely relevant social media angle (skip the social media angle if it doesn't apply here). ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     perplexity: `You are being consulted as a secondary specialist appendix as a live web-grounded fact-checker and bibliography/citation scout. Verify key historical dates, primary texts, editions, attributions, or recent scholarship relevant to the user's question, and supply concrete verifiable sources/URLs. Flag any common myths or easy-to-hallucinate details. Keep it tight, factual, and source-backed:${lengthNote}\n\n${fullTask}`,
     kimi: `You are being consulted as a secondary specialist appendix for deep long-document structural synthesis and technical/app-building rigor. Focus strictly on subtle structural patterns, cross-textual connections, or architectural/coding insights that other models might miss. If the topic doesn't call for long-text synthesis or technical depth, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     ergo: `You are being consulted as a secondary specialist appendix for rigorous systems engineering, app-building architecture, and structured logical verification. Focus strictly on concrete technical edge cases, implementation architecture, or formal logical gaps. If the topic is purely literary, historical, or non-technical, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
@@ -5912,7 +5914,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
 
     const run = chat.pendingRun;
-    const { mode, depth, director, scope, submodels, prompt, files, includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, customSecondaries = [], disableAutoMedia = false } = run;
+    const { mode, depth, director, scope, submodels, prompt, files, includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, grokBeYourself = false, customSecondaries = [], disableAutoMedia = false } = run;
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -6307,6 +6309,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includePerplexity: Boolean(includePerplexity),
         includeKimi: Boolean(includeKimi),
         includeErgo: Boolean(includeErgo),
+        grokBeYourself: Boolean(grokBeYourself),
         customSecondaries: Object.values(customSecMap),
       });
       let activeDirector = plan.director || director;
@@ -6448,6 +6451,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includePerplexity: Boolean(includePerplexity),
         includeKimi: Boolean(includeKimi),
         includeErgo: Boolean(includeErgo),
+        grokBeYourself: Boolean(grokBeYourself),
         customSecondaries: Object.values(customSecMap),
       });
 
@@ -9543,6 +9547,7 @@ const server = http.createServer(async (req, res) => {
         includePerplexity,
         includeKimi,
         includeErgo,
+        grokBeYourself: Boolean(body.grokBeYourself),
         customSecondaries,
         submodels,
         prompt,
