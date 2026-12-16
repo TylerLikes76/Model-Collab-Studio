@@ -319,7 +319,7 @@ function loadSettings() {
       resend: (parsed.resend && typeof parsed.resend === "object" && typeof parsed.resend.apiKey === "string" && parsed.resend.apiKey.trim())
         ? {
             apiKey: parsed.resend.apiKey.trim(),
-            from: (typeof parsed.resend.from === "string" && parsed.resend.from.trim()) ? parsed.resend.from.trim() : "modelcollab@likesmanagement.com",
+            from: (typeof parsed.resend.from === "string" && parsed.resend.from.trim()) ? parsed.resend.from.trim() : (process.env.RESEND_FROM || "onboarding@resend.dev"),
             updatedAt: typeof parsed.resend.updatedAt === "string" ? parsed.resend.updatedAt : "",
           }
         : null,
@@ -949,15 +949,13 @@ function getEmailSendConfigForUser(user) {
     const candidates = [
       process.env.RESEND_FROM,
       settingsResend && settingsResend.from,
-      "Model Collab Studio <modelcollab@likesmanagement.com>",
+      "Model Collab Studio <onboarding@resend.dev>",
     ];
-    let fromHeader = "Model Collab Studio <modelcollab@likesmanagement.com>";
-    let fromAddress = "modelcollab@likesmanagement.com";
+    let fromHeader = "Model Collab Studio <onboarding@resend.dev>";
+    let fromAddress = "onboarding@resend.dev";
     for (const raw of candidates) {
-      let s = String(raw || "").trim();
+      const s = String(raw || "").trim();
       if (!s) continue;
-      s = s.replace(/studioalikesmanagement\.com/gi, "studio@likesmanagement.com")
-           .replace(/modelcollabalikesmanagement\.com/gi, "modelcollab@likesmanagement.com");
       const m = s.match(/<([^<>]+)>/);
       const addr = (m ? m[1] : s).trim();
       if (/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(addr)) {
@@ -9420,7 +9418,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const apiKey = String(body.apiKey || "").trim();
-      const from = String(body.from || "modelcollab@likesmanagement.com").trim();
+      const from = String(body.from || process.env.RESEND_FROM || "onboarding@resend.dev").trim();
       if (!apiKey || !apiKey.startsWith("re_")) {
         sendJson(res, 400, { error: "Enter a valid Resend API key (starts with re_)." });
         return;
