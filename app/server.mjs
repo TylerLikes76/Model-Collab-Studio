@@ -159,6 +159,11 @@ function measurePayloadChars(payload, imageCount = 0) {
 
 function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, runOpts = {}) {
   const depth = String(runOpts?.depth || "auto").toLowerCase();
+  // Exhaustive: NO app-mandated time limits of any kind (0 = unlimited, as before)
+  if (depth === "exhaustive") {
+    return 0;
+  }
+
   const effectiveChars = measurePayloadChars(inputPayload, imageCount);
 
   if (depth === "brief") {
@@ -167,11 +172,11 @@ function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, 
     return Math.min(180, 60 + extraBriefSec);
   }
 
-  // Dynamic data-volume curve:
-  //   <= 4,000 chars (~650 words, short prompt):         150s (2.5m) in Auto, 210s (3.5m) in Exhaustive
-  //   4k - 100k chars (~650 - 16.5k words, article/ch):  scales 150s -> 300s (5m) in Auto
-  //   100k - 350k chars (~16.5k - 58k words, novella):   scales 300s -> 510s (8.5m) in Auto
-  //   350k - 850k+ chars (~58k - 140k+ words, full book): scales 510s -> 660s (11m) in Auto, up to 840s (14m) in Exhaustive
+  // Auto: Dynamic data-volume curve (promoted to former Exhaustive settings):
+  //   <= 4,000 chars (~650 words, short prompt):          210s (3.5m)
+  //   4k - 100k chars (~650 - 16.5k words, article/ch):   scales 210s -> 375s (6.3m)
+  //   100k - 350k chars (~16.5k - 58k words, novella):    scales 375s -> 638s (10.6m)
+  //   350k - 850k+ chars (~58k - 140k+ words, full book): scales 638s -> 840s (14m)
   let baseSec = 150;
   if (effectiveChars > 4000) {
     const band1 = Math.min(effectiveChars, 100000) - 4000;
@@ -186,11 +191,8 @@ function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, 
     baseSec += (band3 / 500000) * 150;
   }
 
-  if (depth === "exhaustive") {
-    baseSec = Math.max(baseSec + 60, baseSec * 1.25);
-    return Math.min(840, Math.round(baseSec));
-  }
-  return Math.min(660, Math.round(baseSec));
+  baseSec = Math.max(baseSec + 60, baseSec * 1.25);
+  return Math.min(840, Math.round(baseSec));
 }
 
 function formatPartialPreservedText(rawText) {
@@ -2357,34 +2359,37 @@ function postOpenRouterStreaming(urlStr, headers, bodyObj, opts = {}) {
     let settled = false;
     let req = null;
 
+    const hasNoRespLimit = Number(noResponseTimeoutSec) > 0;
+    const hasStallLimit = Number(midStreamStallSec) > 0;
+    let watchdog = null;
+
     const finish = (resultObj) => {
       if (settled) return;
       settled = true;
-      clearInterval(watchdog);
+      if (watchdog) clearInterval(watchdog);
       resolve(resultObj);
     };
 
-    const watchdog = setInterval(() => {
-      const now = Date.now();
-      const totalElapsedSec = (now - startedMs) / 1000;
-      const idleSec = (now - lastTokenAt) / 1000;
-      const hasVisible = accContent.trim().length > 0;
+    if (hasNoRespLimit || hasStallLimit) {
+      watchdog = setInterval(() => {
+        const now = Date.now();
+        const totalElapsedSec = (now - startedMs) / 1000;
+        const idleSec = (now - lastTokenAt) / 1000;
+        const hasVisible = accContent.trim().length > 0;
 
-      if (!hasVisible && !hasAnyToken) {
-        if (Number(noResponseTimeoutSec) > 0 && totalElapsedSec >= Number(noResponseTimeoutSec)) {
-          try { req?.destroy(); } catch {}
-          finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
-        }
-      } else if (!hasVisible && hasAnyToken) {
-        // Actively emitting hidden reasoning tokens; allow up to 1.5x noResponseTimeoutSec as long as reasoning tokens keep flowing
-        const reasoningCapSec = Number(noResponseTimeoutSec) > 0 ? Number(noResponseTimeoutSec) * 1.5 : 0;
-        if (idleSec >= midStreamStallSec || (reasoningCapSec > 0 && totalElapsedSec >= reasoningCapSec)) {
-          try { req?.destroy(); } catch {}
-          finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
-        }
-      } else {
-        // Visible response text is already accumulating — never cut off while active; if stalled mid-stream, keep partial text!
-        if (idleSec >= midStreamStallSec) {
+        if (!hasVisible && !hasAnyToken) {
+          if (hasNoRespLimit && totalElapsedSec >= Number(noResponseTimeoutSec)) {
+            try { req?.destroy(); } catch {}
+            finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+          }
+        } else if (!hasVisible && hasAnyToken) {
+          const reasoningCapSec = hasNoRespLimit ? Number(noResponseTimeoutSec) * 1.5 : 0;
+          if ((hasStallLimit && idleSec >= Number(midStreamStallSec)) || (reasoningCapSec > 0 && totalElapsedSec >= reasoningCapSec)) {
+            try { req?.destroy(); } catch {}
+            finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+          }
+        } else if (hasStallLimit && idleSec >= Number(midStreamStallSec)) {
+          // Visible response text is already accumulating — never cut off while active; if stalled mid-stream, keep partial text!
           try { req?.destroy(); } catch {}
           if (accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS) {
             finish({
@@ -2403,9 +2408,9 @@ function postOpenRouterStreaming(urlStr, headers, bodyObj, opts = {}) {
             finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
           }
         }
-      }
-    }, 1000);
-    watchdog.unref?.();
+      }, 1000);
+      watchdog.unref?.();
+    }
 
     req = mod.request(
       {
@@ -2624,13 +2629,9 @@ function computeOpenRouterMaxTokens(providerKey, runOpts = {}) {
   if (depth === "brief") {
     return isSecondary ? 2048 : 4096;
   }
-  if (depth === "exhaustive") {
-    if (role === "solo" || role === "director") return 32768;
-    return isSecondary ? 8192 : 24576;
-  }
-  if (role === "solo") return 24576;
-  if (role === "director") return 20000;
-  return isSecondary ? 4096 : 16384;
+  // Auto and Exhaustive both receive full top-tier token headroom (with Exhaustive also having unlimited continuations & zero time limits)
+  if (role === "solo" || role === "director") return 32768;
+  return isSecondary ? 8192 : 24576;
 }
 
 function sleepWithJitter(baseMs, jitterMs = 900) {
@@ -2758,11 +2759,15 @@ async function executeOpenRouterSingleTurn({
   const contextTokenSteps = [16384, 10240, 6144];
   let lastFailure = null;
 
+  const isExhaustiveDepth = String(depth || "").toLowerCase() === "exhaustive";
   const isPrimaryModel = PRIMARY_MODEL_KEYS.has(modelKey);
-  const zeroRespBudgetSec = isPrimaryModel
+  const zeroRespBudgetSec = isExhaustiveDepth
+    ? 0
+    : isPrimaryModel
     ? (Number(primaryZeroRespSec) > 0 ? Number(primaryZeroRespSec) : computeDynamicPrimaryZeroResponseSeconds(messages, 0, { depth }))
     : Number(timeoutSeconds);
-  const limitLabel = formatDurationShort(zeroRespBudgetSec);
+  const effStallSec = isExhaustiveDepth ? 0 : PRIMARY_MID_STREAM_STALL_SECONDS;
+  const limitLabel = zeroRespBudgetSec > 0 ? formatDurationShort(zeroRespBudgetSec) : "";
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
@@ -2797,7 +2802,7 @@ async function executeOpenRouterSingleTurn({
         payload,
         {
           noResponseTimeoutSec: remNoRespSec,
-          midStreamStallSec: PRIMARY_MID_STREAM_STALL_SECONDS,
+          midStreamStallSec: effStallSec,
           onProgress,
         }
       );
@@ -2972,7 +2977,7 @@ async function executeOpenRouterSingleTurn({
         continue;
       }
       const totalElapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
-      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= zeroRespBudgetSec - 2));
+      const hitPrimaryBoot = Boolean(isPrimaryModel && zeroRespBudgetSec > 0 && (isAbort || totalElapsedSec >= zeroRespBudgetSec - 2));
       lastFailure = {
         ok: false,
         creditsExhausted: false,
@@ -3055,7 +3060,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   let totalCostUsd = firstTurn.costUsd || 0;
   let lastData = firstTurn.data;
   let needsContinuation = Boolean(!isPartialReply && firstTurn.hitLengthLimit && accumulated.trim().length > 0);
-  const maxContinuations = depth === "brief" ? 1 : (role === "solo" || role === "director" || depth === "exhaustive" ? 5 : 3);
+  const maxContinuations = depth === "brief" ? 1 : (depth === "exhaustive" ? 16 : 5);
 
   for (let seg = 1; seg <= maxContinuations && needsContinuation; seg++) {
     const elapsedSec = Math.floor((Date.now() - started) / 1000);
@@ -3443,15 +3448,19 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     let timedOut = false;
     let settled = false;
     let lastStdoutAt = Date.now();
-    const zeroRespLimitSec = Number(runOpts?.primaryZeroRespSec) > 0
-      ? Number(runOpts.primaryZeroRespSec)
-      : computeDynamicPrimaryZeroResponseSeconds(prompt, 0, runOpts);
-    const limitLabel = formatDurationShort(zeroRespLimitSec);
+    const isExhaustiveCli = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
+    const zeroRespLimitSec = isExhaustiveCli
+      ? 0
+      : (Number(runOpts?.primaryZeroRespSec) > 0
+          ? Number(runOpts.primaryZeroRespSec)
+          : computeDynamicPrimaryZeroResponseSeconds(prompt, 0, runOpts));
+    const limitLabel = zeroRespLimitSec > 0 ? formatDurationShort(zeroRespLimitSec) : "";
+    let watchdogInterval = null;
 
     const finishOnce = (payload) => {
       if (settled) return;
       settled = true;
-      clearInterval(watchdogInterval);
+      if (watchdogInterval) clearInterval(watchdogInterval);
       resolve(payload);
     };
 
@@ -3492,23 +3501,21 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
       }, 2200).unref();
     };
 
-    const watchdogInterval = setInterval(() => {
-      const hasPartial = stdout.trim().length > 0;
-      const silentMs = Date.now() - lastStdoutAt;
-      const totalMs = Date.now() - started;
-      if (!hasPartial) {
-        // Zero visible output so far: boot after 6 minutes (360s) in Auto/Exhaustive, or 60s in Brief
-        if (totalMs >= zeroRespLimitSec * 1000) {
+    if (zeroRespLimitSec > 0) {
+      watchdogInterval = setInterval(() => {
+        const hasPartial = stdout.trim().length > 0;
+        const silentMs = Date.now() - lastStdoutAt;
+        const totalMs = Date.now() - started;
+        if (!hasPartial) {
+          if (totalMs >= zeroRespLimitSec * 1000) {
+            forceTerminate();
+          }
+        } else if (silentMs >= PRIMARY_MID_STREAM_STALL_SECONDS * 1000) {
           forceTerminate();
         }
-      } else {
-        // Partial output is already streaming: keep alive as long as chunks flow; only stop if stalled silent for 3m
-        if (silentMs >= PRIMARY_MID_STREAM_STALL_SECONDS * 1000) {
-          forceTerminate();
-        }
-      }
-    }, 1000);
-    watchdogInterval.unref?.();
+      }, 1000);
+      watchdogInterval.unref?.();
+    }
 
     child.stdout.on("data", (d) => {
       const chunk = d.toString();
@@ -5628,10 +5635,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
     const isExhaustive = depth === "exhaustive";
     const isBrief = depth === "brief";
-    // Exhaustive: NO app-mandated timeout (0 = unlimited; only model/provider limits apply).
-    // Auto: very generous 10-minute (600s) ceiling per model step, erring toward completeness.
-    // Brief: strict 60s timetable prioritizing speed and efficiency.
-    const timeoutSec = isExhaustive ? 0 : isBrief ? 60 : 600;
+    // Exhaustive: NO app-mandated timeout or stall limits of any kind (0 = unlimited; only model/provider limits apply).
+    // Auto: Dynamic data-volume zero-response boot (3.5m for short prompts up to 14m for full manuscripts).
+    // Brief: Strict 60s-180s timetable prioritizing speed and efficiency.
+    const timeoutSec = isExhaustive ? 0 : isBrief ? 60 : 840;
 
     const prettyProviderName = (p) => {
       if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
@@ -5641,10 +5648,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     };
 
     const runModelWithPrimaryGuard = async (mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts) => {
+      // Exhaustive mode has ZERO time limits, boot timers, or stall cutoffs
+      if (String(mOpts?.depth || depth || "").toLowerCase() === "exhaustive") {
+        return runModel(mKey, mPrompt, mSub, 0, mAuthCtx, mImages, mCustom, mOpts);
+      }
       const imgCount = Array.isArray(mImages) ? mImages.length : 0;
       const zeroRespSec = computeDynamicPrimaryZeroResponseSeconds(mPrompt, imgCount, mOpts);
-      if (!PRIMARY_MODEL_KEYS.has(mKey)) {
-        // For Secondary Models, scale Auto/Brief non-response window up on huge manuscripts while allowing faster timeouts on small prompts
+      if (!PRIMARY_MODEL_KEYS.has(mKey) || zeroRespSec <= 0) {
         const secTimeout = Number(mTimeoutSec) > 0 ? Math.max(Number(mTimeoutSec), zeroRespSec) : 0;
         return runModel(mKey, mPrompt, mSub, secTimeout, mAuthCtx, mImages, mCustom, mOpts);
       }
