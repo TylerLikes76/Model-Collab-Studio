@@ -775,6 +775,52 @@
       accent-color: #5f748e;
       cursor: pointer;
     }
+    .grok-stance-qbtn {
+      width: 15px;
+      height: 15px;
+      padding: 0;
+      margin-left: -2px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 9.5px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      opacity: 0.78;
+      transition: opacity 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+    }
+    .grok-stance-qbtn:hover,
+    .grok-stance-qbtn.is-open {
+      opacity: 1;
+      border-color: #b7b1a4;
+      color: var(--text);
+      background: var(--muted-bg);
+    }
+    html[data-theme="midnight"] .grok-stance-qbtn:hover,
+    html[data-theme="obsidian"] .grok-stance-qbtn:hover,
+    html[data-theme="midnight"] .grok-stance-qbtn.is-open,
+    html[data-theme="obsidian"] .grok-stance-qbtn.is-open {
+      border-color: var(--accent);
+      color: var(--text);
+      background: var(--muted-bg);
+    }
+    .grok-stance-qbtn.is-armed,
+    .grok-stance-qbtn.is-armed:hover {
+      opacity: 1;
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    @keyframes grokStanceReveal {
+      from { opacity: 0; transform: translateY(-2px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
     .grok-stance-row {
       display: flex;
       align-items: flex-start;
@@ -789,6 +835,7 @@
       color: var(--muted);
       cursor: pointer;
       user-select: none;
+      animation: grokStanceReveal 0.14s ease-out;
       transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
     }
     .grok-stance-row:hover {
@@ -5720,7 +5767,7 @@
         <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key" aria-label="Optional direct DeepSeek API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
       </div>
       <div class="model-row" data-builtin-sec="grok">
-        <span class="model-label" id="dockGrokHead" title="Grok (contrarian &amp; social media lens)"><span class="dot"></span>Grok</span>
+        <span class="model-label" id="dockGrokHead" title="Grok (contrarian &amp; social media lens)"><span class="dot"></span><span>Grok</span><button type="button" class="grok-stance-qbtn hidden" id="grokStanceToggleBtn" aria-expanded="false" aria-controls="grokBeYourselfWrap" aria-label="Grok stance option" title="Soften Grok's contrarian edge for your next prompt">?</button></span>
         <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
           <option value="grok-4.7" selected>Grok 4.7 (default)</option>
           <option value="grok-4.3">Grok 4.3</option>
@@ -6052,6 +6099,7 @@
       includeGrok: false,
       grokHasKey: false,
       grokBeYourself: false,
+      grokStanceOpen: false,
       includePerplexity: false,
       perplexityHasKey: false,
       includeKimi: false,
@@ -6167,29 +6215,51 @@
       if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
     }
 
-    function setGrokBeYourself(val) {
+    function setGrokBeYourself(val, collapse = false) {
       state.grokBeYourself = Boolean(val);
-      const chk = document.getElementById("grokBeYourselfCheck");
+      if (collapse) state.grokStanceOpen = false;
+      syncGrokStanceUi();
+    }
+
+    function syncGrokStanceUi() {
       const wrap = document.getElementById("grokBeYourselfWrap");
+      const qbtn = document.getElementById("grokStanceToggleBtn");
       const head = document.getElementById("dockGrokHead");
-      if (chk) chk.checked = state.grokBeYourself;
-      if (wrap) wrap.classList.toggle("active", state.grokBeYourself);
+      const chk = document.getElementById("grokBeYourselfCheck");
+      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
+      const grokReady = Boolean(state.grokHasKey) && !hiddenSet.has("grok") && state.submodels.grok !== "disabled";
+      if (!grokReady) state.grokStanceOpen = false;
+      const armed = Boolean(state.grokBeYourself);
+      const open = grokReady && Boolean(state.grokStanceOpen);
+      if (qbtn) {
+        qbtn.classList.toggle("hidden", !grokReady);
+        qbtn.classList.toggle("is-open", open && !armed);
+        qbtn.classList.toggle("is-armed", armed);
+        qbtn.setAttribute("aria-expanded", open ? "true" : "false");
+        qbtn.title = armed
+          ? "'Be yourself this time' enabled for next prompt (click to show or hide)"
+          : (open ? "Hide Grok stance option" : "Soften Grok's contrarian edge for your next prompt");
+      }
+      if (wrap) {
+        wrap.classList.toggle("hidden", !open);
+        wrap.classList.toggle("active", armed);
+      }
+      if (chk) chk.checked = armed;
       if (head) {
-        head.title = state.grokBeYourself
+        head.title = armed
           ? "Grok — 'Be yourself this time' active for next prompt"
           : "Grok (contrarian & social media lens)";
       }
     }
 
-    function syncGrokStanceUi() {
-      const wrap = document.getElementById("grokBeYourselfWrap");
-      if (!wrap) return;
-      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
-      const grokReady = Boolean(state.grokHasKey) && !hiddenSet.has("grok") && state.submodels.grok !== "disabled";
-      wrap.classList.toggle("hidden", !grokReady);
-      wrap.classList.toggle("active", Boolean(state.grokBeYourself));
-      const chk = document.getElementById("grokBeYourselfCheck");
-      if (chk) chk.checked = Boolean(state.grokBeYourself);
+    const grokStanceToggleBtnEl = document.getElementById("grokStanceToggleBtn");
+    if (grokStanceToggleBtnEl) {
+      grokStanceToggleBtnEl.onclick = (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        state.grokStanceOpen = !state.grokStanceOpen;
+        syncGrokStanceUi();
+      };
     }
 
     const grokBeYourselfCheckEl = document.getElementById("grokBeYourselfCheck");
@@ -13001,8 +13071,8 @@
           }
           throw new Error(errMsg);
         }
-        if (grokBeYourselfThisTurn) {
-          setGrokBeYourself(false);
+        if (grokBeYourselfThisTurn || state.grokStanceOpen) {
+          setGrokBeYourself(false, true);
         }
 
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
