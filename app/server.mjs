@@ -164,23 +164,27 @@ function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, 
     return 0;
   }
 
-  const effectiveChars = measurePayloadChars(inputPayload, imageCount);
+  const textAndImgChars = measurePayloadChars(inputPayload, imageCount);
+  const rawAttachedBytes = Math.max(0, Number(runOpts?.attachedBytes) || 0);
+  // Ensure large attached PDFs/files scale the dynamic budget even if raw text extraction is compact
+  const byteEquivChars = Math.min(750000, Math.floor(rawAttachedBytes * 0.85));
+  const effectiveChars = Math.max(textAndImgChars, byteEquivChars + Math.max(0, Number(imageCount) || 0) * 12000);
 
   if (depth === "brief") {
-    // 60s for short Brief prompts, scaling up to 180s (3m) when ingesting a full book manuscript
-    const extraBriefSec = Math.floor(effectiveChars / 50000) * 15;
-    return Math.min(180, 60 + extraBriefSec);
+    // 90s for short Brief prompts, scaling up to 240s (4m) when ingesting a full book manuscript
+    const extraBriefSec = Math.floor(effectiveChars / 50000) * 18;
+    return Math.min(240, 90 + extraBriefSec);
   }
 
-  // Auto: Dynamic data-volume curve (promoted to former Exhaustive settings):
-  //   <= 4,000 chars (~650 words, short prompt):          210s (3.5m)
-  //   4k - 100k chars (~650 - 16.5k words, article/ch):   scales 210s -> 375s (6.3m)
-  //   100k - 350k chars (~16.5k - 58k words, novella):    scales 375s -> 638s (10.6m)
-  //   350k - 850k+ chars (~58k - 140k+ words, full book): scales 638s -> 840s (14m)
-  let baseSec = 150;
+  // Auto: Dynamic data-volume curve with a 6-minute (360s) floor for deep-reasoning models (e.g. ChatGPT 6.3 Astra):
+  //   <= 4,000 chars (~650 words, short prompt):          360s (6m)
+  //   4k - 100k chars (~650 - 16.5k words, article/ch):   scales 360s (6m) -> 540s (9m)
+  //   100k - 350k chars (~16.5k - 58k words, novella):    scales 540s (9m) -> 750s (12.5m)
+  //   350k - 850k+ chars (~58k - 140k+ words, full book): scales 750s (12.5m) -> 900s (15m)
+  let baseSec = 360;
   if (effectiveChars > 4000) {
     const band1 = Math.min(effectiveChars, 100000) - 4000;
-    baseSec += (band1 / 96000) * 150;
+    baseSec += (band1 / 96000) * 180;
   }
   if (effectiveChars > 100000) {
     const band2 = Math.min(effectiveChars, 350000) - 100000;
@@ -191,8 +195,7 @@ function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, 
     baseSec += (band3 / 500000) * 150;
   }
 
-  baseSec = Math.max(baseSec + 60, baseSec * 1.25);
-  return Math.min(840, Math.round(baseSec));
+  return Math.min(900, Math.round(baseSec));
 }
 
 function formatPartialPreservedText(rawText) {
@@ -3446,6 +3449,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     let timedOut = false;
     let settled = false;
     let lastStdoutAt = Date.now();
+    let lastStderrAt = 0;
     const isExhaustiveCli = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
     const zeroRespLimitSec = isExhaustiveCli
       ? 0
@@ -3501,14 +3505,19 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
 
     if (zeroRespLimitSec > 0) {
       watchdogInterval = setInterval(() => {
+        const now = Date.now();
         const hasPartial = stdout.trim().length > 0;
-        const silentMs = Date.now() - lastStdoutAt;
-        const totalMs = Date.now() - started;
+        const silentStdoutMs = now - lastStdoutAt;
+        const totalMs = now - started;
         if (!hasPartial) {
-          if (totalMs >= zeroRespLimitSec * 1000) {
+          const stderrRecentlyActive = lastStderrAt > 0 && (now - lastStderrAt) < PRIMARY_MID_STREAM_STALL_SECONDS * 1000;
+          const effectiveCapMs = stderrRecentlyActive
+            ? Math.round(zeroRespLimitSec * 1.5 * 1000)
+            : zeroRespLimitSec * 1000;
+          if (totalMs >= effectiveCapMs) {
             forceTerminate();
           }
-        } else if (silentMs >= PRIMARY_MID_STREAM_STALL_SECONDS * 1000) {
+        } else if (silentStdoutMs >= PRIMARY_MID_STREAM_STALL_SECONDS * 1000) {
           forceTerminate();
         }
       }, 1000);
@@ -3525,7 +3534,18 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
         }
       }
     });
-    child.stderr.on("data", (d) => (stderr += d.toString()));
+    child.stderr.on("data", (d) => {
+      const chunk = d.toString();
+      if (chunk) {
+        stderr += chunk;
+        if (chunk.trim()) {
+          lastStderrAt = Date.now();
+          if (typeof onProgress === "function") {
+            try { onProgress(stdout, stdout.trim().length > 0); } catch {}
+          }
+        }
+      }
+    });
 
     child.on("error", (err) => {
       finishOnce({
@@ -3783,58 +3803,322 @@ function decodePdfLiteralString(s) {
     .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
 }
 
-function extractPdfText(buf, filePath = "") {
-  if (filePath) {
-    try {
-      const r = spawnSync("pdftotext", ["-layout", filePath, "-"], { timeout: 10000, maxBuffer: 10 * 1024 * 1024 });
-      if (r.status === 0 && r.stdout && r.stdout.length > 0) {
-        const txt = r.stdout.toString("utf8").trim();
-        if (txt.length > 10) return txt;
-      }
-    } catch {}
+function decodePdfHexUnicodeTarget(hexStr) {
+  const clean = String(hexStr || "").replace(/[^0-9a-fA-F]/g, "");
+  if (!clean) return "";
+  if (clean.length % 4 === 0) {
+    let u16 = "";
+    for (let i = 0; i < clean.length; i += 4) {
+      u16 += String.fromCharCode(parseInt(clean.slice(i, i + 4), 16));
+    }
+    return u16.replace(/\u0000/g, "");
   }
-  const raw = buf.toString("latin1");
-  const chunks = [];
-  const streamRe = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
-  let m;
-  const extractFromOps = (ops) => {
-    const out = [];
-    const tjRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*Tj|\[([\s\S]*?)\]\s*TJ/g;
+  const bytes = Buffer.from(clean.length % 2 === 1 ? "0" + clean : clean, "hex");
+  return bytes.toString("latin1").replace(/\u0000/g, "");
+}
+
+function parseToUnicodeCMap(cmapText, targetMap) {
+  const map = targetMap || new Map();
+  const codeWidths = new Set();
+  const bfCharRe = /beginbfchar([\s\S]*?)endbfchar/g;
+  let bm;
+  while ((bm = bfCharRe.exec(cmapText)) !== null) {
+    const pairRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g;
+    let pm;
+    while ((pm = pairRe.exec(bm[1])) !== null) {
+      const srcHex = pm[1].toUpperCase();
+      codeWidths.add(srcHex.length);
+      const dst = decodePdfHexUnicodeTarget(pm[2]);
+      if (dst) map.set(srcHex, dst);
+    }
+  }
+  const bfRangeRe = /beginbfrange([\s\S]*?)endbfrange/g;
+  let rm;
+  while ((rm = bfRangeRe.exec(cmapText)) !== null) {
+    const rangeTokensRe = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:<([0-9a-fA-F]+)>|\[([\s\S]*?)\])/g;
     let tm;
-    while ((tm = tjRe.exec(ops)) !== null) {
-      if (tm[1] !== undefined) {
-        out.push(decodePdfLiteralString(tm[1]));
-      } else if (tm[2] !== undefined) {
-        const inner = [];
-        const strRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|(-?\d+(?:\.\d+)?)/g;
-        let sm;
-        while ((sm = strRe.exec(tm[2])) !== null) {
-          if (sm[1] !== undefined) inner.push(decodePdfLiteralString(sm[1]));
-          else if (sm[2] !== undefined && Number(sm[2]) < -180) inner.push(" ");
+    while ((tm = rangeTokensRe.exec(rm[1])) !== null) {
+      const startHex = tm[1].toUpperCase();
+      const endHex = tm[2].toUpperCase();
+      const hexLen = startHex.length;
+      codeWidths.add(hexLen);
+      const startCode = parseInt(startHex, 16);
+      const endCode = parseInt(endHex, 16);
+      if (!Number.isFinite(startCode) || !Number.isFinite(endCode) || endCode < startCode || (endCode - startCode) > 4096) continue;
+      if (tm[3] !== undefined) {
+        const baseTarget = decodePdfHexUnicodeTarget(tm[3]);
+        const baseCp = baseTarget ? baseTarget.codePointAt(0) : NaN;
+        if (Number.isFinite(baseCp)) {
+          for (let c = startCode; c <= endCode; c++) {
+            const key = c.toString(16).toUpperCase().padStart(hexLen, "0");
+            map.set(key, String.fromCodePoint(baseCp + (c - startCode)));
+          }
         }
-        if (inner.length) out.push(inner.join(""));
+      } else if (tm[4] !== undefined) {
+        const arrHexes = [...tm[4].matchAll(/<([0-9a-fA-F]+)>/g)].map((x) => x[1]);
+        for (let i = 0; i < arrHexes.length && (startCode + i) <= endCode; i++) {
+          const key = (startCode + i).toString(16).toUpperCase().padStart(hexLen, "0");
+          const dst = decodePdfHexUnicodeTarget(arrHexes[i]);
+          if (dst) map.set(key, dst);
+        }
       }
-    }
-    return out.join(" ").replace(/[ \t]+/g, " ").trim();
-  };
-  while ((m = streamRe.exec(raw)) !== null) {
-    const rawStream = Buffer.from(m[1], "latin1");
-    let decoded = "";
-    try {
-      decoded = zlib.inflateSync(rawStream).toString("latin1");
-    } catch {
-      try {
-        decoded = zlib.inflateRawSync(rawStream).toString("latin1");
-      } catch {
-        decoded = m[1];
-      }
-    }
-    if (decoded.includes("Tj") || decoded.includes("TJ")) {
-      const t = extractFromOps(decoded);
-      if (t) chunks.push(t);
     }
   }
-  return chunks.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { map, widths: [...codeWidths].sort((a, b) => b - a) };
+}
+
+function decodePdfHexWithCMap(hexRaw, cmapInfo) {
+  const clean = String(hexRaw || "").replace(/[^0-9a-fA-F]/g, "").toUpperCase();
+  if (!clean) return "";
+  if (clean.startsWith("FEFF") && clean.length >= 8 && clean.length % 4 === 0) {
+    return decodePdfHexUnicodeTarget(clean.slice(4));
+  }
+  const map = cmapInfo && cmapInfo.map;
+  const widths = (cmapInfo && cmapInfo.widths && cmapInfo.widths.length) ? cmapInfo.widths : [4, 2];
+  if (map && map.size > 0) {
+    const prefW = widths.find((w) => clean.length % w === 0) || widths[0] || 4;
+    let out = "";
+    let mappedCount = 0;
+    let totalSteps = 0;
+    for (let i = 0; i < clean.length; i += prefW) {
+      const code = clean.slice(i, i + prefW);
+      totalSteps++;
+      if (map.has(code)) {
+        out += map.get(code);
+        mappedCount++;
+      } else if (prefW === 4 && code.startsWith("00")) {
+        const short2 = code.slice(2);
+        if (map.has(short2)) {
+          out += map.get(short2);
+          mappedCount++;
+        } else {
+          const ch = parseInt(short2, 16);
+          if (ch >= 32 && ch <= 126) out += String.fromCharCode(ch);
+        }
+      } else if (prefW === 2) {
+        const ch = parseInt(code, 16);
+        if (ch >= 32 && ch <= 255) out += String.fromCharCode(ch);
+      }
+    }
+    if (mappedCount > 0 || (totalSteps > 0 && out.length > 0)) return out;
+  }
+  if (clean.length % 4 === 0) {
+    let zeroHigh = 0;
+    const units = clean.length / 4;
+    for (let i = 0; i < clean.length; i += 4) {
+      if (clean.slice(i, i + 2) === "00") zeroHigh++;
+    }
+    if (zeroHigh >= units * 0.7) {
+      let s = "";
+      for (let i = 0; i < clean.length; i += 4) {
+        const cp = parseInt(clean.slice(i, i + 4), 16);
+        if (cp >= 9) s += String.fromCharCode(cp);
+      }
+      return s;
+    }
+  }
+  const rawBytes = Buffer.from(clean.length % 2 === 1 ? "0" + clean : clean, "hex");
+  return rawBytes.toString("latin1").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+}
+
+function extractPdfText(buf, filePath = "") {
+  let tempPdfPath = "";
+  const effectivePath = (() => {
+    if (filePath && fs.existsSync(filePath)) return filePath;
+    if (Buffer.isBuffer(buf) && buf.length > 0) {
+      try {
+        tempPdfPath = path.join(os.tmpdir(), `mcs_pdf_${process.pid}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}.pdf`);
+        fs.writeFileSync(tempPdfPath, buf);
+        return tempPdfPath;
+      } catch {}
+    }
+    return "";
+  })();
+
+  try {
+    // 1. Fast Poppler pdftotext if installed (macOS Homebrew or Linux poppler-utils)
+    if (effectivePath) {
+      try {
+        const r = spawnSync("pdftotext", ["-layout", effectivePath, "-"], {
+          env: CLI_ENV,
+          timeout: 15000,
+          maxBuffer: 25 * 1024 * 1024,
+        });
+        if (r.status === 0 && r.stdout && r.stdout.length > 0) {
+          const txt = r.stdout.toString("utf8").trim();
+          if (txt.length > 20) return txt;
+        }
+      } catch {}
+    }
+
+    // 2. macOS built-in Apple Quartz PDFKit (extracts selectable Unicode text from Pages, Word, InDesign, and KDP interior PDFs natively)
+    if (process.platform === "darwin" && effectivePath && fs.existsSync("/usr/bin/osascript")) {
+      try {
+        const jxaScript = [
+          'ObjC.import("Foundation");',
+          'ObjC.import("Quartz");',
+          'var p = $.NSProcessInfo.processInfo.environment.objectForKey("MCS_PDF_PATH").js;',
+          'var u = $.NSURL.fileURLWithPath(p);',
+          'var d = $.PDFDocument.alloc.initWithURL(u);',
+          'if (!d || d.isNil()) { ""; } else {',
+          '  var n = d.pageCount;',
+          '  var pages = [];',
+          '  for (var i = 0; i < n; i++) {',
+          '    var pg = d.pageAtIndex(i);',
+          '    if (pg && !pg.isNil()) {',
+          '      var s = pg.string;',
+          '      if (s && !s.isNil()) pages.push(s.js);',
+          '    }',
+          '  }',
+          '  pages.join("\n\n");',
+          '}',
+        ].join(" ");
+        const r = spawnSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", jxaScript], {
+          env: { ...process.env, MCS_PDF_PATH: effectivePath },
+          timeout: 25000,
+          maxBuffer: 25 * 1024 * 1024,
+        });
+        if (r.status === 0 && r.stdout && r.stdout.length > 0) {
+          const txt = r.stdout.toString("utf8").trim();
+          if (txt.length > 20) return txt;
+        }
+      } catch {}
+    }
+
+    // 3. Cross-platform pure-Node.js PDF parser supporting ToUnicode CMaps, CIDFont <HEX> glyph arrays, and literal (...) strings (for Cloud Version on Linux)
+    const raw = buf.toString("latin1");
+    const allDecodedStreams = [];
+    const objStreamRe = /(\d+)\s+\d+\s+obj[\s\S]*?stream\r?\n([\s\S]*?)\r?\nendstream/g;
+    let om;
+    while ((om = objStreamRe.exec(raw)) !== null) {
+      const objNum = Number(om[1]);
+      const rawStream = Buffer.from(om[2], "latin1");
+      let decoded = "";
+      try {
+        decoded = zlib.inflateSync(rawStream).toString("latin1");
+      } catch {
+        try {
+          decoded = zlib.inflateRawSync(rawStream).toString("latin1");
+        } catch {
+          decoded = om[2];
+        }
+      }
+      allDecodedStreams.push({ objNum, decoded });
+    }
+
+    const cmapByObj = new Map();
+    const mergedGlobalMap = new Map();
+    const mergedWidths = new Set();
+    for (const { objNum, decoded } of allDecodedStreams) {
+      if (decoded.includes("beginbfchar") || decoded.includes("beginbfrange")) {
+        const parsedCmap = parseToUnicodeCMap(decoded);
+        if (parsedCmap.map.size > 0) {
+          cmapByObj.set(objNum, parsedCmap);
+          for (const [k, v] of parsedCmap.map.entries()) mergedGlobalMap.set(k, v);
+          for (const w of parsedCmap.widths) mergedWidths.add(w);
+        }
+      }
+    }
+    const fontObjToCmap = new Map();
+    const objDictRe = /(\d+)\s+\d+\s+obj([\s\S]*?)endobj/g;
+    let dm;
+    const objDicts = new Map();
+    while ((dm = objDictRe.exec(raw)) !== null) {
+      const oNum = Number(dm[1]);
+      const body = dm[2];
+      const streamPos = body.indexOf("stream");
+      const dictPart = streamPos !== -1 ? body.slice(0, streamPos) : body;
+      objDicts.set(oNum, dictPart);
+      const tuMatch = dictPart.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/);
+      if (tuMatch) {
+        const cmapObjNum = Number(tuMatch[1]);
+        if (cmapByObj.has(cmapObjNum)) {
+          fontObjToCmap.set(oNum, cmapByObj.get(cmapObjNum));
+        }
+      }
+    }
+    const fontNameToCmap = new Map();
+    for (const [, dictPart] of objDicts.entries()) {
+      const fontRefRe = /\/([A-Za-z0-9_.+-]+)\s+(\d+)\s+\d+\s+R/g;
+      let fm;
+      while ((fm = fontRefRe.exec(dictPart)) !== null) {
+        const fName = fm[1];
+        const refNum = Number(fm[2]);
+        if (fontObjToCmap.has(refNum)) {
+          fontNameToCmap.set(fName, fontObjToCmap.get(refNum));
+        }
+      }
+    }
+    const globalCmapInfo = { map: mergedGlobalMap, widths: [...mergedWidths].sort((a, b) => b - a) };
+
+    const extractFromOps = (ops) => {
+      let activeFont = "";
+      const lines = [];
+      let curLine = [];
+      const flushLine = () => {
+        if (!curLine.length) return;
+        const joined = curLine.join("").replace(/[ \t]+/g, " ").trim();
+        if (joined) lines.push(joined);
+        curLine = [];
+      };
+      const decodeToken = (lit, hex) => {
+        if (lit !== undefined) return decodePdfLiteralString(lit);
+        if (hex !== undefined) {
+          const cmap = (activeFont && fontNameToCmap.get(activeFont)) || globalCmapInfo;
+          return decodePdfHexWithCMap(hex, cmap);
+        }
+        return "";
+      };
+
+      const opRe = /\/([A-Za-z0-9_.+-]+)\s+-?\d+(?:\.\d+)?\s+Tf|\(([^()\\]*(?:\\.[^()\\]*)*)\)\s*(?:Tj|')|<([0-9a-fA-F\s]+)>\s*(?:Tj|')|\[([\s\S]*?)\]\s*TJ|(-?\d+(?:\.\d+)?)\s+(-?\d+(?:\.\d+)?)\s+T[dD]|T\*|BT|ET/g;
+      let tm;
+      while ((tm = opRe.exec(ops)) !== null) {
+        const full = tm[0];
+        if (tm[1] !== undefined) {
+          activeFont = tm[1];
+        } else if (tm[2] !== undefined) {
+          if (full.endsWith("'")) flushLine();
+          curLine.push(decodeToken(tm[2], undefined));
+        } else if (tm[3] !== undefined) {
+          if (full.endsWith("'")) flushLine();
+          curLine.push(decodeToken(undefined, tm[3]));
+        } else if (tm[4] !== undefined) {
+          const inner = [];
+          const strRe = /\(([^()\\]*(?:\\.[^()\\]*)*)\)|<([0-9a-fA-F\s]+)>|(-?\d+(?:\.\d+)?)/g;
+          let sm;
+          while ((sm = strRe.exec(tm[4])) !== null) {
+            if (sm[1] !== undefined) inner.push(decodeToken(sm[1], undefined));
+            else if (sm[2] !== undefined) inner.push(decodeToken(undefined, sm[2]));
+            else if (sm[3] !== undefined && Number(sm[3]) < -140) inner.push(" ");
+          }
+          if (inner.length) curLine.push(inner.join(""));
+        } else if (tm[6] !== undefined) {
+          const dy = Number(tm[6]);
+          const dx = Number(tm[5]);
+          if (Math.abs(dy) > 1.5) flushLine();
+          else if (dx > 4 && curLine.length && !curLine[curLine.length - 1].endsWith(" ")) curLine.push(" ");
+        } else if (full === "T*" || full === "ET") {
+          flushLine();
+        }
+      }
+      flushLine();
+      return lines.join("\n");
+    };
+
+    const chunks = [];
+    for (const { decoded } of allDecodedStreams) {
+      if (decoded.includes("beginbfchar") || decoded.includes("beginbfrange")) continue;
+      if (decoded.includes("Tj") || decoded.includes("TJ") || decoded.includes("BT")) {
+        const t = extractFromOps(decoded);
+        if (t) chunks.push(t);
+      }
+    }
+    return chunks.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+  } finally {
+    if (tempPdfPath) {
+      try { fs.unlinkSync(tempPdfPath); } catch {}
+    }
+  }
 }
 
 function inspectSingleAttachment(buf, filename, filePath = "") {
@@ -3888,9 +4172,10 @@ function inspectSingleAttachment(buf, filename, filePath = "") {
 }
 
 function extractAttachmentPayload(relPaths, user = null) {
-  if (!Array.isArray(relPaths) || relPaths.length === 0) return { textContext: "", imageParts: [] };
+  if (!Array.isArray(relPaths) || relPaths.length === 0) return { textContext: "", imageParts: [], totalBytes: 0 };
   const parts = [];
   const imageParts = [];
+  let totalBytes = 0;
   const guestScope = isGuestLike(user) ? getUploadsDirForUser(user) : null;
   for (const rel of relPaths.slice(0, 6)) {
     let safe;
@@ -3908,6 +4193,7 @@ function extractAttachmentPayload(relPaths, user = null) {
     }
     try {
       const buf = fs.readFileSync(safe);
+      totalBytes += buf.length;
       const parsed = inspectSingleAttachment(buf, rel, safe);
       if (parsed.imagePart) {
         imageParts.push(parsed.imagePart);
@@ -3922,7 +4208,7 @@ function extractAttachmentPayload(relPaths, user = null) {
       }
     } catch {}
   }
-  return { textContext: parts.join("\n\n"), imageParts };
+  return { textContext: parts.join("\n\n"), imageParts, totalBytes };
 }
 
 function readAttachedText(relPaths, user = null) {
@@ -5634,9 +5920,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const isExhaustive = depth === "exhaustive";
     const isBrief = depth === "brief";
     // Exhaustive: NO app-mandated timeout or stall limits of any kind (0 = unlimited; only model/provider limits apply).
-    // Auto: Dynamic data-volume zero-response boot (3.5m for short prompts up to 14m for full manuscripts).
-    // Brief: Strict 60s-180s timetable prioritizing speed and efficiency.
-    const timeoutSec = isExhaustive ? 0 : isBrief ? 60 : 840;
+    // Auto: Dynamic data-volume zero-response boot (6m minimum floor up to 15m for full manuscripts).
+    // Brief: Strict 90s-240s timetable prioritizing speed and efficiency.
+    const timeoutSec = isExhaustive ? 0 : isBrief ? 90 : 900;
 
     const prettyProviderName = (p) => {
       if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
@@ -5794,6 +6080,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const attachedPayload = extractAttachmentPayload(effectiveFiles, user);
     const fileContext = attachedPayload.textContext;
     const fileImages = attachedPayload.imageParts;
+    const attachedBytes = Number(attachedPayload.totalBytes || 0);
     let modelsUsedKeys = [];
     let runCostUsd = 0;
     let hostCreditsExhausted = false;
@@ -5929,7 +6216,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}`;
       modelsUsedKeys = [scope];
-      const result = await runModelWithPrimaryGuard(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo" });
+      const result = await runModelWithPrimaryGuard(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo", attachedBytes });
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
       recordOpenRouterLimit(result);
@@ -6065,7 +6352,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
             const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
-            const r = await runModelWithPrimaryGuard(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole });
+            const r = await runModelWithPrimaryGuard(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole, attachedBytes });
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok || r.bootedForTimeout) {
               completedMap[peerKey] = r;
@@ -6184,7 +6471,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
 
       // If the Director Primary Model itself stalled >3 minutes or went down, boot it from this prompt and fail over to a surviving Primary Model
       while (!finalResult.ok && !cancelledChats.has(chatId)) {
@@ -6219,7 +6506,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         const failoverNote = `${bootedLabel} did not respond — booted from this prompt. ${directorLabel} taking over synthesis...`;
         emit("synth_start", { directorKey: activeDirector, directorLabel, step: failoverNote });
         emit("status", { step: failoverNote });
-        finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+        finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
         if (finalResult.ok) {
           peerResults = peerResults.filter((r) => r.model !== activeDirector);
         }
