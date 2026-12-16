@@ -10179,11 +10179,69 @@ server.timeout = 0;
 server.headersTimeout = 0;
 
 let listenRetries = 0;
+let probingExistingInstance = false;
 server.on("error", (err) => {
-  if (err && err.code === "EADDRINUSE" && listenRetries < 20) {
-    listenRetries += 1;
-    setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
-    return;
+  const isInternalRestart = process.env.MCS_INTERNAL_RESTART === "1";
+  if (err && err.code === "EADDRINUSE") {
+    if (listenRetries < 4 || (isInternalRestart && listenRetries < 20)) {
+      listenRetries += 1;
+      setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
+      return;
+    }
+    if (!CLOUD_MODE && !isInternalRestart && !probingExistingInstance) {
+      probingExistingInstance = true;
+      const probe = http.get(
+        { host: "127.0.0.1", port: PORT, path: "/api/health", timeout: 1200 },
+        (probeRes) => {
+          let raw = "";
+          probeRes.on("data", (c) => { raw += c; });
+          probeRes.on("end", () => {
+            if (probeRes.statusCode === 200 && raw.includes('"ok":true')) {
+              const localUrl = `http://localhost:${PORT}`;
+              console.log(`\n  Model Collab Studio is already running at ${localUrl} — opening browser...\n`);
+              try {
+                if (process.platform === "darwin") {
+                  spawn("/usr/bin/open", [localUrl], { detached: true, stdio: "ignore" }).unref();
+                } else if (process.platform === "win32") {
+                  spawn("cmd", ["/c", "start", "", localUrl], { detached: true, stdio: "ignore" }).unref();
+                } else {
+                  spawn("xdg-open", [localUrl], { detached: true, stdio: "ignore" }).unref();
+                }
+              } catch {}
+              setTimeout(() => process.exit(0), 120);
+              return;
+            }
+            probingExistingInstance = false;
+            if (listenRetries < 20) {
+              listenRetries += 1;
+              setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
+              return;
+            }
+            console.error("Server error:", err);
+            process.exit(1);
+          });
+        }
+      );
+      probe.on("error", () => {
+        probingExistingInstance = false;
+        if (listenRetries < 20) {
+          listenRetries += 1;
+          setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
+          return;
+        }
+        console.error("Server error:", err);
+        process.exit(1);
+      });
+      probe.on("timeout", () => {
+        try { probe.destroy(); } catch {}
+      });
+      return;
+    }
+    if (listenRetries < 20) {
+      listenRetries += 1;
+      setTimeout(() => server.listen(PORT, "0.0.0.0"), 250);
+      return;
+    }
   }
   console.error("Server error:", err);
   process.exit(1);
@@ -10222,7 +10280,7 @@ function performRestart() {
     spawned = true;
     const child = spawn(process.execPath, [__filename], {
       cwd: ROOT_DIR,
-      env: process.env,
+      env: { ...process.env, MCS_INTERNAL_RESTART: "1" },
       detached: true,
       stdio: "ignore",
     });
