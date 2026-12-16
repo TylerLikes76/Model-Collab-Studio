@@ -7972,6 +7972,7 @@
               label: (cp && cp.label) || PROVIDER_DISPLAY_NAMES[k] || k,
               role: ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
               status: cp && cp.bootedForTimeout ? "booted" : (cp && cp.ok === false ? "error" : "done"),
+              partial: Boolean(cp && cp.partial),
               elapsedMs: (cp && cp.elapsedMs) || 0,
             };
           });
@@ -11189,9 +11190,9 @@
         const cls = m.status === "done" ? "done" : (m.status === "error" || m.status === "booted") ? "error" : "waiting";
         const secs = m.elapsedMs ? ` (${Math.round(m.elapsedMs / 1000)}s)` : "";
         const statusText = m.status === "done"
-          ? `done and saved${secs}`
+          ? (m.partial ? `partial reply kept${secs}` : `done and saved${secs}`)
           : m.status === "booted"
-          ? "booted (>3m no reply)"
+          ? "booted (>6m zero reply)"
           : m.status === "error"
           ? "returned error"
           : taskState.status === "paused"
@@ -11708,6 +11709,7 @@
           const found = taskState.models.find((m) => m.key === payload.model);
           if (found) {
             found.status = payload.bootedForTimeout ? "booted" : (payload.ok === false ? "error" : "done");
+            found.partial = Boolean(payload.partial);
             found.elapsedMs = payload.elapsedMs || 0;
           }
           if (payload && payload.openrouterLimit) {
@@ -11715,13 +11717,15 @@
           }
           taskState.step = payload.ok === false
             ? (payload.bootedForTimeout
-                ? `${payload.label} did not respond for over 3 minutes — booted from this prompt.`
+                ? `${payload.label} produced zero response for over 6 minutes — booted from this prompt.`
                 : payload.openrouterLimit
                 ? (payload.openrouterLimit.kind === "guardrail"
                     ? `${payload.label} hit OpenRouter guardrail limit.`
                     : `${payload.label} is out of OpenRouter credits.`)
                 : `${payload.label} returned an error.`)
-            : `${payload.label} finished (${Math.round((payload.elapsedMs || 0) / 1000)}s) — done and saved.`;
+            : (payload.partial
+                ? `${payload.label} partial response preserved (${Math.round((payload.elapsedMs || 0) / 1000)}s) — kept in prompt.`
+                : `${payload.label} finished (${Math.round((payload.elapsedMs || 0) / 1000)}s) — done and saved.`);
           renderTaskHistory();
         } else if (eventType === "synth_start") {
           if (taskState.director) {

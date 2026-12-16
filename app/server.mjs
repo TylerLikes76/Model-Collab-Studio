@@ -131,11 +131,20 @@ const DEFAULT_SUBMODELS = {
 };
 
 const PRIMARY_MODEL_KEYS = new Set(["gemini", "claude", "codex"]);
-const PRIMARY_MAX_NO_RESPONSE_SECONDS = 180; // Hard 3-minute non-response eviction for Primary Models
+const PRIMARY_MAX_NO_RESPONSE_SECONDS = 360; // Boot Primary Model only if ZERO response after 6 minutes (360s)
+const PRIMARY_MID_STREAM_STALL_SECONDS = 180; // If partial text is already streaming, allow up to 3m silence before keeping partial
+const MIN_PARTIAL_RESPONSE_CHARS = 40;
 
 function resolvePrimaryTimeoutSeconds(timeoutSeconds) {
   const t = Number(timeoutSeconds);
   return t > 0 ? Math.min(t, PRIMARY_MAX_NO_RESPONSE_SECONDS) : PRIMARY_MAX_NO_RESPONSE_SECONDS;
+}
+
+function formatPartialPreservedText(rawText) {
+  const clean = String(rawText || "").trim();
+  if (!clean) return "";
+  if (/Partial response preserved/i.test(clean)) return clean;
+  return `${clean}\n\n*(Partial response preserved — model stopped responding before finishing.)*`;
 }
 
 const BUILTIN_SECONDARY_KEYS = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
@@ -2267,6 +2276,289 @@ function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600) {
   });
 }
 
+function postOpenRouterStreaming(urlStr, headers, bodyObj, opts = {}) {
+  const {
+    noResponseTimeoutSec = 360,
+    midStreamStallSec = 180,
+    onProgress = null,
+  } = opts || {};
+  return new Promise((resolve) => {
+    const parsed = new URL(urlStr);
+    const mod = parsed.protocol === "http:" ? http : https;
+    const payload = Buffer.from(JSON.stringify(bodyObj), "utf8");
+    const reqHeaders = {
+      ...headers,
+      "Accept-Encoding": "identity",
+      "Content-Length": String(payload.length),
+    };
+    const startedMs = Date.now();
+    let lastTokenAt = startedMs;
+    let hasAnyToken = false;
+    let accContent = "";
+    let finishReason = "";
+    let nativeFinishReason = "";
+    let usageObj = null;
+    let annotations = [];
+    let citations = null;
+    let streamError = null;
+    let settled = false;
+    let req = null;
+
+    const finish = (resultObj) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(watchdog);
+      resolve(resultObj);
+    };
+
+    const watchdog = setInterval(() => {
+      const now = Date.now();
+      const totalElapsedSec = (now - startedMs) / 1000;
+      const idleSec = (now - lastTokenAt) / 1000;
+      const hasVisible = accContent.trim().length > 0;
+
+      if (!hasVisible && !hasAnyToken) {
+        if (Number(noResponseTimeoutSec) > 0 && totalElapsedSec >= Number(noResponseTimeoutSec)) {
+          try { req?.destroy(); } catch {}
+          finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+        }
+      } else if (!hasVisible && hasAnyToken) {
+        // Actively emitting hidden reasoning tokens; allow up to 1.5x noResponseTimeoutSec as long as reasoning tokens keep flowing
+        const reasoningCapSec = Number(noResponseTimeoutSec) > 0 ? Number(noResponseTimeoutSec) * 1.5 : 0;
+        if (idleSec >= midStreamStallSec || (reasoningCapSec > 0 && totalElapsedSec >= reasoningCapSec)) {
+          try { req?.destroy(); } catch {}
+          finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+        }
+      } else {
+        // Visible response text is already accumulating — never cut off while active; if stalled mid-stream, keep partial text!
+        if (idleSec >= midStreamStallSec) {
+          try { req?.destroy(); } catch {}
+          if (accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS) {
+            finish({
+              ok: true,
+              status: 200,
+              isStream: true,
+              partial: true,
+              accContent,
+              finishReason: "stop",
+              nativeFinishReason: "partial_stall",
+              usage: usageObj,
+              annotations,
+              citations,
+            });
+          } else {
+            finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+          }
+        }
+      }
+    }, 1000);
+    watchdog.unref?.();
+
+    req = mod.request(
+      {
+        protocol: parsed.protocol,
+        hostname: parsed.hostname,
+        port: parsed.port || (parsed.protocol === "http:" ? 80 : 443),
+        path: parsed.pathname + parsed.search,
+        method: "POST",
+        headers: reqHeaders,
+      },
+      (res) => {
+        const status = Number(res.statusCode || 0);
+        const enc = String(res.headers["content-encoding"] || "").toLowerCase();
+        const ctype = String(res.headers["content-type"] || "").toLowerCase();
+
+        if (status < 200 || status >= 300) {
+          const errChunks = [];
+          res.on("data", (c) => errChunks.push(c));
+          res.on("end", () => {
+            const rawBuf = Buffer.concat(errChunks);
+            let rawText = "";
+            try {
+              if (enc.includes("gzip")) rawText = zlib.gunzipSync(rawBuf).toString("utf8");
+              else if (enc.includes("deflate")) rawText = zlib.inflateSync(rawBuf).toString("utf8");
+              else if (enc.includes("br") && typeof zlib.brotliDecompressSync === "function") rawText = zlib.brotliDecompressSync(rawBuf).toString("utf8");
+              else rawText = rawBuf.toString("utf8");
+            } catch {
+              rawText = rawBuf.toString("utf8");
+            }
+            finish({ ok: false, status, isStream: false, rawText, accContent: "" });
+          });
+          res.on("error", (err) => finish({ ok: false, status, netError: err, accContent }));
+          return;
+        }
+
+        let streamSrc = res;
+        try {
+          if (enc.includes("gzip")) streamSrc = res.pipe(zlib.createGunzip());
+          else if (enc.includes("deflate")) streamSrc = res.pipe(zlib.createInflate());
+          else if (enc.includes("br") && typeof zlib.createBrotliDecompress === "function") streamSrc = res.pipe(zlib.createBrotliDecompress());
+        } catch {}
+
+        const isSseHeader = ctype.includes("event-stream");
+        let modeDecided = isSseHeader ? "sse" : "";
+        let lineBuf = "";
+        let rawJsonFallback = "";
+
+        const parseSseLine = (rawLine) => {
+          const line = rawLine.trim();
+          if (!line || line.startsWith(":")) return;
+          if (!line.startsWith("data:")) return;
+          const dataStr = line.slice(5).trim();
+          if (!dataStr || dataStr === "[DONE]") return;
+          let pkt = null;
+          try { pkt = JSON.parse(dataStr); } catch { return; }
+          if (!pkt || typeof pkt !== "object") return;
+          if (pkt.error) {
+            streamError = pkt.error;
+          }
+          if (pkt.usage && typeof pkt.usage === "object") {
+            usageObj = pkt.usage;
+          }
+          if (Array.isArray(pkt.citations) && pkt.citations.length) {
+            citations = pkt.citations;
+          }
+          const ch = Array.isArray(pkt.choices) ? pkt.choices[0] : null;
+          if (ch) {
+            const delta = ch.delta || {};
+            if (typeof delta.content === "string" && delta.content.length > 0) {
+              accContent += delta.content;
+              lastTokenAt = Date.now();
+              hasAnyToken = true;
+              if (typeof onProgress === "function") {
+                try { onProgress(accContent, true); } catch {}
+              }
+            } else if (
+              (typeof delta.reasoning === "string" && delta.reasoning.length > 0) ||
+              (typeof delta.reasoning_content === "string" && delta.reasoning_content.length > 0) ||
+              (Array.isArray(delta.reasoning_details) && delta.reasoning_details.length > 0)
+            ) {
+              lastTokenAt = Date.now();
+              hasAnyToken = true;
+              if (typeof onProgress === "function") {
+                try { onProgress(accContent, false); } catch {}
+              }
+            } else if (typeof ch.message?.content === "string" && ch.message.content.length > 0 && !accContent) {
+              accContent += ch.message.content;
+              lastTokenAt = Date.now();
+              hasAnyToken = true;
+              if (typeof onProgress === "function") {
+                try { onProgress(accContent, true); } catch {}
+              }
+            }
+            if (Array.isArray(delta.annotations) && delta.annotations.length) {
+              annotations.push(...delta.annotations);
+            } else if (Array.isArray(ch.message?.annotations) && ch.message.annotations.length) {
+              annotations.push(...ch.message.annotations);
+            }
+            if (ch.finish_reason) finishReason = String(ch.finish_reason);
+            if (ch.native_finish_reason) nativeFinishReason = String(ch.native_finish_reason);
+          }
+        };
+
+        streamSrc.on("data", (chunk) => {
+          const str = Buffer.isBuffer(chunk) ? chunk.toString("utf8") : String(chunk);
+          if (!modeDecided) {
+            const probe = (lineBuf + str).trimStart();
+            if (!probe) return;
+            modeDecided = (probe.startsWith("data:") || probe.startsWith(":")) ? "sse" : "json";
+          }
+          if (modeDecided === "json") {
+            rawJsonFallback += str;
+            lastTokenAt = Date.now();
+            return;
+          }
+          lineBuf += str;
+          let nlIdx;
+          while ((nlIdx = lineBuf.indexOf("\n")) !== -1) {
+            const oneLine = lineBuf.slice(0, nlIdx);
+            lineBuf = lineBuf.slice(nlIdx + 1);
+            parseSseLine(oneLine);
+          }
+        });
+
+        streamSrc.on("end", () => {
+          if (modeDecided === "sse") {
+            if (lineBuf.trim()) parseSseLine(lineBuf);
+            if (streamError && accContent.trim().length < MIN_PARTIAL_RESPONSE_CHARS) {
+              finish({
+                ok: false,
+                status: Number(streamError.code || 502),
+                isStream: true,
+                rawText: JSON.stringify({ error: streamError }),
+                accContent,
+              });
+              return;
+            }
+            const isPartialErr = Boolean(streamError && accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS);
+            finish({
+              ok: true,
+              status: 200,
+              isStream: true,
+              partial: isPartialErr,
+              accContent,
+              finishReason,
+              nativeFinishReason,
+              usage: usageObj,
+              annotations,
+              citations,
+            });
+          } else {
+            finish({
+              ok: true,
+              status,
+              isStream: false,
+              rawText: rawJsonFallback,
+              accContent: "",
+            });
+          }
+        });
+
+        streamSrc.on("error", (err) => {
+          if (accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS) {
+            finish({
+              ok: true,
+              status: 200,
+              isStream: true,
+              partial: true,
+              accContent,
+              finishReason: "stop",
+              nativeFinishReason: "partial_socket_drop",
+              usage: usageObj,
+              annotations,
+              citations,
+            });
+          } else {
+            finish({ ok: false, status, netError: err, accContent });
+          }
+        });
+      }
+    );
+
+    req.setTimeout(0);
+    req.on("error", (err) => {
+      if (accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS) {
+        finish({
+          ok: true,
+          status: 200,
+          isStream: true,
+          partial: true,
+          accContent,
+          finishReason: "stop",
+          nativeFinishReason: "partial_socket_drop",
+          usage: usageObj,
+          annotations,
+          citations,
+        });
+      } else {
+        finish({ ok: false, status: 0, netError: err, accContent });
+      }
+    });
+    req.write(payload);
+    req.end();
+  });
+}
+
 function computeOpenRouterMaxTokens(providerKey, runOpts = {}) {
   if (Number(runOpts?.maxTokens) > 0) return Math.floor(Number(runOpts.maxTokens));
   const depth = String(runOpts?.depth || "auto").toLowerCase();
@@ -2401,6 +2693,7 @@ async function executeOpenRouterSingleTurn({
   timeoutSeconds = 600,
   openrouterApiKey,
   onShrinkUserContent = null,
+  onProgress = null,
 }) {
   const maxAttempts = 4;
   let effMaxTokens = initialMaxTokens;
@@ -2411,30 +2704,30 @@ async function executeOpenRouterSingleTurn({
   let lastFailure = null;
 
   const isPrimaryModel = PRIMARY_MODEL_KEYS.has(modelKey);
-  const hardBudgetSec = isPrimaryModel ? resolvePrimaryTimeoutSeconds(timeoutSeconds) : Number(timeoutSeconds);
+  const zeroRespBudgetSec = isPrimaryModel ? resolvePrimaryTimeoutSeconds(timeoutSeconds) : Number(timeoutSeconds);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
-    if (hardBudgetSec > 0 && elapsedSec >= hardBudgetSec) {
+    if (zeroRespBudgetSec > 0 && elapsedSec >= zeroRespBudgetSec) {
       return {
         ok: false,
         creditsExhausted: false,
-        bootedForTimeout: isPrimaryModel && hardBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS,
+        bootedForTimeout: isPrimaryModel && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS,
         errorText: isPrimaryModel
-          ? `${label} did not respond for over 3 minutes and was booted from this prompt.`
-          : `${label} timed out after ${hardBudgetSec}s.`,
+          ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+          : `${label} timed out after ${zeroRespBudgetSec}s.`,
       };
     }
-    const remTimeoutSec = hardBudgetSec > 0 ? Math.max(1, hardBudgetSec - elapsedSec) : 0;
+    const remNoRespSec = zeroRespBudgetSec > 0 ? Math.max(5, zeroRespBudgetSec - elapsedSec) : 0;
     const payload = {
       model: openrouterId,
       messages: curMessages,
-      stream: false,
+      stream: true,
       usage: { include: true },
       ...(!omitMaxTokens && effMaxTokens > 0 ? { max_tokens: effMaxTokens } : {}),
     };
     try {
-      const res = await postJsonFlexible(
+      const streamRes = await postOpenRouterStreaming(
         "https://openrouter.ai/api/v1/chat/completions",
         {
           "Content-Type": "application/json",
@@ -2443,9 +2736,71 @@ async function executeOpenRouterSingleTurn({
           "X-Title": "Model Collab Studio",
         },
         payload,
-        remTimeoutSec
+        {
+          noResponseTimeoutSec: remNoRespSec,
+          midStreamStallSec: PRIMARY_MID_STREAM_STALL_SECONDS,
+          onProgress,
+        }
       );
-      const raw = await res.text();
+
+      if (streamRes.timedOutZeroResponse) {
+        const hitPrimaryBoot = Boolean(isPrimaryModel && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
+        return {
+          ok: false,
+          creditsExhausted: false,
+          bootedForTimeout: hitPrimaryBoot,
+          errorText: hitPrimaryBoot
+            ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+            : `${label} timed out after ${zeroRespBudgetSec}s.`,
+        };
+      }
+
+      if (streamRes.netError) {
+        throw streamRes.netError;
+      }
+
+      if (streamRes.ok && streamRes.isStream) {
+        const rawContent = streamRes.partial
+          ? formatPartialPreservedText(streamRes.accContent)
+          : String(streamRes.accContent || "");
+        if (!rawContent.trim() && attempt < maxAttempts) {
+          await sleepWithJitter(attempt * 1500, 800);
+          continue;
+        }
+        const fReason = String(streamRes.finishReason || "").toLowerCase();
+        const nfReason = String(streamRes.nativeFinishReason || "").toLowerCase();
+        const hitLengthLimit = !streamRes.partial && (
+          fReason === "length" ||
+          fReason === "max_tokens" ||
+          nfReason === "length" ||
+          nfReason === "max_tokens"
+        );
+        const costUsd = Number.isFinite(Number(streamRes.usage?.cost)) ? Number(streamRes.usage.cost) : 0;
+        const syntheticData = {
+          usage: streamRes.usage || {},
+          citations: streamRes.citations || undefined,
+          choices: [{
+            finish_reason: streamRes.finishReason || "stop",
+            native_finish_reason: streamRes.nativeFinishReason || "",
+            message: {
+              content: rawContent,
+              annotations: streamRes.annotations && streamRes.annotations.length ? streamRes.annotations : undefined,
+            },
+          }],
+        };
+        return {
+          ok: true,
+          partial: Boolean(streamRes.partial),
+          rawContent,
+          hitLengthLimit,
+          effMaxTokens,
+          data: syntheticData,
+          costUsd,
+        };
+      }
+
+      const res = { ok: streamRes.ok, status: streamRes.status };
+      const raw = String(streamRes.rawText || "");
       let data = null;
       try { data = JSON.parse(raw); } catch {}
 
@@ -2557,15 +2912,15 @@ async function executeOpenRouterSingleTurn({
         continue;
       }
       const totalElapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
-      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= hardBudgetSec - 2) && hardBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
+      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= zeroRespBudgetSec - 2) && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
       lastFailure = {
         ok: false,
         creditsExhausted: false,
         bootedForTimeout: hitPrimaryBoot,
         errorText: hitPrimaryBoot
-          ? `${label} did not respond for over 3 minutes and was booted from this prompt.`
-          : (isAbort && hardBudgetSec > 0
-              ? `${label} timed out after ${hardBudgetSec}s.`
+          ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+          : (isAbort && zeroRespBudgetSec > 0
+              ? `${label} timed out after ${zeroRespBudgetSec}s.`
               : `${label} connection error: ${errMsg}`),
       };
       return lastFailure;
@@ -2585,6 +2940,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   let effUserContent = userContent;
   const initialMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
 
+  const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
   const firstTurn = await executeOpenRouterSingleTurn({
     modelKey,
     submodelLabel,
@@ -2595,6 +2951,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
     startedAtMs: started,
     timeoutSeconds,
     openrouterApiKey,
+    onProgress,
     onShrinkUserContent: (msgStr) => {
       const curLen = getContentCharLength(effUserContent);
       if (curLen <= 48000) return null;
@@ -2627,9 +2984,10 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   }
 
   let accumulated = firstTurn.rawContent.replace(/\s+$/, "");
+  let isPartialReply = Boolean(firstTurn.partial);
   let totalCostUsd = firstTurn.costUsd || 0;
   let lastData = firstTurn.data;
-  let needsContinuation = Boolean(firstTurn.hitLengthLimit && accumulated.trim().length > 0);
+  let needsContinuation = Boolean(!isPartialReply && firstTurn.hitLengthLimit && accumulated.trim().length > 0);
   const maxContinuations = depth === "brief" ? 1 : (role === "solo" || role === "director" || depth === "exhaustive" ? 5 : 3);
 
   for (let seg = 1; seg <= maxContinuations && needsContinuation; seg++) {
@@ -2657,6 +3015,9 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       startedAtMs: started,
       timeoutSeconds,
       openrouterApiKey,
+      onProgress: onProgress
+        ? (segText, hasText) => onProgress(segText ? `${accumulated}\n${segText}` : accumulated, hasText)
+        : null,
     });
 
     if (!nextTurn.ok || !nextTurn.rawContent || !nextTurn.rawContent.trim()) {
@@ -2690,6 +3051,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
 
   return {
     ok: true,
+    partial: isPartialReply,
     model: modelKey,
     submodel: submodelLabel,
     label,
@@ -2954,7 +3316,8 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   if (useORPrimary && (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex")) {
     return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
-  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds);
+  const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
+  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds, onProgress);
   if (!res.ok && /E2BIG|Argument list too long/i.test(res.text || "") && loadSettings().openrouterApiKey) {
     return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
@@ -2964,7 +3327,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     submodelChoice === "gpt-6.3-astra" &&
     /not supported|metadata for `gpt-6\.3-astra` not found/i.test(res.text || "")
   ) {
-    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds);
+    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds, onProgress);
     return {
       ...fallback,
       label: "ChatGPT · 6.2 Astra (6.3 not yet enabled in CLI)",
@@ -2973,7 +3336,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   return res;
 }
 
-function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
+function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, onProgress = null) {
   const sub = resolveSubmodel(modelKey, submodelChoice);
   const map = {
     claude: {
@@ -3011,13 +3374,40 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
     let timedOut = false;
     let settled = false;
     let lastStdoutAt = Date.now();
-    const silenceLimitSec = resolvePrimaryTimeoutSeconds(timeoutSeconds);
+    const zeroRespLimitSec = resolvePrimaryTimeoutSeconds(timeoutSeconds);
 
     const finishOnce = (payload) => {
       if (settled) return;
       settled = true;
       clearInterval(watchdogInterval);
       resolve(payload);
+    };
+
+    const resolveTimeoutOrPartial = () => {
+      const out = stdout.trim();
+      if (out.length >= MIN_PARTIAL_RESPONSE_CHARS) {
+        return {
+          ok: true,
+          partial: true,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          elapsedMs: Date.now() - started,
+          text: formatPartialPreservedText(out),
+        };
+      }
+      const isSixMinBoot = zeroRespLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+      return {
+        ok: false,
+        model: modelKey,
+        submodel: sub.label,
+        label: cfg.label,
+        bootedForTimeout: isSixMinBoot,
+        elapsedMs: Date.now() - started,
+        text: isSixMinBoot
+          ? `${cfg.label} produced zero response for over 6 minutes and was booted from this prompt.`
+          : `${cfg.label} timed out after ${zeroRespLimitSec}s.`,
+      };
     };
 
     const forceTerminate = () => {
@@ -3028,35 +3418,37 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
         try { child.kill("SIGKILL"); } catch {}
       }, 1500).unref();
       setTimeout(() => {
-        const isThreeMinBoot = silenceLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-        finishOnce({
-          ok: false,
-          model: modelKey,
-          submodel: sub.label,
-          label: cfg.label,
-          bootedForTimeout: isThreeMinBoot,
-          elapsedMs: Date.now() - started,
-          text: isThreeMinBoot
-            ? `${cfg.label} did not respond for over 3 minutes and was booted from this prompt.`
-            : `${cfg.label} timed out after ${silenceLimitSec}s.`,
-        });
+        finishOnce(resolveTimeoutOrPartial());
       }, 2200).unref();
     };
 
     const watchdogInterval = setInterval(() => {
+      const hasPartial = stdout.trim().length > 0;
       const silentMs = Date.now() - lastStdoutAt;
       const totalMs = Date.now() - started;
-      const overallCapMs = Number(timeoutSeconds) > 0 ? Number(timeoutSeconds) * 1000 : 0;
-      if (silentMs >= silenceLimitSec * 1000 || (overallCapMs > 0 && totalMs >= overallCapMs)) {
-        forceTerminate();
+      if (!hasPartial) {
+        // Zero visible output so far: boot after 6 minutes (360s) in Auto/Exhaustive, or 60s in Brief
+        if (totalMs >= zeroRespLimitSec * 1000) {
+          forceTerminate();
+        }
+      } else {
+        // Partial output is already streaming: keep alive as long as chunks flow; only stop if stalled silent for 3m
+        if (silentMs >= PRIMARY_MID_STREAM_STALL_SECONDS * 1000) {
+          forceTerminate();
+        }
       }
     }, 1000);
     watchdogInterval.unref?.();
 
     child.stdout.on("data", (d) => {
       const chunk = d.toString();
-      if (chunk) lastStdoutAt = Date.now();
-      stdout += chunk;
+      if (chunk) {
+        lastStdoutAt = Date.now();
+        stdout += chunk;
+        if (typeof onProgress === "function") {
+          try { onProgress(stdout, true); } catch {}
+        }
+      }
     });
     child.stderr.on("data", (d) => (stderr += d.toString()));
 
@@ -3075,18 +3467,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
       const out = stdout.trim();
       const err = stderr.trim();
       if (timedOut) {
-        const isThreeMinBoot = silenceLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-        finishOnce({
-          ok: false,
-          model: modelKey,
-          submodel: sub.label,
-          label: cfg.label,
-          bootedForTimeout: isThreeMinBoot,
-          elapsedMs: Date.now() - started,
-          text: isThreeMinBoot
-            ? `${cfg.label} did not respond for over 3 minutes and was booted from this prompt.`
-            : `${cfg.label} timed out after ${silenceLimitSec}s.\n${out || err}`,
-        });
+        finishOnce(resolveTimeoutOrPartial());
         return;
       }
       if (code === 0) {
@@ -3097,6 +3478,17 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
           label: cfg.label,
           elapsedMs: Date.now() - started,
           text: out || err || "(No text returned)",
+        });
+      } else if (out.length >= MIN_PARTIAL_RESPONSE_CHARS) {
+        // Process exited non-zero after already producing substantive partial output — preserve what it wrote
+        finishOnce({
+          ok: true,
+          partial: true,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          elapsedMs: Date.now() - started,
+          text: formatPartialPreservedText(out),
         });
       } else {
         finishOnce({
@@ -5182,33 +5574,101 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       if (!PRIMARY_MODEL_KEYS.has(mKey)) {
         return runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts);
       }
-      const effSec = resolvePrimaryTimeoutSeconds(mTimeoutSec);
-      const hardCeilingMs = effSec * 1000 + 2500;
+      const zeroRespSec = resolvePrimaryTimeoutSeconds(mTimeoutSec);
       const mLabel = prettyProviderName(mKey);
-      let guardTimer = null;
+      const guardStartedAt = Date.now();
+      let lastActivityAt = guardStartedAt;
+      let hasAnyStreamActivity = false;
+      let latestPartialText = "";
+      let guardInterval = null;
+
+      const mergedOpts = {
+        ...(mOpts || {}),
+        onPartialProgress: (partialStr, hasVisibleText) => {
+          lastActivityAt = Date.now();
+          hasAnyStreamActivity = true;
+          if (hasVisibleText && typeof partialStr === "string" && partialStr.length >= latestPartialText.length) {
+            latestPartialText = partialStr;
+          }
+          if (typeof mOpts?.onPartialProgress === "function") {
+            try { mOpts.onPartialProgress(partialStr, hasVisibleText); } catch {}
+          }
+        },
+      };
+
       try {
         return await Promise.race([
-          runModel(mKey, mPrompt, mSub, effSec, mAuthCtx, mImages, mCustom, mOpts),
+          // Pass original mTimeoutSec (0 for Exhaustive, 600 for Auto, 60 for Brief) so active streaming replies are never cut off at 6m wall-clock
+          runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mergedOpts),
           new Promise((resolve) => {
-            guardTimer = setTimeout(() => {
-              const isThreeMin = effSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-              resolve({
-                ok: false,
-                model: mKey,
-                submodel: resolveSubmodel(mKey, mSub).label,
-                label: mLabel,
-                bootedForTimeout: isThreeMin,
-                elapsedMs: effSec * 1000,
-                text: isThreeMin
-                  ? `${mLabel} did not respond for over 3 minutes and was booted from this prompt.`
-                  : `${mLabel} timed out after ${effSec}s.`,
-              });
-            }, hardCeilingMs);
-            guardTimer.unref?.();
+            guardInterval = setInterval(() => {
+              const now = Date.now();
+              const totalSec = (now - guardStartedAt) / 1000;
+              const idleSec = (now - lastActivityAt) / 1000;
+              const trimmedPartial = latestPartialText.trim();
+
+              if (!trimmedPartial && !hasAnyStreamActivity) {
+                if (totalSec >= zeroRespSec + 5) {
+                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+                  resolve({
+                    ok: false,
+                    model: mKey,
+                    submodel: resolveSubmodel(mKey, mSub).label,
+                    label: mLabel,
+                    bootedForTimeout: isSixMin,
+                    elapsedMs: now - guardStartedAt,
+                    text: isSixMin
+                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
+                      : `${mLabel} timed out after ${zeroRespSec}s.`,
+                  });
+                }
+              } else if (!trimmedPartial && hasAnyStreamActivity) {
+                if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5 || totalSec >= zeroRespSec * 1.5 + 5) {
+                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+                  resolve({
+                    ok: false,
+                    model: mKey,
+                    submodel: resolveSubmodel(mKey, mSub).label,
+                    label: mLabel,
+                    bootedForTimeout: isSixMin,
+                    elapsedMs: now - guardStartedAt,
+                    text: isSixMin
+                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
+                      : `${mLabel} timed out after ${zeroRespSec}s.`,
+                  });
+                }
+              } else if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5) {
+                if (trimmedPartial.length >= MIN_PARTIAL_RESPONSE_CHARS) {
+                  resolve({
+                    ok: true,
+                    partial: true,
+                    model: mKey,
+                    submodel: resolveSubmodel(mKey, mSub).label,
+                    label: mLabel,
+                    elapsedMs: now - guardStartedAt,
+                    text: formatPartialPreservedText(trimmedPartial),
+                  });
+                } else {
+                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+                  resolve({
+                    ok: false,
+                    model: mKey,
+                    submodel: resolveSubmodel(mKey, mSub).label,
+                    label: mLabel,
+                    bootedForTimeout: isSixMin,
+                    elapsedMs: now - guardStartedAt,
+                    text: isSixMin
+                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
+                      : `${mLabel} timed out after ${zeroRespSec}s.`,
+                  });
+                }
+              }
+            }, 1000);
+            guardInterval.unref?.();
           }),
         ]);
       } finally {
-        if (guardTimer) clearTimeout(guardTimer);
+        if (guardInterval) clearInterval(guardInterval);
       }
     };
 
@@ -5797,6 +6257,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             label: r.label,
             role: secSet.has(r.model) ? "secondary" : "primary",
             status: r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done"),
+            partial: Boolean(r.partial),
             elapsedMs: r.elapsedMs || 0,
           })),
         },
