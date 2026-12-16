@@ -1,35 +1,92 @@
-Model Collab Studio — Quick Cloud Deploy Guide (Single Codebase)
-==================================================================
+Model Collab Studio — Self-Hosting & Cloud Deployment Guide
+===========================================================
 
-Your Mac app and your hosted web app run from the EXACT SAME files
-(app/server.mjs and app/index.html). Whenever we modify your Mac app,
-pushing to your private GitHub repo updates your hosted website too.
+Model Collab Studio is 100% open source (MIT License) and runs both its
+Local Version and its Cloud Version from the exact same two-file engine
+(app/server.mjs and app/index.html) with zero external npm dependencies
+required at runtime.
 
-1. Push to a Private GitHub Repository
-   - Create a new PRIVATE repo on github.com (e.g. model-collab-studio).
-   - Your .gitignore already blocks settings.json, chats.json, users.json,
-     and uploads/ so your API keys and personal chats are NEVER uploaded.
+Anyone can download or fork this repository, become their own independent
+Host, connect their own OpenRouter API key, and invite their own Guests.
 
-2. Connect to Render (render.com) or Railway (railway.app)
-   - On Render: New -> Blueprint -> pick your private GitHub repo.
-     (render.yaml automatically configures Node, CLOUD_MODE=1, and a
-     persistent /data disk so user accounts and chats are saved permanently.)
-   - Set these Environment Variables in Render:
-       HOST_EMAIL        = your email address (makes you the Host)
-       OPENROUTER_API_KEY = your OpenRouter API key (covers all models)
-       DEEPSEEK_API_KEY  = (optional) your direct DeepSeek key for Host mode
-       GROK_API_KEY      = (optional) your direct Grok key for Host mode
 
-3. Connect Your Custom Domain
-   - In Render -> Settings -> Custom Domains -> add your domain name
-     and copy the DNS record into your domain registrar (Porkbun,
-     Cloudflare, or Namecheap).
+PART 1 — WHAT YOU NEED
+----------------------
+A) To run the Local Version on a Mac (or Windows/Linux desktop):
+   1. Node.js 20 or newer (from nodejs.org)
+   2. An OpenRouter API key (from your OpenRouter account) to unlock all
+      models with a single key (and/or local Claude Code, Codex, and
+      Gemini CLI subscriptions on macOS).
 
-4. Sign In as Host & Invite Guests
-   - Visit your domain, click "Create Account" using your HOST_EMAIL,
-     and choose a password.
-   - Click the "Host" button in the top right to:
-       * Invite Guests by email
-       * View each Guest's Host API and Guest API usage
-       * Set per-Guest daily limits on Host API usage
-       * View a Guest's work (or check "Hide work" to keep it private)
+B) To run your own Cloud Version (works standalone 24/7 on iPhones, iPads,
+   Android phones, Windows PCs, and Macs):
+   1. REQUIRED: A Render account — or any Node 20+ / Docker cloud host.
+   2. REQUIRED: An OpenRouter API key.
+   3. OPTIONAL: A custom web domain (e.g. from Cloudflare, Namecheap, or
+      Porkbun). Render already gives you a free HTTPS Render subdomain
+      automatically; add a custom domain only if you want your own
+      branded web address.
+   4. OPTIONAL: A Resend account + verified sending domain if you want
+      1-click automated Guest invite emails and PDF emails sent straight
+      from the app. (Without Resend, you can still copy-paste Guest
+      invite links and export/share PDFs directly on screen.)
+
+
+PART 2 — RUNNING LOCALLY (2 MINUTES)
+------------------------------------
+1. Download or clone this repository to your computer and open a terminal
+   inside the project directory.
+2. Start the server:
+     npm start
+3. Open localhost:3847 in your browser and paste your OpenRouter API key
+   using the OpenRouter button in the lower-left sidebar.
+   - While your computer is awake, the terminal window also prints your
+     Local Wi-Fi (and Tailscale, if installed) address so you can open
+     your Local Version from your phone on the same network.
+
+
+PART 3 — DEPLOYING YOUR OWN CLOUD VERSION ON RENDER (~10 MINUTES)
+-----------------------------------------------------------------
+1. Fork (or push) this repository to your own GitHub account (Public or
+   Private — Render supports both).
+   - .gitignore automatically excludes settings.json, chats.json,
+     users.json, guest_chats/, .session_secret, and uploads/ so private
+     keys and chats are never pushed to GitHub.
+
+2. In your Render dashboard:
+   - Click "New +" -> "Blueprint" and select your GitHub repository.
+   - render.yaml automatically configures Node, CLOUD_MODE=1, health
+     checks (/api/health), and a persistent /data disk so all accounts,
+     settings, and chat histories survive redeploys.
+
+3. Enter your Environment Variables in Render:
+   Required:
+     HOST_EMAIL         = your email address (designates you as the Host)
+     OPENROUTER_API_KEY = your OpenRouter API key (sk-or-v1-...)
+
+   Optional:
+     PUBLIC_URL         = your public web address (if using a custom domain)
+     DEFAULT_HOST_API_DAILY_LIMIT = default daily prompt cap per Guest on
+                          your Host API key (defaults to 25)
+     RESEND_API_KEY     = (optional) Resend API key (re_...) for 1-click
+                          invite & PDF emails (can also be added in the UI)
+     RESEND_FROM        = (optional) verified Resend sender, e.g.
+                          Model Collab Studio <noreply@yourdomain.com>
+
+4. Claim Your Host Account & Invite Guests:
+   - Open your Render address (or custom domain), sign up using your exact
+     HOST_EMAIL, and choose your Host password.
+   - Open the "Host" Control Panel in the top-right bar to:
+       * Invite Guests (and allow Guests to invite Sub-Guests using their
+         own OpenRouter keys)
+       * Set per-Guest daily limits on your Host OpenRouter key or let
+         Guests enter their own OpenRouter key in the Guest Control Panel
+       * Customize default submodels and built-in or custom OpenRouter
+         Secondary Models
+       * Connect Resend (or Gmail OAuth / SMTP) for 1-click PDF & invite
+         emails
+
+5. Optional Custom Domain:
+   - In Render -> Settings -> Custom Domains -> click "Add Custom Domain"
+     and copy the CNAME / A record into your DNS provider (Cloudflare,
+     Namecheap, Porkbun, etc.). Render provisions HTTPS automatically.
