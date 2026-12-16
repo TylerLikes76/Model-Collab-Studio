@@ -7973,6 +7973,7 @@
               role: ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
               status: cp && cp.bootedForTimeout ? "booted" : (cp && cp.ok === false ? "error" : "done"),
               partial: Boolean(cp && cp.partial),
+              bootLimitSec: Number((cp && cp.bootLimitSec) || 0),
               elapsedMs: (cp && cp.elapsedMs) || 0,
             };
           });
@@ -11189,10 +11190,17 @@
         row.className = "task-model-row";
         const cls = m.status === "done" ? "done" : (m.status === "error" || m.status === "booted") ? "error" : "waiting";
         const secs = m.elapsedMs ? ` (${Math.round(m.elapsedMs / 1000)}s)` : "";
+        const bootWindowLbl = (() => {
+          const bSec = Number(m.bootLimitSec || 0) || (m.elapsedMs ? Math.round(m.elapsedMs / 1000) : 0);
+          if (!bSec) return "zero reply";
+          if (bSec < 60) return `>${bSec}s zero reply`;
+          const mins = Math.round((bSec / 60) * 10) / 10;
+          return `>${mins}m zero reply`;
+        })();
         const statusText = m.status === "done"
           ? (m.partial ? `partial reply kept${secs}` : `done and saved${secs}`)
           : m.status === "booted"
-          ? "booted (>6m zero reply)"
+          ? `booted (${bootWindowLbl})`
           : m.status === "error"
           ? "returned error"
           : taskState.status === "paused"
@@ -11710,14 +11718,20 @@
           if (found) {
             found.status = payload.bootedForTimeout ? "booted" : (payload.ok === false ? "error" : "done");
             found.partial = Boolean(payload.partial);
+            found.bootLimitSec = Number(payload.bootLimitSec || 0);
             found.elapsedMs = payload.elapsedMs || 0;
           }
           if (payload && payload.openrouterLimit) {
             showOpenRouterLimitBanner(payload.openrouterLimit, { mergeModel: payload.label || payload.model });
           }
+          const bootDurLbl = (() => {
+            const bSec = Number(payload.bootLimitSec || 0);
+            if (!bSec) return "the dynamic limit";
+            return bSec < 60 ? `${bSec}s` : `${Math.round((bSec / 60) * 10) / 10}m`;
+          })();
           taskState.step = payload.ok === false
             ? (payload.bootedForTimeout
-                ? `${payload.label} produced zero response for over 6 minutes — booted from this prompt.`
+                ? `${payload.label} produced zero response for over ${bootDurLbl} — booted from this prompt.`
                 : payload.openrouterLimit
                 ? (payload.openrouterLimit.kind === "guardrail"
                     ? `${payload.label} hit OpenRouter guardrail limit.`

@@ -131,13 +131,66 @@ const DEFAULT_SUBMODELS = {
 };
 
 const PRIMARY_MODEL_KEYS = new Set(["gemini", "claude", "codex"]);
-const PRIMARY_MAX_NO_RESPONSE_SECONDS = 360; // Boot Primary Model only if ZERO response after 6 minutes (360s)
 const PRIMARY_MID_STREAM_STALL_SECONDS = 180; // If partial text is already streaming, allow up to 3m silence before keeping partial
 const MIN_PARTIAL_RESPONSE_CHARS = 40;
 
-function resolvePrimaryTimeoutSeconds(timeoutSeconds) {
-  const t = Number(timeoutSeconds);
-  return t > 0 ? Math.min(t, PRIMARY_MAX_NO_RESPONSE_SECONDS) : PRIMARY_MAX_NO_RESPONSE_SECONDS;
+function formatDurationShort(totalSeconds) {
+  const sec = Math.max(1, Math.round(Number(totalSeconds) || 0));
+  if (sec < 60) return `${sec}s`;
+  const mins = Math.round((sec / 60) * 10) / 10;
+  return Number.isInteger(mins) ? `${mins}m` : `${mins}m`;
+}
+
+function measurePayloadChars(payload, imageCount = 0) {
+  let chars = 0;
+  if (typeof payload === "string") {
+    chars = payload.length;
+  } else if (Array.isArray(payload)) {
+    for (const item of payload) {
+      if (!item) continue;
+      if (typeof item === "string") chars += item.length;
+      else if (typeof item.text === "string") chars += item.text.length;
+      else if (typeof item.content === "string") chars += item.content.length;
+      else if (Array.isArray(item.content)) chars += measurePayloadChars(item.content, 0);
+    }
+  }
+  return chars + Math.max(0, Number(imageCount) || 0) * 12000;
+}
+
+function computeDynamicPrimaryZeroResponseSeconds(inputPayload, imageCount = 0, runOpts = {}) {
+  const depth = String(runOpts?.depth || "auto").toLowerCase();
+  const effectiveChars = measurePayloadChars(inputPayload, imageCount);
+
+  if (depth === "brief") {
+    // 60s for short Brief prompts, scaling up to 180s (3m) when ingesting a full book manuscript
+    const extraBriefSec = Math.floor(effectiveChars / 50000) * 15;
+    return Math.min(180, 60 + extraBriefSec);
+  }
+
+  // Dynamic data-volume curve:
+  //   <= 4,000 chars (~650 words, short prompt):         150s (2.5m) in Auto, 210s (3.5m) in Exhaustive
+  //   4k - 100k chars (~650 - 16.5k words, article/ch):  scales 150s -> 300s (5m) in Auto
+  //   100k - 350k chars (~16.5k - 58k words, novella):   scales 300s -> 510s (8.5m) in Auto
+  //   350k - 850k+ chars (~58k - 140k+ words, full book): scales 510s -> 660s (11m) in Auto, up to 840s (14m) in Exhaustive
+  let baseSec = 150;
+  if (effectiveChars > 4000) {
+    const band1 = Math.min(effectiveChars, 100000) - 4000;
+    baseSec += (band1 / 96000) * 150;
+  }
+  if (effectiveChars > 100000) {
+    const band2 = Math.min(effectiveChars, 350000) - 100000;
+    baseSec += (band2 / 250000) * 210;
+  }
+  if (effectiveChars > 350000) {
+    const band3 = Math.min(effectiveChars, 850000) - 350000;
+    baseSec += (band3 / 500000) * 150;
+  }
+
+  if (depth === "exhaustive") {
+    baseSec = Math.max(baseSec + 60, baseSec * 1.25);
+    return Math.min(840, Math.round(baseSec));
+  }
+  return Math.min(660, Math.round(baseSec));
 }
 
 function formatPartialPreservedText(rawText) {
@@ -2691,6 +2744,8 @@ async function executeOpenRouterSingleTurn({
   initialMaxTokens,
   startedAtMs,
   timeoutSeconds = 600,
+  primaryZeroRespSec = 0,
+  depth = "auto",
   openrouterApiKey,
   onShrinkUserContent = null,
   onProgress = null,
@@ -2704,7 +2759,10 @@ async function executeOpenRouterSingleTurn({
   let lastFailure = null;
 
   const isPrimaryModel = PRIMARY_MODEL_KEYS.has(modelKey);
-  const zeroRespBudgetSec = isPrimaryModel ? resolvePrimaryTimeoutSeconds(timeoutSeconds) : Number(timeoutSeconds);
+  const zeroRespBudgetSec = isPrimaryModel
+    ? (Number(primaryZeroRespSec) > 0 ? Number(primaryZeroRespSec) : computeDynamicPrimaryZeroResponseSeconds(messages, 0, { depth }))
+    : Number(timeoutSeconds);
+  const limitLabel = formatDurationShort(zeroRespBudgetSec);
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
@@ -2712,9 +2770,10 @@ async function executeOpenRouterSingleTurn({
       return {
         ok: false,
         creditsExhausted: false,
-        bootedForTimeout: isPrimaryModel && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS,
+        bootedForTimeout: isPrimaryModel,
+        bootLimitSec: isPrimaryModel ? zeroRespBudgetSec : 0,
         errorText: isPrimaryModel
-          ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+          ? `${label} produced zero response for over ${limitLabel} and was booted from this prompt.`
           : `${label} timed out after ${zeroRespBudgetSec}s.`,
       };
     }
@@ -2744,13 +2803,14 @@ async function executeOpenRouterSingleTurn({
       );
 
       if (streamRes.timedOutZeroResponse) {
-        const hitPrimaryBoot = Boolean(isPrimaryModel && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
+        const hitPrimaryBoot = Boolean(isPrimaryModel);
         return {
           ok: false,
           creditsExhausted: false,
           bootedForTimeout: hitPrimaryBoot,
+          bootLimitSec: hitPrimaryBoot ? zeroRespBudgetSec : 0,
           errorText: hitPrimaryBoot
-            ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+            ? `${label} produced zero response for over ${limitLabel} and was booted from this prompt.`
             : `${label} timed out after ${zeroRespBudgetSec}s.`,
         };
       }
@@ -2912,13 +2972,14 @@ async function executeOpenRouterSingleTurn({
         continue;
       }
       const totalElapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
-      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= zeroRespBudgetSec - 2) && zeroRespBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
+      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= zeroRespBudgetSec - 2));
       lastFailure = {
         ok: false,
         creditsExhausted: false,
         bootedForTimeout: hitPrimaryBoot,
+        bootLimitSec: hitPrimaryBoot ? zeroRespBudgetSec : 0,
         errorText: hitPrimaryBoot
-          ? `${label} produced zero response for over 6 minutes and was booted from this prompt.`
+          ? `${label} produced zero response for over ${limitLabel} and was booted from this prompt.`
           : (isAbort && zeroRespBudgetSec > 0
               ? `${label} timed out after ${zeroRespBudgetSec}s.`
               : `${label} connection error: ${errMsg}`),
@@ -2941,6 +3002,9 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   const initialMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
 
   const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
+  const primaryZeroRespSec = Number(runOpts?.primaryZeroRespSec) > 0
+    ? Number(runOpts.primaryZeroRespSec)
+    : (PRIMARY_MODEL_KEYS.has(modelKey) ? computeDynamicPrimaryZeroResponseSeconds(effUserContent, 0, runOpts) : 0);
   const firstTurn = await executeOpenRouterSingleTurn({
     modelKey,
     submodelLabel,
@@ -2950,6 +3014,8 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
     initialMaxTokens,
     startedAtMs: started,
     timeoutSeconds,
+    primaryZeroRespSec,
+    depth,
     openrouterApiKey,
     onProgress,
     onShrinkUserContent: (msgStr) => {
@@ -2977,6 +3043,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       label,
       elapsedMs: Date.now() - started,
       bootedForTimeout: Boolean(firstTurn.bootedForTimeout),
+      bootLimitSec: Number(firstTurn.bootLimitSec || 0),
       creditsExhausted: Boolean(firstTurn.creditsExhausted),
       openrouterLimit: firstTurn.openrouterLimit || null,
       text: firstTurn.errorText,
@@ -3014,6 +3081,8 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       initialMaxTokens,
       startedAtMs: started,
       timeoutSeconds,
+      primaryZeroRespSec,
+      depth,
       openrouterApiKey,
       onProgress: onProgress
         ? (segText, hasText) => onProgress(segText ? `${accumulated}\n${segText}` : accumulated, hasText)
@@ -3317,7 +3386,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
   const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
-  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds, onProgress);
+  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds, onProgress, runOpts);
   if (!res.ok && /E2BIG|Argument list too long/i.test(res.text || "") && loadSettings().openrouterApiKey) {
     return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
@@ -3327,7 +3396,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     submodelChoice === "gpt-6.3-astra" &&
     /not supported|metadata for `gpt-6\.3-astra` not found/i.test(res.text || "")
   ) {
-    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds, onProgress);
+    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds, onProgress, runOpts);
     return {
       ...fallback,
       label: "ChatGPT · 6.2 Astra (6.3 not yet enabled in CLI)",
@@ -3336,7 +3405,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   return res;
 }
 
-function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, onProgress = null) {
+function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, onProgress = null, runOpts = {}) {
   const sub = resolveSubmodel(modelKey, submodelChoice);
   const map = {
     claude: {
@@ -3374,7 +3443,10 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     let timedOut = false;
     let settled = false;
     let lastStdoutAt = Date.now();
-    const zeroRespLimitSec = resolvePrimaryTimeoutSeconds(timeoutSeconds);
+    const zeroRespLimitSec = Number(runOpts?.primaryZeroRespSec) > 0
+      ? Number(runOpts.primaryZeroRespSec)
+      : computeDynamicPrimaryZeroResponseSeconds(prompt, 0, runOpts);
+    const limitLabel = formatDurationShort(zeroRespLimitSec);
 
     const finishOnce = (payload) => {
       if (settled) return;
@@ -3396,17 +3468,15 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           text: formatPartialPreservedText(out),
         };
       }
-      const isSixMinBoot = zeroRespLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
       return {
         ok: false,
         model: modelKey,
         submodel: sub.label,
         label: cfg.label,
-        bootedForTimeout: isSixMinBoot,
+        bootedForTimeout: true,
+        bootLimitSec: zeroRespLimitSec,
         elapsedMs: Date.now() - started,
-        text: isSixMinBoot
-          ? `${cfg.label} produced zero response for over 6 minutes and was booted from this prompt.`
-          : `${cfg.label} timed out after ${zeroRespLimitSec}s.`,
+        text: `${cfg.label} produced zero response for over ${limitLabel} and was booted from this prompt.`,
       };
     };
 
@@ -5571,10 +5641,14 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     };
 
     const runModelWithPrimaryGuard = async (mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts) => {
+      const imgCount = Array.isArray(mImages) ? mImages.length : 0;
+      const zeroRespSec = computeDynamicPrimaryZeroResponseSeconds(mPrompt, imgCount, mOpts);
       if (!PRIMARY_MODEL_KEYS.has(mKey)) {
-        return runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts);
+        // For Secondary Models, scale Auto/Brief non-response window up on huge manuscripts while allowing faster timeouts on small prompts
+        const secTimeout = Number(mTimeoutSec) > 0 ? Math.max(Number(mTimeoutSec), zeroRespSec) : 0;
+        return runModel(mKey, mPrompt, mSub, secTimeout, mAuthCtx, mImages, mCustom, mOpts);
       }
-      const zeroRespSec = resolvePrimaryTimeoutSeconds(mTimeoutSec);
+      const limitLabel = formatDurationShort(zeroRespSec);
       const mLabel = prettyProviderName(mKey);
       const guardStartedAt = Date.now();
       let lastActivityAt = guardStartedAt;
@@ -5584,6 +5658,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
       const mergedOpts = {
         ...(mOpts || {}),
+        primaryZeroRespSec: zeroRespSec,
         onPartialProgress: (partialStr, hasVisibleText) => {
           lastActivityAt = Date.now();
           hasAnyStreamActivity = true;
@@ -5596,9 +5671,19 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         },
       };
 
+      const buildBootPayload = (nowMs) => ({
+        ok: false,
+        model: mKey,
+        submodel: resolveSubmodel(mKey, mSub).label,
+        label: mLabel,
+        bootedForTimeout: true,
+        bootLimitSec: zeroRespSec,
+        elapsedMs: nowMs - guardStartedAt,
+        text: `${mLabel} produced zero response for over ${limitLabel} and was booted from this prompt.`,
+      });
+
       try {
         return await Promise.race([
-          // Pass original mTimeoutSec (0 for Exhaustive, 600 for Auto, 60 for Brief) so active streaming replies are never cut off at 6m wall-clock
           runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mergedOpts),
           new Promise((resolve) => {
             guardInterval = setInterval(() => {
@@ -5609,33 +5694,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
               if (!trimmedPartial && !hasAnyStreamActivity) {
                 if (totalSec >= zeroRespSec + 5) {
-                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-                  resolve({
-                    ok: false,
-                    model: mKey,
-                    submodel: resolveSubmodel(mKey, mSub).label,
-                    label: mLabel,
-                    bootedForTimeout: isSixMin,
-                    elapsedMs: now - guardStartedAt,
-                    text: isSixMin
-                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
-                      : `${mLabel} timed out after ${zeroRespSec}s.`,
-                  });
+                  resolve(buildBootPayload(now));
                 }
               } else if (!trimmedPartial && hasAnyStreamActivity) {
                 if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5 || totalSec >= zeroRespSec * 1.5 + 5) {
-                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-                  resolve({
-                    ok: false,
-                    model: mKey,
-                    submodel: resolveSubmodel(mKey, mSub).label,
-                    label: mLabel,
-                    bootedForTimeout: isSixMin,
-                    elapsedMs: now - guardStartedAt,
-                    text: isSixMin
-                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
-                      : `${mLabel} timed out after ${zeroRespSec}s.`,
-                  });
+                  resolve(buildBootPayload(now));
                 }
               } else if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5) {
                 if (trimmedPartial.length >= MIN_PARTIAL_RESPONSE_CHARS) {
@@ -5649,18 +5712,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
                     text: formatPartialPreservedText(trimmedPartial),
                   });
                 } else {
-                  const isSixMin = zeroRespSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
-                  resolve({
-                    ok: false,
-                    model: mKey,
-                    submodel: resolveSubmodel(mKey, mSub).label,
-                    label: mLabel,
-                    bootedForTimeout: isSixMin,
-                    elapsedMs: now - guardStartedAt,
-                    text: isSixMin
-                      ? `${mLabel} produced zero response for over 6 minutes and was booted from this prompt.`
-                      : `${mLabel} timed out after ${zeroRespSec}s.`,
-                  });
+                  resolve(buildBootPayload(now));
                 }
               }
             }, 1000);
@@ -6258,6 +6310,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             role: secSet.has(r.model) ? "secondary" : "primary",
             status: r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done"),
             partial: Boolean(r.partial),
+            bootLimitSec: Number(r.bootLimitSec || 0),
             elapsedMs: r.elapsedMs || 0,
           })),
         },
