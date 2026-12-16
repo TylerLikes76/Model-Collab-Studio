@@ -130,8 +130,17 @@ const DEFAULT_SUBMODELS = {
   ergo: "ergo-1.0",
 };
 
-const BUILTIN_SECONDARY_KEYS = ["deepseek", "grok", "perplexity", "kimi", "ergo"];
+const PRIMARY_MODEL_KEYS = new Set(["gemini", "claude", "codex"]);
+const PRIMARY_MAX_NO_RESPONSE_SECONDS = 180; // Hard 3-minute non-response eviction for Primary Models
+
+function resolvePrimaryTimeoutSeconds(timeoutSeconds) {
+  const t = Number(timeoutSeconds);
+  return t > 0 ? Math.min(t, PRIMARY_MAX_NO_RESPONSE_SECONDS) : PRIMARY_MAX_NO_RESPONSE_SECONDS;
+}
+
+const BUILTIN_SECONDARY_KEYS = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
 const BUILTIN_SECONDARY_META = {
+  mistral: { key: "mistral", label: "Mistral", roleTag: "Continental European Historical, Literary & Philosophical Specialist", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
   deepseek: { key: "deepseek", label: "DeepSeek", roleTag: "Non-Western Perspective Specialist", desc: "Non-Western historical, cultural, and philosophical lens" },
   grok: { key: "grok", label: "Grok", roleTag: "Contrarian & Social Media Specialist", desc: "Frank contrarian takes and public-discourse angle" },
   perplexity: { key: "perplexity", label: "Perplexity", roleTag: "Live Web Fact-Check & Citation Scout", desc: "Live web fact-checking, dates, and verifiable citations" },
@@ -2265,7 +2274,7 @@ function computeOpenRouterMaxTokens(providerKey, runOpts = {}) {
   const isSecondary = role === "secondary" || (
     role !== "solo" &&
     role !== "director" &&
-    (["deepseek", "grok", "perplexity", "kimi", "ergo"].includes(providerKey) || String(providerKey || "").startsWith("custom_"))
+    (["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].includes(providerKey) || String(providerKey || "").startsWith("custom_"))
   );
   if (depth === "brief") {
     return isSecondary ? 2048 : 4096;
@@ -2401,9 +2410,22 @@ async function executeOpenRouterSingleTurn({
   const contextTokenSteps = [16384, 10240, 6144];
   let lastFailure = null;
 
+  const isPrimaryModel = PRIMARY_MODEL_KEYS.has(modelKey);
+  const hardBudgetSec = isPrimaryModel ? resolvePrimaryTimeoutSeconds(timeoutSeconds) : Number(timeoutSeconds);
+
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const elapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
-    const remTimeoutSec = Number(timeoutSeconds) > 0 ? Math.max(15, Number(timeoutSeconds) - elapsedSec) : 0;
+    if (hardBudgetSec > 0 && elapsedSec >= hardBudgetSec) {
+      return {
+        ok: false,
+        creditsExhausted: false,
+        bootedForTimeout: isPrimaryModel && hardBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS,
+        errorText: isPrimaryModel
+          ? `${label} did not respond for over 3 minutes and was booted from this prompt.`
+          : `${label} timed out after ${hardBudgetSec}s.`,
+      };
+    }
+    const remTimeoutSec = hardBudgetSec > 0 ? Math.max(1, hardBudgetSec - elapsedSec) : 0;
     const payload = {
       model: openrouterId,
       messages: curMessages,
@@ -2534,12 +2556,17 @@ async function executeOpenRouterSingleTurn({
         await sleepWithJitter(attempt * 1800, 900);
         continue;
       }
+      const totalElapsedSec = Math.floor((Date.now() - startedAtMs) / 1000);
+      const hitPrimaryBoot = Boolean(isPrimaryModel && (isAbort || totalElapsedSec >= hardBudgetSec - 2) && hardBudgetSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS);
       lastFailure = {
         ok: false,
         creditsExhausted: false,
-        errorText: isAbort && Number(timeoutSeconds) > 0
-          ? `${label} timed out after ${timeoutSeconds}s.`
-          : `${label} connection error: ${errMsg}`,
+        bootedForTimeout: hitPrimaryBoot,
+        errorText: hitPrimaryBoot
+          ? `${label} did not respond for over 3 minutes and was booted from this prompt.`
+          : (isAbort && hardBudgetSec > 0
+              ? `${label} timed out after ${hardBudgetSec}s.`
+              : `${label} connection error: ${errMsg}`),
       };
       return lastFailure;
     }
@@ -2592,6 +2619,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       submodel: submodelLabel,
       label,
       elapsedMs: Date.now() - started,
+      bootedForTimeout: Boolean(firstTurn.bootedForTimeout),
       creditsExhausted: Boolean(firstTurn.creditsExhausted),
       openrouterLimit: firstTurn.openrouterLimit || null,
       text: firstTurn.errorText,
@@ -2981,20 +3009,59 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let settled = false;
+    let lastStdoutAt = Date.now();
+    const silenceLimitSec = resolvePrimaryTimeoutSeconds(timeoutSeconds);
 
-    const timer = Number(timeoutSeconds) > 0
-      ? setTimeout(() => {
-          timedOut = true;
-          child.kill("SIGTERM");
-        }, Number(timeoutSeconds) * 1000)
-      : null;
+    const finishOnce = (payload) => {
+      if (settled) return;
+      settled = true;
+      clearInterval(watchdogInterval);
+      resolve(payload);
+    };
 
-    child.stdout.on("data", (d) => (stdout += d.toString()));
+    const forceTerminate = () => {
+      if (timedOut) return;
+      timedOut = true;
+      try { child.kill("SIGTERM"); } catch {}
+      setTimeout(() => {
+        try { child.kill("SIGKILL"); } catch {}
+      }, 1500).unref();
+      setTimeout(() => {
+        const isThreeMinBoot = silenceLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+        finishOnce({
+          ok: false,
+          model: modelKey,
+          submodel: sub.label,
+          label: cfg.label,
+          bootedForTimeout: isThreeMinBoot,
+          elapsedMs: Date.now() - started,
+          text: isThreeMinBoot
+            ? `${cfg.label} did not respond for over 3 minutes and was booted from this prompt.`
+            : `${cfg.label} timed out after ${silenceLimitSec}s.`,
+        });
+      }, 2200).unref();
+    };
+
+    const watchdogInterval = setInterval(() => {
+      const silentMs = Date.now() - lastStdoutAt;
+      const totalMs = Date.now() - started;
+      const overallCapMs = Number(timeoutSeconds) > 0 ? Number(timeoutSeconds) * 1000 : 0;
+      if (silentMs >= silenceLimitSec * 1000 || (overallCapMs > 0 && totalMs >= overallCapMs)) {
+        forceTerminate();
+      }
+    }, 1000);
+    watchdogInterval.unref?.();
+
+    child.stdout.on("data", (d) => {
+      const chunk = d.toString();
+      if (chunk) lastStdoutAt = Date.now();
+      stdout += chunk;
+    });
     child.stderr.on("data", (d) => (stderr += d.toString()));
 
     child.on("error", (err) => {
-      clearTimeout(timer);
-      resolve({
+      finishOnce({
         ok: false,
         model: modelKey,
         submodel: sub.label,
@@ -3005,22 +3072,25 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
     });
 
     child.on("close", (code) => {
-      clearTimeout(timer);
       const out = stdout.trim();
       const err = stderr.trim();
       if (timedOut) {
-        resolve({
+        const isThreeMinBoot = silenceLimitSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+        finishOnce({
           ok: false,
           model: modelKey,
           submodel: sub.label,
           label: cfg.label,
+          bootedForTimeout: isThreeMinBoot,
           elapsedMs: Date.now() - started,
-          text: `${cfg.label} timed out after ${timeoutSeconds}s.\n${out || err}`,
+          text: isThreeMinBoot
+            ? `${cfg.label} did not respond for over 3 minutes and was booted from this prompt.`
+            : `${cfg.label} timed out after ${silenceLimitSec}s.\n${out || err}`,
         });
         return;
       }
       if (code === 0) {
-        resolve({
+        finishOnce({
           ok: true,
           model: modelKey,
           submodel: sub.label,
@@ -3029,7 +3099,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600) {
           text: out || err || "(No text returned)",
         });
       } else {
-        resolve({
+        finishOnce({
           ok: false,
           model: modelKey,
           submodel: sub.label,
@@ -4848,13 +4918,13 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (includeGemini !== false) enabledCore.push("gemini");
   if (includeClaude !== false) enabledCore.push("claude");
   if (includeCodex !== false) enabledCore.push("codex");
-  if (includeMistral) enabledCore.push("mistral");
   const effectiveDirector = enabledCore.includes(director) ? director : (enabledCore[0] || director);
-  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral" };
+  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
   const directorName = primaryNameMap[effectiveDirector] || "Gemini";
   const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
 
   const secondaryKeys = [];
+  if (includeMistral) secondaryKeys.push("mistral");
   if (includeDeepSeek) secondaryKeys.push("deepseek");
   if (includeGrok) secondaryKeys.push("grok");
   if (includePerplexity) secondaryKeys.push("perplexity");
@@ -4874,14 +4944,14 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const otherCountWords = ["zero", "other", "other two", "other three"];
   const otherPrimaryCount = otherCountWords[Math.max(0, enabledCore.length - 1)] || `other ${enabledCore.length - 1}`;
   const hasSecondary = secondaryKeys.length > 0;
-  const secNameMap = { deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+  const secNameMap = { mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
   const customRoleTags = {};
   for (const c of customSecList) {
     secNameMap[c.key] = c.label || c.modelId;
     customRoleTags[c.key] = c.note || "Custom Specialist";
   }
   const secondaryNames = secondaryKeys.map((k) => secNameMap[k] || k);
-  const secondarySet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo", ...customSecList.map((c) => c.key)]);
+  const secondarySet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...customSecList.map((c) => c.key)]);
 
   const formatPanelBlock = (results) => {
     const coreResults = results.filter((r) => !secondarySet.has(r.model));
@@ -4889,6 +4959,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     let block = coreResults.map((r) => `=== PRIMARY MODEL: ${r.label} ===\n${r.text}`).join("\n\n");
     if (secResults.length) {
       const roleTags = {
+        mistral: "Continental European Historical, Literary & Philosophical Specialist",
         deepseek: "Non-Western Perspective Specialist",
         grok: "Contrarian & Social Media Specialist",
         perplexity: "Live Web Fact-Check & Citation Scout",
@@ -4916,6 +4987,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     : "Keep it sharp, focused, and concise (around 150-300 words)";
 
   const secondaryPrompts = {
+    mistral: `You are being consulted as a secondary specialist appendix for your Continental European historical, philosophical, literary, and multilingual perspective. Do NOT duplicate a generic summary—focus strictly on distinct European intellectual, historical, cultural, literary, or linguistic nuances and counterpoints that enrich or challenge standard Anglo-American framing. If the topic genuinely has little dimension where that lens adds distinct value, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     deepseek: `You are being consulted as a secondary specialist appendix for ONE specific strength: your non-Western perspective (Chinese, East Asian, South Asian, or broader non-Western philosophical, historical, cultural, literary, or geopolitical framing and assumptions that Western models often take for granted). Do NOT duplicate a generic summary—focus strictly on what a non-Western lens reveals, reframes, or challenges here. If the topic genuinely has little non-Western dimension, say so honestly in 2-3 sentences rather than forcing one. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     grok: `You are being consulted as a secondary specialist appendix for TWO specific strengths: (1) frank, unfiltered, contrarian takes that challenge polite consensus or hidden sacred cows, and (2) insight into the social media / online public-discourse dimension of the matter (how this plays out on X/social media, viral narratives, cultural undercurrents, or audience/reputational dynamics, wherever applicable). Do NOT write a generic summary—deliver only the sharpest contrarian pushback and any genuinely relevant social media angle (skip the social media angle if it doesn't apply here). ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
     perplexity: `You are being consulted as a secondary specialist appendix as a live web-grounded fact-checker and bibliography/citation scout. Verify key historical dates, primary texts, editions, attributions, or recent scholarship relevant to the user's question, and supply concrete verifiable sources/URLs. Flag any common myths or easy-to-hallucinate details. Keep it tight, factual, and source-backed:${lengthNote}\n\n${fullTask}`,
@@ -4938,7 +5010,6 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         codex: `You are part of the Primary AI debate team. Argue the strongest counterpoints, hidden risks, logic gaps, and practical edge cases on the following. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `You are part of the Primary AI debate team. Offer a sharp, nuanced perspective highlighting editorial, philosophical, strategic, or human trade-offs on the following. ${style}:${lengthNote}\n\n${fullTask}`,
         gemini: `You are part of the Primary AI debate team. Offer alternative framing, structural options, and overlooked creative angles on the following. ${style}:${lengthNote}\n\n${fullTask}`,
-        mistral: `You are part of the Primary AI debate team, bringing a strong Continental European historical, philosophical, literary, and multilingual perspective. Offer your sharpest argument and nuances on the following. ${style}:${lengthNote}\n\n${fullTask}`,
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
@@ -4955,7 +5026,6 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         codex: `Review the following for logic gaps, factual or internal inconsistencies, weak arguments, and edge cases. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `Review the following for prose quality, voice, pacing, and editorial polish. ${style}:${lengthNote}\n\n${fullTask}`,
         gemini: `Review the following for overall structure, clarity, flow, and missed opportunities. ${style}:${lengthNote}\n\n${fullTask}`,
-        mistral: `Review the following with a European literary and philosophical sensibility—checking conceptual precision, historical/cultural nuance, and prose resonance. ${style}:${lengthNote}\n\n${fullTask}`,
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
@@ -4972,7 +5042,6 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         codex: `Generate 5 sharp, practical, or unconventional ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `Generate 5 witty, resonant, or finely crafted ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
         gemini: `Generate 5 imaginative, structural, or lateral-thinking ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
-        mistral: `Generate 5 original, culturally rich, or European-inflected ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
@@ -4993,7 +5062,6 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
       codex: `${contribStyle} focused on logic, precision, and accuracy for:${lengthNote}\n\n${fullTask}`,
       claude: `${contribStyle} focused on nuance, clarity, and philosophical/editorial depth for:${lengthNote}\n\n${fullTask}`,
       gemini: `${contribStyle} focused on structure, big-picture framing, and creative angles for:${lengthNote}\n\n${fullTask}`,
-      mistral: `${contribStyle} bringing a Continental European historical, philosophical, literary, and multilingual sensibility for:${lengthNote}\n\n${fullTask}`,
       ...secondaryPrompts,
     },
     synthPrompt: (results) =>
@@ -5108,6 +5176,40 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
       const sub = resolveSubmodel(p, submodels[p]);
       return `${names[p] || p} · ${sub.label}`;
+    };
+
+    const runModelWithPrimaryGuard = async (mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts) => {
+      if (!PRIMARY_MODEL_KEYS.has(mKey)) {
+        return runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts);
+      }
+      const effSec = resolvePrimaryTimeoutSeconds(mTimeoutSec);
+      const hardCeilingMs = effSec * 1000 + 2500;
+      const mLabel = prettyProviderName(mKey);
+      let guardTimer = null;
+      try {
+        return await Promise.race([
+          runModel(mKey, mPrompt, mSub, effSec, mAuthCtx, mImages, mCustom, mOpts),
+          new Promise((resolve) => {
+            guardTimer = setTimeout(() => {
+              const isThreeMin = effSec >= PRIMARY_MAX_NO_RESPONSE_SECONDS;
+              resolve({
+                ok: false,
+                model: mKey,
+                submodel: resolveSubmodel(mKey, mSub).label,
+                label: mLabel,
+                bootedForTimeout: isThreeMin,
+                elapsedMs: effSec * 1000,
+                text: isThreeMin
+                  ? `${mLabel} did not respond for over 3 minutes and was booted from this prompt.`
+                  : `${mLabel} timed out after ${effSec}s.`,
+              });
+            }, hardCeilingMs);
+            guardTimer.unref?.();
+          }),
+        ]);
+      } finally {
+        if (guardTimer) clearTimeout(guardTimer);
+      }
     };
 
     saveChatPending(chatId, (c) => {
@@ -5307,7 +5409,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}`;
       modelsUsedKeys = [scope];
-      const result = await runModel(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo" });
+      const result = await runModelWithPrimaryGuard(scope, fullPrompt, submodels[scope], timeoutSec, runAuthCtx, fileImages, customSecMap[scope] || null, { depth, role: "solo" });
       runCostUsd = Number(result?.costUsd || 0);
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
       recordOpenRouterLimit(result);
@@ -5400,18 +5502,18 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includeErgo: Boolean(includeErgo),
         customSecondaries: Object.values(customSecMap),
       });
-      const activeDirector = plan.director || director;
+      let activeDirector = plan.director || director;
+      const formatDirectorLabel = (dKey) => {
+        const dSub = resolveSubmodel(dKey, submodels[dKey]);
+        return dKey === "gemini"
+          ? `Gemini · ${dSub.label} (Director)`
+          : dKey === "claude"
+          ? `Claude · ${dSub.label} (Director)`
+          : `ChatGPT · ${dSub.label} (Director)`;
+      };
       const completedMap = { ...(run.completedPeers || {}) };
-      const dirSubInit = resolveSubmodel(activeDirector, submodels[activeDirector]);
-      const directorLabelInit =
-        activeDirector === "gemini"
-          ? `Gemini · ${dirSubInit.label} (Director)`
-          : activeDirector === "claude"
-          ? `Claude · ${dirSubInit.label} (Director)`
-          : activeDirector === "mistral"
-          ? `Mistral · ${dirSubInit.label} (Director)`
-          : `ChatGPT · ${dirSubInit.label} (Director)`;
-      const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+      const directorLabelInit = formatDirectorLabel(activeDirector);
+      const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
       emit("plan", {
         chatId: chat.id,
         mode,
@@ -5423,12 +5525,14 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           key: pKey,
           label: prettyProviderName(pKey),
           role: secSet.has(pKey) ? "secondary" : "primary",
-          status: completedMap[pKey] && completedMap[pKey].ok ? "done" : "waiting",
+          status: completedMap[pKey]
+            ? (completedMap[pKey].bootedForTimeout ? "booted" : (completedMap[pKey].ok ? "done" : "error"))
+            : "waiting",
           elapsedMs: completedMap[pKey]?.elapsedMs || 0,
         })),
       });
 
-      const alreadySavedLabels = Object.values(completedMap).map((r) => r.label);
+      const alreadySavedLabels = Object.values(completedMap).filter((r) => r && r.ok).map((r) => r.label);
       const missingPeers = plan.peers.filter((p) => !completedMap[p]);
 
       if (missingPeers.length > 0) {
@@ -5441,9 +5545,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
             const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
-            const r = await runModel(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole });
+            const r = await runModelWithPrimaryGuard(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole });
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
-            if (r.ok) {
+            if (r.ok || r.bootedForTimeout) {
               completedMap[peerKey] = r;
               saveChatPending(chatId, (c) => {
                 if (c.pendingRun) {
@@ -5463,12 +5567,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           return;
         }
 
-        const netFailed = newResults.filter(({ result }) => !result.ok && isNetworkError(result.text));
-        const primaryNetFailed = netFailed.filter(({ peerKey }) => !secSet.has(peerKey));
+        const netFailed = newResults.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
         const anySucceeded = Object.values(completedMap).some((r) => r && r.ok);
-        const shouldPause = primaryNetFailed.length > 0 || (netFailed.length === newResults.length && !anySucceeded);
+        // Only pause for offline Wi-Fi when EVERY model failed with a network error and none succeeded.
+        // If a single provider (e.g. ChatGPT) is down or booted after 3 minutes while others responded, boot it from this prompt and continue.
+        const shouldPause = netFailed.length === newResults.length && !anySucceeded;
         if (shouldPause) {
-          const savedLabels = Object.values(completedMap).map((r) => r.label);
+          const savedLabels = Object.values(completedMap).filter((r) => r && r.ok).map((r) => r.label);
           const savedPrefix = savedLabels.length ? `Saved research from ${savedLabels.join(" and ")}. ` : "";
           const reason = `${savedPrefix}Connection lost—reconnect Wi-Fi to finish where we left off.`;
           const updated = saveChatPending(chatId, (c) => {
@@ -5487,7 +5592,6 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           if (!res.writableEnded) res.end();
           return;
         }
-        // Secondary-only hiccups while internet is online: report error in Task history and continue synthesis
         for (const { result } of netFailed) {
           emit("peer", result);
         }
@@ -5501,10 +5605,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
       const rawPeerResults = plan.peers.map((k) => completedMap[k]).filter(Boolean);
       let peerMediaBundle = null;
-      const peerResults = rawPeerResults.map((r) => ({ ...r }));
+      const allPeerResults = rawPeerResults.map((r) => ({ ...r }));
       if (mediaReq.needed) {
         const peerPicks = [];
-        for (const r of peerResults) {
+        for (const r of allPeerResults) {
           if (r && r.ok && r.text) {
             peerPicks.push(...extractMediaTags(r.text, r.label || r.model));
             r.text = stripMediaTags(r.text);
@@ -5514,34 +5618,96 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           peerMediaBundle = await resolveModelMediaPicks(peerPicks, mediaReq.query).catch(() => null);
         }
       }
-      const primaryPeerCorpus = peerResults.filter((r) => r && r.ok && r.text && !secSet.has(r.model)).map((r) => r.text).join("\n\n");
-      const earlyAnswerCorpus = primaryPeerCorpus || peerResults.filter((r) => r && r.ok && r.text).map((r) => r.text).join("\n\n");
+      // Boot unresponsive/failed Primary Models completely out of this prompt so only responding models participate in synthesis and reply cards
+      const bootedPrimaryKeys = new Set(
+        allPeerResults.filter((r) => r && !secSet.has(r.model) && (!r.ok || r.bootedForTimeout)).map((r) => r.model)
+      );
+      let peerResults = allPeerResults.filter((r) => !(r && !secSet.has(r.model) && bootedPrimaryKeys.has(r.model)));
+      let synthPeerResults = peerResults.filter((r) => r && r.ok);
+
+      const primaryPeerCorpus = synthPeerResults.filter((r) => r && r.ok && r.text && !secSet.has(r.model)).map((r) => r.text).join("\n\n");
+      const earlyAnswerCorpus = primaryPeerCorpus || synthPeerResults.filter((r) => r && r.ok && r.text).map((r) => r.text).join("\n\n");
       if (earlyAnswerCorpus.trim().length >= 80) {
         startAnswerDrivenMedia(earlyAnswerCorpus);
       }
-      const dirSub = resolveSubmodel(activeDirector, submodels[activeDirector]);
-      const directorLabel =
-        activeDirector === "gemini"
-          ? `Gemini · ${dirSub.label} (Director)`
-          : activeDirector === "claude"
-          ? `Claude · ${dirSub.label} (Director)`
-          : activeDirector === "mistral"
-          ? `Mistral · ${dirSub.label} (Director)`
-          : `ChatGPT · ${dirSub.label} (Director)`;
-      const secCount = [includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length + Object.keys(customSecMap).length;
-      const enabledPrimaryCount = [includeGemini !== false, includeClaude !== false, includeCodex !== false, Boolean(includeMistral)].filter(Boolean).length || 1;
-      const primaryTeamWord = `Primary ${enabledPrimaryCount}`;
-      const synthNote = secCount
-        ? `${directorLabel} is synthesizing the ${primaryTeamWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
-        : `${directorLabel} is synthesizing the ${primaryTeamWord}...`;
-      emit("synth_start", { directorLabel, step: synthNote });
+
+      const buildActiveSynthesisPlan = (dirCandidate) => buildPrompts(mode, prompt, fileContext, historyContext, dirCandidate, depth, {
+        includeGemini: (includeGemini !== false) && !bootedPrimaryKeys.has("gemini"),
+        includeClaude: (includeClaude !== false) && !bootedPrimaryKeys.has("claude"),
+        includeCodex: (includeCodex !== false) && !bootedPrimaryKeys.has("codex"),
+        includeMistral: Boolean(includeMistral),
+        includeDeepSeek: Boolean(includeDeepSeek),
+        includeGrok: Boolean(includeGrok),
+        includePerplexity: Boolean(includePerplexity),
+        includeKimi: Boolean(includeKimi),
+        includeErgo: Boolean(includeErgo),
+        customSecondaries: Object.values(customSecMap),
+      });
+
+      let synthPlan = buildActiveSynthesisPlan(activeDirector);
+      let directorLabel = formatDirectorLabel(activeDirector);
+      const secCount = [includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length + Object.keys(customSecMap).length;
+      const computeSurvivingPrimaryCount = () => [
+        (includeGemini !== false) && !bootedPrimaryKeys.has("gemini"),
+        (includeClaude !== false) && !bootedPrimaryKeys.has("claude"),
+        (includeCodex !== false) && !bootedPrimaryKeys.has("codex"),
+      ].filter(Boolean).length || 1;
+      const buildSynthStatusNote = (dLbl) => {
+        const pWord = `Primary ${computeSurvivingPrimaryCount()}`;
+        return secCount
+          ? `${dLbl} is synthesizing the ${pWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
+          : `${dLbl} is synthesizing the ${pWord}...`;
+      };
+
+      const synthNote = buildSynthStatusNote(directorLabel);
+      emit("synth_start", { directorKey: activeDirector, directorLabel, step: synthNote });
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      const finalResult = await runModel(activeDirector, `${plan.synthPrompt(peerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+
+      // If the Director Primary Model itself stalled >3 minutes or went down, boot it from this prompt and fail over to a surviving Primary Model
+      while (!finalResult.ok && !cancelledChats.has(chatId)) {
+        const anyPeerAlive = synthPeerResults.length > 0;
+        if (isNetworkError(finalResult.text) && !finalResult.bootedForTimeout && !anyPeerAlive) {
+          break;
+        }
+        bootedPrimaryKeys.add(activeDirector);
+        const fallbackCandidates = ["gemini", "claude", "codex"].filter((k) =>
+          !bootedPrimaryKeys.has(k) &&
+          ((k === "gemini" && includeGemini !== false) || (k === "claude" && includeClaude !== false) || (k === "codex" && includeCodex !== false))
+        );
+        // Prefer a Primary Model that already responded successfully in Phase 1
+        fallbackCandidates.sort((a, b) => Number(Boolean(completedMap[b]?.ok)) - Number(Boolean(completedMap[a]?.ok)));
+        const nextDirector = fallbackCandidates[0];
+        if (!nextDirector) {
+          // No other Primary Model can run live synthesis; if one peer already succeeded, promote its completed response so the user still gets an answer
+          const emergencyWinner = synthPeerResults.find((r) => !secSet.has(r.model)) || synthPeerResults[0];
+          if (emergencyWinner) {
+            activeDirector = emergencyWinner.model;
+            directorLabel = PRIMARY_MODEL_KEYS.has(activeDirector) ? formatDirectorLabel(activeDirector) : emergencyWinner.label;
+            peerResults = peerResults.filter((r) => r.model !== activeDirector);
+            finalResult = { ...emergencyWinner, ok: true };
+          }
+          break;
+        }
+        const bootedLabel = directorLabel;
+        activeDirector = nextDirector;
+        directorLabel = formatDirectorLabel(activeDirector);
+        synthPlan = buildActiveSynthesisPlan(activeDirector);
+        const synthPeersForNext = synthPeerResults.filter((r) => r.model !== activeDirector);
+        const failoverNote = `${bootedLabel} did not respond — booted from this prompt. ${directorLabel} taking over synthesis...`;
+        emit("synth_start", { directorKey: activeDirector, directorLabel, step: failoverNote });
+        emit("status", { step: failoverNote });
+        finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director" });
+        if (finalResult.ok) {
+          peerResults = peerResults.filter((r) => r.model !== activeDirector);
+        }
+      }
+
       modelsUsedKeys = [...peerResults.map((r) => r.model).filter(Boolean), activeDirector];
-      runCostUsd = peerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
-      if (!finalResult.ok && isNetworkError(finalResult.text)) {
+      runCostUsd = allPeerResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0) + Number(finalResult?.costUsd || 0);
+      if (!finalResult.ok && !finalResult.bootedForTimeout && isNetworkError(finalResult.text) && synthPeerResults.length === 0) {
         const savedLabels = Object.values(completedMap)
           .filter((r) => r && r.ok)
           .map((r) => r.label);
@@ -5625,12 +5791,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           depth,
           fileCount: (files || []).length,
           totalElapsedMs: teamElapsed,
-          director: { key: director, label: directorLabel, role: "director", phase: "done", elapsedMs: teamElapsed },
-          models: peerResults.map((r) => ({
+          director: { key: activeDirector, label: directorLabel, role: "director", phase: "done", elapsedMs: teamElapsed },
+          models: allPeerResults.filter((r) => r.model !== activeDirector).map((r) => ({
             key: r.model,
             label: r.label,
             role: secSet.has(r.model) ? "secondary" : "primary",
-            status: r.ok === false ? "error" : "done",
+            status: r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done"),
             elapsedMs: r.elapsedMs || 0,
           })),
         },
@@ -8404,7 +8570,7 @@ const server = http.createServer(async (req, res) => {
       if (lockedEns && mode === "streamline") mode = "ask";
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
       const rawDirector = lockedEns ? lockedEns.director : body.director;
-      const director = ["gemini", "claude", "codex", "mistral"].includes(rawDirector) ? rawDirector : "gemini";
+      const director = ["gemini", "claude", "codex"].includes(rawDirector) ? rawDirector : "gemini";
       const scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const settings = loadSettings();
@@ -8432,7 +8598,7 @@ const server = http.createServer(async (req, res) => {
         includeClaude = body.submodels?.claude !== "disabled" && body.includeClaude !== false;
         includeCodex = body.submodels?.codex !== "disabled" && body.includeCodex !== false;
         includeMistral = Boolean(
-          body.submodels?.mistral !== "disabled" && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+          body.submodels?.mistral !== "disabled" && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
         );
         includeDeepSeek = Boolean(
           body.submodels?.deepseek !== "disabled" && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
@@ -8451,7 +8617,7 @@ const server = http.createServer(async (req, res) => {
         );
       }
 
-      if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex && !includeMistral) {
+      if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex) {
         sendJson(res, 400, { error: "At least one Primary Model must be enabled for a team run, or choose a Secondary Model solo." });
         return;
       }

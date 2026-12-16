@@ -5667,16 +5667,16 @@
           <option value="disabled">ChatGPT off</option>
         </select>
       </div>
-      <div class="model-row">
+      <div class="models-heading-row">
+        <div class="models-heading" style="margin-top:0;">Secondary Models</div>
+        <button type="button" class="models-customize-link" id="sidebarCustomizeSecBtn" title="Add or remove Secondary Models in your Control Panel">Customize</button>
+      </div>
+      <div class="model-row" data-builtin-sec="mistral">
         <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
         <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
           <option value="large-4" selected>Large 4 (default)</option>
           <option value="disabled">Mistral off</option>
         </select>
-      </div>
-      <div class="models-heading-row">
-        <div class="models-heading" style="margin-top:0;">Secondary Models</div>
-        <button type="button" class="models-customize-link" id="sidebarCustomizeSecBtn" title="Add or remove Secondary Models in your Control Panel">Customize</button>
       </div>
       <div class="model-row" data-builtin-sec="deepseek">
         <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (non-Western perspective)"><span class="dot"></span>DeepSeek</span>
@@ -5773,7 +5773,6 @@
             <button data-scope="gemini">Gemini</button>
             <button data-scope="claude">Claude</button>
             <button data-scope="codex">ChatGPT</button>
-            <button data-scope="mistral">Mistral</button>
           </div>
         </div>
         <div class="topbar-secondary-pair">
@@ -5784,6 +5783,7 @@
           </div>
           <select id="soloSecondarySelect" class="project-select" title="Ask a single Secondary Model directly">
             <option value="">Secondary solo</option>
+            <option value="mistral">Mistral (solo)</option>
             <option value="deepseek">DeepSeek (solo)</option>
             <option value="grok">Grok (solo)</option>
             <option value="perplexity">Perplexity (solo)</option>
@@ -6093,12 +6093,10 @@
         const head = document.getElementById(headId);
         if (head) head.classList.toggle("disabled", isDis);
       }
-      for (const pKey of ["gemini", "claude", "codex", "mistral"]) {
+      for (const pKey of ["gemini", "claude", "codex"]) {
         const isDis = state.submodels[pKey] === "disabled";
         document.querySelector(`#scopeToggle button[data-scope="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
-        if (pKey !== "mistral") {
-          document.querySelector(`#directorToggle button[data-director="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
-        }
+        document.querySelector(`#directorToggle button[data-director="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
       }
       if (state.submodels[state.director] === "disabled") {
         const fallbackDir = ["gemini", "claude", "codex"].find((k) => state.submodels[k] !== "disabled");
@@ -6188,6 +6186,7 @@
       if (!allBtn) return;
       const customCount = state.openrouterHasKey && Array.isArray(state.secondaryModels?.custom) ? state.secondaryModels.custom.length : 0;
       const secPairs = [
+        [state.includeMistral, "mistral"],
         [state.includeDeepSeek, "deepseek"],
         [state.includeGrok, "grok"],
         [state.includePerplexity, "perplexity"],
@@ -6504,7 +6503,7 @@
         { key: "gemini", label: "Gemini (Primary)" },
         { key: "claude", label: "Claude (Primary)" },
         { key: "codex", label: "ChatGPT (Primary)" },
-        { key: "mistral", label: "Mistral (Primary 4)" },
+        { key: "mistral", label: "Mistral (Secondary)" },
         { key: "deepseek", label: "DeepSeek (Secondary)" },
         { key: "grok", label: "Grok (Secondary)" },
         { key: "perplexity", label: "Perplexity (Secondary)" },
@@ -6683,16 +6682,6 @@
           showToast(`${PROVIDER_DISPLAY_NAMES[btn.dataset.scope] || btn.dataset.scope} is disabled in the sidebar model menu.`, 3000);
           return;
         }
-        const isSub = !!(state.user && state.user.role === "subguest");
-        const isGuest = !!(state.user && (state.user.role === "guest" || state.user.role === "subguest"));
-        if (btn.dataset.scope === "mistral" && !state.mistralHasKey) {
-          if (isGuest) {
-            showToast(isSub ? "Sub-Guests can only use their own OpenRouter API key. Paste your key in the Chats sidebar." : "Switch to Host API or paste your Guest OpenRouter key in the Chats sidebar.", 4500);
-            return;
-          }
-          const saved = await promptOpenRouterKey();
-          if (!saved) return;
-        }
         document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const soloResetEl = document.getElementById("soloSecondarySelect");
@@ -6750,7 +6739,7 @@
       }
       const isSub = !!(state.user && state.user.role === "subguest");
       const isGuest = !!(state.user && (state.user.role === "guest" || state.user.role === "subguest"));
-      const keyMap = { deepseek: "deepseekHasKey", grok: "grokHasKey", perplexity: "perplexityHasKey", kimi: "kimiHasKey", ergo: "ergoHasKey" };
+      const keyMap = { mistral: "mistralHasKey", deepseek: "deepseekHasKey", grok: "grokHasKey", perplexity: "perplexityHasKey", kimi: "kimiHasKey", ergo: "ergoHasKey" };
       const hasKey = keyMap[picked] ? Boolean(state[keyMap[picked]]) : Boolean(state.openrouterHasKey);
       if (!hasKey) {
         if (isGuest) {
@@ -7981,8 +7970,8 @@
             return {
               key: k,
               label: (cp && cp.label) || PROVIDER_DISPLAY_NAMES[k] || k,
-              role: ["deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
-              status: cp && cp.ok === false ? "error" : "done",
+              role: ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
+              status: cp && cp.bootedForTimeout ? "booted" : (cp && cp.ok === false ? "error" : "done"),
               elapsedMs: (cp && cp.elapsedMs) || 0,
             };
           });
@@ -11197,10 +11186,12 @@
       for (const m of taskState.models) {
         const row = document.createElement("div");
         row.className = "task-model-row";
-        const cls = m.status === "done" ? "done" : m.status === "error" ? "error" : "waiting";
+        const cls = m.status === "done" ? "done" : (m.status === "error" || m.status === "booted") ? "error" : "waiting";
         const secs = m.elapsedMs ? ` (${Math.round(m.elapsedMs / 1000)}s)` : "";
         const statusText = m.status === "done"
           ? `done and saved${secs}`
+          : m.status === "booted"
+          ? "booted (>3m no reply)"
           : m.status === "error"
           ? "returned error"
           : taskState.status === "paused"
@@ -11307,7 +11298,7 @@
       }
       stopTaskTimer();
       const saved = msg && msg.taskHistory;
-      const secSet = new Set(["deepseek", "grok", "perplexity", "kimi", "ergo"]);
+      const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"]);
       if (saved) {
         taskState.mode = saved.mode || msg.mode || "ask";
         taskState.depth = saved.depth || msg.depth || "auto";
@@ -11716,14 +11707,16 @@
           }
           const found = taskState.models.find((m) => m.key === payload.model);
           if (found) {
-            found.status = payload.ok === false ? "error" : "done";
+            found.status = payload.bootedForTimeout ? "booted" : (payload.ok === false ? "error" : "done");
             found.elapsedMs = payload.elapsedMs || 0;
           }
           if (payload && payload.openrouterLimit) {
             showOpenRouterLimitBanner(payload.openrouterLimit, { mergeModel: payload.label || payload.model });
           }
           taskState.step = payload.ok === false
-            ? (payload.openrouterLimit
+            ? (payload.bootedForTimeout
+                ? `${payload.label} did not respond for over 3 minutes — booted from this prompt.`
+                : payload.openrouterLimit
                 ? (payload.openrouterLimit.kind === "guardrail"
                     ? `${payload.label} hit OpenRouter guardrail limit.`
                     : `${payload.label} is out of OpenRouter credits.`)
@@ -11731,7 +11724,11 @@
             : `${payload.label} finished (${Math.round((payload.elapsedMs || 0) / 1000)}s) — done and saved.`;
           renderTaskHistory();
         } else if (eventType === "synth_start") {
-          if (taskState.director) taskState.director.phase = "synthesizing";
+          if (taskState.director) {
+            if (payload.directorKey) taskState.director.key = payload.directorKey;
+            if (payload.directorLabel) taskState.director.label = payload.directorLabel;
+            taskState.director.phase = "synthesizing";
+          }
           taskState.step = payload.step || `${payload.directorLabel || "Director"} is synthesizing…`;
           renderTaskHistory();
         } else if (eventType === "paused") {
@@ -14739,6 +14736,7 @@
       const cfg = state.secondaryModels || { hiddenBuiltin: [], custom: [] };
       const hiddenSet = new Set(cfg.hiddenBuiltin || []);
       const incMap = [
+        ["mistral", "mistralHasKey", "includeMistral", "Mistral"],
         ["deepseek", "deepseekHasKey", "includeDeepSeek", "DeepSeek"],
         ["grok", "grokHasKey", "includeGrok", "Grok"],
         ["perplexity", "perplexityHasKey", "includePerplexity", "Perplexity"],
@@ -14787,7 +14785,7 @@
           soloSel.value = prevVal;
         } else {
           soloSel.value = "";
-          if (state.scope && state.scope !== "all3" && !["gemini", "claude", "codex", "mistral"].includes(state.scope)) {
+          if (state.scope && state.scope !== "all3" && !["gemini", "claude", "codex"].includes(state.scope)) {
             state.scope = "all3";
             soloSel.style.opacity = "1";
             document.getElementById("allScopeBtn")?.classList.add("active");
@@ -14831,8 +14829,9 @@
       const hiddenSet = new Set(cfg.hiddenBuiltin || []);
       const customList = cfg.custom || [];
       const customIds = new Set(customList.map((c) => c.modelId));
-      const builtinOrder = ["deepseek", "grok", "perplexity", "kimi", "ergo"];
+      const builtinOrder = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
       const fallbackMeta = {
+        mistral: { label: "Mistral", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
         deepseek: { label: "DeepSeek", desc: "Non-Western historical, cultural, and philosophical lens" },
         grok: { label: "Grok", desc: "Frank contrarian takes and public-discourse angle" },
         perplexity: { label: "Perplexity", desc: "Live web fact-checking, dates, and verifiable citations" },
@@ -14884,7 +14883,7 @@
             <div class="host-invite-title" style="margin:0;">Customize Secondary Models</div>
             <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset to Defaults</button>
           </div>
-          <div class="host-invite-sub"><strong>Primary models (Gemini, Claude, ChatGPT, and Mistral) are fixed.</strong> Your Secondary Models lineup is saved personally to your account—remove any built-in secondary model you don&rsquo;t want, or add any model available on OpenRouter.</div>
+          <div class="host-invite-sub"><strong>Primary models (Gemini, Claude, and ChatGPT) are fixed.</strong> Your Secondary Models lineup is saved personally to your account—remove any built-in secondary model you don&rsquo;t want, or add any model available on OpenRouter.</div>
           <div class="archive-section-title" style="margin-top:10px;">Built-In Secondary Models</div>
           <div class="sec-model-list">${activeBuiltinHtml}</div>
           <div class="archive-section-title" style="margin-top:16px;">Your Added Secondary Models</div>
