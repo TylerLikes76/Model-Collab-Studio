@@ -385,6 +385,81 @@ function resolveSubmodel(provider, requestedKey) {
   return { key, ...table[key] };
 }
 
+const SUBMODEL_FALLBACK_ORDER = {
+  codex: ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-5.4-mini"],
+  claude: ["fable-5-2", "opus-5-5", "sonnet-5-5", "haiku-5-5"],
+  gemini: ["orchestrator-carbon", "orchestrator-neon", "orchestrator-argon", "gemini-4-hydrogen"],
+  deepseek: ["v4-pro", "v4-flash"],
+  grok: ["grok-4.7", "grok-4.3"],
+  perplexity: ["sonar", "sonar-pro-search"],
+  kimi: ["k3.1-pro", "k3"],
+  mistral: ["large-4"],
+  ergo: ["ergo-1.0"],
+};
+
+function getSubmodelFallbackChain(provider, requestedKey, { viaOpenRouter = false } = {}) {
+  const settings = loadSettings();
+  const allSubs = getEffectiveSubmodels(settings);
+  const table = allSubs[provider];
+  if (!table || typeof table !== "object") return [];
+  const initial = resolveSubmodel(provider, requestedKey);
+  const baseOrder = (SUBMODEL_FALLBACK_ORDER[provider] || Object.keys(table)).filter((k) => Boolean(table[k]));
+  const customKeys = Object.keys(table).filter((k) => !baseOrder.includes(k));
+  const startIdx = baseOrder.indexOf(initial.key);
+  const orderedKeys = startIdx >= 0
+    ? [initial.key, ...baseOrder.slice(startIdx + 1), ...customKeys]
+    : [initial.key, ...baseOrder, ...customKeys];
+
+  const chain = [];
+  const seenKeys = new Set();
+  const seenEndpoints = new Set();
+  for (const k of orderedKeys) {
+    if (!k || seenKeys.has(k) || !table[k]) continue;
+    seenKeys.add(k);
+    const entry = table[k];
+    const endpointSig = viaOpenRouter
+      ? String(entry.openrouterId || entry.cliArg || k).trim().toLowerCase()
+      : String(entry.cliArg || entry.openrouterId || k).trim().toLowerCase();
+    if (endpointSig && seenEndpoints.has(endpointSig)) continue;
+    if (endpointSig) seenEndpoints.add(endpointSig);
+    chain.push({ key: k, ...entry });
+  }
+  return chain.length ? chain : [initial];
+}
+
+function computeSubmodelAttemptZeroRespSeconds(baseZeroRespSec, attemptIdx, chainLen, runOpts = {}) {
+  const depth = String(runOpts?.depth || "auto").toLowerCase();
+  if (depth === "exhaustive" || !(Number(baseZeroRespSec) > 0)) return 0;
+  const base = Number(baseZeroRespSec);
+  if (chainLen <= 1) return base;
+  if (String(runOpts?.role || "").toLowerCase() === "router" || base <= 45) {
+    return Math.max(15, Math.round(base * 0.5));
+  }
+  if (depth === "brief") {
+    if (attemptIdx === 0) return Math.max(45, Math.round(base * 0.50));
+    if (attemptIdx === 1) return Math.max(35, Math.round(base * 0.38));
+    return Math.max(30, Math.round(base * 0.28));
+  }
+  // Auto mode: close an unresponsive submodel promptly and step down the ladder instead of burning the entire prompt window on one broken model
+  if (attemptIdx === 0) return Math.min(300, Math.max(150, Math.round(base * 0.42)));
+  if (attemptIdx === 1) return Math.min(240, Math.max(120, Math.round(base * 0.34)));
+  if (attemptIdx === 2) return Math.min(180, Math.max(90, Math.round(base * 0.25)));
+  return Math.min(135, Math.max(75, Math.round(base * 0.20)));
+}
+
+function isNonCascadableModelFailure(resObj) {
+  if (!resObj) return false;
+  if (resObj.creditsExhausted || resObj.openrouterLimit) return true;
+  const txt = String(resObj.text || "");
+  if (/needs an OpenRouter API key|API key not set yet|returned an error \(401\)|invalid api key|incorrect api key/i.test(txt)) {
+    return true;
+  }
+  if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH|ERR_INTERNET_DISCONNECTED/i.test(txt)) {
+    return true;
+  }
+  return false;
+}
+
 const MODEL_UPDATE_PROVIDERS = [
   { provider: "gemini", prefix: "google/", company: "Google (Gemini)" },
   { provider: "claude", prefix: "anthropic/", company: "Anthropic (Claude)" },
@@ -2089,8 +2164,8 @@ function extractChatEnsemble(chatObj) {
     for (const c of prCust) prModels.push(c.key);
     return {
       scope: "all3",
-      director: pr.director || "gemini",
-      directorLabel: pr.director || "gemini",
+      director: pr.director || "claude",
+      directorLabel: pr.director || "claude",
       models: prModels,
       labels: prModels,
       includeGemini: pr.includeGemini !== false,
@@ -2337,6 +2412,7 @@ function postOpenRouterStreaming(urlStr, headers, bodyObj, opts = {}) {
     noResponseTimeoutSec = 360,
     midStreamStallSec = 180,
     onProgress = null,
+    abortSignal = null,
   } = opts || {};
   return new Promise((resolve) => {
     const parsed = new URL(urlStr);
@@ -2363,13 +2439,45 @@ function postOpenRouterStreaming(urlStr, headers, bodyObj, opts = {}) {
     const hasNoRespLimit = Number(noResponseTimeoutSec) > 0;
     const hasStallLimit = Number(midStreamStallSec) > 0;
     let watchdog = null;
+    const onAbortSignal = () => {
+      try { req?.destroy(); } catch {}
+      if (accContent.trim().length >= MIN_PARTIAL_RESPONSE_CHARS) {
+        finish({
+          ok: true,
+          status: 200,
+          isStream: true,
+          partial: true,
+          accContent,
+          finishReason: "stop",
+          nativeFinishReason: "partial_abort",
+          usage: usageObj,
+          annotations,
+          citations,
+        });
+      } else {
+        finish({ ok: false, status: 0, timedOutZeroResponse: true, accContent: "" });
+      }
+    };
 
     const finish = (resultObj) => {
       if (settled) return;
       settled = true;
       if (watchdog) clearInterval(watchdog);
+      if (abortSignal && typeof abortSignal.removeEventListener === "function") {
+        try { abortSignal.removeEventListener("abort", onAbortSignal); } catch {}
+      }
       resolve(resultObj);
     };
+
+    if (abortSignal) {
+      if (abortSignal.aborted) {
+        onAbortSignal();
+        return;
+      }
+      if (typeof abortSignal.addEventListener === "function") {
+        abortSignal.addEventListener("abort", onAbortSignal, { once: true });
+      }
+    }
 
     if (hasNoRespLimit || hasStallLimit) {
       watchdog = setInterval(() => {
@@ -2751,8 +2859,10 @@ async function executeOpenRouterSingleTurn({
   openrouterApiKey,
   onShrinkUserContent = null,
   onProgress = null,
+  hasFallbackNext = false,
+  abortSignal = null,
 }) {
-  const maxAttempts = 4;
+  const maxAttempts = hasFallbackNext ? 2 : 4;
   let effMaxTokens = initialMaxTokens;
   let omitMaxTokens = false;
   let curMessages = messages;
@@ -2764,9 +2874,9 @@ async function executeOpenRouterSingleTurn({
   const isPrimaryModel = PRIMARY_MODEL_KEYS.has(modelKey);
   const zeroRespBudgetSec = isExhaustiveDepth
     ? 0
-    : isPrimaryModel
-    ? (Number(primaryZeroRespSec) > 0 ? Number(primaryZeroRespSec) : computeDynamicPrimaryZeroResponseSeconds(messages, 0, { depth }))
-    : Number(timeoutSeconds);
+    : (Number(primaryZeroRespSec) > 0
+        ? Number(primaryZeroRespSec)
+        : (isPrimaryModel ? computeDynamicPrimaryZeroResponseSeconds(messages, 0, { depth }) : Number(timeoutSeconds)));
   const effStallSec = isExhaustiveDepth ? 0 : PRIMARY_MID_STREAM_STALL_SECONDS;
   const limitLabel = zeroRespBudgetSec > 0 ? formatDurationShort(zeroRespBudgetSec) : "";
 
@@ -2776,8 +2886,8 @@ async function executeOpenRouterSingleTurn({
       return {
         ok: false,
         creditsExhausted: false,
-        bootedForTimeout: isPrimaryModel,
-        bootLimitSec: isPrimaryModel ? zeroRespBudgetSec : 0,
+        bootedForTimeout: true,
+        bootLimitSec: zeroRespBudgetSec,
         errorText: isPrimaryModel
           ? `${label} produced zero response for over ${limitLabel} and was booted from this prompt.`
           : `${label} timed out after ${zeroRespBudgetSec}s.`,
@@ -2805,17 +2915,17 @@ async function executeOpenRouterSingleTurn({
           noResponseTimeoutSec: remNoRespSec,
           midStreamStallSec: effStallSec,
           onProgress,
+          abortSignal,
         }
       );
 
       if (streamRes.timedOutZeroResponse) {
-        const hitPrimaryBoot = Boolean(isPrimaryModel);
         return {
           ok: false,
           creditsExhausted: false,
-          bootedForTimeout: hitPrimaryBoot,
-          bootLimitSec: hitPrimaryBoot ? zeroRespBudgetSec : 0,
-          errorText: hitPrimaryBoot
+          bootedForTimeout: true,
+          bootLimitSec: zeroRespBudgetSec,
+          errorText: isPrimaryModel
             ? `${label} produced zero response for over ${limitLabel} and was booted from this prompt.`
             : `${label} timed out after ${zeroRespBudgetSec}s.`,
         };
@@ -3008,6 +3118,8 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
   const initialMaxTokens = computeOpenRouterMaxTokens(modelKey, runOpts);
 
   const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
+  const hasFallbackNext = Boolean(runOpts?.hasFallbackNext);
+  const abortSignal = runOpts?.abortSignal || null;
   const primaryZeroRespSec = Number(runOpts?.primaryZeroRespSec) > 0
     ? Number(runOpts.primaryZeroRespSec)
     : (PRIMARY_MODEL_KEYS.has(modelKey) ? computeDynamicPrimaryZeroResponseSeconds(effUserContent, 0, runOpts) : 0);
@@ -3024,6 +3136,8 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
     depth,
     openrouterApiKey,
     onProgress,
+    hasFallbackNext,
+    abortSignal,
     onShrinkUserContent: (msgStr) => {
       const curLen = getContentCharLength(effUserContent);
       if (curLen <= 48000) return null;
@@ -3090,6 +3204,7 @@ async function executeOpenRouterChatRequest({ modelKey, submodelLabel, label, op
       primaryZeroRespSec,
       depth,
       openrouterApiKey,
+      abortSignal,
       onProgress: onProgress
         ? (segText, hasText) => onProgress(segText ? `${accumulated}\n${segText}` : accumulated, hasText)
         : null,
@@ -3145,6 +3260,7 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
       ok: false,
       model: providerKey,
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
       elapsedMs: 0,
       text: `${displayName} needs an OpenRouter API key. Add your OpenRouter API key in the sidebar to enable it.`,
@@ -3153,7 +3269,7 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
   const userContent = Array.isArray(imageParts) && imageParts.length > 0
     ? [{ type: "text", text: prompt }, ...imageParts]
     : prompt;
-  return executeOpenRouterChatRequest({
+  const res = await executeOpenRouterChatRequest({
     modelKey: providerKey,
     submodelLabel: sub.label,
     label,
@@ -3164,6 +3280,7 @@ async function runOpenRouter(providerKey, displayName, prompt, submodelChoice, t
     runOpts,
     includeSources: true,
   });
+  return { ...res, submodelKey: sub.key };
 }
 
 async function runOpenRouterCustom(customSpec, prompt, timeoutSeconds = 600, apiKeyOverride = "", imageParts = [], runOpts = {}) {
@@ -3211,11 +3328,16 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
       ok: false,
       model: "deepseek",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
       elapsedMs: 0,
       text: "DeepSeek API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to DeepSeek.",
     };
   }
+  const isExhaustive = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
+  const effTimeoutSec = isExhaustive
+    ? 0
+    : (Number(runOpts?.primaryZeroRespSec) > 0 ? Number(runOpts.primaryZeroRespSec) : timeoutSeconds);
   try {
     const res = await postJsonFlexible(
       "https://api.deepseek.com/chat/completions",
@@ -3229,7 +3351,7 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
         thinking: { type: "enabled" },
         stream: false,
       },
-      timeoutSeconds
+      effTimeoutSec
     );
     const raw = await res.text();
     let data = null;
@@ -3237,7 +3359,7 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
       data = JSON.parse(raw);
     } catch {}
     if (!res.ok) {
-      if (openrouterApiKey) {
+      if (openrouterApiKey && !runOpts?.deferOpenRouterFallback) {
         return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
       }
       const msg = data?.error?.message || raw || `HTTP ${res.status}`;
@@ -3245,6 +3367,7 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
         ok: false,
         model: "deepseek",
         submodel: sub.label,
+        submodelKey: sub.key,
         label,
         elapsedMs: Date.now() - started,
         text: `${label} returned an error (${res.status}): ${msg}`,
@@ -3255,12 +3378,13 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
       ok: true,
       model: "deepseek",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
       elapsedMs: Date.now() - started,
       text: content,
     };
   } catch (err) {
-    if (openrouterApiKey) {
+    if (openrouterApiKey && !runOpts?.deferOpenRouterFallback) {
       return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
     }
     const isAbort = err && err.name === "AbortError";
@@ -3268,10 +3392,13 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
       ok: false,
       model: "deepseek",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
+      bootedForTimeout: Boolean(isAbort && Number(effTimeoutSec) > 0),
+      bootLimitSec: isAbort && Number(effTimeoutSec) > 0 ? Number(effTimeoutSec) : 0,
       elapsedMs: Date.now() - started,
-      text: isAbort && Number(timeoutSeconds) > 0
-        ? `${label} timed out after ${timeoutSeconds}s.`
+      text: isAbort && Number(effTimeoutSec) > 0
+        ? `${label} timed out after ${effTimeoutSec}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
   }
@@ -3290,11 +3417,16 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
       ok: false,
       model: "grok",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
       elapsedMs: 0,
       text: "Grok API key not set yet. Add an OpenRouter key (all-in-one) or click the key icon next to Grok.",
     };
   }
+  const isExhaustive = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
+  const effTimeoutSec = isExhaustive
+    ? 0
+    : (Number(runOpts?.primaryZeroRespSec) > 0 ? Number(runOpts.primaryZeroRespSec) : timeoutSeconds);
   try {
     const res = await postJsonFlexible(
       "https://api.x.ai/v1/chat/completions",
@@ -3307,7 +3439,7 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
         messages: [{ role: "user", content: prompt }],
         stream: false,
       },
-      timeoutSeconds
+      effTimeoutSec
     );
     const raw = await res.text();
     let data = null;
@@ -3315,7 +3447,7 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
       data = JSON.parse(raw);
     } catch {}
     if (!res.ok) {
-      if (openrouterApiKey) {
+      if (openrouterApiKey && !runOpts?.deferOpenRouterFallback) {
         return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
       }
       const msg = data?.error?.message || raw || `HTTP ${res.status}`;
@@ -3323,6 +3455,7 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
         ok: false,
         model: "grok",
         submodel: sub.label,
+        submodelKey: sub.key,
         label,
         elapsedMs: Date.now() - started,
         text: `${label} returned an error (${res.status}): ${msg}`,
@@ -3333,12 +3466,13 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
       ok: true,
       model: "grok",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
       elapsedMs: Date.now() - started,
       text: content,
     };
   } catch (err) {
-    if (openrouterApiKey) {
+    if (openrouterApiKey && !runOpts?.deferOpenRouterFallback) {
       return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, "", [], runOpts);
     }
     const isAbort = err && err.name === "AbortError";
@@ -3346,10 +3480,13 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
       ok: false,
       model: "grok",
       submodel: sub.label,
+      submodelKey: sub.key,
       label,
+      bootedForTimeout: Boolean(isAbort && Number(effTimeoutSec) > 0),
+      bootLimitSec: isAbort && Number(effTimeoutSec) > 0 ? Number(effTimeoutSec) : 0,
       elapsedMs: Date.now() - started,
-      text: isAbort && Number(timeoutSeconds) > 0
-        ? `${label} timed out after ${timeoutSeconds}s.`
+      text: isAbort && Number(effTimeoutSec) > 0
+        ? `${label} timed out after ${effTimeoutSec}s.`
         : `${label} connection error: ${err instanceof Error ? err.message : String(err)}`,
     };
   }
@@ -3360,7 +3497,11 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   if (customSpec && customSpec.modelId) {
     return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
   }
-  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0 && loadSettings().openrouterApiKey));
+  const settingsSnapshot = loadSettings();
+  const orKeyConfigured = Boolean((apiKeyOverride || settingsSnapshot.openrouterApiKey || "").trim());
+  const hasImages = Array.isArray(imageParts) && imageParts.length > 0;
+  const isLargeCliPrompt = (modelKey === "codex" || modelKey === "gemini" || modelKey === "claude") && orKeyConfigured && String(prompt || "").length >= 50000;
+  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (hasImages && settingsSnapshot.openrouterApiKey) || isLargeCliPrompt);
   const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
   const displayNames = {
     gemini: "Gemini",
@@ -3373,42 +3514,197 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     kimi: "Kimi",
     ergo: "Amazon Ergo",
   };
-  if (modelKey === "mistral" || modelKey === "perplexity" || modelKey === "kimi" || modelKey === "ergo") {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
+  const displayName = displayNames[modelKey] || modelKey;
+  if (!displayNames[modelKey]) {
+    return { ok: false, model: modelKey, text: `Unknown model: ${modelKey}` };
   }
-  if (modelKey === "deepseek") {
-    if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
-      return runOpenRouter("deepseek", "DeepSeek", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
-    }
-    return runDeepSeek(prompt, submodelChoice, timeoutSeconds, runOpts);
-  }
-  if (modelKey === "grok") {
-    if (!allowDirectDSG || apiKeyOverride || (Array.isArray(imageParts) && imageParts.length > 0)) {
-      return runOpenRouter("grok", "Grok", prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
-    }
-    return runGrok(prompt, submodelChoice, timeoutSeconds, runOpts);
-  }
-  if (useORPrimary && (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex")) {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
-  }
+
+  const isCliPrimary = (modelKey === "gemini" || modelKey === "claude" || modelKey === "codex") && !useORPrimary;
+  const isDirectDS = modelKey === "deepseek" && allowDirectDSG && !apiKeyOverride && !hasImages && Boolean(settingsSnapshot.deepseekApiKey);
+  const isDirectGrok = modelKey === "grok" && allowDirectDSG && !apiKeyOverride && !hasImages && Boolean(settingsSnapshot.grokApiKey);
+  const viaOpenRouter = !isCliPrimary && !isDirectDS && !isDirectGrok;
+  const hasOrSafetyNet = !viaOpenRouter && orKeyConfigured;
+
+  const chain = getSubmodelFallbackChain(modelKey, submodelChoice, { viaOpenRouter });
+  const initialSub = chain[0] || resolveSubmodel(modelKey, submodelChoice);
   const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
-  const res = await runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds, onProgress, runOpts);
-  if (!res.ok && /E2BIG|Argument list too long/i.test(res.text || "") && loadSettings().openrouterApiKey) {
-    return runOpenRouter(modelKey, displayNames[modelKey], prompt, submodelChoice, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
+  const isExhaustive = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
+  const baseZeroRespSec = isExhaustive
+    ? 0
+    : (Number(runOpts?.primaryZeroRespSec) > 0
+        ? Number(runOpts.primaryZeroRespSec)
+        : (PRIMARY_MODEL_KEYS.has(modelKey)
+            ? computeDynamicPrimaryZeroResponseSeconds(prompt, hasImages ? imageParts.length : 0, runOpts)
+            : (Number(timeoutSeconds) > 0 ? Number(timeoutSeconds) : 0)));
+
+  const isCancelledNow = () =>
+    Boolean(runOpts?.abortSignal?.aborted || (typeof runOpts?.isCancelled === "function" && runOpts.isCancelled()));
+
+  const cascadeStartedAt = Date.now();
+  let lastRes = null;
+  let anyTimedOut = false;
+  let jumpStraightToOpenRouter = false;
+
+  for (let idx = 0; idx < chain.length; idx++) {
+    if (isCancelledNow()) break;
+    const cand = chain[idx];
+    const hasMoreInChain = idx < chain.length - 1;
+    const hasFallbackNext = hasMoreInChain || hasOrSafetyNet;
+    const attemptZeroSec = computeSubmodelAttemptZeroRespSeconds(baseZeroRespSec, idx, chain.length, runOpts);
+    const attemptTimeoutSec = isExhaustive ? 0 : (attemptZeroSec > 0 ? attemptZeroSec : timeoutSeconds);
+    const attemptOpts = {
+      ...runOpts,
+      primaryZeroRespSec: attemptZeroSec,
+      hasFallbackNext,
+      deferOpenRouterFallback: true,
+    };
+
+    let res;
+    if (isCliPrimary) {
+      res = await runModelOnce(modelKey, prompt, cand.key, attemptTimeoutSec, onProgress, attemptOpts);
+      if (!res.ok && /E2BIG|Argument list too long|Could not launch .* ENOENT/i.test(res.text || "") && hasOrSafetyNet) {
+        jumpStraightToOpenRouter = true;
+        lastRes = res;
+        break;
+      }
+    } else if (isDirectDS) {
+      res = await runDeepSeek(prompt, cand.key, attemptTimeoutSec, attemptOpts);
+    } else if (isDirectGrok) {
+      res = await runGrok(prompt, cand.key, attemptTimeoutSec, attemptOpts);
+    } else {
+      res = await runOpenRouter(modelKey, displayName, prompt, cand.key, attemptTimeoutSec, apiKeyOverride, imageParts, attemptOpts);
+    }
+
+    if (res && res.ok) {
+      const fellBack = idx > 0;
+      const finalLabel = fellBack
+        ? `${displayName} · ${cand.label} (fallback from ${initialSub.label})`
+        : (res.label || `${displayName} · ${cand.label}`);
+      return {
+        ...res,
+        submodel: cand.label,
+        submodelKey: cand.key,
+        initialSubmodel: initialSub.label,
+        initialSubmodelKey: initialSub.key,
+        fellBackFrom: fellBack ? initialSub.label : undefined,
+        label: finalLabel,
+        elapsedMs: Date.now() - cascadeStartedAt,
+      };
+    }
+
+    lastRes = res;
+    if (res?.bootedForTimeout) anyTimedOut = true;
+    if (isCancelledNow() || isNonCascadableModelFailure(res)) break;
+    // On Local Version, if local CLI already failed/timed out on 2 rungs and OpenRouter is available, jump straight to OpenRouter instead of burning minutes cycling more dead CLI rungs
+    if (isCliPrimary && hasOrSafetyNet && idx >= 1) {
+      jumpStraightToOpenRouter = true;
+      break;
+    }
+
+    if (hasMoreInChain) {
+      const nextCand = chain[idx + 1];
+      const reasonWord = res?.bootedForTimeout ? "unresponsive" : "unavailable";
+      if (typeof runOpts?.onSubmodelFallback === "function") {
+        try {
+          runOpts.onSubmodelFallback({
+            model: modelKey,
+            displayName,
+            fromSubmodel: cand.label,
+            fromSubmodelKey: cand.key,
+            toSubmodel: nextCand.label,
+            toSubmodelKey: nextCand.key,
+            toLabel: `${displayName} · ${nextCand.label}`,
+            reason: reasonWord,
+            attemptIndex: idx + 1,
+            totalCandidates: chain.length,
+          });
+        } catch {}
+      }
+    }
   }
-  if (
-    !res.ok &&
-    modelKey === "codex" &&
-    submodelChoice === "gpt-6.3-astra" &&
-    /not supported|metadata for `gpt-6\.3-astra` not found/i.test(res.text || "")
-  ) {
-    const fallback = await runModelOnce("codex", prompt, "gpt-6.2-astra", timeoutSeconds, onProgress, runOpts);
+
+  // Cross-transport rescue on Local Version: if local CLI or direct API failed across submodels and an OpenRouter key is present, try OpenRouter before giving up
+  if (hasOrSafetyNet && !isCancelledNow() && !isNonCascadableModelFailure(lastRes)) {
+    const orChain = getSubmodelFallbackChain(modelKey, initialSub.key, { viaOpenRouter: true }).slice(0, 3);
+    for (let oIdx = 0; oIdx < orChain.length; oIdx++) {
+      if (isCancelledNow()) break;
+      const orCand = orChain[oIdx];
+      if (typeof runOpts?.onSubmodelFallback === "function") {
+        try {
+          const prevLabel = oIdx === 0
+            ? (jumpStraightToOpenRouter ? initialSub.label : (chain[chain.length - 1]?.label || initialSub.label))
+            : orChain[oIdx - 1].label;
+          runOpts.onSubmodelFallback({
+            model: modelKey,
+            displayName,
+            fromSubmodel: prevLabel,
+            toSubmodel: `${orCand.label} (OpenRouter)`,
+            toSubmodelKey: orCand.key,
+            toLabel: `${displayName} · ${orCand.label}`,
+            reason: anyTimedOut ? "unresponsive" : "unavailable",
+            attemptIndex: chain.length + oIdx,
+            totalCandidates: chain.length + orChain.length,
+          });
+        } catch {}
+      }
+      const orZeroSec = computeSubmodelAttemptZeroRespSeconds(baseZeroRespSec, jumpStraightToOpenRouter ? oIdx : 2, Math.max(2, orChain.length), runOpts);
+      const orTimeoutSec = isExhaustive ? 0 : (orZeroSec > 0 ? orZeroSec : timeoutSeconds);
+      const orRes = await runOpenRouter(modelKey, displayName, prompt, orCand.key, orTimeoutSec, apiKeyOverride, imageParts, {
+        ...runOpts,
+        primaryZeroRespSec: orZeroSec,
+        hasFallbackNext: oIdx < orChain.length - 1,
+      });
+      if (orRes && orRes.ok) {
+        const changedModel = orCand.key !== initialSub.key;
+        const finalLabel = changedModel
+          ? `${displayName} · ${orCand.label} (fallback from ${initialSub.label})`
+          : `${displayName} · ${orCand.label}`;
+        return {
+          ...orRes,
+          submodel: orCand.label,
+          submodelKey: orCand.key,
+          initialSubmodel: initialSub.label,
+          initialSubmodelKey: initialSub.key,
+          fellBackFrom: changedModel ? initialSub.label : undefined,
+          label: finalLabel,
+          elapsedMs: Date.now() - cascadeStartedAt,
+        };
+      }
+      lastRes = orRes;
+      if (orRes?.bootedForTimeout) anyTimedOut = true;
+      if (isNonCascadableModelFailure(orRes)) break;
+    }
+  }
+
+  const totalElapsedMs = Date.now() - cascadeStartedAt;
+  const totalElapsedSec = Math.max(1, Math.round(totalElapsedMs / 1000));
+  const chainLabels = chain.map((c) => c.label).join(" → ");
+  if (anyTimedOut && PRIMARY_MODEL_KEYS.has(modelKey)) {
     return {
-      ...fallback,
-      label: "ChatGPT · 6.2 Astra (6.3 not yet enabled in CLI)",
+      ...(lastRes || {}),
+      ok: false,
+      model: modelKey,
+      submodel: initialSub.label,
+      submodelKey: initialSub.key,
+      label: `${displayName} · ${initialSub.label}`,
+      bootedForTimeout: true,
+      bootLimitSec: totalElapsedSec,
+      elapsedMs: totalElapsedMs,
+      text: chain.length > 1
+        ? `${displayName} produced zero response across ${chainLabels} (${formatDurationShort(totalElapsedSec)}) and was booted from this prompt.`
+        : `${displayName} · ${initialSub.label} produced zero response for over ${formatDurationShort(totalElapsedSec)} and was booted from this prompt.`,
     };
   }
-  return res;
+  return {
+    ...(lastRes || { ok: false, model: modelKey }),
+    submodel: lastRes?.submodel || initialSub.label,
+    submodelKey: lastRes?.submodelKey || initialSub.key,
+    label: lastRes?.label || `${displayName} · ${initialSub.label}`,
+    elapsedMs: totalElapsedMs,
+    text: chain.length > 1 && lastRes?.text && !isNonCascadableModelFailure(lastRes)
+      ? `${lastRes.text} (tried ${chainLabels})`
+      : (lastRes?.text || `${displayName} · ${initialSub.label} did not respond.`),
+  };
 }
 
 function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, onProgress = null, runOpts = {}) {
@@ -3421,7 +3717,8 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     },
     codex: {
       cmd: "codex",
-      args: ["exec", "--skip-git-repo-check", "--ephemeral", "-m", sub.cliArg, prompt],
+      args: ["exec", "--skip-git-repo-check", "--ephemeral", "-m", sub.cliArg, "-"],
+      useStdin: true,
       label: `ChatGPT · ${sub.label}`,
     },
     gemini: {
@@ -3441,8 +3738,14 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     const child = spawn(cfg.cmd, cfg.args, {
       cwd: cliWorkDir,
       env: CLI_ENV,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: [cfg.useStdin ? "pipe" : "ignore", "pipe", "pipe"],
     });
+    if (cfg.useStdin && child.stdin) {
+      child.stdin.on("error", () => {});
+      try {
+        child.stdin.end(String(prompt || ""));
+      } catch {}
+    }
 
     let stdout = "";
     let stderr = "";
@@ -3458,13 +3761,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           : computeDynamicPrimaryZeroResponseSeconds(prompt, 0, runOpts));
     const limitLabel = zeroRespLimitSec > 0 ? formatDurationShort(zeroRespLimitSec) : "";
     let watchdogInterval = null;
-
-    const finishOnce = (payload) => {
-      if (settled) return;
-      settled = true;
-      if (watchdogInterval) clearInterval(watchdogInterval);
-      resolve(payload);
-    };
+    const abortSignal = runOpts?.abortSignal || null;
 
     const resolveTimeoutOrPartial = () => {
       const out = stdout.trim();
@@ -3474,6 +3771,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           partial: true,
           model: modelKey,
           submodel: sub.label,
+          submodelKey: sub.key,
           label: cfg.label,
           elapsedMs: Date.now() - started,
           text: formatPartialPreservedText(out),
@@ -3483,6 +3781,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
         ok: false,
         model: modelKey,
         submodel: sub.label,
+        submodelKey: sub.key,
         label: cfg.label,
         bootedForTimeout: true,
         bootLimitSec: zeroRespLimitSec,
@@ -3503,6 +3802,24 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
       }, 2200).unref();
     };
 
+    const finishOnce = (payload) => {
+      if (settled) return;
+      settled = true;
+      if (watchdogInterval) clearInterval(watchdogInterval);
+      if (abortSignal && typeof abortSignal.removeEventListener === "function") {
+        try { abortSignal.removeEventListener("abort", forceTerminate); } catch {}
+      }
+      resolve(payload);
+    };
+
+    if (abortSignal) {
+      if (abortSignal.aborted) {
+        forceTerminate();
+      } else if (typeof abortSignal.addEventListener === "function") {
+        abortSignal.addEventListener("abort", forceTerminate, { once: true });
+      }
+    }
+
     if (zeroRespLimitSec > 0) {
       watchdogInterval = setInterval(() => {
         const now = Date.now();
@@ -3510,7 +3827,8 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
         const silentStdoutMs = now - lastStdoutAt;
         const totalMs = now - started;
         if (!hasPartial) {
-          const stderrRecentlyActive = lastStderrAt > 0 && (now - lastStderrAt) < PRIMARY_MID_STREAM_STALL_SECONDS * 1000;
+          // Ignore 1-line CLI startup banners in the first 10s; only extend up to 1.5x when stderr is actively ticking within the last 45s
+          const stderrRecentlyActive = lastStderrAt > (started + 10000) && (now - lastStderrAt) < 45000;
           const effectiveCapMs = stderrRecentlyActive
             ? Math.round(zeroRespLimitSec * 1.5 * 1000)
             : zeroRespLimitSec * 1000;
@@ -3552,6 +3870,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
         ok: false,
         model: modelKey,
         submodel: sub.label,
+        submodelKey: sub.key,
         label: cfg.label,
         elapsedMs: Date.now() - started,
         text: `Could not launch ${cfg.label} (${cfg.cmd}): ${err.message}`,
@@ -3570,6 +3889,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           ok: true,
           model: modelKey,
           submodel: sub.label,
+          submodelKey: sub.key,
           label: cfg.label,
           elapsedMs: Date.now() - started,
           text: out || err || "(No text returned)",
@@ -3581,6 +3901,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           partial: true,
           model: modelKey,
           submodel: sub.label,
+          submodelKey: sub.key,
           label: cfg.label,
           elapsedMs: Date.now() - started,
           text: formatPartialPreservedText(out),
@@ -3590,6 +3911,7 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
           ok: false,
           model: modelKey,
           submodel: sub.label,
+          submodelKey: sub.key,
           label: cfg.label,
           elapsedMs: Date.now() - started,
           text: `${cfg.label} returned an error (exit ${code}):\n${err || out || "Unknown error"}`,
@@ -5668,12 +5990,12 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const isExhaustive = depth === "exhaustive";
 
   const enabledCore = [];
-  if (includeGemini !== false) enabledCore.push("gemini");
   if (includeClaude !== false) enabledCore.push("claude");
   if (includeCodex !== false) enabledCore.push("codex");
+  if (includeGemini !== false) enabledCore.push("gemini");
   const effectiveDirector = enabledCore.includes(director) ? director : (enabledCore[0] || director);
   const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
-  const directorName = primaryNameMap[effectiveDirector] || "Gemini";
+  const directorName = primaryNameMap[effectiveDirector] || "Claude";
   const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
 
   const secondaryKeys = [];
@@ -5934,90 +6256,45 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     };
 
     const runModelWithPrimaryGuard = async (mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mOpts) => {
-      // Exhaustive mode has ZERO time limits, boot timers, or stall cutoffs
-      if (String(mOpts?.depth || depth || "").toLowerCase() === "exhaustive") {
-        return runModel(mKey, mPrompt, mSub, 0, mAuthCtx, mImages, mCustom, mOpts);
-      }
+      const effDepth = String(mOpts?.depth || depth || "").toLowerCase();
+      const isExhaustiveRun = effDepth === "exhaustive";
       const imgCount = Array.isArray(mImages) ? mImages.length : 0;
-      const zeroRespSec = computeDynamicPrimaryZeroResponseSeconds(mPrompt, imgCount, mOpts);
-      if (!PRIMARY_MODEL_KEYS.has(mKey) || zeroRespSec <= 0) {
-        const secTimeout = Number(mTimeoutSec) > 0 ? Math.max(Number(mTimeoutSec), zeroRespSec) : 0;
-        return runModel(mKey, mPrompt, mSub, secTimeout, mAuthCtx, mImages, mCustom, mOpts);
-      }
-      const limitLabel = formatDurationShort(zeroRespSec);
-      const mLabel = prettyProviderName(mKey);
-      const guardStartedAt = Date.now();
-      let lastActivityAt = guardStartedAt;
-      let hasAnyStreamActivity = false;
-      let latestPartialText = "";
-      let guardInterval = null;
+      const zeroRespSec = isExhaustiveRun ? 0 : computeDynamicPrimaryZeroResponseSeconds(mPrompt, imgCount, mOpts);
+      const effTimeout = isExhaustiveRun
+        ? 0
+        : (Number(mTimeoutSec) > 0 ? Math.max(Number(mTimeoutSec), zeroRespSec) : zeroRespSec);
 
       const mergedOpts = {
         ...(mOpts || {}),
+        depth: effDepth || depth,
         primaryZeroRespSec: zeroRespSec,
-        onPartialProgress: (partialStr, hasVisibleText) => {
-          lastActivityAt = Date.now();
-          hasAnyStreamActivity = true;
-          if (hasVisibleText && typeof partialStr === "string" && partialStr.length >= latestPartialText.length) {
-            latestPartialText = partialStr;
-          }
-          if (typeof mOpts?.onPartialProgress === "function") {
-            try { mOpts.onPartialProgress(partialStr, hasVisibleText); } catch {}
+        isCancelled: () => cancelledChats.has(chatId),
+        onSubmodelFallback: (info) => {
+          const role = String(mOpts?.role || "primary");
+          const roleLabel = role === "director"
+            ? `${info.displayName} · ${info.toSubmodel} (Director)`
+            : info.toLabel;
+          const fromLabel = role === "director"
+            ? `${info.displayName} · ${info.fromSubmodel} (Director)`
+            : `${info.displayName} · ${info.fromSubmodel}`;
+          const stepText = `${fromLabel} ${info.reason || "unresponsive"} — switching to ${roleLabel}...`;
+          emit("model_fallback", {
+            model: info.model,
+            role,
+            fromSubmodel: info.fromSubmodel,
+            toSubmodel: info.toSubmodel,
+            submodelKey: info.toSubmodelKey,
+            label: roleLabel,
+            step: stepText,
+          });
+          emit("status", { step: stepText });
+          if (typeof mOpts?.onSubmodelFallback === "function") {
+            try { mOpts.onSubmodelFallback(info); } catch {}
           }
         },
       };
 
-      const buildBootPayload = (nowMs) => ({
-        ok: false,
-        model: mKey,
-        submodel: resolveSubmodel(mKey, mSub).label,
-        label: mLabel,
-        bootedForTimeout: true,
-        bootLimitSec: zeroRespSec,
-        elapsedMs: nowMs - guardStartedAt,
-        text: `${mLabel} produced zero response for over ${limitLabel} and was booted from this prompt.`,
-      });
-
-      try {
-        return await Promise.race([
-          runModel(mKey, mPrompt, mSub, mTimeoutSec, mAuthCtx, mImages, mCustom, mergedOpts),
-          new Promise((resolve) => {
-            guardInterval = setInterval(() => {
-              const now = Date.now();
-              const totalSec = (now - guardStartedAt) / 1000;
-              const idleSec = (now - lastActivityAt) / 1000;
-              const trimmedPartial = latestPartialText.trim();
-
-              if (!trimmedPartial && !hasAnyStreamActivity) {
-                if (totalSec >= zeroRespSec + 5) {
-                  resolve(buildBootPayload(now));
-                }
-              } else if (!trimmedPartial && hasAnyStreamActivity) {
-                if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5 || totalSec >= zeroRespSec * 1.5 + 5) {
-                  resolve(buildBootPayload(now));
-                }
-              } else if (idleSec >= PRIMARY_MID_STREAM_STALL_SECONDS + 5) {
-                if (trimmedPartial.length >= MIN_PARTIAL_RESPONSE_CHARS) {
-                  resolve({
-                    ok: true,
-                    partial: true,
-                    model: mKey,
-                    submodel: resolveSubmodel(mKey, mSub).label,
-                    label: mLabel,
-                    elapsedMs: now - guardStartedAt,
-                    text: formatPartialPreservedText(trimmedPartial),
-                  });
-                } else {
-                  resolve(buildBootPayload(now));
-                }
-              }
-            }, 1000);
-            guardInterval.unref?.();
-          }),
-        ]);
-      } finally {
-        if (guardInterval) clearInterval(guardInterval);
-      }
+      return runModel(mKey, mPrompt, mSub, effTimeout, mAuthCtx, mImages, mCustom, mergedOpts);
     };
 
     saveChatPending(chatId, (c) => {
@@ -6241,8 +6518,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         return;
       }
 
+      const finalSoloLabel = (result && result.ok && result.label) ? result.label : singleLabel;
       if (mediaReq.needed && result.ok) {
-        const soloPicks = extractMediaTags(result.text, singleLabel);
+        const soloPicks = extractMediaTags(result.text, finalSoloLabel);
         if (soloPicks.length) {
           curatedMedia = await resolveModelMediaPicks(soloPicks, mediaReq.query).catch(() => null);
         }
@@ -6262,7 +6540,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         depth,
         scope,
         director: scope,
-        directorLabel: singleLabel,
+        directorLabel: finalSoloLabel,
         billingSource: runAuthCtx.billingSource,
         essayTitle: soloParsed.essayTitle,
         essaySubtitle: soloParsed.essaySubtitle,
@@ -6272,9 +6550,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ensemble: {
           scope,
           director: scope,
-          directorLabel: singleLabel,
+          directorLabel: finalSoloLabel,
           models: [scope],
-          labels: [singleLabel],
+          labels: [finalSoloLabel],
           includeGemini: scope === "gemini",
           includeClaude: scope === "claude",
           includeCodex: scope === "codex",
@@ -6293,7 +6571,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           depth,
           fileCount: (files || []).length,
           totalElapsedMs: soloElapsed,
-          director: { key: scope, label: singleLabel, role: "solo", phase: "done", elapsedMs: result.elapsedMs || soloElapsed },
+          director: { key: scope, label: finalSoloLabel, role: "solo", phase: "done", elapsedMs: result.elapsedMs || soloElapsed },
           models: [],
         },
         timestamp: new Date().toISOString(),
@@ -6313,15 +6591,20 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         customSecondaries: Object.values(customSecMap),
       });
       let activeDirector = plan.director || director;
-      const formatDirectorLabel = (dKey) => {
-        const dSub = resolveSubmodel(dKey, submodels[dKey]);
-        return dKey === "gemini"
-          ? `Gemini · ${dSub.label} (Director)`
-          : dKey === "claude"
-          ? `Claude · ${dSub.label} (Director)`
-          : `ChatGPT · ${dSub.label} (Director)`;
-      };
       const completedMap = { ...(run.completedPeers || {}) };
+      const workingSubmodels = { ...submodels };
+      for (const [savedKey, savedRes] of Object.entries(completedMap)) {
+        if (savedRes && savedRes.ok && savedRes.submodelKey) {
+          workingSubmodels[savedKey] = savedRes.submodelKey;
+        }
+      }
+      const formatDirectorLabel = (dKey, fellBackFromLabel = "") => {
+        const dSub = resolveSubmodel(dKey, workingSubmodels[dKey] || submodels[dKey]);
+        const baseName = dKey === "gemini" ? "Gemini" : dKey === "claude" ? "Claude" : "ChatGPT";
+        return fellBackFromLabel
+          ? `${baseName} · ${dSub.label} (Director, fallback from ${fellBackFromLabel})`
+          : `${baseName} · ${dSub.label} (Director)`;
+      };
       const directorLabelInit = formatDirectorLabel(activeDirector);
       const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
       emit("plan", {
@@ -6333,7 +6616,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         director: { key: activeDirector, label: directorLabelInit, role: "director" },
         models: plan.peers.map((pKey) => ({
           key: pKey,
-          label: prettyProviderName(pKey),
+          label: completedMap[pKey]?.label || prettyProviderName(pKey),
           role: secSet.has(pKey) ? "secondary" : "primary",
           status: completedMap[pKey]
             ? (completedMap[pKey].bootedForTimeout ? "booted" : (completedMap[pKey].ok ? "done" : "error"))
@@ -6355,7 +6638,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         const newResults = await Promise.all(
           missingPeers.map(async (peerKey) => {
             const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
-            const r = await runModelWithPrimaryGuard(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole, attachedBytes });
+            const r = await runModelWithPrimaryGuard(peerKey, `${plan.peerPrompts[peerKey]}${peerMediaHint}`, workingSubmodels[peerKey] || submodels[peerKey], timeoutSec, runAuthCtx, fileImages, customSecMap[peerKey] || null, { depth, role: peerRole, attachedBytes });
+            if (r && r.ok && r.submodelKey) {
+              workingSubmodels[peerKey] = r.submodelKey;
+            }
             if (cancelledChats.has(chatId)) return { peerKey, result: r };
             if (r.ok || r.bootedForTimeout) {
               completedMap[peerKey] = r;
@@ -6475,16 +6761,20 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
+      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
+      if (finalResult && finalResult.ok && finalResult.submodelKey) {
+        workingSubmodels[activeDirector] = finalResult.submodelKey;
+        directorLabel = formatDirectorLabel(activeDirector, finalResult.fellBackFrom || "");
+      }
 
-      // If the Director Primary Model itself stalled >3 minutes or went down, boot it from this prompt and fail over to a surviving Primary Model
+      // If the Director Primary Model itself exhausted all submodels or went down, boot it from this prompt and fail over to a surviving Primary Model
       while (!finalResult.ok && !cancelledChats.has(chatId)) {
         const anyPeerAlive = synthPeerResults.length > 0;
         if (isNetworkError(finalResult.text) && !finalResult.bootedForTimeout && !anyPeerAlive) {
           break;
         }
         bootedPrimaryKeys.add(activeDirector);
-        const fallbackCandidates = ["gemini", "claude", "codex"].filter((k) =>
+        const fallbackCandidates = ["claude", "codex", "gemini"].filter((k) =>
           !bootedPrimaryKeys.has(k) &&
           ((k === "gemini" && includeGemini !== false) || (k === "claude" && includeClaude !== false) || (k === "codex" && includeCodex !== false))
         );
@@ -6496,7 +6786,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           const emergencyWinner = synthPeerResults.find((r) => !secSet.has(r.model)) || synthPeerResults[0];
           if (emergencyWinner) {
             activeDirector = emergencyWinner.model;
-            directorLabel = PRIMARY_MODEL_KEYS.has(activeDirector) ? formatDirectorLabel(activeDirector) : emergencyWinner.label;
+            directorLabel = PRIMARY_MODEL_KEYS.has(activeDirector)
+              ? formatDirectorLabel(activeDirector, emergencyWinner.fellBackFrom || "")
+              : emergencyWinner.label;
             peerResults = peerResults.filter((r) => r.model !== activeDirector);
             finalResult = { ...emergencyWinner, ok: true };
           }
@@ -6504,14 +6796,18 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         }
         const bootedLabel = directorLabel;
         activeDirector = nextDirector;
-        directorLabel = formatDirectorLabel(activeDirector);
+        directorLabel = formatDirectorLabel(activeDirector, completedMap[activeDirector]?.fellBackFrom || "");
         synthPlan = buildActiveSynthesisPlan(activeDirector);
         const synthPeersForNext = synthPeerResults.filter((r) => r.model !== activeDirector);
         const failoverNote = `${bootedLabel} did not respond — booted from this prompt. ${directorLabel} taking over synthesis...`;
         emit("synth_start", { directorKey: activeDirector, directorLabel, step: failoverNote });
         emit("status", { step: failoverNote });
-        finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
+        finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
         if (finalResult.ok) {
+          if (finalResult.submodelKey) {
+            workingSubmodels[activeDirector] = finalResult.submodelKey;
+            directorLabel = formatDirectorLabel(activeDirector, finalResult.fellBackFrom || completedMap[activeDirector]?.fellBackFrom || "");
+          }
           peerResults = peerResults.filter((r) => r.model !== activeDirector);
         }
       }
@@ -6563,6 +6859,16 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       for (const pr of peerResults) recordOpenRouterLimit(pr);
       const teamElapsed = Date.now() - runStartedAt;
       const teamInvolvedSet = new Set([activeDirector, ...peerResults.map((r) => r.model)].filter(Boolean));
+      const intendedIncludeGemini = includeGemini !== false;
+      const intendedIncludeClaude = includeClaude !== false;
+      const intendedIncludeCodex = includeCodex !== false;
+      const intendedEnsembleModels = [...new Set([
+        activeDirector,
+        ...(intendedIncludeGemini ? ["gemini"] : []),
+        ...(intendedIncludeClaude ? ["claude"] : []),
+        ...(intendedIncludeCodex ? ["codex"] : []),
+        ...peerResults.map((r) => r.model).filter(Boolean),
+      ])];
       const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -6582,11 +6888,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           scope: "all3",
           director: activeDirector,
           directorLabel,
-          models: [activeDirector, ...peerResults.map((r) => r.model).filter((k) => k && k !== activeDirector)],
+          models: intendedEnsembleModels,
           labels: [directorLabel, ...peerResults.map((r) => r.label)],
-          includeGemini: teamInvolvedSet.has("gemini"),
-          includeClaude: teamInvolvedSet.has("claude"),
-          includeCodex: teamInvolvedSet.has("codex"),
+          includeGemini: intendedIncludeGemini,
+          includeClaude: intendedIncludeClaude,
+          includeCodex: intendedIncludeCodex,
           includeMistral: teamInvolvedSet.has("mistral"),
           includeDeepSeek: teamInvolvedSet.has("deepseek"),
           includeGrok: teamInvolvedSet.has("grok"),
@@ -6611,6 +6917,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             partial: Boolean(r.partial),
             bootLimitSec: Number(r.bootLimitSec || 0),
             elapsedMs: r.elapsedMs || 0,
+            ...(r.ok === false && r.text ? { error: String(r.text).slice(0, 260) } : {}),
           })),
         },
         timestamp: new Date().toISOString(),
@@ -9382,8 +9689,8 @@ const server = http.createServer(async (req, res) => {
       let mode = String(body.mode || "ask");
       if (lockedEns && mode === "streamline") mode = "ask";
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
-      const rawDirector = lockedEns ? lockedEns.director : body.director;
-      const director = ["gemini", "claude", "codex"].includes(rawDirector) ? rawDirector : "gemini";
+      const rawDirector = body.director || (lockedEns ? lockedEns.director : "claude");
+      const director = ["claude", "codex", "gemini"].includes(rawDirector) ? rawDirector : "claude";
       const scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const settings = loadSettings();
