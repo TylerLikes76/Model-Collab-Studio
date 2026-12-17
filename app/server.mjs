@@ -265,7 +265,20 @@ function sanitizeUserSecondaryConfig(raw) {
       if (custom.length >= 12) break;
     }
   }
-  return { hiddenBuiltin, custom };
+  const disabledModels = [];
+  const seenDisabled = new Set();
+  if (Array.isArray(raw?.disabledModels)) {
+    for (const k of raw.disabledModels) {
+      if (typeof k !== "string") continue;
+      const cleanK = k.trim();
+      if (!cleanK || seenDisabled.has(cleanK)) continue;
+      if (BUILTIN_MODEL_KEYS.has(cleanK) || /^custom_[a-z0-9_]{1,52}$/.test(cleanK)) {
+        seenDisabled.add(cleanK);
+        disabledModels.push(cleanK);
+      }
+    }
+  }
+  return { hiddenBuiltin, custom, disabledModels };
 }
 
 function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
@@ -1440,9 +1453,43 @@ function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
   return {
     hiddenBuiltin: cfg.hiddenBuiltin,
     custom: cfg.custom,
+    disabledModels: Array.isArray(cfg.disabledModels) ? cfg.disabledModels : [],
     builtinMeta: BUILTIN_SECONDARY_META,
     approvedCatalog: APPROVED_SECONDARY_CATALOG,
   };
+}
+
+function resolveEffectiveDisabledSet(reqUser, settings = loadSettings(), body = null) {
+  const cfg = getUserSecondaryConfig(reqUser, settings);
+  const hasExplicitList = Boolean(body && Array.isArray(body.disabledModels));
+  const baseList = hasExplicitList
+    ? body.disabledModels
+    : (Array.isArray(cfg.disabledModels) ? cfg.disabledModels : []);
+  const set = new Set();
+  for (const rawKey of baseList) {
+    if (typeof rawKey !== "string") continue;
+    const k = rawKey.trim();
+    if (BUILTIN_MODEL_KEYS.has(k) || /^custom_[a-z0-9_]{1,52}$/.test(k)) set.add(k);
+  }
+  if (body && body.submodels && typeof body.submodels === "object") {
+    for (const [k, v] of Object.entries(body.submodels)) {
+      if (v === "disabled" && (BUILTIN_MODEL_KEYS.has(k) || /^custom_[a-z0-9_]{1,52}$/.test(k))) {
+        set.add(k);
+      } else if (hasExplicitList && v && v !== "disabled" && !body.disabledModels.includes(k)) {
+        set.delete(k);
+      }
+    }
+  }
+  if (hasExplicitList) {
+    const prevArr = Array.isArray(cfg.disabledModels) ? cfg.disabledModels : [];
+    const nextArr = Array.from(set);
+    if (prevArr.length !== nextArr.length || prevArr.some((k, i) => k !== nextArr[i])) {
+      try {
+        saveUserSecondaryConfig(reqUser, { ...cfg, disabledModels: nextArr });
+      } catch {}
+    }
+  }
+  return set;
 }
 
 function getRequestUser(req) {
@@ -1599,7 +1646,27 @@ function normalizeDeletedIds(raw) {
     chats: cleanBucket(raw && raw.chats),
     projects: cleanBucket(raw && raw.projects),
     archiveFolders: cleanBucket(raw && raw.archiveFolders),
+    messages: cleanBucket(raw && raw.messages),
   };
+}
+
+function sanitizeLoadedChat(rawChat, deletedIds) {
+  if (!rawChat || typeof rawChat !== "object") return null;
+  const c = { projectId: null, ...rawChat };
+  if (c.id && deletedIds?.chats?.[c.id]) {
+    const delMs = isoMs(deletedIds.chats[c.id]);
+    const cMs = chatMetaTimestamp(c);
+    if (delMs && delMs >= cMs) return null;
+  }
+  if (Array.isArray(c.messages)) {
+    const delMsgs = deletedIds?.messages || {};
+    c.messages = c.messages.filter((m) => !(m && m.id && delMsgs[m.id]));
+    const lastMsg = c.messages.length ? c.messages[c.messages.length - 1] : null;
+    if (lastMsg && lastMsg.role === "assistant" && c.pendingRun) {
+      delete c.pendingRun;
+    }
+  }
+  return c;
 }
 
 function loadStore(user = null) {
@@ -1609,14 +1676,15 @@ function loadStore(user = null) {
     if (!fs.existsSync(storePath)) return empty;
     const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
     if (Array.isArray(parsed)) {
-      return { ...empty, chats: parsed.map((c) => ({ projectId: null, ...c })) };
+      return { ...empty, chats: parsed.map((c) => sanitizeLoadedChat(c, empty.deletedIds)).filter(Boolean) };
     }
+    const deletedIds = normalizeDeletedIds(parsed.deletedIds);
     return {
       projects: Array.isArray(parsed.projects) ? parsed.projects : [],
-      chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => ({ projectId: null, ...c })) : [],
+      chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => sanitizeLoadedChat(c, deletedIds)).filter(Boolean) : [],
       archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
       blockedMediaUrls: Array.isArray(parsed.blockedMediaUrls) ? parsed.blockedMediaUrls : [],
-      deletedIds: normalizeDeletedIds(parsed.deletedIds),
+      deletedIds,
     };
   } catch {
     return empty;
@@ -1644,6 +1712,7 @@ function mergeDeletedIdMaps(aRaw, bRaw) {
     chats: mergeBucket(a.chats, b.chats),
     projects: mergeBucket(a.projects, b.projects),
     archiveFolders: mergeBucket(a.archiveFolders, b.archiveFolders),
+    messages: mergeBucket(a.messages, b.messages),
   };
 }
 
@@ -1666,9 +1735,10 @@ function messageRichness(msg) {
   return contentLen + panelCount * 500 + panelLen;
 }
 
-function mergeMessages(listA, listB) {
-  const a = Array.isArray(listA) ? listA : [];
-  const b = Array.isArray(listB) ? listB : [];
+function mergeMessages(listA, listB, deletedMessagesMap = null) {
+  const isDel = (m) => Boolean(m && m.id && deletedMessagesMap && deletedMessagesMap[m.id]);
+  const a = (Array.isArray(listA) ? listA : []).filter((m) => !isDel(m));
+  const b = (Array.isArray(listB) ? listB : []).filter((m) => !isDel(m));
   if (!a.length) return b.slice();
   if (!b.length) return a.slice();
   const byKey = new Map();
@@ -1715,12 +1785,12 @@ function chatMetaTimestamp(c) {
   );
 }
 
-function mergeSingleChat(a, b) {
+function mergeSingleChat(a, b, deletedMessagesMap = null) {
   const aMetaMs = chatMetaTimestamp(a);
   const bMetaMs = chatMetaTimestamp(b);
-  const winner = bMetaMs > aMetaMs ? b : a;
-  const loser = bMetaMs > aMetaMs ? a : b;
-  const mergedMessages = mergeMessages(a.messages, b.messages);
+  const winner = bMetaMs >= aMetaMs ? b : a;
+  const loser = bMetaMs >= aMetaMs ? a : b;
+  const mergedMessages = mergeMessages(a.messages, b.messages, deletedMessagesMap);
   const maxUpdatedMs = Math.max(isoMs(a.updatedAt), isoMs(b.updatedAt));
   const updatedAt = maxUpdatedMs
     ? (isoMs(b.updatedAt) >= isoMs(a.updatedAt) ? b.updatedAt : a.updatedAt)
@@ -1729,7 +1799,7 @@ function mergeSingleChat(a, b) {
   const createdAt = Number.isFinite(minCreatedMs)
     ? (isoMs(a.createdAt) && isoMs(a.createdAt) <= (isoMs(b.createdAt) || Infinity) ? a.createdAt : b.createdAt)
     : (winner.createdAt || loser.createdAt || updatedAt);
-  return {
+  const merged = {
     ...loser,
     ...winner,
     id: winner.id || loser.id,
@@ -1737,6 +1807,11 @@ function mergeSingleChat(a, b) {
     updatedAt,
     messages: mergedMessages,
   };
+  const lastMsg = mergedMessages.length ? mergedMessages[mergedMessages.length - 1] : null;
+  if (!winner.pendingRun || (lastMsg && lastMsg.role === "assistant")) {
+    delete merged.pendingRun;
+  }
+  return merged;
 }
 
 function mergeSimpleCollection(listA, listB, deletedMap) {
@@ -1773,10 +1848,12 @@ function mergeStores(baseStore, incomingStore) {
     const delMs = isoMs(deletedIds.chats[chat.id]);
     const cMs = chatMetaTimestamp(chat);
     if (delMs && delMs >= cMs) continue;
-    if (!chatMap.has(chat.id)) {
-      chatMap.set(chat.id, { projectId: null, ...chat });
+    const cleanIncoming = sanitizeLoadedChat(chat, deletedIds);
+    if (!cleanIncoming) continue;
+    if (!chatMap.has(cleanIncoming.id)) {
+      chatMap.set(cleanIncoming.id, cleanIncoming);
     } else {
-      chatMap.set(chat.id, mergeSingleChat(chatMap.get(chat.id), { projectId: null, ...chat }));
+      chatMap.set(cleanIncoming.id, mergeSingleChat(chatMap.get(cleanIncoming.id), cleanIncoming, deletedIds.messages));
     }
   }
   const validProjectIds = new Set(projects.map((p) => p.id));
@@ -2329,7 +2406,7 @@ function checkCli(cmd) {
   });
 }
 
-function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600) {
+function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600, abortSignal = null) {
   return new Promise((resolve, reject) => {
     const parsed = new URL(urlStr);
     const mod = parsed.protocol === "http:" ? http : https;
@@ -2341,14 +2418,33 @@ function postJsonFlexible(urlStr, headers, bodyObj, timeoutSeconds = 600) {
     let settled = false;
     let timedOut = false;
     let timer = null;
+    let req = null;
+    const onAbort = () => {
+      const abortErr = new Error("Aborted");
+      abortErr.name = "AbortError";
+      try { req?.destroy(abortErr); } catch {}
+      finish(abortErr);
+    };
     const finish = (err, val) => {
       if (settled) return;
       settled = true;
       if (timer) clearTimeout(timer);
+      if (abortSignal && typeof abortSignal.removeEventListener === "function") {
+        try { abortSignal.removeEventListener("abort", onAbort); } catch {}
+      }
       if (err) reject(err);
       else resolve(val);
     };
-    const req = mod.request(
+    if (abortSignal) {
+      if (abortSignal.aborted) {
+        onAbort();
+        return;
+      }
+      if (typeof abortSignal.addEventListener === "function") {
+        abortSignal.addEventListener("abort", onAbort, { once: true });
+      }
+    }
+    req = mod.request(
       {
         protocol: parsed.protocol,
         hostname: parsed.hostname,
@@ -3351,7 +3447,8 @@ async function runDeepSeek(prompt, submodelChoice, timeoutSeconds = 600, runOpts
         thinking: { type: "enabled" },
         stream: false,
       },
-      effTimeoutSec
+      effTimeoutSec,
+      runOpts?.abortSignal || null
     );
     const raw = await res.text();
     let data = null;
@@ -3439,7 +3536,8 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
         messages: [{ role: "user", content: prompt }],
         stream: false,
       },
-      effTimeoutSec
+      effTimeoutSec,
+      runOpts?.abortSignal || null
     );
     const raw = await res.text();
     let data = null;
@@ -3493,6 +3591,35 @@ async function runGrok(prompt, submodelChoice, timeoutSeconds = 600, runOpts = {
 }
 
 async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, authCtx = null, imageParts = [], customSpec = null, runOpts = {}) {
+  const explicitKey = customSpec?.key || modelKey;
+  const disSetA = runOpts?.disabledModels instanceof Set ? runOpts.disabledModels : null;
+  const disSetB = authCtx?.disabledModels instanceof Set ? authCtx.disabledModels : null;
+  if (
+    submodelChoice === "disabled" ||
+    (disSetA && (disSetA.has(modelKey) || disSetA.has(explicitKey))) ||
+    (disSetB && (disSetB.has(modelKey) || disSetB.has(explicitKey)))
+  ) {
+    const disNames = {
+      gemini: "Gemini",
+      claude: "Claude",
+      codex: "ChatGPT",
+      mistral: "Mistral",
+      deepseek: "DeepSeek",
+      grok: "Grok",
+      perplexity: "Perplexity",
+      kimi: "Kimi",
+      ergo: "Amazon Ergo",
+    };
+    const disLbl = customSpec?.label || customSpec?.modelId || disNames[modelKey] || modelKey;
+    return {
+      ok: false,
+      disabledByUser: true,
+      model: explicitKey,
+      label: disLbl,
+      elapsedMs: 0,
+      text: `${disLbl} is turned off in the model selection menu.`,
+    };
+  }
   const apiKeyOverride = authCtx?.openrouterApiKeyOverride || "";
   if (customSpec && customSpec.modelId) {
     return runOpenRouterCustom(customSpec, prompt, timeoutSeconds, apiKeyOverride, imageParts, runOpts);
@@ -6033,10 +6160,6 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (includeClaude !== false) enabledCore.push("claude");
   if (includeCodex !== false) enabledCore.push("codex");
   if (includeGemini !== false) enabledCore.push("gemini");
-  const effectiveDirector = enabledCore.includes(director) ? director : (enabledCore[0] || director);
-  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
-  const directorName = primaryNameMap[effectiveDirector] || "Claude";
-  const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
 
   const secondaryKeys = [];
   if (includeMistral) secondaryKeys.push("mistral");
@@ -6047,7 +6170,15 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (includeErgo) secondaryKeys.push("ergo");
   const customSecList = Array.isArray(customSecondaries) ? customSecondaries.filter((c) => c && c.key && c.modelId) : [];
   for (const c of customSecList) secondaryKeys.push(c.key);
-  const peers = [...corePeers, ...secondaryKeys];
+
+  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+  for (const c of customSecList) primaryNameMap[c.key] = c.label || c.modelId;
+  const effectiveDirector = enabledCore.length > 0
+    ? (enabledCore.includes(director) ? director : enabledCore[0])
+    : (secondaryKeys.includes(director) ? director : (secondaryKeys[0] || director));
+  const directorName = primaryNameMap[effectiveDirector] || "Claude";
+  const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
+  const peers = [...corePeers, ...secondaryKeys.filter((k) => k !== effectiveDirector)];
 
   const enabledPrimaryNames = enabledCore.map((k) => primaryNameMap[k] || k);
   const primaryLabel =
@@ -6202,8 +6333,234 @@ function getNetworkAddresses() {
 let activeRuns = 0;
 let pendingRestart = false;
 const cancelledChats = new Set();
+const cancelledClientRunIds = new Set();
+const stoppedForProgressChats = new Set();
 const activeRunningChats = new Set();
 const activeRunMeta = new Map();
+const activeRunControllers = new Map();
+const activeRunLiveState = new Map();
+
+function buildStoppedProgressAssistantMessage({
+  chat,
+  run,
+  liveState,
+  clientPartialPeers,
+}) {
+  const nowIso = new Date().toISOString();
+  const mode = (liveState && liveState.mode) || (run && run.mode) || "ask";
+  const depth = (liveState && liveState.depth) || (run && run.depth) || "auto";
+  const scope = (liveState && liveState.scope) || (run && run.scope) || "all3";
+  const submodels = (liveState && liveState.submodels) || (run && run.submodels) || {};
+  const files = (liveState && liveState.files) || (run && run.files) || [];
+  const billingSource = (liveState && liveState.billingSource) || "host";
+  const elapsedMs = (liveState && liveState.runStartedAt) ? Math.max(0, Date.now() - liveState.runStartedAt) : 0;
+  const customList = Array.isArray(run && run.customSecondaries) ? run.customSecondaries : [];
+  const customSecMap = { ...((liveState && liveState.customSecMap) || {}) };
+  for (const c of customList) {
+    if (c && c.key && c.modelId) customSecMap[c.key] = c;
+  }
+  const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+  const prettyName = (p) => {
+    if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
+    const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+    const sub = resolveSubmodel(p, submodels[p]);
+    return `${names[p] || p} · ${sub.label}`;
+  };
+
+  const mergedPeers = {};
+  const ingestPeerMap = (srcMap) => {
+    if (!srcMap || typeof srcMap !== "object") return;
+    for (const [k, v] of Object.entries(srcMap)) {
+      if (!v || typeof v !== "object") continue;
+      const txt = typeof v.text === "string" ? stripMediaTags(v.text).trim() : "";
+      if (!txt && !v.ok) continue;
+      const prev = mergedPeers[k];
+      if (!prev || (txt.length > (prev.text || "").length) || (v.ok && !v.partial && prev.partial)) {
+        mergedPeers[k] = {
+          ok: true,
+          partial: Boolean(v.partial),
+          model: v.model || k,
+          submodel: v.submodel || undefined,
+          submodelKey: v.submodelKey || submodels[k] || undefined,
+          label: v.label || prettyName(k),
+          elapsedMs: v.elapsedMs || elapsedMs,
+          text: txt,
+        };
+      }
+    }
+  };
+  ingestPeerMap(clientPartialPeers);
+  ingestPeerMap(run && run.completedPeers);
+  ingestPeerMap(liveState && liveState.livePartials);
+  ingestPeerMap(liveState && liveState.completedMap);
+
+  const liveDir = liveState && liveState.liveDirector;
+  const liveDirText = liveDir && typeof liveDir.text === "string" ? stripMediaTags(liveDir.text).trim() : "";
+
+  if (scope !== "all3") {
+    const soloLabel = (liveDir && liveDir.label) || (mergedPeers[scope] && mergedPeers[scope].label) || prettyName(scope);
+    const rawBody = liveDirText || (mergedPeers[scope] && mergedPeers[scope].text) || "";
+    const bodyWithNote = rawBody
+      ? `${rawBody}
+
+*(Stopped early — showing current progress.)*`
+      : `*(Stopped early before ${soloLabel} produced output.)*`;
+    return {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      mode,
+      depth,
+      scope,
+      director: scope,
+      directorLabel: soloLabel,
+      billingSource,
+      essayTitle: "",
+      essaySubtitle: "",
+      text: bodyWithNote,
+      ok: true,
+      stoppedEarly: true,
+      panelists: [],
+      ensemble: {
+        scope,
+        director: scope,
+        directorLabel: soloLabel,
+        models: [scope],
+        labels: [soloLabel],
+        includeGemini: scope === "gemini",
+        includeClaude: scope === "claude",
+        includeCodex: scope === "codex",
+        includeMistral: scope === "mistral",
+        includeDeepSeek: scope === "deepseek",
+        includeGrok: scope === "grok",
+        includePerplexity: scope === "perplexity",
+        includeKimi: scope === "kimi",
+        includeErgo: scope === "ergo",
+        customSecondaryKeys: customSecMap[scope] ? [scope] : [],
+        customSecondaries: customSecMap[scope] ? [{ ...customSecMap[scope] }] : [],
+        submodels: { ...submodels },
+      },
+      taskHistory: {
+        mode,
+        depth,
+        fileCount: Array.isArray(files) ? files.length : 0,
+        totalElapsedMs: elapsedMs,
+        director: { key: scope, label: soloLabel, role: "solo", phase: "done", elapsedMs },
+        models: [],
+      },
+      timestamp: nowIso,
+    };
+  }
+
+  const dirKey = (liveDir && liveDir.key) || (liveState && liveState.director) || (run && run.director) || "claude";
+  const dirLabel = (liveDir && liveDir.label) || `${prettyName(dirKey)} (Director)`;
+  const plannedPeers = Array.isArray(liveState && liveState.plannedPeers)
+    ? liveState.plannedPeers
+    : Object.keys(mergedPeers);
+  const allPeerKeys = [...new Set([...plannedPeers, ...Object.keys(mergedPeers)])].filter((k) => k && k !== dirKey);
+  const respondingPeers = allPeerKeys.map((k) => mergedPeers[k]).filter((r) => r && r.text);
+
+  let essayTitle = "";
+  let essaySubtitle = "";
+  let mainText = "";
+  if (liveDirText) {
+    const m = liveDirText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+    if (m && depth !== "brief") {
+      const full = m[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").trim();
+      const cIdx = full.indexOf(": ");
+      if (cIdx >= 3 && full.length - cIdx - 2 >= 3) {
+        essayTitle = full.slice(0, cIdx).trim();
+        essaySubtitle = full.slice(cIdx + 2).trim();
+      } else {
+        essayTitle = full;
+      }
+      mainText = `${liveDirText.slice(m[0].length).trim()}
+
+*(Stopped early — showing synthesis and model progress captured so far.)*`;
+    } else {
+      mainText = `${liveDirText}
+
+*(Stopped early — showing synthesis and model progress captured so far.)*`;
+    }
+  } else if (respondingPeers.length > 0) {
+    const countNote = `*Stopped early — showing current progress from ${respondingPeers.length} ${respondingPeers.length === 1 ? "model" : "models"} captured so far.*`;
+    const sections = respondingPeers.map((r) => {
+      const tag = r.partial ? " *(partial)*" : "";
+      return `## ${r.label}${tag}
+
+${r.text}`;
+    });
+    mainText = `${countNote}
+
+${sections.join("\n\n---\n\n")}`;
+  } else {
+    mainText = `*(Stopped early before any model produced output.)*`;
+  }
+
+  const involvedSet = new Set([dirKey, ...respondingPeers.map((r) => r.model)]);
+  return {
+    id: crypto.randomUUID(),
+    role: "assistant",
+    mode,
+    depth,
+    scope: "all3",
+    director: dirKey,
+    directorLabel: dirLabel,
+    billingSource,
+    essayTitle,
+    essaySubtitle,
+    text: mainText,
+    ok: true,
+    stoppedEarly: true,
+    panelists: respondingPeers,
+    ensemble: {
+      scope: "all3",
+      director: dirKey,
+      directorLabel: dirLabel,
+      models: [...involvedSet],
+      labels: [dirLabel, ...respondingPeers.map((r) => r.label)],
+      includeGemini: involvedSet.has("gemini") || Boolean(run && run.includeGemini),
+      includeClaude: involvedSet.has("claude") || Boolean(run && run.includeClaude),
+      includeCodex: involvedSet.has("codex") || Boolean(run && run.includeCodex),
+      includeMistral: involvedSet.has("mistral"),
+      includeDeepSeek: involvedSet.has("deepseek"),
+      includeGrok: involvedSet.has("grok"),
+      includePerplexity: involvedSet.has("perplexity"),
+      includeKimi: involvedSet.has("kimi"),
+      includeErgo: involvedSet.has("ergo"),
+      customSecondaryKeys: Object.keys(customSecMap).filter((k) => involvedSet.has(k)),
+      customSecondaries: Object.values(customSecMap).filter((c) => c && involvedSet.has(c.key)),
+      submodels: { ...submodels },
+    },
+    taskHistory: {
+      mode,
+      depth,
+      fileCount: Array.isArray(files) ? files.length : 0,
+      totalElapsedMs: elapsedMs,
+      director: { key: dirKey, label: dirLabel, role: "director", phase: "done", elapsedMs },
+      models: allPeerKeys.map((k) => {
+        const p = mergedPeers[k];
+        if (p && p.text) {
+          return {
+            key: k,
+            label: p.label,
+            role: secSet.has(k) ? "secondary" : "primary",
+            status: "done",
+            partial: Boolean(p.partial),
+            elapsedMs: p.elapsedMs || elapsedMs,
+          };
+        }
+        return {
+          key: k,
+          label: prettyName(k),
+          role: secSet.has(k) ? "secondary" : "primary",
+          status: "stopped",
+          elapsedMs,
+        };
+      }),
+    },
+    timestamp: nowIso,
+  };
+}
 
 function isNetworkError(text) {
   const str = String(text || "");
@@ -6215,9 +6572,12 @@ function isNetworkError(text) {
 }
 
 function saveChatPending(chatId, updater, user = null) {
+  if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return null;
   const s = loadStore(user);
+  if (s.deletedIds?.chats?.[chatId]) return null;
   const c = s.chats.find((x) => x.id === chatId);
-  if (!c) return null;
+  if (!c || !c.pendingRun) return null;
+  if (c.pendingRun.clientRunId && cancelledClientRunIds.has(c.pendingRun.clientRunId)) return null;
   updater(c);
   c.updatedAt = new Date().toISOString();
   saveStore(s, user);
@@ -6255,7 +6615,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     } catch {}
   };
 
-  cancelledChats.delete(chatId);
+  stoppedForProgressChats.delete(chatId);
+  const runAbortController = new AbortController();
+  activeRunControllers.set(chatId, runAbortController);
   activeRunningChats.add(chatId);
   const runStartedAt = Date.now();
   activeRunMeta.set(chatId, {
@@ -6269,14 +6631,33 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
   try {
     const initialStore = loadStore(user);
     const chat = initialStore.chats.find((c) => c.id === chatId);
-    if (!chat || !chat.pendingRun) {
-      emit("done", { chatId, error: "No pending run found." });
+    if (!chat || !chat.pendingRun || cancelledChats.has(chatId) || (chat.pendingRun.clientRunId && cancelledClientRunIds.has(chat.pendingRun.clientRunId))) {
+      if (!cancelledChats.has(chatId)) emit("done", { chatId, error: "No pending run found." });
       if (!res.writableEnded) res.end();
       return;
     }
 
     const run = chat.pendingRun;
-    const { mode, depth, director, scope, submodels, prompt, files, includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, grokBeYourself = false, customSecondaries = [], disableAutoMedia = false } = run;
+    const disabledSet = resolveEffectiveDisabledSet(user, loadSettings(), {
+      disabledModels: Array.isArray(run.disabledModels) ? run.disabledModels : undefined,
+      submodels: run.submodels,
+    });
+    runAuthCtx.disabledModels = disabledSet;
+    const { mode, depth, submodels, prompt, files, grokBeYourself = false, disableAutoMedia = false } = run;
+    const includeGemini = !disabledSet.has("gemini") && (run.includeGemini !== false);
+    const includeClaude = !disabledSet.has("claude") && (run.includeClaude !== false);
+    const includeCodex = !disabledSet.has("codex") && (run.includeCodex !== false);
+    const includeMistral = !disabledSet.has("mistral") && Boolean(run.includeMistral);
+    const includeDeepSeek = !disabledSet.has("deepseek") && Boolean(run.includeDeepSeek);
+    const includeGrok = !disabledSet.has("grok") && Boolean(run.includeGrok);
+    const includePerplexity = !disabledSet.has("perplexity") && Boolean(run.includePerplexity);
+    const includeKimi = !disabledSet.has("kimi") && Boolean(run.includeKimi);
+    const includeErgo = !disabledSet.has("ergo") && Boolean(run.includeErgo);
+    const customSecondaries = (Array.isArray(run.customSecondaries) ? run.customSecondaries : []).filter((c) => c && c.key && !disabledSet.has(c.key));
+    const scope = (run.scope && run.scope !== "all3" && disabledSet.has(run.scope)) ? "all3" : (run.scope || "all3");
+    const director = disabledSet.has(run.director)
+      ? (["claude", "codex", "gemini"].find((k) => !disabledSet.has(k)) || run.director || "claude")
+      : (run.director || "claude");
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -6304,12 +6685,70 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ? 0
         : (Number(mTimeoutSec) > 0 ? Math.max(Number(mTimeoutSec), zeroRespSec) : zeroRespSec);
 
+      let lastProgressEmitAt = 0;
+      const modelStartAt = Date.now();
+      const roleForLive = String(mOpts?.role || "primary");
+      const liveLabelInit = roleForLive === "director"
+        ? `${prettyProviderName(mKey)} (Director)`
+        : prettyProviderName(mKey);
       const mergedOpts = {
         ...(mOpts || {}),
         depth: effDepth || depth,
         primaryZeroRespSec: zeroRespSec,
-        isCancelled: () => cancelledChats.has(chatId),
+        disabledModels: disabledSet,
+        abortSignal: runAbortController.signal,
+        isCancelled: () => cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId) || runAbortController.signal.aborted,
+        onPartialProgress: (accText, hasVisible) => {
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return;
+          const live = activeRunLiveState.get(chatId);
+          const cleanTxt = typeof accText === "string" ? accText : "";
+          if (live && hasVisible && cleanTxt.trim().length > 0) {
+            const elapsed = Date.now() - modelStartAt;
+            if (roleForLive === "director" || roleForLive === "solo") {
+              live.liveDirector = {
+                key: mKey,
+                label: live.liveDirector?.label || liveLabelInit,
+                role: roleForLive,
+                text: cleanTxt,
+                elapsedMs: elapsed,
+              };
+            } else {
+              live.livePartials[mKey] = {
+                ok: true,
+                partial: true,
+                model: mKey,
+                submodelKey: mSub,
+                label: live.livePartials[mKey]?.label || liveLabelInit,
+                role: roleForLive,
+                text: cleanTxt,
+                elapsedMs: elapsed,
+              };
+              const nowMs = Date.now();
+              if (nowMs - lastProgressEmitAt >= 750) {
+                lastProgressEmitAt = nowMs;
+                emit("peer_progress", {
+                  model: mKey,
+                  label: live.livePartials[mKey].label,
+                  text: cleanTxt,
+                  partial: true,
+                  elapsedMs: elapsed,
+                });
+              }
+            }
+          }
+          if (typeof mOpts?.onPartialProgress === "function") {
+            try { mOpts.onPartialProgress(accText, hasVisible); } catch {}
+          }
+        },
         onSubmodelFallback: (info) => {
+          const live = activeRunLiveState.get(chatId);
+          if (live) {
+            if ((String(mOpts?.role || "") === "director" || String(mOpts?.role || "") === "solo") && live.liveDirector?.key === info.model) {
+              live.liveDirector.label = String(mOpts?.role || "") === "director" ? `${info.displayName} · ${info.toSubmodel} (Director)` : info.toLabel;
+            } else if (live.livePartials[info.model]) {
+              live.livePartials[info.model].label = info.toLabel;
+            }
+          }
           const role = String(mOpts?.role || "primary");
           const roleLabel = role === "director"
             ? `${info.displayName} · ${info.toSubmodel} (Director)`
@@ -6336,6 +6775,24 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
       return runModel(mKey, mPrompt, mSub, effTimeout, mAuthCtx, mImages, mCustom, mergedOpts);
     };
+
+    activeRunLiveState.set(chatId, {
+      chatId,
+      clientRunId: run.clientRunId || "",
+      mode,
+      depth,
+      scope,
+      director,
+      submodels,
+      customSecMap,
+      files,
+      runStartedAt,
+      billingSource: runAuthCtx.billingSource,
+      plannedPeers: [],
+      completedMap: { ...(run.completedPeers || {}) },
+      livePartials: {},
+      liveDirector: null,
+    });
 
     saveChatPending(chatId, (c) => {
       if (c.pendingRun) {
@@ -6540,6 +6997,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       if (runAuthCtx.billingSource === "host" && result?.creditsExhausted) hostCreditsExhausted = true;
       recordOpenRouterLimit(result);
 
+      if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
       if (!result.ok && isNetworkError(result.text)) {
         const reason = `Connection lost while asking ${singleLabel}. Reconnect Wi-Fi to continue where we left off.`;
         const updated = saveChatPending(chatId, (c) => {
@@ -6631,7 +7092,16 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         customSecondaries: Object.values(customSecMap),
       });
       let activeDirector = plan.director || director;
-      const completedMap = { ...(run.completedPeers || {}) };
+      const completedMap = {};
+      for (const [savedKey, savedRes] of Object.entries(run.completedPeers || {})) {
+        if (!disabledSet.has(savedKey)) completedMap[savedKey] = savedRes;
+      }
+      const liveRef = activeRunLiveState.get(chatId);
+      if (liveRef) {
+        liveRef.director = activeDirector;
+        liveRef.plannedPeers = [...plan.peers];
+        liveRef.completedMap = completedMap;
+      }
       const workingSubmodels = { ...submodels };
       for (const [savedKey, savedRes] of Object.entries(completedMap)) {
         if (savedRes && savedRes.ok && savedRes.submodelKey) {
@@ -6639,8 +7109,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         }
       }
       const formatDirectorLabel = (dKey, fellBackFromLabel = "") => {
+        if (customSecMap[dKey]) {
+          return `${customSecMap[dKey].label || customSecMap[dKey].modelId} (Director)`;
+        }
         const dSub = resolveSubmodel(dKey, workingSubmodels[dKey] || submodels[dKey]);
-        const baseName = dKey === "gemini" ? "Gemini" : dKey === "claude" ? "Claude" : "ChatGPT";
+        const dirNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+        const baseName = dirNames[dKey] || dKey;
         return fellBackFromLabel
           ? `${baseName} · ${dSub.label} (Director, fallback from ${fellBackFromLabel})`
           : `${baseName} · ${dSub.label} (Director)`;
@@ -6682,9 +7156,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             if (r && r.ok && r.submodelKey) {
               workingSubmodels[peerKey] = r.submodelKey;
             }
-            if (cancelledChats.has(chatId)) return { peerKey, result: r };
+            if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return { peerKey, result: r };
             if (r.ok || r.bootedForTimeout) {
               completedMap[peerKey] = r;
+              const lr = activeRunLiveState.get(chatId);
+              if (lr) lr.completedMap[peerKey] = r;
               saveChatPending(chatId, (c) => {
                 if (c.pendingRun) {
                   c.pendingRun.completedPeers = { ...(c.pendingRun.completedPeers || {}), [peerKey]: r };
@@ -6698,7 +7174,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           })
         );
 
-        if (cancelledChats.has(chatId)) {
+        if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
           if (!res.writableEnded) res.end();
           return;
         }
@@ -6801,20 +7277,21 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
+      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, customSecMap[activeDirector] || null, { depth, role: "director", attachedBytes });
       if (finalResult && finalResult.ok && finalResult.submodelKey) {
         workingSubmodels[activeDirector] = finalResult.submodelKey;
         directorLabel = formatDirectorLabel(activeDirector, finalResult.fellBackFrom || "");
       }
 
       // If the Director Primary Model itself exhausted all submodels or went down, boot it from this prompt and fail over to a surviving Primary Model
-      while (!finalResult.ok && !cancelledChats.has(chatId)) {
+      while (!finalResult.ok && !cancelledChats.has(chatId) && !stoppedForProgressChats.has(chatId)) {
         const anyPeerAlive = synthPeerResults.length > 0;
         if (isNetworkError(finalResult.text) && !finalResult.bootedForTimeout && !anyPeerAlive) {
           break;
         }
         bootedPrimaryKeys.add(activeDirector);
         const fallbackCandidates = ["claude", "codex", "gemini"].filter((k) =>
+          !disabledSet.has(k) &&
           !bootedPrimaryKeys.has(k) &&
           ((k === "gemini" && includeGemini !== false) || (k === "claude" && includeClaude !== false) || (k === "codex" && includeCodex !== false))
         );
@@ -6964,7 +7441,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       };
     }
 
-    if (cancelledChats.has(chatId)) {
+    if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
       if (!res.writableEnded) res.end();
       return;
     }
@@ -7046,11 +7523,20 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         assistantMsg.mediaGenRound = 1;
       }
     }
+    if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId) || latestStore.deletedIds?.chats?.[chatId]) {
+      if (!res.writableEnded) res.end();
+      return;
+    }
     const targetChat = latestStore.chats.find((c) => c.id === chatId);
     if (targetChat) {
+      if (targetChat.pendingRun?.clientRunId && cancelledClientRunIds.has(targetChat.pendingRun.clientRunId)) {
+        if (!res.writableEnded) res.end();
+        return;
+      }
       targetChat.messages.push(assistantMsg);
       delete targetChat.pendingRun;
       targetChat.updatedAt = assistantMsg.timestamp;
+      targetChat.metaUpdatedAt = assistantMsg.timestamp;
       saveStore(latestStore, user);
     }
 
@@ -7076,7 +7562,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     });
     if (!res.writableEnded) res.end();
   } catch (err) {
-    if (!cancelledChats.has(chatId)) {
+    if (!cancelledChats.has(chatId) && !stoppedForProgressChats.has(chatId)) {
       const errMsg = (err && err.message) ? String(err.message).slice(0, 220) : "Response was interrupted before completing.";
       saveChatPending(chatId, (c) => {
         if (c.pendingRun) {
@@ -7088,6 +7574,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
     if (!res.writableEnded) res.end();
   } finally {
+    activeRunControllers.delete(chatId);
+    activeRunLiveState.delete(chatId);
     activeRunningChats.delete(chatId);
     activeRunMeta.delete(chatId);
     activeRuns = Math.max(0, activeRuns - 1);
@@ -8814,8 +9302,24 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
+        if (action === "set_disabled_models") {
+          const nextDisabled = [];
+          const seen = new Set();
+          for (const rawK of (Array.isArray(body.disabledModels) ? body.disabledModels : [])) {
+            if (typeof rawK !== "string") continue;
+            const k = rawK.trim();
+            if (!k || seen.has(k)) continue;
+            if (BUILTIN_MODEL_KEYS.has(k) || /^custom_[a-z0-9_]{1,52}$/.test(k)) {
+              seen.add(k);
+              nextDisabled.push(k);
+            }
+          }
+          saveUserSecondaryConfig(reqUser, { ...cfg, disabledModels: nextDisabled });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
         if (action === "reset") {
-          saveUserSecondaryConfig(reqUser, { hiddenBuiltin: [], custom: [] });
+          saveUserSecondaryConfig(reqUser, { hiddenBuiltin: [], custom: [], disabledModels: cfg.disabledModels || [] });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
@@ -9636,28 +10140,39 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: "Please enter a prompt first." });
         return;
       }
-      const routerKey = String(body.routerKey || "gemini").trim();
+      const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);
+      authCtx.disabledModels = disabledSet;
+      const rawRouterKey = String(body.routerKey || "claude").trim();
       const rawCandidates = Array.isArray(body.candidates) ? body.candidates : [];
       const candidates = rawCandidates
-        .filter((c) => c && typeof c.key === "string" && c.key.trim())
+        .filter((c) => c && typeof c.key === "string" && c.key.trim() && !disabledSet.has(c.key.trim()))
         .map((c) => ({ key: c.key.trim(), label: String(c.label || c.key).trim() }));
       if (!candidates.length) {
-        candidates.push(
-          { key: "gemini", label: "Gemini" },
+        for (const fallbackCand of [
           { key: "claude", label: "Claude" },
-          { key: "codex", label: "ChatGPT" }
-        );
+          { key: "codex", label: "ChatGPT" },
+          { key: "gemini", label: "Gemini" },
+        ]) {
+          if (!disabledSet.has(fallbackCand.key)) candidates.push(fallbackCand);
+        }
       }
-      const customSecondaries = Array.isArray(body.customSecondaries) ? body.customSecondaries : [];
+      if (!candidates.length) {
+        sendJson(res, 400, { error: "All models are currently turned off in the bottom-left model menu. Turn on at least one model first." });
+        return;
+      }
+      const routerKey = (!disabledSet.has(rawRouterKey) && candidates.some((c) => c.key === rawRouterKey))
+        ? rawRouterKey
+        : candidates[0].key;
+      const customSecondaries = (Array.isArray(body.customSecondaries) ? body.customSecondaries : []).filter((c) => c && c.key && !disabledSet.has(c.key));
       const customSecObj = customSecondaries.find((c) => c && c.key === routerKey) || null;
       const submodels = body.submodels && typeof body.submodels === "object" ? body.submodels : {};
-      const subKey = submodels[routerKey] ? resolveSubmodel(routerKey, submodels[routerKey]).key : undefined;
+      const subKey = (submodels[routerKey] && submodels[routerKey] !== "disabled") ? resolveSubmodel(routerKey, submodels[routerKey]).key : undefined;
       const routerEntry = candidates.find((c) => c.key === routerKey);
       const routerLabel = routerEntry ? routerEntry.label : (customSecObj?.label || routerKey);
       const listLines = candidates.map((c) => `- key: "${c.key}" (${c.label})`).join("\n");
       const routingPrompt = `You are a cost-conscious AI model router. Your ONLY job is to pick the single best-suited model from the available list below to answer the user's prompt. Do NOT answer the user's prompt itself.\n\nAvailable models:\n${listLines}\n\nUser prompt:\n${prompt.slice(0, 1200)}\n\nReply with ONLY valid JSON in this exact format:\n{"bestKey":"<one key from the list above>","reason":"<1-2 concise sentences explaining why this model is best suited for this specific prompt>"}`;
       const started = Date.now();
-      const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj, { maxTokens: 450, role: "router" });
+      const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj, { maxTokens: 450, role: "router", disabledModels: disabledSet });
       if ((authCtx.role === "guest" || authCtx.role === "subguest") && authCtx.guestId) {
         recordGuestUsage(authCtx.guestId, authCtx.billingSource, [routerKey], Date.now() - started, Number(result?.costUsd || 0));
       }
@@ -9707,6 +10222,11 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: "Please enter a message." });
         return;
       }
+      const clientRunId = typeof body.clientRunId === "string" && body.clientRunId.trim() ? body.clientRunId.trim() : "";
+      if (clientRunId && cancelledClientRunIds.has(clientRunId)) {
+        sendJson(res, 200, { ok: true, cancelled: true });
+        return;
+      }
       let chatId = typeof body.chatId === "string" && body.chatId.trim() ? body.chatId.trim() : "";
       const requestedProjectId =
         typeof body.projectId === "string" && body.projectId.trim() ? body.projectId.trim() : null;
@@ -9729,11 +10249,16 @@ const server = http.createServer(async (req, res) => {
       let mode = String(body.mode || "ask");
       if (lockedEns && mode === "streamline") mode = "ask";
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
-      const rawDirector = body.director || (lockedEns ? lockedEns.director : "claude");
-      const director = ["claude", "codex", "gemini"].includes(rawDirector) ? rawDirector : "claude";
-      const scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
-      const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const settings = loadSettings();
+      const disabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
+      authCtx.disabledModels = disabledSet;
+      const rawDirector = body.director || (lockedEns ? lockedEns.director : "claude");
+      const preferredDirector = ["claude", "codex", "gemini"].includes(rawDirector) ? rawDirector : "claude";
+      const director = disabledSet.has(preferredDirector)
+        ? (["claude", "codex", "gemini"].find((k) => !disabledSet.has(k)) || preferredDirector)
+        : preferredDirector;
+      let scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
+      const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const isGuest = isGuestLike(reqUser);
       const isSub = isSubGuest(reqUser);
       const hasOR = isSub
@@ -9742,68 +10267,86 @@ const server = http.createServer(async (req, res) => {
       const userSecCfg = getUserSecondaryConfig(reqUser, settings);
       const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);
 
-      let includeGemini, includeClaude, includeCodex, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo;
-      if (lockedEns) {
-        includeGemini = Boolean(lockedEns.includeGemini);
-        includeClaude = Boolean(lockedEns.includeClaude);
-        includeCodex = Boolean(lockedEns.includeCodex);
-        includeMistral = Boolean(lockedEns.includeMistral && hasOR);
-        includeDeepSeek = Boolean(lockedEns.includeDeepSeek && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)));
-        includeGrok = Boolean(lockedEns.includeGrok && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)));
-        includePerplexity = Boolean(lockedEns.includePerplexity && hasOR);
-        includeKimi = Boolean(lockedEns.includeKimi && hasOR);
-        includeErgo = Boolean(lockedEns.includeErgo && hasOR);
-      } else {
-        includeGemini = body.submodels?.gemini !== "disabled" && body.includeGemini !== false;
-        includeClaude = body.submodels?.claude !== "disabled" && body.includeClaude !== false;
-        includeCodex = body.submodels?.codex !== "disabled" && body.includeCodex !== false;
-        includeMistral = Boolean(
-          body.submodels?.mistral !== "disabled" && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
-        );
-        includeDeepSeek = Boolean(
-          body.submodels?.deepseek !== "disabled" && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
-        );
-        includeGrok = Boolean(
-          body.submodels?.grok !== "disabled" && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
-        );
-        includePerplexity = Boolean(
-          body.submodels?.perplexity !== "disabled" && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
-        );
-        includeKimi = Boolean(
-          body.submodels?.kimi !== "disabled" && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
-        );
-        includeErgo = Boolean(
-          body.submodels?.ergo !== "disabled" && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
-        );
+      if (scope !== "all3" && disabledSet.has(scope)) {
+        if (!lockedEns) {
+          sendJson(res, 400, { error: "That model is currently turned off in your bottom-left model menu." });
+          return;
+        }
+        scope = "all3";
       }
 
-      if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex) {
-        sendJson(res, 400, { error: "At least one Primary Model must be enabled for a team run, or choose a Secondary Model solo." });
-        return;
-      }
-      if (!lockedEns && scope !== "all3" && body.submodels?.[scope] === "disabled") {
-        sendJson(res, 400, { error: "That model is currently disabled in your sidebar model menu." });
-        return;
+      let includeGemini, includeClaude, includeCodex, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo;
+      if (lockedEns && lockedEns.scope === "all3") {
+        includeGemini = !disabledSet.has("gemini") && Boolean(lockedEns.includeGemini);
+        includeClaude = !disabledSet.has("claude") && Boolean(lockedEns.includeClaude);
+        includeCodex = !disabledSet.has("codex") && Boolean(lockedEns.includeCodex);
+        includeMistral = !disabledSet.has("mistral") && Boolean(lockedEns.includeMistral && hasOR);
+        includeDeepSeek = !disabledSet.has("deepseek") && Boolean(lockedEns.includeDeepSeek && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)));
+        includeGrok = !disabledSet.has("grok") && Boolean(lockedEns.includeGrok && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)));
+        includePerplexity = !disabledSet.has("perplexity") && Boolean(lockedEns.includePerplexity && hasOR);
+        includeKimi = !disabledSet.has("kimi") && Boolean(lockedEns.includeKimi && hasOR);
+        includeErgo = !disabledSet.has("ergo") && Boolean(lockedEns.includeErgo && hasOR);
+      } else {
+        includeGemini = !disabledSet.has("gemini") && body.includeGemini !== false;
+        includeClaude = !disabledSet.has("claude") && body.includeClaude !== false;
+        includeCodex = !disabledSet.has("codex") && body.includeCodex !== false;
+        includeMistral = Boolean(
+          !disabledSet.has("mistral") && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+        );
+        includeDeepSeek = Boolean(
+          !disabledSet.has("deepseek") && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+        );
+        includeGrok = Boolean(
+          !disabledSet.has("grok") && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+        );
+        includePerplexity = Boolean(
+          !disabledSet.has("perplexity") && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+        );
+        includeKimi = Boolean(
+          !disabledSet.has("kimi") && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+        );
+        includeErgo = Boolean(
+          !disabledSet.has("ergo") && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+        );
       }
 
       let customSecondaries = [];
       if (hasOR) {
-        if (lockedEns) {
+        if (lockedEns && lockedEns.scope === "all3") {
           const lockedCustKeys = new Set([
             ...(Array.isArray(lockedEns.customSecondaryKeys) ? lockedEns.customSecondaryKeys : []),
             ...(!BUILTIN_MODEL_KEYS.has(scope) && scope !== "all3" ? [scope] : []),
           ]);
           const byKey = new Map();
           for (const c of (Array.isArray(lockedEns.customSecondaries) ? lockedEns.customSecondaries : [])) {
-            if (c && c.key && lockedCustKeys.has(c.key)) byKey.set(c.key, c);
+            if (c && c.key && lockedCustKeys.has(c.key) && !disabledSet.has(c.key)) byKey.set(c.key, c);
           }
           for (const c of (userSecCfg.custom || [])) {
-            if (c && c.key && lockedCustKeys.has(c.key)) byKey.set(c.key, c);
+            if (c && c.key && lockedCustKeys.has(c.key) && !disabledSet.has(c.key)) byKey.set(c.key, c);
           }
           customSecondaries = [...byKey.values()];
         } else {
           const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
-          customSecondaries = (userSecCfg.custom || []).filter((c) => !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key);
+          customSecondaries = (userSecCfg.custom || []).filter((c) => c && c.key && !disabledSet.has(c.key) && (!reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key));
+        }
+      }
+
+      if (scope === "all3" && !includeGemini && !includeClaude && !includeCodex) {
+        const enabledSecKeys = [
+          includeMistral ? "mistral" : "",
+          includeDeepSeek ? "deepseek" : "",
+          includeGrok ? "grok" : "",
+          includePerplexity ? "perplexity" : "",
+          includeKimi ? "kimi" : "",
+          includeErgo ? "ergo" : "",
+          ...customSecondaries.map((c) => c.key),
+        ].filter(Boolean);
+        if (!enabledSecKeys.length) {
+          sendJson(res, 400, { error: "All models are currently turned off in the bottom-left model menu. Turn on at least one model to send a prompt." });
+          return;
+        }
+        if (enabledSecKeys.length === 1) {
+          scope = enabledSecKeys[0];
         }
       }
 
@@ -9844,6 +10387,7 @@ const server = http.createServer(async (req, res) => {
             projectId: validProjectId,
             parentChatId: rootParentId,
             followUpFromChatId: sourceChat.id,
+            clientRunId: clientRunId || undefined,
             createdAt: nowIso,
             updatedAt: nowIso,
             messages: [],
@@ -9865,6 +10409,7 @@ const server = http.createServer(async (req, res) => {
           title,
           projectId: validProjectId,
           parentChatId: null,
+          clientRunId: clientRunId || undefined,
           createdAt: nowIso,
           updatedAt: nowIso,
           messages: [],
@@ -9880,7 +10425,14 @@ const server = http.createServer(async (req, res) => {
         files: attachedFiles,
         timestamp: nowIso,
       });
+      if (clientRunId && cancelledClientRunIds.has(clientRunId)) {
+        sendJson(res, 200, { ok: true, cancelled: true });
+        return;
+      }
+      cancelledChats.delete(chat.id);
       chat.pendingRun = {
+        clientRunId: clientRunId || "",
+        startedAt: Date.now(),
         mode,
         depth,
         director,
@@ -9896,6 +10448,7 @@ const server = http.createServer(async (req, res) => {
         includeErgo,
         grokBeYourself: Boolean(body.grokBeYourself),
         customSecondaries,
+        disabledModels: Array.from(disabledSet),
         submodels,
         prompt,
         files: attachedFiles,
@@ -9914,12 +10467,19 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/resume") {
       const body = await readBody(req);
       const chatId = String(body.chatId || "").trim();
+      if (cancelledChats.has(chatId)) {
+        sendJson(res, 404, { error: "That prompt was cancelled." });
+        return;
+      }
       const store = loadStore(reqUser);
       const chat = store.chats.find((c) => c.id === chatId);
       if (!chat || !chat.pendingRun) {
         sendJson(res, 404, { error: "No paused question found to resume." });
         return;
       }
+      const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);
+      chat.pendingRun.disabledModels = Array.from(disabledSet);
+      saveStore(store, reqUser);
       await executeRunWithCheckpoints(chat.id, res, reqUser);
       return;
     }
@@ -9927,12 +10487,18 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/restart") {
       const body = await readBody(req);
       const chatId = String(body.chatId || "").trim();
+      if (cancelledChats.has(chatId)) {
+        sendJson(res, 404, { error: "That prompt was cancelled." });
+        return;
+      }
       const store = loadStore(reqUser);
       const chat = store.chats.find((c) => c.id === chatId);
       if (!chat || !chat.pendingRun) {
         sendJson(res, 404, { error: "No paused question found to restart." });
         return;
       }
+      const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);
+      chat.pendingRun.disabledModels = Array.from(disabledSet);
       chat.pendingRun.completedPeers = {};
       chat.pendingRun.status = "running";
       chat.pendingRun.pauseReason = "";
@@ -9942,35 +10508,181 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/stop-and-show") {
+      const body = await readBody(req);
+      const reqChatId = String(body.chatId || "").trim();
+      const reqClientRunId = String(body.clientRunId || "").trim();
+      const clientPartialPeers = (body && body.clientPartialPeers && typeof body.clientPartialPeers === "object")
+        ? body.clientPartialPeers
+        : null;
+
+      let resolvedChatId = reqChatId;
+      if (!resolvedChatId && reqClientRunId) {
+        for (const [cId, live] of activeRunLiveState.entries()) {
+          if (live && live.clientRunId === reqClientRunId) {
+            resolvedChatId = cId;
+            break;
+          }
+        }
+      }
+
+      const store = loadStore(reqUser);
+      let targetChat = store.chats.find((c) =>
+        (resolvedChatId && c.id === resolvedChatId) ||
+        (reqClientRunId && (c.clientRunId === reqClientRunId || c.pendingRun?.clientRunId === reqClientRunId))
+      );
+      if (targetChat && !resolvedChatId) resolvedChatId = targetChat.id;
+
+      if (!targetChat) {
+        sendJson(res, 404, { error: "No active prompt found to stop." });
+        return;
+      }
+
+      const liveSnapshot = activeRunLiveState.get(targetChat.id)
+        ? {
+            ...activeRunLiveState.get(targetChat.id),
+            completedMap: { ...(activeRunLiveState.get(targetChat.id).completedMap || {}) },
+            livePartials: { ...(activeRunLiveState.get(targetChat.id).livePartials || {}) },
+            liveDirector: activeRunLiveState.get(targetChat.id).liveDirector
+              ? { ...activeRunLiveState.get(targetChat.id).liveDirector }
+              : null,
+          }
+        : null;
+
+      stoppedForProgressChats.add(targetChat.id);
+      const ctrl = activeRunControllers.get(targetChat.id);
+      if (ctrl) {
+        try { ctrl.abort("stop_and_show"); } catch {}
+      }
+
+      const freshStore = loadStore(reqUser);
+      targetChat = freshStore.chats.find((c) => c.id === resolvedChatId) || targetChat;
+      const lastMsg = Array.isArray(targetChat.messages) && targetChat.messages.length
+        ? targetChat.messages[targetChat.messages.length - 1]
+        : null;
+
+      let assistantMsg = null;
+      if (!lastMsg || lastMsg.role === "user") {
+        assistantMsg = buildStoppedProgressAssistantMessage({
+          chat: targetChat,
+          run: targetChat.pendingRun || null,
+          liveState: liveSnapshot,
+          clientPartialPeers,
+        });
+        if (!Array.isArray(targetChat.messages)) targetChat.messages = [];
+        targetChat.messages.push(assistantMsg);
+      } else {
+        assistantMsg = lastMsg;
+      }
+      const stampIso = new Date(Date.now() + 1000).toISOString();
+      delete targetChat.pendingRun;
+      targetChat.updatedAt = stampIso;
+      targetChat.metaUpdatedAt = stampIso;
+      saveStore(freshStore, reqUser);
+
+      sendJson(res, 200, {
+        ok: true,
+        chatId: targetChat.id,
+        projectId: targetChat.projectId || null,
+        parentChatId: targetChat.parentChatId || null,
+        message: assistantMsg,
+        messages: targetChat.messages,
+        projects: freshStore.projects,
+        chats: summarizeChats(freshStore.chats),
+      });
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/cancel") {
       const body = await readBody(req);
       const chatId = String(body.chatId || "").trim();
+      const clientRunId = String(body.clientRunId || "").trim();
       if (chatId) cancelledChats.add(chatId);
+      if (clientRunId) cancelledClientRunIds.add(clientRunId);
+
+      for (const [liveChatId, live] of activeRunLiveState.entries()) {
+        if ((chatId && liveChatId === chatId) || (clientRunId && live && live.clientRunId === clientRunId)) {
+          cancelledChats.add(liveChatId);
+          const ctrl = activeRunControllers.get(liveChatId);
+          if (ctrl) {
+            try { ctrl.abort("cancelled"); } catch {}
+          }
+        }
+      }
+      if (chatId && activeRunControllers.has(chatId)) {
+        try { activeRunControllers.get(chatId).abort("cancelled"); } catch {}
+      }
+
       const store = loadStore(reqUser);
-      const idx = store.chats.findIndex((c) => c.id === chatId);
-      if (idx < 0) {
-        sendJson(res, 404, { error: "Chat not found." });
+      store.deletedIds = normalizeDeletedIds(store.deletedIds);
+      const tombIso = new Date(Date.now() + 5000).toISOString();
+
+      const matchedIndices = [];
+      for (let i = 0; i < store.chats.length; i++) {
+        const c = store.chats[i];
+        if (!c) continue;
+        if (
+          (chatId && c.id === chatId) ||
+          (clientRunId && (c.clientRunId === clientRunId || c.pendingRun?.clientRunId === clientRunId))
+        ) {
+          matchedIndices.push(i);
+        }
+      }
+
+      if (matchedIndices.length === 0) {
+        if (chatId) {
+          store.deletedIds.chats[chatId] = tombIso;
+          saveStore(store, reqUser);
+        }
+        sendJson(res, 200, {
+          ok: true,
+          chatDeleted: true,
+          chat: null,
+          projects: store.projects,
+          chats: summarizeChats(store.chats),
+        });
         return;
       }
-      const chat = store.chats[idx];
-      const hadPending = Boolean(chat.pendingRun);
-      delete chat.pendingRun;
-      const hasTrailingUser = Array.isArray(chat.messages) && chat.messages.length > 0 && chat.messages[chat.messages.length - 1].role === "user";
-      if ((hadPending || hasTrailingUser) && hasTrailingUser) {
-        chat.messages.pop();
-      }
+
       let chatDeleted = false;
-      if (!chat.messages || chat.messages.length === 0) {
-        store.chats.splice(idx, 1);
-        chatDeleted = true;
-      } else {
-        chat.updatedAt = new Date().toISOString();
+      let survivingChat = null;
+      for (let mIdx = matchedIndices.length - 1; mIdx >= 0; mIdx--) {
+        const idx = matchedIndices[mIdx];
+        const chat = store.chats[idx];
+        cancelledChats.add(chat.id);
+        if (activeRunControllers.has(chat.id)) {
+          try { activeRunControllers.get(chat.id).abort("cancelled"); } catch {}
+        }
+        const hadPending = Boolean(chat.pendingRun);
+        delete chat.pendingRun;
+        while (
+          Array.isArray(chat.messages) &&
+          chat.messages.length > 0 &&
+          chat.messages[chat.messages.length - 1].role === "user" &&
+          (hadPending || chat.messages.length >= 1)
+        ) {
+          const popped = chat.messages.pop();
+          if (popped && popped.id) {
+            store.deletedIds.messages[popped.id] = tombIso;
+          }
+          break;
+        }
+        if (!chat.messages || chat.messages.length === 0) {
+          store.deletedIds.chats[chat.id] = tombIso;
+          store.chats.splice(idx, 1);
+          chatDeleted = true;
+        } else {
+          chat.updatedAt = tombIso;
+          chat.metaUpdatedAt = tombIso;
+          survivingChat = chat;
+        }
       }
+
       saveStore(store, reqUser);
       sendJson(res, 200, {
         ok: true,
         chatDeleted,
-        chat: chatDeleted ? null : chat,
+        chat: chatDeleted ? null : survivingChat,
         projects: store.projects,
         chats: summarizeChats(store.chats),
       });

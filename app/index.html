@@ -1915,6 +1915,19 @@
       color: var(--text);
     }
     .task-action-btn.close-mode:hover { background: #e5e1d8; }
+    .task-action-btn.stop-progress-btn {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .task-action-btn.stop-progress-btn:hover {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .task-action-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
     .pause-banner {
       display: none;
       align-items: center;
@@ -3129,6 +3142,8 @@
     .task-foot-actions {
       display: inline-flex;
       align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
       flex-shrink: 0;
     }
@@ -5934,6 +5949,7 @@
         <span class="task-summary-text" id="taskSummaryText">Preparing models…</span>
         <div class="task-foot-actions">
           <button type="button" class="task-action-btn close-mode" id="taskCheckBtn" style="display:none;">Check Status</button>
+          <button type="button" class="task-action-btn stop-progress-btn" id="taskStopShowBtn" style="display:none;">Stop and show current progress</button>
           <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
         </div>
       </div>
@@ -6082,8 +6098,10 @@
       pendingRun: null,
       runCheckNote: null,
       runningChatId: null,
+      runningClientRunId: null,
       runningPromptSnapshot: null,
       runningPartialPeers: {},
+      disabledCustomSecondaries: {},
       viewDetachedFromRun: false,
       collapsedProjects: {},
       selectedProjectId: null,
@@ -6172,19 +6190,92 @@
       ergo: "dockErgoHead",
     };
 
+    const MODEL_MENU_STORAGE_KEY = "mcs_model_menu_state_v1";
+    const clientCancelledChatIds = new Set();
+    const clientCancelledRunIds = new Set();
+
+    function loadPersistedModelMenuState() {
+      try {
+        const raw = localStorage.getItem(MODEL_MENU_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object") return;
+        if (parsed.submodels && typeof parsed.submodels === "object") {
+          for (const [k, v] of Object.entries(parsed.submodels)) {
+            if (typeof v === "string" && v) {
+              state.submodels[k] = v;
+              state.userManuallyPickedSubmodel[k] = true;
+              const sel = document.getElementById(SUBMODEL_SELECT_IDS[k]);
+              if (sel && Array.from(sel.options).some((o) => o.value === v)) sel.value = v;
+            }
+          }
+        }
+        if (parsed.disabledCustom && typeof parsed.disabledCustom === "object") {
+          state.disabledCustomSecondaries = { ...parsed.disabledCustom };
+        }
+      } catch {}
+    }
+
+    function savePersistedModelMenuState(syncServer = false) {
+      try {
+        localStorage.setItem(
+          MODEL_MENU_STORAGE_KEY,
+          JSON.stringify({
+            submodels: { ...state.submodels },
+            disabledCustom: { ...(state.disabledCustomSecondaries || {}) },
+          })
+        );
+      } catch {}
+      if (syncServer) {
+        fetch("/api/user/secondary-models", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "set_disabled_models",
+            disabledModels: getDisabledModelKeys(),
+          }),
+        }).catch(() => {});
+      }
+    }
+
+    function isModelDisabledInMenu(key) {
+      if (!key) return false;
+      if (Object.prototype.hasOwnProperty.call(SUBMODEL_SELECT_IDS, key)) {
+        return state.submodels[key] === "disabled";
+      }
+      return Boolean(state.disabledCustomSecondaries && state.disabledCustomSecondaries[key]);
+    }
+
+    function getDisabledModelKeys() {
+      const out = [];
+      for (const k of Object.keys(SUBMODEL_SELECT_IDS)) {
+        if (state.submodels[k] === "disabled") out.push(k);
+      }
+      for (const [k, isDis] of Object.entries(state.disabledCustomSecondaries || {})) {
+        if (isDis) out.push(k);
+      }
+      return out;
+    }
+
+    loadPersistedModelMenuState();
+
     function syncDisabledModelsUi() {
       for (const [provider, headId] of Object.entries(PROVIDER_HEAD_IDS)) {
-        const isDis = state.submodels[provider] === "disabled";
+        const isDis = isModelDisabledInMenu(provider);
         const head = document.getElementById(headId);
         if (head) head.classList.toggle("disabled", isDis);
+        const sel = document.getElementById(SUBMODEL_SELECT_IDS[provider]);
+        if (sel && state.submodels[provider] && sel.value !== state.submodels[provider] && Array.from(sel.options).some((o) => o.value === state.submodels[provider])) {
+          sel.value = state.submodels[provider];
+        }
       }
       for (const pKey of ["gemini", "claude", "codex"]) {
-        const isDis = state.submodels[pKey] === "disabled";
+        const isDis = isModelDisabledInMenu(pKey);
         document.querySelector(`#scopeToggle button[data-scope="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
         document.querySelector(`#directorToggle button[data-director="${pKey}"]`)?.classList.toggle("is-disabled-model", isDis);
       }
-      if (state.submodels[state.director] === "disabled") {
-        const fallbackDir = ["claude", "codex", "gemini"].find((k) => state.submodels[k] !== "disabled");
+      if (isModelDisabledInMenu(state.director)) {
+        const fallbackDir = ["claude", "codex", "gemini"].find((k) => !isModelDisabledInMenu(k));
         if (fallbackDir) {
           state.director = fallbackDir;
           document.querySelectorAll("#directorToggle button").forEach((b) => {
@@ -6196,10 +6287,10 @@
       if (soloSel) {
         for (const opt of soloSel.options) {
           if (!opt.value) continue;
-          opt.disabled = state.submodels[opt.value] === "disabled";
+          opt.disabled = isModelDisabledInMenu(opt.value);
         }
       }
-      if (state.scope && state.scope !== "all3" && state.submodels[state.scope] === "disabled") {
+      if (state.scope && state.scope !== "all3" && isModelDisabledInMenu(state.scope)) {
         state.scope = "all3";
         document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
         const scopeToggle = document.getElementById("scopeToggle");
@@ -6213,6 +6304,7 @@
       }
       updateAllScopeLabel();
       if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
+      if (typeof syncStreamlineUi === "function") syncStreamlineUi();
     }
 
     function setGrokBeYourself(val, collapse = false) {
@@ -6275,6 +6367,7 @@
         el.onchange = (e) => {
           state.submodels[provider] = e.target.value;
           state.userManuallyPickedSubmodel[provider] = true;
+          savePersistedModelMenuState(true);
           syncDisabledModelsUi();
         };
       }
@@ -6312,11 +6405,16 @@
           return `<option value="${escapeHtml(k)}">${escapeHtml(text)}</option>`;
         }).join("") + `<option value="disabled">${escapeHtml(disableLabel)}</option>`;
         const isValidPrev = prevVal === "disabled" || Boolean(catalog[prevVal]);
-        const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !isValidPrev;
-        const nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (isValidPrev ? prevVal : orderedKeys[0]);
+        let nextVal;
+        if (prevVal === "disabled") {
+          nextVal = "disabled";
+        } else {
+          const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !isValidPrev;
+          nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (isValidPrev ? prevVal : orderedKeys[0]);
+          if (forceUseDefaults) state.userManuallyPickedSubmodel[provider] = false;
+        }
         state.submodels[provider] = nextVal;
         sel.value = nextVal;
-        if (forceUseDefaults) state.userManuallyPickedSubmodel[provider] = false;
       }
       syncDisabledModelsUi();
     }
@@ -6324,7 +6422,9 @@
     function updateAllScopeLabel() {
       const allBtn = document.getElementById("allScopeBtn");
       if (!allBtn) return;
-      const customCount = state.openrouterHasKey && Array.isArray(state.secondaryModels?.custom) ? state.secondaryModels.custom.length : 0;
+      const customCount = state.openrouterHasKey && Array.isArray(state.secondaryModels?.custom)
+        ? state.secondaryModels.custom.filter((c) => c && c.key && !isModelDisabledInMenu(c.key)).length
+        : 0;
       const secPairs = [
         [state.includeMistral, "mistral"],
         [state.includeDeepSeek, "deepseek"],
@@ -6333,7 +6433,7 @@
         [state.includeKimi, "kimi"],
         [state.includeErgo, "ergo"],
       ];
-      const secCount = secPairs.filter(([inc, k]) => Boolean(inc) && state.submodels[k] !== "disabled").length + customCount;
+      const secCount = secPairs.filter(([inc, k]) => Boolean(inc) && !isModelDisabledInMenu(k)).length + customCount;
       allBtn.textContent = secCount ? "Primary +" : "Primary";
     }
 
@@ -6639,20 +6739,28 @@
     let pendingStreamlinePlan = null;
 
     function getStreamlineCandidates() {
-      const list = [
-        { key: "gemini", label: "Gemini (Primary)" },
-        { key: "claude", label: "Claude (Primary)" },
-        { key: "codex", label: "ChatGPT (Primary)" },
-        { key: "mistral", label: "Mistral (Secondary)" },
-        { key: "deepseek", label: "DeepSeek (Secondary)" },
-        { key: "grok", label: "Grok (Secondary)" },
-        { key: "perplexity", label: "Perplexity (Secondary)" },
-        { key: "kimi", label: "Kimi (Secondary)" },
-        { key: "ergo", label: "Amazon Ergo (Secondary)" },
+      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
+      const rawList = [
+        { key: "claude", label: "Claude (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "codex", label: "ChatGPT (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "gemini", label: "Gemini (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "mistral", label: "Mistral (Secondary)", ok: !hiddenSet.has("mistral") && state.mistralHasKey },
+        { key: "deepseek", label: "DeepSeek (Secondary)", ok: !hiddenSet.has("deepseek") && state.deepseekHasKey },
+        { key: "grok", label: "Grok (Secondary)", ok: !hiddenSet.has("grok") && state.grokHasKey },
+        { key: "perplexity", label: "Perplexity (Secondary)", ok: !hiddenSet.has("perplexity") && state.perplexityHasKey },
+        { key: "kimi", label: "Kimi (Secondary)", ok: !hiddenSet.has("kimi") && state.kimiHasKey },
+        { key: "ergo", label: "Amazon Ergo (Secondary)", ok: !hiddenSet.has("ergo") && state.ergoHasKey },
       ];
+      const list = rawList
+        .filter((item) => item.ok && !isModelDisabledInMenu(item.key))
+        .map(({ key, label }) => ({ key, label }));
       const custom = state.secondaryModels && Array.isArray(state.secondaryModels.custom) ? state.secondaryModels.custom : [];
-      for (const c of custom) {
-        if (c && c.key) list.push({ key: c.key, label: `${c.label || c.modelId || c.key} (Custom)` });
+      if (state.openrouterHasKey) {
+        for (const c of custom) {
+          if (c && c.key && !isModelDisabledInMenu(c.key)) {
+            list.push({ key: c.key, label: `${c.label || c.modelId || c.key} (Custom)` });
+          }
+        }
       }
       return list;
     }
@@ -6690,8 +6798,13 @@
       const sel = document.getElementById("streamlineRouterSelect");
       const sendBtn = document.getElementById("sendBtn");
       const candidates = getStreamlineCandidates();
-      const routerKey = (sel && sel.value) || state.director || "claude";
-      const routerObj = candidates.find((c) => c.key === routerKey) || candidates[0];
+      if (!candidates.length) {
+        showToast("All models are turned off in the bottom-left model menu. Turn on at least one model first.", 4000);
+        return;
+      }
+      const rawRouterKey = (sel && sel.value) || state.director || "claude";
+      const routerObj = candidates.find((c) => c.key === rawRouterKey) || candidates[0];
+      const routerKey = routerObj.key;
       const routerCleanLabel = routerObj.label.replace(/\s*\((Primary|Primary 4|Secondary|Custom)\)\s*$/i, "");
 
       state.busy = true;
@@ -6718,7 +6831,10 @@
             routerKey,
             candidates: candidates.map((c) => ({ key: c.key, label: c.label.replace(/\s*\((Primary|Primary 4|Secondary|Custom)\)\s*$/i, "") })),
             submodels: state.submodels,
-            customSecondaries: (state.secondaryModels && Array.isArray(state.secondaryModels.custom)) ? state.secondaryModels.custom : [],
+            disabledModels: getDisabledModelKeys(),
+            customSecondaries: (state.secondaryModels && Array.isArray(state.secondaryModels.custom))
+              ? state.secondaryModels.custom.filter((c) => c && c.key && !isModelDisabledInMenu(c.key))
+              : [],
           }),
         });
         const data = await resp.json().catch(() => null);
@@ -11343,6 +11459,8 @@
         })();
         const statusText = m.status === "done"
           ? (m.partial ? `partial reply kept${secs}` : `done and saved${secs}`)
+          : m.status === "stopped"
+          ? "stopped early"
           : m.status === "booted"
           ? `booted (${bootWindowLbl})`
           : m.status === "error"
@@ -11381,11 +11499,17 @@
 
       const actionBtn = document.getElementById("taskActionBtn");
       const checkTaskBtn = document.getElementById("taskCheckBtn");
+      const stopShowBtn = document.getElementById("taskStopShowBtn");
       const closeBtn = document.getElementById("taskCloseBtn");
       if (taskState.status === "complete") {
         actionBtn.textContent = "Close";
         actionBtn.classList.add("close-mode");
         if (checkTaskBtn) checkTaskBtn.style.display = "none";
+        if (stopShowBtn) {
+          stopShowBtn.style.display = "none";
+          stopShowBtn.disabled = false;
+          stopShowBtn.textContent = "Stop and show current progress";
+        }
         if (closeBtn) {
           closeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
           closeBtn.title = "Close";
@@ -11394,6 +11518,9 @@
       } else {
         actionBtn.textContent = "Cancel";
         actionBtn.classList.remove("close-mode");
+        if (stopShowBtn) {
+          stopShowBtn.style.display = "";
+        }
         if (checkTaskBtn) {
           checkTaskBtn.style.display = taskState.status === "running" ? "" : "none";
           checkTaskBtn.onclick = () => {
@@ -11749,8 +11876,15 @@
     function startReconnectWatch(chatId, prevMessageCount) {
       if (reconnectTimer) clearInterval(reconnectTimer);
       let sawOffline = !navigator.onLine;
+      if (chatId && clientCancelledChatIds.has(chatId)) return;
       reconnectTimer = setInterval(async () => {
-        if (state.busy || !chatId) return;
+        if (state.busy || !chatId || clientCancelledChatIds.has(chatId)) {
+          if (chatId && clientCancelledChatIds.has(chatId) && reconnectTimer) {
+            clearInterval(reconnectTimer);
+            reconnectTimer = null;
+          }
+          return;
+        }
         if (!navigator.onLine) {
           sawOffline = true;
           return;
@@ -11824,6 +11958,9 @@
         if (!dataLine) return;
         const payload = JSON.parse(dataLine);
 
+        if (payload && payload.chatId && clientCancelledChatIds.has(payload.chatId)) return;
+        if (state.runningClientRunId && clientCancelledRunIds.has(state.runningClientRunId)) return;
+
         if (eventType === "chat_meta") {
           hidePauseBanner(false);
           state.runningChatId = payload.chatId || state.runningChatId;
@@ -11863,6 +12000,25 @@
           }
           if (payload && payload.step) taskState.step = payload.step;
           renderTaskHistory();
+        } else if (eventType === "peer_progress") {
+          if (payload && payload.model && payload.text) {
+            const prev = state.runningPartialPeers[payload.model];
+            if (!prev || prev.partial || (payload.text.length > (prev.text || "").length)) {
+              state.runningPartialPeers[payload.model] = {
+                ok: true,
+                partial: true,
+                model: payload.model,
+                label: payload.label || payload.model,
+                text: payload.text,
+                elapsedMs: payload.elapsedMs || 0,
+              };
+              if (!state.viewDetachedFromRun) {
+                state.partialPeers[payload.model] = state.runningPartialPeers[payload.model];
+                updatePartialButton();
+                if (state.showPartialResults) renderMessages({ preserveScroll: true });
+              }
+            }
+          }
         } else if (eventType === "peer") {
           if (payload && payload.model && payload.text && payload.ok !== false) {
             state.runningPartialPeers[payload.model] = payload;
@@ -11936,6 +12092,7 @@
             )
           );
           state.runningChatId = null;
+          state.runningClientRunId = null;
           state.runningPromptSnapshot = null;
           state.runningPartialPeers = {};
           state.viewDetachedFromRun = false;
@@ -12030,7 +12187,7 @@
         const res = await fetch("/api/resume", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatId }),
+          body: JSON.stringify({ chatId, submodels: state.submodels, disabledModels: getDisabledModelKeys() }),
           signal: activeFetchController.signal,
         });
         if (!res.ok) {
@@ -12082,7 +12239,7 @@
         const res = await fetch("/api/restart", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatId }),
+          body: JSON.stringify({ chatId, submodels: state.submodels, disabledModels: getDisabledModelKeys() }),
           signal: activeFetchController.signal,
         });
         if (!res.ok) {
@@ -12112,15 +12269,124 @@
       }
     }
 
-    async function cancelPendingRun(chatId) {
-      const wasDetached = state.viewDetachedFromRun;
-      const isCancellingViewedChat = !wasDetached && (!state.chatId || !chatId || state.chatId === chatId);
+    async function stopAndShowCurrentProgress() {
+      const stopBtn = document.getElementById("taskStopShowBtn");
+      const targetId = (state.runningChatId && state.runningChatId !== "__pending__")
+        ? state.runningChatId
+        : (state.viewDetachedFromRun ? null : state.chatId);
+      const clientRunId = state.runningClientRunId || "";
+
+      if (!targetId && !clientRunId) {
+        // Streamline router pre-step or uninitialized run — stop cleanly and show any local partial peers
+        if (activeFetchController) {
+          try { activeFetchController.abort(); } catch {}
+          activeFetchController = null;
+        }
+        state.busy = false;
+        state.runningChatId = null;
+        state.runningClientRunId = null;
+        document.getElementById("sendBtn").disabled = false;
+        closeTaskHistory({ force: true });
+        renderMessages();
+        showToast("Stopped.", 2400);
+        return;
+      }
+
+      if (stopBtn) {
+        stopBtn.disabled = true;
+        stopBtn.textContent = "Stopping…";
+      }
+      if (reconnectTimer) {
+        clearInterval(reconnectTimer);
+        reconnectTimer = null;
+      }
+
+      const clientPartialSnapshot = {
+        ...(state.partialPeers || {}),
+        ...(state.runningPartialPeers || {}),
+      };
+
+      try {
+        const res = await fetch("/api/stop-and-show", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId: targetId || "",
+            clientRunId,
+            clientPartialPeers: clientPartialSnapshot,
+          }),
+        });
+        if (activeFetchController) {
+          try { activeFetchController.abort(); } catch {}
+          activeFetchController = null;
+        }
+        if (res.ok) {
+          const data = await res.json();
+          state.busy = false;
+          state.runningChatId = null;
+          state.runningClientRunId = null;
+          state.runningPromptSnapshot = null;
+          state.runningPartialPeers = {};
+          state.viewDetachedFromRun = false;
+          state.pendingRun = null;
+          state.partialPeers = {};
+          state.showPartialResults = false;
+          document.getElementById("sendBtn").disabled = false;
+          hidePauseBanner(true);
+          closeTaskHistory({ force: true });
+          state.projects = data.projects || state.projects;
+          state.chats = data.chats || state.chats;
+          state.chatId = data.chatId || targetId || state.chatId;
+          state.parentChatId = data.parentChatId !== undefined ? (data.parentChatId || null) : state.parentChatId;
+          state.projectId = data.projectId !== undefined ? (data.projectId || null) : state.projectId;
+          if (Array.isArray(data.messages)) {
+            state.messages = data.messages;
+          } else if (data.message) {
+            state.messages.push(data.message);
+          }
+          renderSidebar();
+          renderMessages({ scrollToLastAssistantTop: true });
+          showToast("Stopped — showing current progress.", 3200);
+          return;
+        }
+      } catch {}
+
       if (activeFetchController) {
         try { activeFetchController.abort(); } catch {}
         activeFetchController = null;
       }
       state.busy = false;
       state.runningChatId = null;
+      state.runningClientRunId = null;
+      document.getElementById("sendBtn").disabled = false;
+      if (Object.keys(clientPartialSnapshot).length > 0) {
+        state.partialPeers = clientPartialSnapshot;
+        state.showPartialResults = true;
+      }
+      hidePauseBanner(false);
+      closeTaskHistory({ force: true });
+      renderMessages();
+      showToast("Stopped — showing progress captured locally.", 3200);
+    }
+
+    async function cancelPendingRun(chatId) {
+      const cleanChatId = (chatId && chatId !== "__pending__") ? chatId : "";
+      const clientRunId = state.runningClientRunId || "";
+      if (cleanChatId) clientCancelledChatIds.add(cleanChatId);
+      if (clientRunId) clientCancelledRunIds.add(clientRunId);
+      if (reconnectTimer) {
+        clearInterval(reconnectTimer);
+        reconnectTimer = null;
+      }
+      const wasDetached = state.viewDetachedFromRun;
+      const isCancellingViewedChat = !wasDetached && (!state.chatId || !cleanChatId || state.chatId === cleanChatId);
+      if (activeFetchController) {
+        try { activeFetchController.abort(); } catch {}
+        activeFetchController = null;
+      }
+      state.busy = false;
+      state.runningChatId = null;
+      state.runningClientRunId = null;
       state.runningPromptSnapshot = null;
       state.runningPartialPeers = {};
       state.viewDetachedFromRun = false;
@@ -12128,28 +12394,40 @@
         state.pendingRun = null;
         state.partialPeers = {};
         state.showPartialResults = false;
+        while (state.messages.length && state.messages[state.messages.length - 1].role === "user") {
+          state.messages.pop();
+          break;
+        }
+        if (state.messages.length === 0) {
+          state.chatId = null;
+        }
+      }
+      if (cleanChatId) {
+        const existingSummary = (state.chats || []).find((c) => c && c.id === cleanChatId);
+        if (!existingSummary || !existingSummary.hasAnswer || (isCancellingViewedChat && state.messages.length === 0)) {
+          state.chats = (state.chats || []).filter((c) => c && c.id !== cleanChatId);
+        }
       }
       document.getElementById("sendBtn").disabled = false;
       hidePauseBanner(true);
       closeTaskHistory({ force: true });
-      if (!chatId) {
-        if (isCancellingViewedChat && state.messages.length && state.messages[state.messages.length - 1].role === "user") {
-          state.messages.pop();
-        }
-        renderMessages({ preserveScroll: !isCancellingViewedChat });
-        showToast("Operation cancelled.");
+      renderSidebar();
+      renderMessages({ preserveScroll: !isCancellingViewedChat });
+
+      if (!cleanChatId && !clientRunId) {
+        showToast("Prompt cancelled.");
         return;
       }
       try {
         const res = await fetch("/api/cancel", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ chatId }),
+          body: JSON.stringify({ chatId: cleanChatId, clientRunId }),
         });
         if (res.ok) {
           const data = await res.json();
           state.projects = data.projects || state.projects;
-          state.chats = data.chats || state.chats;
+          state.chats = (data.chats || state.chats).filter((c) => c && !clientCancelledChatIds.has(c.id));
           if (isCancellingViewedChat) {
             if (data.chatDeleted) {
               state.chatId = null;
@@ -12160,17 +12438,18 @@
           }
           renderSidebar();
           renderMessages({ preserveScroll: !isCancellingViewedChat });
-          showToast("Operation cancelled.");
+          showToast("Prompt cancelled.");
         } else {
-          showToast("Could not cancel right now — reconnect and try again.");
+          showToast("Prompt cancelled.");
         }
       } catch {
-        if (isCancellingViewedChat && state.messages.length && state.messages[state.messages.length - 1].role === "user") {
-          state.messages.pop();
-        }
-        renderMessages({ preserveScroll: !isCancellingViewedChat });
-        showToast("Operation cancelled locally.");
+        showToast("Prompt cancelled.");
       }
+    }
+
+    const taskStopShowBtnEl = document.getElementById("taskStopShowBtn");
+    if (taskStopShowBtnEl) {
+      taskStopShowBtnEl.onclick = () => stopAndShowCurrentProgress();
     }
 
     document.getElementById("taskActionBtn").onclick = () => {
@@ -12218,7 +12497,7 @@
       cancelPendingRun(targetId);
     };
     window.addEventListener("online", () => {
-      if (state.chatId && document.getElementById("pauseBanner").classList.contains("show")) {
+      if (state.chatId && !clientCancelledChatIds.has(state.chatId) && document.getElementById("pauseBanner").classList.contains("show")) {
         resumePendingRun(state.chatId);
       }
     });
@@ -12947,12 +13226,40 @@
       }
 
       const inheritedEns = followUpSourceId ? resolveFollowUpEnsemble(followUpSourceId) : null;
-      const effectiveScope = inheritedEns
+      let effectiveScope = inheritedEns
         ? inheritedEns.scope
         : ((opts && opts.overrideScope) ? opts.overrideScope : state.scope);
-      const effectiveDirector = state.director || (inheritedEns && inheritedEns.director) || "claude";
+      if (effectiveScope && effectiveScope !== "all3" && isModelDisabledInMenu(effectiveScope)) {
+        if (inheritedEns) {
+          effectiveScope = "all3";
+        } else {
+          showToast(`${PROVIDER_DISPLAY_NAMES[effectiveScope] || effectiveScope} is turned off in the bottom-left model menu.`, 3500);
+          return;
+        }
+      }
+      const rawDirectorCand = state.director || (inheritedEns && inheritedEns.director) || "claude";
+      const effectiveDirector = isModelDisabledInMenu(rawDirectorCand)
+        ? (["claude", "codex", "gemini"].find((k) => !isModelDisabledInMenu(k)) || rawDirectorCand)
+        : rawDirectorCand;
       const rawEffectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
       const effectiveMode = (inheritedEns && rawEffectiveMode === "streamline") ? "ask" : rawEffectiveMode;
+
+      const enabledPrimariesCount = ["claude", "codex", "gemini"].filter((k) => !isModelDisabledInMenu(k)).length;
+      const enabledBuiltInSecsCount = [
+        state.includeMistral && !isModelDisabledInMenu("mistral"),
+        state.includeDeepSeek && !isModelDisabledInMenu("deepseek"),
+        state.includeGrok && !isModelDisabledInMenu("grok"),
+        state.includePerplexity && !isModelDisabledInMenu("perplexity"),
+        state.includeKimi && !isModelDisabledInMenu("kimi"),
+        state.includeErgo && !isModelDisabledInMenu("ergo"),
+      ].filter(Boolean).length;
+      const enabledCustomSecsCount = (state.openrouterHasKey && state.secondaryModels && Array.isArray(state.secondaryModels.custom))
+        ? state.secondaryModels.custom.filter((c) => c && c.key && !isModelDisabledInMenu(c.key)).length
+        : 0;
+      if (effectiveScope === "all3" && enabledPrimariesCount === 0 && enabledBuiltInSecsCount === 0 && enabledCustomSecsCount === 0) {
+        showToast("All models are turned off in the bottom-left model menu. Turn on at least one model first.", 4000);
+        return;
+      }
 
       const isSubChatFollowUp = Boolean(followUpSourceId);
       const isProjectContinue = Boolean(!isSubChatFollowUp && state.projectId && !(opts && opts.asNewChat) && !state.startNewChatOnSend);
@@ -12987,8 +13294,12 @@
       const prevCount = state.messages.length;
       renderMessages((startFresh || isSubChatFollowUp) ? { scrollToTop: true } : {});
 
+      const clientRunId = (typeof crypto !== "undefined" && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `run_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
       state.busy = true;
       state.runningChatId = state.chatId || "__pending__";
+      state.runningClientRunId = clientRunId;
       state.runningPromptSnapshot = {
         prompt,
         files: [...filesToSend],
@@ -13021,12 +13332,15 @@
       if (inheritedEns) {
         const involvedModels = new Set(Array.isArray(inheritedEns.models) ? inheritedEns.models : [effectiveScope]);
         for (const k of involvedModels) {
-          if (inheritedEns.submodels && inheritedEns.submodels[k] && inheritedEns.submodels[k] !== "disabled") {
+          if (isModelDisabledInMenu(k)) {
+            reqSubmodels[k] = "disabled";
+          } else if (inheritedEns.submodels && inheritedEns.submodels[k] && inheritedEns.submodels[k] !== "disabled") {
             reqSubmodels[k] = inheritedEns.submodels[k];
-          } else if (reqSubmodels[k] === "disabled") {
-            delete reqSubmodels[k];
           }
         }
+      }
+      for (const k of Object.keys(SUBMODEL_SELECT_IDS)) {
+        if (isModelDisabledInMenu(k)) reqSubmodels[k] = "disabled";
       }
 
       const grokBeYourselfThisTurn = Boolean(state.grokBeYourself);
@@ -13035,6 +13349,7 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            clientRunId,
             chatId: state.chatId,
             parentChatId: isSubChatFollowUp ? followUpSourceId : null,
             projectId: state.projectId,
@@ -13042,21 +13357,23 @@
             depth: state.depth,
             director: effectiveDirector,
             scope: effectiveScope,
-            includeGemini: inheritedEns ? Boolean(inheritedEns.includeGemini) : (state.submodels.gemini !== "disabled"),
-            includeClaude: inheritedEns ? Boolean(inheritedEns.includeClaude) : (state.submodels.claude !== "disabled"),
-            includeCodex: inheritedEns ? Boolean(inheritedEns.includeCodex) : (state.submodels.codex !== "disabled"),
-            includeMistral: inheritedEns ? Boolean(inheritedEns.includeMistral) : Boolean(state.includeMistral && state.submodels.mistral !== "disabled"),
-            includeDeepSeek: inheritedEns ? Boolean(inheritedEns.includeDeepSeek) : Boolean(state.includeDeepSeek && state.submodels.deepseek !== "disabled"),
-            includeGrok: inheritedEns ? Boolean(inheritedEns.includeGrok) : Boolean(state.includeGrok && state.submodels.grok !== "disabled"),
-            includePerplexity: inheritedEns ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity && state.submodels.perplexity !== "disabled"),
-            includeKimi: inheritedEns ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi && state.submodels.kimi !== "disabled"),
-            includeErgo: inheritedEns ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo && state.submodels.ergo !== "disabled"),
+            includeGemini: !isModelDisabledInMenu("gemini") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGemini) : true),
+            includeClaude: !isModelDisabledInMenu("claude") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeClaude) : true),
+            includeCodex: !isModelDisabledInMenu("codex") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeCodex) : true),
+            includeMistral: !isModelDisabledInMenu("mistral") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeMistral) : Boolean(state.includeMistral)),
+            includeDeepSeek: !isModelDisabledInMenu("deepseek") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeDeepSeek) : Boolean(state.includeDeepSeek)),
+            includeGrok: !isModelDisabledInMenu("grok") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGrok) : Boolean(state.includeGrok)),
+            includePerplexity: !isModelDisabledInMenu("perplexity") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity)),
+            includeKimi: !isModelDisabledInMenu("kimi") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi)),
+            includeErgo: !isModelDisabledInMenu("ergo") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo)),
             grokBeYourself: grokBeYourselfThisTurn,
-            customSecondaryKeys: inheritedEns
+            customSecondaryKeys: (inheritedEns && inheritedEns.scope === "all3"
               ? (Array.isArray(inheritedEns.customSecondaryKeys) ? inheritedEns.customSecondaryKeys : [])
               : ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
                   ? state.secondaryModels.custom.map((c) => c.key)
-                  : []),
+                  : [])
+            ).filter((k) => !isModelDisabledInMenu(k)),
+            disabledModels: getDisabledModelKeys(),
             submodels: reqSubmodels,
             prompt,
             files: filesToSend,
@@ -13098,23 +13415,26 @@
         }
 
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
-        if (!receivedDone && !receivedPaused) {
-          showPauseBanner("Connection paused — waiting for Wi-Fi to reconnect so we can pull in your answer…");
+        if (!receivedDone && !receivedPaused && !clientCancelledRunIds.has(clientRunId)) {
           const watchId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
-          if (watchId) startReconnectWatch(watchId, prevCount);
+          if (!watchId || !clientCancelledChatIds.has(watchId)) {
+            showPauseBanner("Connection paused — waiting for Wi-Fi to reconnect so we can pull in your answer…");
+            if (watchId) startReconnectWatch(watchId, prevCount);
+          }
         }
       } catch (err) {
-        if (err && err.name === "AbortError") return;
-        showPauseBanner("Connection paused — reconnect Wi-Fi to finish where we left off.");
+        if ((err && err.name === "AbortError") || clientCancelledRunIds.has(clientRunId)) return;
         const watchId = (state.runningChatId && state.runningChatId !== "__pending__") ? state.runningChatId : state.chatId;
-        if (watchId) {
-          startReconnectWatch(watchId, prevCount);
+        if (!watchId || !clientCancelledChatIds.has(watchId)) {
+          showPauseBanner("Connection paused — reconnect Wi-Fi to finish where we left off.");
+          if (watchId) startReconnectWatch(watchId, prevCount);
         }
       } finally {
         const wasDetached = state.viewDetachedFromRun;
         activeFetchController = null;
         state.busy = false;
         state.runningChatId = null;
+        state.runningClientRunId = null;
         state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
         renderSidebar();
@@ -14945,11 +15265,31 @@
         for (const item of (cfg.custom || [])) {
           const row = document.createElement("div");
           row.className = "model-row";
-          const okCls = state.openrouterHasKey ? "ok" : "off";
+          const isDis = isModelDisabledInMenu(item.key);
+          const okCls = isDis ? "disabled" : (state.openrouterHasKey ? "ok" : "off");
+          const shortModel = item.modelId.split("/")[1] || item.modelId;
+          const lblText = item.label || shortModel;
           row.innerHTML = `
-            <span class="model-label ${okCls}" title="${escapeHtml(item.note || item.modelId)}"><span class="dot"></span>${escapeHtml(item.label || item.modelId)}</span>
-            <span class="host-muted" style="font-size:10.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:118px;" title="${escapeHtml(item.modelId)}">${escapeHtml(item.modelId.split("/")[1] || item.modelId)}</span>
+            <span class="model-label ${okCls}" title="${escapeHtml(item.note || item.modelId)}"><span class="dot"></span>${escapeHtml(lblText)}</span>
+            <select class="submodel-select" data-custom-sec-key="${escapeHtml(item.key)}" title="Enable or turn off ${escapeHtml(lblText)}">
+              <option value="enabled" ${!isDis ? "selected" : ""}>${escapeHtml(shortModel)}</option>
+              <option value="disabled" ${isDis ? "selected" : ""}>${escapeHtml(lblText)} off</option>
+            </select>
           `;
+          const selEl = row.querySelector("select");
+          if (selEl) {
+            selEl.onchange = (e) => {
+              if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
+              if (e.target.value === "disabled") {
+                state.disabledCustomSecondaries[item.key] = true;
+              } else {
+                delete state.disabledCustomSecondaries[item.key];
+              }
+              savePersistedModelMenuState(true);
+              syncSecondaryModelsUi();
+              syncDisabledModelsUi();
+            };
+          }
           customDock.appendChild(row);
         }
       }
@@ -14969,6 +15309,7 @@
           const opt = document.createElement("option");
           opt.value = item.key;
           opt.textContent = `${item.label || item.modelId} (solo)`;
+          if (isModelDisabledInMenu(item.key)) opt.disabled = true;
           soloSel.appendChild(opt);
         }
         if (Array.from(soloSel.options).some((o) => o.value === prevVal)) {
@@ -14994,10 +15335,25 @@
       state.secondaryModels = {
         hiddenBuiltin: Array.isArray(payload.hiddenBuiltin) ? payload.hiddenBuiltin : [],
         custom: Array.isArray(payload.custom) ? payload.custom : [],
+        disabledModels: Array.isArray(payload.disabledModels) ? payload.disabledModels : [],
         builtinMeta: payload.builtinMeta || state.secondaryModels.builtinMeta || {},
         approvedCatalog: Array.isArray(payload.approvedCatalog) ? payload.approvedCatalog : (state.secondaryModels.approvedCatalog || []),
       };
+      let hasLocalMenuPref = false;
+      try { hasLocalMenuPref = Boolean(localStorage.getItem(MODEL_MENU_STORAGE_KEY)); } catch {}
+      if (!hasLocalMenuPref && Array.isArray(payload.disabledModels)) {
+        for (const k of payload.disabledModels) {
+          if (Object.prototype.hasOwnProperty.call(SUBMODEL_SELECT_IDS, k)) {
+            state.submodels[k] = "disabled";
+            state.userManuallyPickedSubmodel[k] = true;
+          } else if (typeof k === "string" && k.startsWith("custom_")) {
+            if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
+            state.disabledCustomSecondaries[k] = true;
+          }
+        }
+      }
       syncSecondaryModelsUi();
+      syncDisabledModelsUi();
       renderAllSecondaryManagers();
     }
 
