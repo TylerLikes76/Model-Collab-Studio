@@ -3500,8 +3500,8 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   const settingsSnapshot = loadSettings();
   const orKeyConfigured = Boolean((apiKeyOverride || settingsSnapshot.openrouterApiKey || "").trim());
   const hasImages = Array.isArray(imageParts) && imageParts.length > 0;
-  const isLargeCliPrompt = (modelKey === "codex" || modelKey === "gemini" || modelKey === "claude") && orKeyConfigured && String(prompt || "").length >= 50000;
-  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (hasImages && settingsSnapshot.openrouterApiKey) || isLargeCliPrompt);
+  const isLocalHostPrimary = PRIMARY_MODEL_KEYS.has(modelKey) && !CLOUD_MODE && !authCtx?.useOpenRouterForPrimary && !apiKeyOverride;
+  const useORPrimary = Boolean(authCtx?.useOpenRouterForPrimary || apiKeyOverride || (hasImages && settingsSnapshot.openrouterApiKey));
   const allowDirectDSG = authCtx ? Boolean(authCtx.allowDirectDeepSeekGrok) : true;
   const displayNames = {
     gemini: "Gemini",
@@ -3525,10 +3525,14 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
   const viaOpenRouter = !isCliPrimary && !isDirectDS && !isDirectGrok;
   const hasOrSafetyNet = !viaOpenRouter && orKeyConfigured;
 
-  const chain = getSubmodelFallbackChain(modelKey, submodelChoice, { viaOpenRouter });
+  const depthMode = String(runOpts?.depth || "auto").toLowerCase();
+  const isAutoDepth = depthMode === "auto";
+  const isExhaustive = depthMode === "exhaustive";
+  const fullChain = getSubmodelFallbackChain(modelKey, submodelChoice, { viaOpenRouter });
+  // In Auto mode, step down at most 1 submodel from the top (2 attempts total); if the second also fails, boot the model from the prompt. Brief and Exhaustive keep their full chains.
+  const chain = isAutoDepth ? fullChain.slice(0, 2) : fullChain;
   const initialSub = chain[0] || resolveSubmodel(modelKey, submodelChoice);
   const onProgress = typeof runOpts?.onPartialProgress === "function" ? runOpts.onPartialProgress : null;
-  const isExhaustive = String(runOpts?.depth || "").toLowerCase() === "exhaustive";
   const baseZeroRespSec = isExhaustive
     ? 0
     : (Number(runOpts?.primaryZeroRespSec) > 0
@@ -3595,11 +3599,6 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     lastRes = res;
     if (res?.bootedForTimeout) anyTimedOut = true;
     if (isCancelledNow() || isNonCascadableModelFailure(res)) break;
-    // On Local Version, if local CLI already failed/timed out on 2 rungs and OpenRouter is available, jump straight to OpenRouter instead of burning minutes cycling more dead CLI rungs
-    if (isCliPrimary && hasOrSafetyNet && idx >= 1) {
-      jumpStraightToOpenRouter = true;
-      break;
-    }
 
     if (hasMoreInChain) {
       const nextCand = chain[idx + 1];
@@ -3623,9 +3622,46 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     }
   }
 
-  // Cross-transport rescue on Local Version: if local CLI or direct API failed across submodels and an OpenRouter key is present, try OpenRouter before giving up
-  if (hasOrSafetyNet && !isCancelledNow() && !isNonCascadableModelFailure(lastRes)) {
-    const orChain = getSubmodelFallbackChain(modelKey, initialSub.key, { viaOpenRouter: true }).slice(0, 3);
+  // On Local Version, if a Primary Model tried OpenRouter first (e.g. for attached images) and OpenRouter failed (budget/credits/403), fall back to the local CLI subscription
+  if (isLocalHostPrimary && !isCliPrimary && !isCancelledNow()) {
+    const fullCliChain = getSubmodelFallbackChain(modelKey, initialSub.key, { viaOpenRouter: false });
+    const cliChain = isAutoDepth ? fullCliChain.slice(0, 2) : fullCliChain;
+    for (let cIdx = 0; cIdx < cliChain.length; cIdx++) {
+      if (isCancelledNow()) break;
+      const cliCand = cliChain[cIdx];
+      const cliZeroSec = computeSubmodelAttemptZeroRespSeconds(baseZeroRespSec, cIdx, cliChain.length, runOpts);
+      const cliTimeoutSec = isExhaustive ? 0 : (cliZeroSec > 0 ? cliZeroSec : timeoutSeconds);
+      const cliRes = await runModelOnce(modelKey, prompt, cliCand.key, cliTimeoutSec, onProgress, {
+        ...runOpts,
+        primaryZeroRespSec: cliZeroSec,
+        hasFallbackNext: cIdx < cliChain.length - 1,
+      });
+      if (cliRes && cliRes.ok) {
+        const changedModel = cliCand.key !== initialSub.key;
+        const finalLabel = changedModel
+          ? `${displayName} · ${cliCand.label} (fallback from ${initialSub.label})`
+          : `${displayName} · ${cliCand.label}`;
+        return {
+          ...cliRes,
+          submodel: cliCand.label,
+          submodelKey: cliCand.key,
+          initialSubmodel: initialSub.label,
+          initialSubmodelKey: initialSub.key,
+          fellBackFrom: changedModel ? initialSub.label : undefined,
+          label: finalLabel,
+          elapsedMs: Date.now() - cascadeStartedAt,
+        };
+      }
+      if (cliRes?.bootedForTimeout) anyTimedOut = true;
+      lastRes = cliRes;
+    }
+  }
+
+  // Cross-transport rescue on Local Version: only for direct DeepSeek/Grok or CLI E2BIG/ENOENT — never let an OpenRouter 402/403 block or overwrite a Local Primary CLI subscription
+  const allowOrRescue = hasOrSafetyNet && (!isCliPrimary || jumpStraightToOpenRouter);
+  if (allowOrRescue && !isCancelledNow() && !isNonCascadableModelFailure(lastRes)) {
+    const preRescueRes = lastRes;
+    const orChain = getSubmodelFallbackChain(modelKey, initialSub.key, { viaOpenRouter: true }).slice(0, isAutoDepth ? 2 : 3);
     for (let oIdx = 0; oIdx < orChain.length; oIdx++) {
       if (isCancelledNow()) break;
       const orCand = orChain[oIdx];
@@ -3669,6 +3705,10 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
           label: finalLabel,
           elapsedMs: Date.now() - cascadeStartedAt,
         };
+      }
+      if (isLocalHostPrimary && (orRes?.creditsExhausted || orRes?.openrouterLimit)) {
+        lastRes = preRescueRes || orRes;
+        break;
       }
       lastRes = orRes;
       if (orRes?.bootedForTimeout) anyTimedOut = true;
