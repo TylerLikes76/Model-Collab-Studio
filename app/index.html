@@ -1884,6 +1884,39 @@
     .task-status-badge.waiting { color: var(--warn); }
     .task-status-badge.done { color: var(--ok); }
     .task-status-badge.error { color: var(--danger); }
+    .task-status-badge.dropped { color: var(--muted); font-weight: 600; }
+    .task-dot.dropped { background: #9ca3af; }
+    .task-model-row.is-dropped { opacity: 0.62; }
+    .task-model-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .task-drop-model-btn {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease;
+    }
+    .task-drop-model-btn:hover {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger);
+    }
+    .task-drop-model-btn:disabled {
+      opacity: 0.45;
+      cursor: wait;
+    }
     .task-history-foot {
       display: flex;
       align-items: center;
@@ -11420,35 +11453,61 @@
       const list = document.getElementById("taskHistoryModels");
       list.innerHTML = "";
 
+      const survivingPeersCount = taskState.models.filter((m) => m.status === "done" || m.status === "waiting").length;
+      const dropXSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
+
       if (taskState.director) {
         const d = taskState.director;
         const isDone = d.phase === "done" || taskState.status === "complete";
+        const isDroppedDir = d.phase === "dropped";
         const row = document.createElement("div");
-        row.className = "task-model-row";
+        row.className = "task-model-row" + (isDroppedDir ? " is-dropped" : "");
         const roleTag = d.role === "solo" ? "Solo" : "Director";
         const directorName = String(d.label || "").replace(/\s*\(Director\)\s*$/i, "").trim();
-        const badgeClass = isDone ? "done" : "active";
-        const badgeText = isDone
+        const badgeClass = isDroppedDir ? "dropped" : (isDone ? "done" : "active");
+        const badgeText = isDroppedDir
+          ? "dropped"
+          : isDone
           ? `done and saved${d.elapsedMs ? ` (${Math.round(d.elapsedMs / 1000)}s)` : ""}`
           : d.phase === "synthesizing"
           ? "Active · synthesizing…"
           : d.role === "solo"
           ? "Active · working…"
           : "Active · coordinating";
+        const canDropDirector = !isDone && !isDroppedDir && taskState.status !== "complete" && d.role === "director" && d.key && survivingPeersCount > 0;
         row.innerHTML = `
           <span class="task-model-left">
             <span class="task-dot ${badgeClass}"></span>
             <span class="task-model-name">${escapeHtml(directorName)}</span>
             <span class="task-role-tag director">${roleTag}</span>
           </span>
-          <span class="task-status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>`;
+          <span class="task-model-right">
+            <span class="task-status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+            ${canDropDirector ? `<button type="button" class="task-drop-model-btn" title="Drop ${escapeHtml(directorName)} from this prompt and continue without it" aria-label="Drop ${escapeHtml(directorName)}">${dropXSvg}</button>` : ""}
+          </span>`;
+        if (canDropDirector) {
+          const dropBtn = row.querySelector(".task-drop-model-btn");
+          if (dropBtn) {
+            dropBtn.onclick = (e) => {
+              e.stopPropagation();
+              dropModelFromRunningPrompt(d.key, directorName, "director", dropBtn);
+            };
+          }
+        }
         list.appendChild(row);
       }
 
       for (const m of taskState.models) {
         const row = document.createElement("div");
-        row.className = "task-model-row";
-        const cls = m.status === "done" ? "done" : (m.status === "error" || m.status === "booted") ? "error" : "waiting";
+        const isDropped = m.status === "dropped";
+        row.className = "task-model-row" + (isDropped ? " is-dropped" : "");
+        const cls = m.status === "done"
+          ? "done"
+          : isDropped
+          ? "dropped"
+          : (m.status === "error" || m.status === "booted")
+          ? "error"
+          : "waiting";
         const secs = m.elapsedMs ? ` (${Math.round(m.elapsedMs / 1000)}s)` : "";
         const bootWindowLbl = (() => {
           const bSec = Number(m.bootLimitSec || 0) || (m.elapsedMs ? Math.round(m.elapsedMs / 1000) : 0);
@@ -11459,6 +11518,8 @@
         })();
         const statusText = m.status === "done"
           ? (m.partial ? `partial reply kept${secs}` : `done and saved${secs}`)
+          : isDropped
+          ? "dropped"
           : m.status === "stopped"
           ? "stopped early"
           : m.status === "booted"
@@ -11469,19 +11530,33 @@
           ? "waiting (paused)"
           : "waiting…";
         const roleLabel = m.role === "secondary" ? "Secondary" : "Primary";
+        const canDropPeer = taskState.status !== "complete" && m.status === "waiting" && Boolean(m.key);
         row.innerHTML = `
           <span class="task-model-left">
             <span class="task-dot ${cls}"></span>
             <span class="task-model-name">${escapeHtml(m.label)}</span>
             <span class="task-role-tag">${roleLabel}</span>
           </span>
-          <span class="task-status-badge ${cls}">${escapeHtml(statusText)}</span>`;
+          <span class="task-model-right">
+            <span class="task-status-badge ${cls}">${escapeHtml(statusText)}</span>
+            ${canDropPeer ? `<button type="button" class="task-drop-model-btn" title="Drop ${escapeHtml(m.label)} from this prompt and continue without it" aria-label="Drop ${escapeHtml(m.label)}">${dropXSvg}</button>` : ""}
+          </span>`;
+        if (canDropPeer) {
+          const dropBtn = row.querySelector(".task-drop-model-btn");
+          if (dropBtn) {
+            dropBtn.onclick = (e) => {
+              e.stopPropagation();
+              dropModelFromRunningPrompt(m.key, m.label, "peer", dropBtn);
+            };
+          }
+        }
         list.appendChild(row);
       }
 
-      const donePeers = taskState.models.filter((m) => m.status === "done").length;
-      const totalPeers = taskState.models.length;
-      const waitingPeers = taskState.models.filter((m) => m.status === "waiting").length;
+      const activeModels = taskState.models.filter((m) => m.status !== "dropped");
+      const donePeers = activeModels.filter((m) => m.status === "done").length;
+      const totalPeers = activeModels.length;
+      const waitingPeers = activeModels.filter((m) => m.status === "waiting").length;
       const summaryEl = document.getElementById("taskSummaryText");
       if (taskState.status === "complete") {
         summaryEl.textContent = `Completed in ${formatElapsed(elapsedMs)} · All results saved`;
@@ -12028,10 +12103,17 @@
               if (state.showPartialResults) renderMessages({ preserveScroll: true });
             }
           }
+          if (payload && payload.droppedByUser && payload.model) {
+            delete state.runningPartialPeers[payload.model];
+            delete state.partialPeers[payload.model];
+            updatePartialButton();
+          }
           const found = taskState.models.find((m) => m.key === payload.model);
           if (found) {
             if (payload.label) found.label = payload.label;
-            found.status = payload.bootedForTimeout ? "booted" : (payload.ok === false ? "error" : "done");
+            found.status = payload.droppedByUser
+              ? "dropped"
+              : (payload.bootedForTimeout ? "booted" : (payload.ok === false ? "error" : "done"));
             found.partial = Boolean(payload.partial);
             found.bootLimitSec = Number(payload.bootLimitSec || 0);
             found.elapsedMs = payload.elapsedMs || 0;
@@ -12045,7 +12127,9 @@
             return bSec < 60 ? `${bSec}s` : `${Math.round((bSec / 60) * 10) / 10}m`;
           })();
           taskState.step = payload.ok === false
-            ? (payload.bootedForTimeout
+            ? (payload.droppedByUser
+                ? `${payload.label} dropped — continuing without it…`
+                : payload.bootedForTimeout
                 ? `${payload.label} produced zero response for over ${bootDurLbl} — booted from this prompt.`
                 : payload.openrouterLimit
                 ? (payload.openrouterLimit.kind === "guardrail"
@@ -12056,7 +12140,28 @@
                 ? `${payload.label} partial response preserved (${Math.round((payload.elapsedMs || 0) / 1000)}s) — kept in prompt.`
                 : `${payload.label} finished (${Math.round((payload.elapsedMs || 0) / 1000)}s) — done and saved.`);
           renderTaskHistory();
+        } else if (eventType === "model_dropped") {
+          if (payload && payload.model) {
+            delete state.runningPartialPeers[payload.model];
+            delete state.partialPeers[payload.model];
+            updatePartialButton();
+            const foundPeer = taskState.models.find((m) => m.key === payload.model);
+            if (foundPeer) {
+              foundPeer.status = "dropped";
+            }
+            if (payload.nextDirector && taskState.director && taskState.director.key === payload.model) {
+              taskState.director.key = payload.nextDirector.key;
+              taskState.director.label = payload.nextDirector.label;
+              taskState.models = taskState.models.filter((m) => m.key !== payload.nextDirector.key);
+            }
+          }
+          if (payload && payload.step) taskState.step = payload.step;
+          renderTaskHistory();
+          if (state.showPartialResults) renderMessages({ preserveScroll: true });
         } else if (eventType === "synth_start") {
+          if (payload && payload.directorKey) {
+            taskState.models = taskState.models.filter((m) => m.key !== payload.directorKey);
+          }
           if (taskState.director) {
             if (payload.directorKey) taskState.director.key = payload.directorKey;
             if (payload.directorLabel) taskState.director.label = payload.directorLabel;
@@ -12266,6 +12371,59 @@
         document.getElementById("sendBtn").disabled = false;
         renderSidebar();
         if (!wasDetached) renderMessages({ preserveScroll: true });
+      }
+    }
+
+    async function dropModelFromRunningPrompt(modelKey, modelLabel, role = "peer", btnEl = null) {
+      if (!modelKey) return;
+      const targetId = (state.runningChatId && state.runningChatId !== "__pending__")
+        ? state.runningChatId
+        : (state.viewDetachedFromRun ? null : state.chatId);
+      const clientRunId = state.runningClientRunId || "";
+      if (btnEl) btnEl.disabled = true;
+
+      delete state.runningPartialPeers[modelKey];
+      delete state.partialPeers[modelKey];
+      updatePartialButton();
+
+      if (role === "peer") {
+        const found = taskState.models.find((m) => m.key === modelKey);
+        if (found) found.status = "dropped";
+      } else if (role === "director" && taskState.director && taskState.director.key === modelKey) {
+        const nextCand = ["claude", "codex", "gemini"].find((k) => {
+          if (k === modelKey || isModelDisabledInMenu(k)) return false;
+          const pm = taskState.models.find((m) => m.key === k);
+          return Boolean(pm && (pm.status === "done" || pm.status === "waiting"));
+        }) || (taskState.models.find((m) => m.key !== modelKey && (m.status === "done" || m.status === "waiting"))?.key || "");
+        if (nextCand && taskState.director.phase !== "synthesizing") {
+          const promotedPeer = taskState.models.find((m) => m.key === nextCand);
+          const nextLbl = promotedPeer ? promotedPeer.label : (PROVIDER_DISPLAY_NAMES[nextCand] || nextCand);
+          taskState.director.key = nextCand;
+          taskState.director.label = `${nextLbl} (Director)`;
+          taskState.models = taskState.models.filter((m) => m.key !== nextCand);
+        }
+      }
+      taskState.step = `Dropping ${modelLabel || modelKey} — continuing without it…`;
+      renderTaskHistory();
+      if (state.showPartialResults) renderMessages({ preserveScroll: true });
+
+      try {
+        const res = await fetch("/api/drop-model", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId: targetId || "",
+            clientRunId,
+            modelKey,
+          }),
+        });
+        if (res.ok) {
+          showToast(`Dropped ${modelLabel || modelKey} — continuing prompt.`, 2600);
+        } else {
+          showToast(`Dropped ${modelLabel || modelKey}.`, 2400);
+        }
+      } catch {
+        showToast(`Dropped ${modelLabel || modelKey}.`, 2400);
       }
     }
 

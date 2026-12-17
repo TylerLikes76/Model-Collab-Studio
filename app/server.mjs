@@ -6367,11 +6367,15 @@ function buildStoppedProgressAssistantMessage({
     return `${names[p] || p} · ${sub.label}`;
   };
 
+  const droppedSet = (liveState && liveState.droppedModels instanceof Set)
+    ? liveState.droppedModels
+    : new Set(Array.isArray(run && run.droppedModels) ? run.droppedModels : []);
   const mergedPeers = {};
   const ingestPeerMap = (srcMap) => {
     if (!srcMap || typeof srcMap !== "object") return;
     for (const [k, v] of Object.entries(srcMap)) {
-      if (!v || typeof v !== "object") continue;
+      if (droppedSet.has(k)) continue;
+      if (!v || typeof v !== "object" || v.droppedByUser) continue;
       const txt = typeof v.text === "string" ? stripMediaTags(v.text).trim() : "";
       if (!txt && !v.ok) continue;
       const prev = mergedPeers[k];
@@ -6553,7 +6557,7 @@ ${sections.join("\n\n---\n\n")}`;
           key: k,
           label: prettyName(k),
           role: secSet.has(k) ? "secondary" : "primary",
-          status: "stopped",
+          status: droppedSet.has(k) ? "dropped" : "stopped",
           elapsedMs,
         };
       }),
@@ -6691,15 +6695,51 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const liveLabelInit = roleForLive === "director"
         ? `${prettyProviderName(mKey)} (Director)`
         : prettyProviderName(mKey);
+      const liveInit = activeRunLiveState.get(chatId);
+      if (liveInit && liveInit.droppedModels instanceof Set && liveInit.droppedModels.has(mKey)) {
+        return {
+          ok: false,
+          droppedByUser: true,
+          model: mKey,
+          label: liveLabelInit,
+          elapsedMs: 0,
+          text: `${liveLabelInit} was dropped from this prompt.`,
+        };
+      }
+      const modelAbortController = new AbortController();
+      const onParentAbort = () => {
+        try { modelAbortController.abort(runAbortController.signal.reason || "run_aborted"); } catch {}
+      };
+      if (runAbortController.signal.aborted) {
+        onParentAbort();
+      } else {
+        runAbortController.signal.addEventListener("abort", onParentAbort, { once: true });
+      }
+      let resolveDropNow = null;
+      const dropNowPromise = new Promise((resolve) => {
+        resolveDropNow = () => resolve({
+          ok: false,
+          droppedByUser: true,
+          model: mKey,
+          label: liveLabelInit,
+          elapsedMs: Date.now() - modelStartAt,
+          text: `${liveLabelInit} was dropped from this prompt.`,
+        });
+      });
+      if (liveInit) {
+        liveInit.modelControllers.set(mKey, modelAbortController);
+        liveInit.dropTriggers.set(mKey, resolveDropNow);
+      }
+      const isModelDroppedNow = () => Boolean(activeRunLiveState.get(chatId)?.droppedModels?.has(mKey));
       const mergedOpts = {
         ...(mOpts || {}),
         depth: effDepth || depth,
         primaryZeroRespSec: zeroRespSec,
         disabledModels: disabledSet,
-        abortSignal: runAbortController.signal,
-        isCancelled: () => cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId) || runAbortController.signal.aborted,
+        abortSignal: modelAbortController.signal,
+        isCancelled: () => cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId) || runAbortController.signal.aborted || modelAbortController.signal.aborted || isModelDroppedNow(),
         onPartialProgress: (accText, hasVisible) => {
-          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return;
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId) || isModelDroppedNow()) return;
           const live = activeRunLiveState.get(chatId);
           const cleanTxt = typeof accText === "string" ? accText : "";
           if (live && hasVisible && cleanTxt.trim().length > 0) {
@@ -6773,9 +6813,26 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         },
       };
 
-      return runModel(mKey, mPrompt, mSub, effTimeout, mAuthCtx, mImages, mCustom, mergedOpts);
+      try {
+        return await Promise.race([
+          runModel(mKey, mPrompt, mSub, effTimeout, mAuthCtx, mImages, mCustom, mergedOpts),
+          dropNowPromise,
+        ]);
+      } finally {
+        runAbortController.signal.removeEventListener("abort", onParentAbort);
+        const liveCleanup = activeRunLiveState.get(chatId);
+        if (liveCleanup) {
+          if (liveCleanup.modelControllers.get(mKey) === modelAbortController) {
+            liveCleanup.modelControllers.delete(mKey);
+          }
+          if (liveCleanup.dropTriggers.get(mKey) === resolveDropNow) {
+            liveCleanup.dropTriggers.delete(mKey);
+          }
+        }
+      }
     };
 
+    const initialDroppedSet = new Set(Array.isArray(run.droppedModels) ? run.droppedModels : []);
     activeRunLiveState.set(chatId, {
       chatId,
       clientRunId: run.clientRunId || "",
@@ -6792,6 +6849,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       completedMap: { ...(run.completedPeers || {}) },
       livePartials: {},
       liveDirector: null,
+      droppedModels: initialDroppedSet,
+      modelControllers: new Map(),
+      dropTriggers: new Map(),
+      emit,
+      prettyProviderName,
     });
 
     saveChatPending(chatId, (c) => {
@@ -7140,7 +7202,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       });
 
       const alreadySavedLabels = Object.values(completedMap).filter((r) => r && r.ok).map((r) => r.label);
-      const missingPeers = plan.peers.filter((p) => !completedMap[p]);
+      const missingPeers = plan.peers.filter((p) => !completedMap[p] && !initialDroppedSet.has(p));
 
       if (missingPeers.length > 0) {
         const missingNames = missingPeers.map(prettyProviderName).join(", ");
@@ -7157,6 +7219,25 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
               workingSubmodels[peerKey] = r.submodelKey;
             }
             if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return { peerKey, result: r };
+            const lrNow = activeRunLiveState.get(chatId);
+            const wasDropped = Boolean(r?.droppedByUser || lrNow?.droppedModels?.has(peerKey));
+            if (wasDropped) {
+              const dropObj = {
+                ok: false,
+                droppedByUser: true,
+                model: peerKey,
+                label: r?.label || prettyProviderName(peerKey),
+                elapsedMs: r?.elapsedMs || 0,
+                text: `${r?.label || prettyProviderName(peerKey)} was dropped from this prompt.`,
+              };
+              completedMap[peerKey] = dropObj;
+              if (lrNow) {
+                delete lrNow.livePartials[peerKey];
+                lrNow.completedMap[peerKey] = dropObj;
+              }
+              emit("peer", dropObj);
+              return { peerKey, result: dropObj };
+            }
             if (r.ok || r.bootedForTimeout) {
               completedMap[peerKey] = r;
               const lr = activeRunLiveState.get(chatId);
@@ -7179,11 +7260,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           return;
         }
 
-        const netFailed = newResults.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
+        const nonDroppedResults = newResults.filter(({ result }) => !result?.droppedByUser);
+        const netFailed = nonDroppedResults.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
         const anySucceeded = Object.values(completedMap).some((r) => r && r.ok);
-        // Only pause for offline Wi-Fi when EVERY model failed with a network error and none succeeded.
-        // If a single provider (e.g. ChatGPT) is down or booted after 3 minutes while others responded, boot it from this prompt and continue.
-        const shouldPause = netFailed.length === newResults.length && !anySucceeded;
+        // Only pause for offline Wi-Fi when EVERY non-dropped model failed with a network error and none succeeded.
+        const shouldPause = nonDroppedResults.length > 0 && netFailed.length === nonDroppedResults.length && !anySucceeded;
         if (shouldPause) {
           const savedLabels = Object.values(completedMap).filter((r) => r && r.ok).map((r) => r.label);
           const savedPrefix = savedLabels.length ? `Saved research from ${savedLabels.join(" and ")}. ` : "";
@@ -7230,12 +7311,45 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           peerMediaBundle = await resolveModelMediaPicks(peerPicks, mediaReq.query).catch(() => null);
         }
       }
-      // Boot unresponsive/failed Primary Models completely out of this prompt so only responding models participate in synthesis and reply cards
-      const bootedPrimaryKeys = new Set(
-        allPeerResults.filter((r) => r && !secSet.has(r.model) && (!r.ok || r.bootedForTimeout)).map((r) => r.model)
-      );
-      let peerResults = allPeerResults.filter((r) => !(r && !secSet.has(r.model) && bootedPrimaryKeys.has(r.model)));
+      const liveDroppedNow = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const droppedAllKeys = new Set([
+        ...liveDroppedNow,
+        ...allPeerResults.filter((r) => r && r.droppedByUser).map((r) => r.model),
+      ]);
+      // Boot unresponsive/failed/dropped Primary Models completely out of this prompt so only responding models participate in synthesis and reply cards
+      const bootedPrimaryKeys = new Set([
+        ...allPeerResults.filter((r) => r && !secSet.has(r.model) && (!r.ok || r.bootedForTimeout || r.droppedByUser)).map((r) => r.model),
+        ...[...droppedAllKeys].filter((k) => !secSet.has(k)),
+      ]);
+      let peerResults = allPeerResults.filter((r) => {
+        if (!r) return false;
+        if (r.droppedByUser || droppedAllKeys.has(r.model)) return false;
+        if (!secSet.has(r.model) && bootedPrimaryKeys.has(r.model)) return false;
+        return true;
+      });
       let synthPeerResults = peerResults.filter((r) => r && r.ok);
+
+      // If the initial Director was dropped by the user during Phase 1, fail over immediately before starting synthesis
+      if (droppedAllKeys.has(activeDirector)) {
+        bootedPrimaryKeys.add(activeDirector);
+        const phase1DirCandidates = ["claude", "codex", "gemini"].filter((k) =>
+          !disabledSet.has(k) &&
+          !droppedAllKeys.has(k) &&
+          !bootedPrimaryKeys.has(k) &&
+          ((k === "gemini" && includeGemini !== false) || (k === "claude" && includeClaude !== false) || (k === "codex" && includeCodex !== false))
+        );
+        phase1DirCandidates.sort((a, b) => Number(Boolean(completedMap[b]?.ok)) - Number(Boolean(completedMap[a]?.ok)));
+        if (phase1DirCandidates[0]) {
+          activeDirector = phase1DirCandidates[0];
+          peerResults = peerResults.filter((r) => r.model !== activeDirector);
+          synthPeerResults = peerResults.filter((r) => r && r.ok);
+        } else if (synthPeerResults.length > 0) {
+          activeDirector = synthPeerResults[0].model;
+          peerResults = peerResults.filter((r) => r.model !== activeDirector);
+          synthPeerResults = peerResults.filter((r) => r && r.ok);
+        }
+        if (liveRef) liveRef.director = activeDirector;
+      }
 
       const primaryPeerCorpus = synthPeerResults.filter((r) => r && r.ok && r.text && !secSet.has(r.model)).map((r) => r.text).join("\n\n");
       const earlyAnswerCorpus = primaryPeerCorpus || synthPeerResults.filter((r) => r && r.ok && r.text).map((r) => r.text).join("\n\n");
@@ -7244,17 +7358,17 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       }
 
       const buildActiveSynthesisPlan = (dirCandidate) => buildPrompts(mode, prompt, fileContext, historyContext, dirCandidate, depth, {
-        includeGemini: (includeGemini !== false) && !bootedPrimaryKeys.has("gemini"),
-        includeClaude: (includeClaude !== false) && !bootedPrimaryKeys.has("claude"),
-        includeCodex: (includeCodex !== false) && !bootedPrimaryKeys.has("codex"),
-        includeMistral: Boolean(includeMistral),
-        includeDeepSeek: Boolean(includeDeepSeek),
-        includeGrok: Boolean(includeGrok),
-        includePerplexity: Boolean(includePerplexity),
-        includeKimi: Boolean(includeKimi),
-        includeErgo: Boolean(includeErgo),
+        includeGemini: (includeGemini !== false) && !bootedPrimaryKeys.has("gemini") && !droppedAllKeys.has("gemini"),
+        includeClaude: (includeClaude !== false) && !bootedPrimaryKeys.has("claude") && !droppedAllKeys.has("claude"),
+        includeCodex: (includeCodex !== false) && !bootedPrimaryKeys.has("codex") && !droppedAllKeys.has("codex"),
+        includeMistral: Boolean(includeMistral) && !droppedAllKeys.has("mistral"),
+        includeDeepSeek: Boolean(includeDeepSeek) && !droppedAllKeys.has("deepseek"),
+        includeGrok: Boolean(includeGrok) && !droppedAllKeys.has("grok"),
+        includePerplexity: Boolean(includePerplexity) && !droppedAllKeys.has("perplexity"),
+        includeKimi: Boolean(includeKimi) && !droppedAllKeys.has("kimi"),
+        includeErgo: Boolean(includeErgo) && !droppedAllKeys.has("ergo"),
         grokBeYourself: Boolean(grokBeYourself),
-        customSecondaries: Object.values(customSecMap),
+        customSecondaries: Object.values(customSecMap).filter((c) => c && !droppedAllKeys.has(c.key)),
       });
 
       let synthPlan = buildActiveSynthesisPlan(activeDirector);
@@ -7277,7 +7391,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       emit("status", { step: synthNote });
 
       const directorMediaNote = mediaReq.needed ? `${formatCuratedMediaForDirector(peerMediaBundle)}${dirMediaHint}` : "";
-      let finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeerResults)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, customSecMap[activeDirector] || null, { depth, role: "director", attachedBytes });
+      const promotedSelfDraft = (completedMap[activeDirector] && completedMap[activeDirector].ok) ? completedMap[activeDirector] : null;
+      const synthInputs = promotedSelfDraft && !synthPeerResults.some((r) => r.model === activeDirector)
+        ? [promotedSelfDraft, ...synthPeerResults]
+        : synthPeerResults;
+      let finalResult = (promotedSelfDraft && synthPeerResults.length === 0)
+        ? { ...promotedSelfDraft, ok: true }
+        : await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthInputs)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, customSecMap[activeDirector] || null, { depth, role: "director", attachedBytes });
       if (finalResult && finalResult.ok && finalResult.submodelKey) {
         workingSubmodels[activeDirector] = finalResult.submodelKey;
         directorLabel = formatDirectorLabel(activeDirector, finalResult.fellBackFrom || "");
@@ -7289,9 +7409,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         if (isNetworkError(finalResult.text) && !finalResult.bootedForTimeout && !anyPeerAlive) {
           break;
         }
+        if (finalResult?.droppedByUser) droppedAllKeys.add(activeDirector);
         bootedPrimaryKeys.add(activeDirector);
         const fallbackCandidates = ["claude", "codex", "gemini"].filter((k) =>
           !disabledSet.has(k) &&
+          !droppedAllKeys.has(k) &&
           !bootedPrimaryKeys.has(k) &&
           ((k === "gemini" && includeGemini !== false) || (k === "claude" && includeClaude !== false) || (k === "codex" && includeCodex !== false))
         );
@@ -7316,7 +7438,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         directorLabel = formatDirectorLabel(activeDirector, completedMap[activeDirector]?.fellBackFrom || "");
         synthPlan = buildActiveSynthesisPlan(activeDirector);
         const synthPeersForNext = synthPeerResults.filter((r) => r.model !== activeDirector);
-        const failoverNote = `${bootedLabel} did not respond — booted from this prompt. ${directorLabel} taking over synthesis...`;
+        const failoverReason = finalResult?.droppedByUser ? "was dropped from this prompt" : "did not respond — booted from this prompt";
+        const failoverNote = `${bootedLabel} ${failoverReason}. ${directorLabel} taking over synthesis...`;
         emit("synth_start", { directorKey: activeDirector, directorLabel, step: failoverNote });
         emit("status", { step: failoverNote });
         finalResult = await runModelWithPrimaryGuard(activeDirector, `${synthPlan.synthPrompt(synthPeersForNext)}${directorMediaNote}${ESSAY_TITLE_INSTRUCTION}`, workingSubmodels[activeDirector] || submodels[activeDirector], timeoutSec, runAuthCtx, fileImages, null, { depth, role: "director", attachedBytes });
@@ -7376,9 +7499,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       for (const pr of peerResults) recordOpenRouterLimit(pr);
       const teamElapsed = Date.now() - runStartedAt;
       const teamInvolvedSet = new Set([activeDirector, ...peerResults.map((r) => r.model)].filter(Boolean));
-      const intendedIncludeGemini = includeGemini !== false;
-      const intendedIncludeClaude = includeClaude !== false;
-      const intendedIncludeCodex = includeCodex !== false;
+      const intendedIncludeGemini = (includeGemini !== false) && !droppedAllKeys.has("gemini");
+      const intendedIncludeClaude = (includeClaude !== false) && !droppedAllKeys.has("claude");
+      const intendedIncludeCodex = (includeCodex !== false) && !droppedAllKeys.has("codex");
       const intendedEnsembleModels = [...new Set([
         activeDirector,
         ...(intendedIncludeGemini ? ["gemini"] : []),
@@ -7430,7 +7553,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             key: r.model,
             label: r.label,
             role: secSet.has(r.model) ? "secondary" : "primary",
-            status: r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done"),
+            status: r.droppedByUser ? "dropped" : (r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done")),
             partial: Boolean(r.partial),
             bootLimitSec: Number(r.bootLimitSec || 0),
             elapsedMs: r.elapsedMs || 0,
@@ -10505,6 +10628,110 @@ const server = http.createServer(async (req, res) => {
       chat.updatedAt = new Date().toISOString();
       saveStore(store, reqUser);
       await executeRunWithCheckpoints(chat.id, res, reqUser);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/drop-model") {
+      const body = await readBody(req);
+      const reqChatId = String(body.chatId || "").trim();
+      const reqClientRunId = String(body.clientRunId || "").trim();
+      const modelKey = String(body.modelKey || "").trim();
+      if (!modelKey) {
+        sendJson(res, 400, { error: "Missing modelKey." });
+        return;
+      }
+
+      let resolvedChatId = reqChatId;
+      if (!resolvedChatId && reqClientRunId) {
+        for (const [cId, live] of activeRunLiveState.entries()) {
+          if (live && live.clientRunId === reqClientRunId) {
+            resolvedChatId = cId;
+            break;
+          }
+        }
+      }
+
+      const store = loadStore(reqUser);
+      const targetChat = store.chats.find((c) =>
+        (resolvedChatId && c.id === resolvedChatId) ||
+        (reqClientRunId && (c.clientRunId === reqClientRunId || c.pendingRun?.clientRunId === reqClientRunId))
+      );
+      if (targetChat && !resolvedChatId) resolvedChatId = targetChat.id;
+
+      const live = resolvedChatId ? activeRunLiveState.get(resolvedChatId) : null;
+      if (!live && (!targetChat || !targetChat.pendingRun)) {
+        sendJson(res, 404, { error: "No active prompt found." });
+        return;
+      }
+
+      if (targetChat && targetChat.pendingRun) {
+        const pr = targetChat.pendingRun;
+        const prevDropped = Array.isArray(pr.droppedModels) ? pr.droppedModels : [];
+        if (!prevDropped.includes(modelKey)) pr.droppedModels = [...prevDropped, modelKey];
+        if (modelKey === "gemini") pr.includeGemini = false;
+        else if (modelKey === "claude") pr.includeClaude = false;
+        else if (modelKey === "codex") pr.includeCodex = false;
+        else if (modelKey === "mistral") pr.includeMistral = false;
+        else if (modelKey === "deepseek") pr.includeDeepSeek = false;
+        else if (modelKey === "grok") pr.includeGrok = false;
+        else if (modelKey === "perplexity") pr.includePerplexity = false;
+        else if (modelKey === "kimi") pr.includeKimi = false;
+        else if (modelKey === "ergo") pr.includeErgo = false;
+        if (Array.isArray(pr.customSecondaries)) {
+          pr.customSecondaries = pr.customSecondaries.filter((c) => c && c.key !== modelKey);
+        }
+        if (pr.completedPeers && pr.completedPeers[modelKey] && !pr.completedPeers[modelKey].ok) {
+          delete pr.completedPeers[modelKey];
+        }
+        targetChat.updatedAt = new Date().toISOString();
+        saveStore(store, reqUser);
+      }
+
+      let droppedLabel = modelKey;
+      let nextDirectorInfo = null;
+      if (live) {
+        live.droppedModels.add(modelKey);
+        delete live.livePartials[modelKey];
+        if (typeof live.prettyProviderName === "function") {
+          droppedLabel = live.prettyProviderName(modelKey);
+        }
+        const ctrl = live.modelControllers.get(modelKey);
+        if (ctrl) {
+          try { ctrl.abort("dropped_by_user"); } catch {}
+        }
+        const trigger = live.dropTriggers.get(modelKey);
+        if (typeof trigger === "function") {
+          try { trigger(); } catch {}
+        }
+        // If user dropped the Director while Phase 1 peers are still running, preview the new Director immediately in Task history
+        if (live.director === modelKey && !live.modelControllers.has(modelKey)) {
+          const candKeys = ["claude", "codex", "gemini", ...(live.plannedPeers || [])].filter(
+            (k) => k && k !== modelKey && !live.droppedModels.has(k)
+          );
+          if (candKeys[0]) {
+            const nk = candKeys[0];
+            const nLbl = typeof live.prettyProviderName === "function" ? `${live.prettyProviderName(nk)} (Director)` : nk;
+            nextDirectorInfo = { key: nk, label: nLbl };
+          }
+        }
+        if (typeof live.emit === "function") {
+          live.emit("model_dropped", {
+            chatId: resolvedChatId,
+            model: modelKey,
+            label: droppedLabel,
+            nextDirector: nextDirectorInfo,
+            step: `${droppedLabel} dropped — continuing without it...`,
+          });
+        }
+      }
+
+      sendJson(res, 200, {
+        ok: true,
+        chatId: resolvedChatId,
+        droppedModel: modelKey,
+        label: droppedLabel,
+        nextDirector: nextDirectorInfo,
+      });
       return;
     }
 
