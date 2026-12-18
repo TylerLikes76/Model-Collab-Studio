@@ -3952,6 +3952,17 @@
       border-color: var(--accent);
       color: var(--accent);
     }
+    .welcome-ctl-btn.is-disabled-iphone,
+    .welcome-ctl-btn:disabled,
+    html.is-iphone-device #welcomeFilmFsBtn {
+      opacity: 0.42;
+      background: var(--muted-bg) !important;
+      border-color: var(--border) !important;
+      color: var(--muted) !important;
+      cursor: not-allowed !important;
+      pointer-events: none;
+      box-shadow: none !important;
+    }
     .welcome-scrub-wrap {
       flex: 1 1 auto;
       min-width: 120px;
@@ -7002,7 +7013,7 @@
             <ol class="welcome-step-list">
               <li class="welcome-step-item"><span class="welcome-step-num">1</span><span><strong>Download from GitHub:</strong> Visit <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;text-decoration:none;">github.com/TylerLikes76/Model-Collab-Studio</a>, click the green <strong>Code</strong> button, choose <strong>Download ZIP</strong> (or <span class="welcome-code-pill">git clone</span>), and unzip the folder onto your computer.</span></li>
               <li class="welcome-step-item"><span class="welcome-step-num">2</span><span><strong>Install Node.js &amp; Connect Models:</strong> Install free <strong>Node.js 20+</strong>, then either sign in once to your <span class="welcome-code-pill">claude</span>, <span class="welcome-code-pill">codex</span>, and <span class="welcome-code-pill">agy</span> subscription CLIs or paste an <strong>OpenRouter API key</strong> inside <strong>Host Control Panel</strong>.</span></li>
-              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Open as Your Own Local Host:</strong> On Mac, double-click <span class="welcome-code-pill">Open Model Collab App.command</span> (or run <span class="welcome-code-pill">node app/server.mjs</span> on Mac, Windows, or Linux). Your browser opens <span class="welcome-code-pill">localhost:3847</span> immediately — completely independent and private.</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Open as Your Own Local Host:</strong> Double-click <span class="welcome-code-pill">Open Model Collab App.command</span> on Mac or <span class="welcome-code-pill">Open Model Collab App.bat</span> on Windows PC (or run <span class="welcome-code-pill">node app/server.mjs</span> on Mac, Windows, or Linux). Your browser opens <span class="welcome-code-pill">localhost:3847</span> immediately — completely independent and private.</span></li>
             </ol>
           </article>
           <article class="welcome-diptych-card">
@@ -18724,7 +18735,24 @@
         }
         syncFilmFsButtons();
       };
+      const isIphoneWelcomeDevice = () => {
+        const ua = String((navigator && navigator.userAgent) || "");
+        if (/\biPhone\b|\biPod\b/i.test(ua)) return true;
+        const touchPts = Number((navigator && navigator.maxTouchPoints) || 0);
+        const shortSide = Math.min(Number(window.screen && window.screen.width) || 9999, Number(window.screen && window.screen.height) || 9999);
+        return touchPts > 1 && shortSide > 0 && shortSide <= 450;
+      };
+      if (isIphoneWelcomeDevice()) {
+        document.documentElement.classList.add("is-iphone-device");
+        if (fsBtn) {
+          fsBtn.disabled = true;
+          fsBtn.classList.add("is-disabled-iphone");
+          fsBtn.setAttribute("aria-disabled", "true");
+          fsBtn.title = "Full Screen is unavailable on iPhone";
+        }
+      }
       const enterWelcomeFilmFullscreen = async () => {
+        if (isIphoneWelcomeDevice()) return;
         if (!filmCard) return;
         if (filmCard.requestFullscreen) {
           try {
@@ -18744,6 +18772,7 @@
       };
       if (fsBtn) {
         fsBtn.onclick = () => {
+          if (isIphoneWelcomeDevice() || fsBtn.disabled) return;
           if (isFilmFs()) exitWelcomeFilmFullscreen();
           else enterWelcomeFilmFullscreen();
         };
@@ -19712,7 +19741,7 @@
         lines.push(`${sender} wanted to share an overview of Model Collab Studio with you.`, "");
       }
       lines.push(
-        "Explore the informational Welcome Page & watch the short narrated Mozartian film:",
+        "Explore the informational Welcome Page & watch the brief introductory film:",
         welcomeUrl,
         "",
         "Model Collab Studio convenes Claude, ChatGPT, and Gemini in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, Amazon Ergo, and customizable specialists like Qwen or Llama — composing one unified Director synthesis above while keeping every model's raw, unedited dissent intact below.",
@@ -20420,7 +20449,7 @@
         steps: [
           "Download or clone the Model Collab Studio folder onto your PC (for example, Desktop\\Model Collab).",
           "Install Node.js 20+ and sign in once to the AI CLIs you subscribe to (Claude Code, Codex, and/or Gemini).",
-          "Run the start command below inside that folder, then open the local app on port 3847."
+          "Double-click Open Model Collab App.bat inside that folder (or run the start command below), and your browser opens localhost:3847 automatically."
         ],
         cmd: "npm start"
       },

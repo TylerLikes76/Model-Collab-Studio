@@ -16,7 +16,7 @@ import os from "node:os";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { spawn, spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,15 +37,90 @@ const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_
   : 25;
 const APP_VERSION = "4.2";
 
-const EXTRA_PATHS = [
-  path.join(os.homedir(), ".local", "bin"),
-  "/opt/homebrew/bin",
-  "/usr/local/bin",
-  path.join(os.homedir(), ".claude", "local"),
-  path.join(os.homedir(), ".antigravity", "bin"),
-];
-const MERGED_PATH = [...EXTRA_PATHS, process.env.PATH || ""].filter(Boolean).join(":");
-const CLI_ENV = { ...process.env, PATH: MERGED_PATH };
+const IS_WIN = process.platform === "win32";
+const IS_MAC = process.platform === "darwin";
+
+const EXTRA_PATHS = IS_WIN
+  ? [
+      process.env.APPDATA ? path.join(process.env.APPDATA, "npm") : "",
+      process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Programs", "nodejs") : "",
+      process.env.ProgramFiles ? path.join(process.env.ProgramFiles, "nodejs") : "C:\\Program Files\\nodejs",
+      path.join(os.homedir(), ".local", "bin"),
+      path.join(os.homedir(), ".claude", "local"),
+      path.join(os.homedir(), ".claude", "bin"),
+      path.join(os.homedir(), ".antigravity", "bin"),
+    ]
+  : [
+      path.join(os.homedir(), ".local", "bin"),
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+      path.join(os.homedir(), ".claude", "local"),
+      path.join(os.homedir(), ".antigravity", "bin"),
+    ];
+const CURRENT_ENV_PATH = process.env.PATH || process.env.Path || "";
+const MERGED_PATH = [...EXTRA_PATHS, CURRENT_ENV_PATH].filter(Boolean).join(path.delimiter);
+const CLI_ENV = (() => {
+  const envCopy = { ...process.env, PATH: MERGED_PATH };
+  if (IS_WIN) {
+    for (const k of Object.keys(envCopy)) {
+      if (k.toLowerCase() === "path" && k !== "PATH") delete envCopy[k];
+    }
+  }
+  return envCopy;
+})();
+
+function resolveCliSpawnSpec(cmd, args = [], promptForFallback = "") {
+  if (!IS_WIN) {
+    return { file: cmd, args, shell: false, pipePromptViaStdin: false };
+  }
+  const pathDirs = MERGED_PATH.split(path.delimiter).map((d) => d.trim()).filter(Boolean);
+  // 1. Prefer native .exe binary directly (shell: false, zero cmd.exe length limits)
+  for (const dir of pathDirs) {
+    const exeCand = path.join(dir, `${cmd}.exe`);
+    try {
+      if (fs.existsSync(exeCand)) {
+        return { file: exeCand, args, shell: false, pipePromptViaStdin: false };
+      }
+    } catch {}
+  }
+  // 2. Check npm .cmd / .bat shims and unwrap the underlying Node .js script if possible
+  for (const ext of [".cmd", ".bat"]) {
+    for (const dir of pathDirs) {
+      const shimPath = path.join(dir, `${cmd}${ext}`);
+      try {
+        if (!fs.existsSync(shimPath)) continue;
+        const shimText = fs.readFileSync(shimPath, "utf8");
+        const m = shimText.match(/"(?:%~dp0|%dp0%)\\?([^"\r\n]+?\.(?:m|c)?js)"/i);
+        if (m && m[1]) {
+          const jsEntry = path.resolve(dir, m[1].replace(/\\/g, path.sep));
+          if (fs.existsSync(jsEntry)) {
+            return { file: process.execPath, args: [jsEntry, ...args], shell: false, pipePromptViaStdin: false };
+          }
+        }
+        // Fallback to .cmd via shell; if prompt arg is huge (>6000 chars), pipe prompt via stdin instead of cmdline
+        if (promptForFallback && promptForFallback.length > 6000) {
+          const filteredArgs = args.filter((a) => a !== promptForFallback);
+          return { file: shimPath, args: filteredArgs, shell: true, pipePromptViaStdin: true };
+        }
+        return { file: shimPath, args, shell: true, pipePromptViaStdin: false };
+      } catch {}
+    }
+  }
+  return { file: cmd, args, shell: true, pipePromptViaStdin: Boolean(promptForFallback && promptForFallback.length > 6000) };
+}
+
+function terminateCliProcess(child, force = false) {
+  if (!child) return;
+  if (IS_WIN && child.pid) {
+    try {
+      spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore", windowsHide: true }).unref();
+      return;
+    } catch {}
+  }
+  try {
+    child.kill(force ? "SIGKILL" : "SIGTERM");
+  } catch {}
+}
 
 for (const dir of [DATA_DIR, UPLOADS_DIR, GENERATED_DIR, GUEST_CHATS_DIR]) {
   if (!fs.existsSync(dir)) {
@@ -3022,13 +3097,16 @@ function prunePdfExportCache() {
 
 function checkCli(cmd) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, ["--version"], {
+    const spec = resolveCliSpawnSpec(cmd, ["--version"]);
+    const child = spawn(spec.file, spec.args, {
       env: CLI_ENV,
+      shell: spec.shell,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let out = "";
     const timer = setTimeout(() => {
-      child.kill("SIGTERM");
+      terminateCliProcess(child, true);
       resolve({ available: false, version: "" });
     }, 5000);
     child.stdout.on("data", (d) => (out += d.toString()));
@@ -4542,12 +4620,16 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
   return new Promise((resolve) => {
     const started = Date.now();
     const cliWorkDir = fs.existsSync(UPLOADS_DIR) ? UPLOADS_DIR : os.tmpdir();
-    const child = spawn(cfg.cmd, cfg.args, {
+    const spec = resolveCliSpawnSpec(cfg.cmd, cfg.args, cfg.useStdin ? "" : String(prompt || ""));
+    const useStdinFinal = Boolean(cfg.useStdin || spec.pipePromptViaStdin);
+    const child = spawn(spec.file, spec.args, {
       cwd: cliWorkDir,
       env: CLI_ENV,
-      stdio: [cfg.useStdin ? "pipe" : "ignore", "pipe", "pipe"],
+      shell: spec.shell,
+      windowsHide: true,
+      stdio: [useStdinFinal ? "pipe" : "ignore", "pipe", "pipe"],
     });
-    if (cfg.useStdin && child.stdin) {
+    if (useStdinFinal && child.stdin) {
       child.stdin.on("error", () => {});
       try {
         child.stdin.end(String(prompt || ""));
@@ -4600,9 +4682,9 @@ function runModelOnce(modelKey, prompt, submodelChoice, timeoutSeconds = 600, on
     const forceTerminate = () => {
       if (timedOut) return;
       timedOut = true;
-      try { child.kill("SIGTERM"); } catch {}
+      terminateCliProcess(child, false);
       setTimeout(() => {
-        try { child.kill("SIGKILL"); } catch {}
+        terminateCliProcess(child, true);
       }, 1500).unref();
       setTimeout(() => {
         finishOnce(resolveTimeoutOrPartial());
@@ -4783,6 +4865,10 @@ function listWorkspaceFiles(user = null) {
     "Start Model Collab.command",
     "Start with Gemini.command",
     "Open Model Collab App.command",
+    "Open Model Collab App.bat",
+    "Start Model Collab.bat",
+    "README.md",
+    "LICENSE",
   ]);
   const walk = (dir, prefix = "") => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -9000,15 +9086,35 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
 }
 
 function findChromeBinary() {
-  const candidates = [
-    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    "/Applications/Chromium.app/Contents/MacOS/Chromium",
-    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
-    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-  ];
+  const winPf = process.env.ProgramFiles || "C:\\Program Files";
+  const winPf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
+  const winLocal = process.env.LOCALAPPDATA || "";
+  const candidates = IS_WIN
+    ? [
+        path.join(winPf, "Google", "Chrome", "Application", "chrome.exe"),
+        path.join(winPf86, "Google", "Chrome", "Application", "chrome.exe"),
+        winLocal ? path.join(winLocal, "Google", "Chrome", "Application", "chrome.exe") : "",
+        path.join(winPf86, "Microsoft", "Edge", "Application", "msedge.exe"),
+        path.join(winPf, "Microsoft", "Edge", "Application", "msedge.exe"),
+        winLocal ? path.join(winLocal, "Microsoft", "Edge", "Application", "msedge.exe") : "",
+        path.join(winPf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+        winLocal ? path.join(winLocal, "BraveSoftware", "Brave-Browser", "Application", "brave.exe") : "",
+      ].filter(Boolean)
+    : [
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Chromium.app/Contents/MacOS/Chromium",
+        "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/usr/bin/google-chrome",
+        "/usr/bin/google-chrome-stable",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+        "/snap/bin/chromium",
+        "/usr/bin/microsoft-edge",
+      ];
   for (const p of candidates) {
     try {
-      if (fs.existsSync(p)) return p;
+      if (p && fs.existsSync(p)) return p;
     } catch {}
   }
   return null;
@@ -9035,6 +9141,7 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
     const chrome = findChromeBinary();
     if (chrome) {
       fs.mkdirSync(tmpProfile, { recursive: true });
+      const htmlFileUrl = pathToFileURL(tmpHtml).href;
       const r = spawnSync(
         chrome,
         [
@@ -9045,16 +9152,18 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
           "--no-default-browser-check",
           "--no-pdf-header-footer",
           `--print-to-pdf=${tmpPdf}`,
-          `file://${tmpHtml}`,
+          htmlFileUrl,
         ],
-        { timeout: 20000, stdio: "ignore" }
+        { timeout: 20000, stdio: "ignore", windowsHide: true }
       );
       if (r.status === 0 && fs.existsSync(tmpPdf)) {
         const buf = fs.readFileSync(tmpPdf);
         if (buf.length > 100 && buf.subarray(0, 5).toString("ascii") === "%PDF-") return buf;
       }
     }
-    const rtfRes = spawnSync("/usr/bin/textutil", ["-convert", "rtf", "-output", tmpRtf, tmpHtml], {
+    const rtfRes = !IS_MAC
+      ? { status: 1 }
+      : spawnSync("/usr/bin/textutil", ["-convert", "rtf", "-output", tmpRtf, tmpHtml], {
       timeout: 12000,
       stdio: "ignore",
     });
@@ -12471,17 +12580,34 @@ const server = http.createServer(async (req, res) => {
       if (target === "mail") {
         const subject = capPrintTitle(String(body.subject || (found && found.chat && found.chat.title) || "Model Collab Studio Response").trim(), 180);
         const bodyText = String(body.note || "").trim() || `Please see the attached PDF (${filename}).`;
-        const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: outPath });
-        if (!ok) {
-          spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        if (IS_MAC) {
+          const ok = openMacMailCompose({ fromEmail, toEmail, subject, bodyText, attachmentPath: outPath });
+          if (!ok) {
+            spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+          }
+          sendMacJson(200, { ok: true, target: "mail", filename, usedFrom: ok ? fromEmail : "", savedToDownloads });
+          return;
         }
-        sendMacJson(200, { ok: true, target: "mail", filename, usedFrom: ok ? fromEmail : "", savedToDownloads });
+        const mailtoUrl = `mailto:${encodeURIComponent(toEmail || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+        if (IS_WIN) {
+          spawn("explorer.exe", [`/select,${outPath}`], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+          spawn("cmd", ["/c", "start", "", mailtoUrl], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        } else {
+          spawn("xdg-open", [mailtoUrl], { detached: true, stdio: "ignore" }).unref();
+        }
+        sendMacJson(200, { ok: true, target: "mail", filename, usedFrom: "", savedToDownloads });
         return;
       }
       if (target === "messages") {
-        const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-        spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
-        spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        if (IS_MAC) {
+          const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
+          spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        } else if (IS_WIN) {
+          spawn("explorer.exe", [`/select,${outPath}`], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        } else {
+          spawn("xdg-open", [path.dirname(outPath)], { detached: true, stdio: "ignore" }).unref();
+        }
         sendMacJson(200, { ok: true, target: "messages", filename, savedToDownloads });
         return;
       }
@@ -12523,14 +12649,26 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (target === "mail") {
-        spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        if (IS_MAC) {
+          spawn("/usr/bin/open", ["-a", "Mail", outPath], { detached: true, stdio: "ignore" }).unref();
+        } else if (IS_WIN) {
+          spawn("explorer.exe", [`/select,${outPath}`], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        } else {
+          spawn("xdg-open", [outPath], { detached: true, stdio: "ignore" }).unref();
+        }
         sendJson(res, 200, { ok: true, target: "mail", filename });
         return;
       }
       if (target === "messages") {
-        const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-        spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
-        spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        if (IS_MAC) {
+          const safePath = outPath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+          spawnSync("/usr/bin/osascript", ["-e", `set the clipboard to POSIX file "${safePath}"`], { timeout: 5000 });
+          spawn("/usr/bin/open", ["-a", "Messages"], { detached: true, stdio: "ignore" }).unref();
+        } else if (IS_WIN) {
+          spawn("explorer.exe", [`/select,${outPath}`], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+        } else {
+          spawn("xdg-open", [path.dirname(outPath)], { detached: true, stdio: "ignore" }).unref();
+        }
         sendJson(res, 200, { ok: true, target: "messages", filename });
         return;
       }
