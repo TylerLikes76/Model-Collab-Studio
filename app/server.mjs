@@ -591,7 +591,7 @@ const PROVIDER_FLAGSHIP_PATTERNS = {
 
 function isDisallowedModelIdOrLabel(id, label = "") {
   const s = `${id || ""} ${label || ""}`.toLowerCase();
-  if (!id || /:(free|beta|extended|nitro|floor|online)/i.test(id)) return true;
+  if (!id || /:(free|beta|extended|nitro|floor|online|batch)/i.test(id)) return true;
   return DISALLOWED_MODEL_PATTERN.test(s);
 }
 
@@ -678,40 +678,96 @@ async function checkProviderModelUpdates(forceRefresh = false) {
   let totalNewCount = 0;
 
   for (const cfg of MODEL_UPDATE_PROVIDERS) {
+    const builtinTable = SUBMODELS[cfg.provider] || {};
+    const customTable = settings?.customSubmodels?.[cfg.provider] || {};
     const providerTable = allSubs[cfg.provider] || {};
+    const builtInDefaultKey = DEFAULT_SUBMODELS[cfg.provider] || Object.keys(builtinTable)[0] || "";
+    const builtInDefaultLabel = providerTable[builtInDefaultKey]?.label || builtinTable[builtInDefaultKey]?.label || builtInDefaultKey || "Default";
     const currentDefaultKey = allDefs[cfg.provider];
     const currentDefaultLabel = providerTable[currentDefaultKey]?.label || currentDefaultKey || "Default";
-    const existingIds = new Set(
-      Object.values(providerTable).map((m) => String(m.openrouterId || "").toLowerCase()).filter(Boolean)
+    const currentDefaultOrId = String(providerTable[currentDefaultKey]?.openrouterId || "").toLowerCase();
+
+    const builtinIds = new Set(
+      Object.values(builtinTable).map((m) => String(m?.openrouterId || "").toLowerCase()).filter(Boolean)
     );
+    const lineupById = new Map();
+    for (const [subKey, subVal] of Object.entries(providerTable)) {
+      const orIdLower = String(subVal?.openrouterId || "").toLowerCase();
+      if (!orIdLower) continue;
+      const isCustom = Boolean(customTable && customTable[subKey] && !builtinTable[subKey]);
+      if (!lineupById.has(orIdLower) || subKey === currentDefaultKey) {
+        lineupById.set(orIdLower, { key: subKey, label: subVal?.label || subKey, isCustom });
+      }
+    }
 
     const vendorModels = catalog
       .filter((m) => m && typeof m.id === "string" && m.id.toLowerCase().startsWith(cfg.prefix) && isEligibleChatModel(m, cfg.provider))
       .sort((a, b) => Number(b.created || 0) - Number(a.created || 0));
 
-    let maxKnownCreated = 0;
+    let maxBuiltinCreated = 0;
     for (const m of vendorModels) {
-      if (existingIds.has(m.id.toLowerCase())) {
+      if (builtinIds.has(m.id.toLowerCase())) {
         const c = Number(m.created || 0);
-        if (c > maxKnownCreated) maxKnownCreated = c;
+        if (c > maxBuiltinCreated) maxBuiltinCreated = c;
+      }
+    }
+    if (maxBuiltinCreated === 0) {
+      for (const m of vendorModels) {
+        if (lineupById.has(m.id.toLowerCase())) {
+          const c = Number(m.created || 0);
+          if (c > maxBuiltinCreated) maxBuiltinCreated = c;
+        }
       }
     }
 
-    let candidates = [];
-    if (maxKnownCreated > 0) {
-      candidates = vendorModels.filter((m) => !existingIds.has(m.id.toLowerCase()) && Number(m.created || 0) > maxKnownCreated);
+    const unaddedCandidates = maxBuiltinCreated > 0
+      ? vendorModels.filter((m) => !lineupById.has(m.id.toLowerCase()) && Number(m.created || 0) > maxBuiltinCreated).slice(0, 3)
+      : [];
+
+    const customAddedModels = [];
+    const seenIdsLower = new Set(unaddedCandidates.map((m) => m.id.toLowerCase()));
+    for (const [subKey, customVal] of Object.entries(customTable)) {
+      if (!customVal || typeof customVal !== "object" || builtinTable[subKey]) continue;
+      const orId = String(customVal.openrouterId || "").trim();
+      if (!orId) continue;
+      const orLower = orId.toLowerCase();
+      if (seenIdsLower.has(orLower) || builtinIds.has(orLower)) continue;
+      seenIdsLower.add(orLower);
+      const liveMatch = vendorModels.find((vm) => vm.id.toLowerCase() === orLower);
+      customAddedModels.push(liveMatch || {
+        id: orId,
+        name: customVal.label || orId,
+        created: 0,
+        context_length: 0,
+      });
     }
 
-    const newerModels = candidates.slice(0, 3).map((m) => {
-      const dismissed = dismissedSet.has(m.id);
-      if (!dismissed) unseenCount += 1;
-      totalNewCount += 1;
+    const combinedModels = [...unaddedCandidates, ...customAddedModels].sort(
+      (a, b) => Number(b.created || 0) - Number(a.created || 0)
+    );
+
+    const newerModels = combinedModels.map((m) => {
+      const idLower = String(m.id || "").toLowerCase();
+      const lineupEntry = lineupById.get(idLower) || null;
+      const inLineup = Boolean(lineupEntry);
+      const isCustom = Boolean(lineupEntry?.isCustom);
+      const submodelKey = lineupEntry ? lineupEntry.key : slugifyModelKey(m.id);
+      const isDefault = Boolean(inLineup && (currentDefaultKey === submodelKey || (currentDefaultOrId && currentDefaultOrId === idLower)));
+      const dismissed = !inLineup && dismissedSet.has(m.id);
+      if (!inLineup) {
+        if (!dismissed) unseenCount += 1;
+        totalNewCount += 1;
+      }
       return {
         id: m.id,
         name: String(m.name || m.id),
-        shortLabel: cleanModelShortLabel(m.name, m.id),
+        shortLabel: lineupEntry?.label || cleanModelShortLabel(m.name, m.id),
         created: Number(m.created || 0),
         contextLength: Number(m.context_length || 0),
+        inLineup,
+        isCustom,
+        submodelKey,
+        isDefault,
         dismissed,
       };
     });
@@ -720,6 +776,8 @@ async function checkProviderModelUpdates(forceRefresh = false) {
       updates.push({
         provider: cfg.provider,
         company: cfg.company,
+        builtInDefaultKey,
+        builtInDefaultLabel,
         currentDefaultKey,
         currentDefaultLabel,
         newerModels,
@@ -10140,32 +10198,48 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const rawItems = Array.isArray(body.items) ? body.items : (body.provider && body.id ? [body] : []);
         if (!rawItems.length) {
-          sendJson(res, 400, { error: "No models specified to adopt." });
+          sendJson(res, 400, { error: "No models specified to add." });
           return;
         }
+        const globalSetAsDefault = body?.setAsDefault === true;
         const settings = loadSettings();
         if (!settings.customSubmodels || typeof settings.customSubmodels !== "object") settings.customSubmodels = {};
         if (!settings.defaultSubmodels || typeof settings.defaultSubmodels !== "object") settings.defaultSubmodels = {};
         const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
         const adopted = [];
+        const defaultChangedProviders = [];
         for (const item of rawItems) {
           const provider = String(item?.provider || "").trim();
           const id = String(item?.id || "").trim();
           if (!provider || !SUBMODELS[provider] || !id || !id.includes("/")) continue;
           if (isDisallowedModelIdOrLabel(id, item?.name || item?.shortLabel || "")) continue;
-          const key = slugifyModelKey(id);
-          const label = cleanModelShortLabel(item?.name || item?.shortLabel || id, id);
-          if (!settings.customSubmodels[provider] || typeof settings.customSubmodels[provider] !== "object") {
-            settings.customSubmodels[provider] = {};
+          const builtinEntry = Object.entries(SUBMODELS[provider]).find(
+            ([, v]) => String(v?.openrouterId || "").toLowerCase() === id.toLowerCase()
+          );
+          let key;
+          let label;
+          if (builtinEntry) {
+            key = builtinEntry[0];
+            label = builtinEntry[1].label || key;
+          } else {
+            key = slugifyModelKey(id);
+            label = cleanModelShortLabel(item?.name || item?.shortLabel || id, id);
+            if (!settings.customSubmodels[provider] || typeof settings.customSubmodels[provider] !== "object") {
+              settings.customSubmodels[provider] = {};
+            }
+            settings.customSubmodels[provider][key] = {
+              cliArg: id.split("/")[1] || id,
+              openrouterId: id,
+              label,
+            };
           }
-          settings.customSubmodels[provider][key] = {
-            cliArg: id.split("/")[1] || id,
-            openrouterId: id,
-            label,
-          };
-          settings.defaultSubmodels[provider] = key;
+          const makeDefault = item?.setAsDefault === true || globalSetAsDefault;
+          if (makeDefault) {
+            settings.defaultSubmodels[provider] = key;
+            if (!defaultChangedProviders.includes(provider)) defaultChangedProviders.push(provider);
+          }
           dismissedSet.add(id);
-          adopted.push({ provider, key, id, label });
+          adopted.push({ provider, key, id, label, setAsDefault: makeDefault });
         }
         settings.dismissedModelUpdateIds = Array.from(dismissedSet);
         saveSettings(settings);
@@ -10173,6 +10247,76 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, {
           ok: true,
           adopted,
+          defaultChangedProviders,
+          submodels: getEffectiveSubmodels(settings),
+          defaults: getEffectiveDefaults(settings),
+        });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/host/model-updates/set-default") {
+        const body = await readBody(req);
+        const provider = String(body?.provider || "").trim();
+        const requestedKey = String(body?.key || "").trim();
+        if (!provider || !SUBMODELS[provider]) {
+          sendJson(res, 400, { error: "Invalid provider." });
+          return;
+        }
+        const settings = loadSettings();
+        if (!settings.defaultSubmodels || typeof settings.defaultSubmodels !== "object") settings.defaultSubmodels = {};
+        const allSubs = getEffectiveSubmodels(settings);
+        const builtInKey = DEFAULT_SUBMODELS[provider];
+        if (!requestedKey || requestedKey === "__builtin__" || requestedKey === builtInKey) {
+          delete settings.defaultSubmodels[provider];
+        } else if (allSubs[provider] && allSubs[provider][requestedKey]) {
+          settings.defaultSubmodels[provider] = requestedKey;
+        } else {
+          sendJson(res, 400, { error: "Submodel is not in this provider lineup yet." });
+          return;
+        }
+        saveSettings(settings);
+        modelUpdatesCache = { checkedAt: 0, payload: null };
+        sendJson(res, 200, {
+          ok: true,
+          provider,
+          defaultChangedProviders: [provider],
+          submodels: getEffectiveSubmodels(settings),
+          defaults: getEffectiveDefaults(settings),
+        });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/host/model-updates/remove") {
+        const body = await readBody(req);
+        const provider = String(body?.provider || "").trim();
+        const key = String(body?.key || "").trim();
+        const id = String(body?.id || "").trim();
+        if (!provider || !SUBMODELS[provider] || !key) {
+          sendJson(res, 400, { error: "Invalid provider or model key." });
+          return;
+        }
+        const settings = loadSettings();
+        const defaultChangedProviders = [];
+        if (settings.customSubmodels?.[provider] && settings.customSubmodels[provider][key]) {
+          const removedOrId = settings.customSubmodels[provider][key]?.openrouterId || id;
+          delete settings.customSubmodels[provider][key];
+          if (Object.keys(settings.customSubmodels[provider]).length === 0) {
+            delete settings.customSubmodels[provider];
+          }
+          if (removedOrId) {
+            const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
+            dismissedSet.add(removedOrId);
+            settings.dismissedModelUpdateIds = Array.from(dismissedSet);
+          }
+        }
+        if (settings.defaultSubmodels?.[provider] === key) {
+          delete settings.defaultSubmodels[provider];
+          defaultChangedProviders.push(provider);
+        }
+        saveSettings(settings);
+        modelUpdatesCache = { checkedAt: 0, payload: null };
+        sendJson(res, 200, {
+          ok: true,
+          provider,
+          defaultChangedProviders,
           submodels: getEffectiveSubmodels(settings),
           defaults: getEffectiveDefaults(settings),
         });

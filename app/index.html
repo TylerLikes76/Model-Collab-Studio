@@ -6425,6 +6425,48 @@
       align-items: center;
       gap: 6px;
       flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .model-update-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .model-update-pill {
+      display: inline-flex;
+      align-items: center;
+      height: 19px;
+      padding: 0 7px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .model-update-pill.in-lineup {
+      background: rgba(22, 163, 74, 0.12);
+      color: var(--ok);
+      border: 1px solid rgba(22, 163, 74, 0.28);
+    }
+    .model-update-pill.is-default {
+      background: rgba(37, 99, 235, 0.12);
+      color: var(--accent);
+      border: 1px solid rgba(37, 99, 235, 0.28);
+    }
+    .model-update-default-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+    .model-updates-notice {
+      margin-bottom: 10px;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      background: rgba(22, 163, 74, 0.09);
+      border: 1px solid rgba(22, 163, 74, 0.25);
+      color: var(--text);
     }
     /* Universal Talk-to-Text Microphone Controls (Mozartian understated SVG) */
     .mic-btn {
@@ -7266,11 +7308,12 @@
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
                 <div class="host-invite-title" style="margin:0;">Newer AI Models Available</div>
                 <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-                  <button type="button" class="archive-tab-btn hidden" id="adoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
+                  <button type="button" class="archive-tab-btn hidden" id="adoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">+ Add All to Lineup</button>
                   <button type="button" class="archive-tab-btn" id="refreshModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Check Now</button>
                 </div>
               </div>
-              <div class="host-invite-sub" style="margin-bottom:10px;">Checks all 9 AI companies in your lineup. When you agree to a newer model, it becomes the new default for that provider across the app (unless a user manually chooses another).</div>
+              <div class="host-invite-sub" style="margin-bottom:10px;">Checks all 9 AI companies for newly released models. Adding a model places it in that provider&rsquo;s dropdown lineup without changing your default model. Use the separate <strong>Make Default</strong> button only if you also want it set as default.</div>
+              <div id="hostModelUpdatesNotice" class="model-updates-notice hidden"></div>
               <div id="hostModelUpdatesBody" class="host-muted" style="font-size:13px;">Checking for newer models…</div>
             </div>
           </section>
@@ -7835,7 +7878,7 @@
     <div class="model-updates-banner hidden" id="modelUpdatesBanner">
       <div id="modelUpdatesBannerText">Newer AI models are available.</div>
       <div class="model-updates-banner-actions">
-        <button type="button" class="archive-tab-btn" id="bannerAdoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set All as Defaults</button>
+        <button type="button" class="archive-tab-btn" id="bannerAdoptAllModelsBtn" style="height:28px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">+ Add All to Lineup</button>
         <button type="button" class="archive-tab-btn" id="reviewModelUpdatesBtn" style="height:28px; padding:0 10px; font-size:12px;">Review</button>
         <button type="button" class="archive-tab-btn" id="dismissBannerLaterBtn" style="height:28px; padding:0 10px; font-size:12px;">Later</button>
       </div>
@@ -8326,13 +8369,16 @@
           return `<option value="${escapeHtml(k)}">${escapeHtml(text)}</option>`;
         }).join("") + `<option value="disabled">${escapeHtml(disableLabel)}</option>`;
         const isValidPrev = prevVal === "disabled" || Boolean(catalog[prevVal]);
+        const forceForProvider = forceUseDefaults === true
+          || (Array.isArray(forceUseDefaults) && forceUseDefaults.includes(provider))
+          || (forceUseDefaults instanceof Set && forceUseDefaults.has(provider));
         let nextVal;
         if (prevVal === "disabled") {
           nextVal = "disabled";
         } else {
-          const shouldUseDefault = forceUseDefaults || !state.userManuallyPickedSubmodel[provider] || !isValidPrev;
+          const shouldUseDefault = forceForProvider || !state.userManuallyPickedSubmodel[provider] || !isValidPrev;
           nextVal = shouldUseDefault && defKey && catalog[defKey] ? defKey : (isValidPrev ? prevVal : orderedKeys[0]);
-          if (forceUseDefaults) state.userManuallyPickedSubmodel[provider] = false;
+          if (forceForProvider) state.userManuallyPickedSubmodel[provider] = false;
         }
         state.submodels[provider] = nextVal;
         sel.value = nextVal;
@@ -20261,13 +20307,32 @@
       }
     }
 
-    function getTopNewestUpdateItems(data) {
+    let modelUpdatesNoticeTimer = null;
+    function showModelUpdatesNotice(msg) {
+      const el = document.getElementById("hostModelUpdatesNotice");
+      if (!el) return;
+      if (modelUpdatesNoticeTimer) clearTimeout(modelUpdatesNoticeTimer);
+      if (!msg) {
+        el.classList.add("hidden");
+        el.textContent = "";
+        return;
+      }
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      modelUpdatesNoticeTimer = setTimeout(() => {
+        el.classList.add("hidden");
+      }, 7500);
+    }
+
+    function getUnaddedUpdateItems(data, { onlyUnseen = false } = {}) {
       const updates = Array.isArray(data?.updates) ? data.updates : [];
       const items = [];
       for (const group of updates) {
-        const unseen = (group.newerModels || []).filter((m) => !m.dismissed);
-        const pick = unseen[0] || (group.newerModels || [])[0];
-        if (pick) items.push({ provider: group.provider, id: pick.id, name: pick.name, shortLabel: pick.shortLabel });
+        for (const m of (group.newerModels || [])) {
+          if (m.inLineup) continue;
+          if (onlyUnseen && m.dismissed) continue;
+          items.push({ provider: group.provider, id: m.id, name: m.name, shortLabel: m.shortLabel });
+        }
       }
       return items;
     }
@@ -20294,15 +20359,16 @@
       }
 
       const updates = Array.isArray(data.updates) ? data.updates : [];
-      const unseenGroups = updates.filter((g) => (g.newerModels || []).some((m) => !m.dismissed));
+      const unseenGroups = updates.filter((g) => (g.newerModels || []).some((m) => !m.inLineup && !m.dismissed));
       const hasUnseen = unseenGroups.length > 0;
+      const unaddedAll = getUnaddedUpdateItems(data, { onlyUnseen: false });
 
       if (dotEl) dotEl.classList.toggle("hidden", !(hasUnseen || state.pendingInviteRequestsCount > 0));
       if (bannerEl && bannerTextEl) {
         if (hasUnseen && !state.modelUpdatesBannerDismissedSession && !isGuestLikeUser(state.user)) {
           const companyNames = unseenGroups.map((g) => g.company.replace(/\s*\([^)]*\)/, "")).slice(0, 4);
           const more = unseenGroups.length > 4 ? ` + ${unseenGroups.length - 4} more` : "";
-          bannerTextEl.innerHTML = `<strong>Newer AI models available</strong> from ${escapeHtml(companyNames.join(", ") + more)}. Agree to make them your new defaults.`;
+          bannerTextEl.innerHTML = `<strong>Newer AI models available</strong> from ${escapeHtml(companyNames.join(", ") + more)}. Add them to your lineup without changing your defaults.`;
           bannerEl.classList.remove("hidden");
         } else {
           bannerEl.classList.add("hidden");
@@ -20311,27 +20377,52 @@
 
       if (!updates.length) {
         const checkedStr = data.checkedAt ? ` · Last checked ${new Date(data.checkedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "";
-        bodyEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">All 9 AI providers are up to date.</span><span class="host-muted">${escapeHtml(checkedStr)}</span>`;
+        bodyEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">All 9 AI provider lineups are up to date.</span><span class="host-muted">${escapeHtml(checkedStr)}</span>`;
         if (adoptAllBtn) adoptAllBtn.classList.add("hidden");
         return;
       }
 
-      if (adoptAllBtn) adoptAllBtn.classList.toggle("hidden", !updates.length);
+      if (adoptAllBtn) adoptAllBtn.classList.toggle("hidden", unaddedAll.length === 0);
 
       bodyEl.innerHTML = updates.map((group) => {
         const rows = (group.newerModels || []).map((m) => {
           const dateStr = fmtModelDate(m.created);
           const ctxStr = m.contextLength ? `${Math.round(m.contextLength / 1000)}k context` : "";
-          const meta = [dateStr ? `Released ${dateStr}` : "", ctxStr, m.dismissed ? "Dismissed" : ""].filter(Boolean).join(" · ");
+          const meta = [dateStr ? `Released ${dateStr}` : "", ctxStr, (!m.inLineup && m.dismissed) ? "Dismissed" : ""].filter(Boolean).join(" · ");
+          const displayLabel = m.shortLabel || m.name;
+          const pills = [
+            m.inLineup ? `<span class="model-update-pill in-lineup">&#10003; In Lineup</span>` : "",
+            m.isDefault ? `<span class="model-update-pill is-default">Default Model</span>` : "",
+          ].filter(Boolean).join("");
+
+          let actionsHtml = "";
+          if (!m.inLineup) {
+            actionsHtml = `
+              <button type="button" class="archive-tab-btn" data-add-lineup-provider="${escapeHtml(group.provider)}" data-add-lineup-id="${escapeHtml(m.id)}" data-add-lineup-name="${escapeHtml(m.name)}" data-add-lineup-label="${escapeHtml(displayLabel)}" data-add-lineup-company="${escapeHtml(group.company)}" data-add-lineup-default="${escapeHtml(group.currentDefaultLabel)}" style="height:27px; padding:0 11px; font-size:12px; font-weight:600; background:var(--accent); color:#fff; border-color:var(--accent);" title="Add ${escapeHtml(displayLabel)} to ${escapeHtml(group.company)} dropdown lineup without changing the default model">+ Add to Lineup</button>
+              <span class="model-update-default-sep" aria-hidden="true"></span>
+              <button type="button" class="archive-tab-btn" data-make-default-provider="${escapeHtml(group.provider)}" data-make-default-id="${escapeHtml(m.id)}" data-make-default-name="${escapeHtml(m.name)}" data-make-default-label="${escapeHtml(displayLabel)}" data-make-default-company="${escapeHtml(group.company)}" style="height:25px; padding:0 8px; font-size:11.5px;" title="Add to lineup and also make ${escapeHtml(displayLabel)} the default model for ${escapeHtml(group.company)}">Make Default</button>
+              ${m.dismissed ? "" : `<button type="button" class="archive-tab-btn" data-dismiss-id="${escapeHtml(m.id)}" style="height:25px; padding:0 8px; font-size:11.5px; color:var(--muted);">Dismiss</button>`}
+            `;
+          } else {
+            const canResetBuiltin = m.isDefault && group.builtInDefaultKey && group.currentDefaultKey !== group.builtInDefaultKey;
+            actionsHtml = `
+              ${!m.isDefault ? `<button type="button" class="archive-tab-btn" data-set-default-provider="${escapeHtml(group.provider)}" data-set-default-key="${escapeHtml(m.submodelKey || "")}" data-set-default-label="${escapeHtml(displayLabel)}" data-set-default-company="${escapeHtml(group.company)}" style="height:25px; padding:0 9px; font-size:11.5px;" title="Set ${escapeHtml(displayLabel)} as the default model for ${escapeHtml(group.company)}">Make Default</button>` : ""}
+              ${canResetBuiltin ? `<button type="button" class="archive-tab-btn" data-reset-default-provider="${escapeHtml(group.provider)}" data-reset-default-label="${escapeHtml(group.builtInDefaultLabel || "Built-in")}" data-reset-default-company="${escapeHtml(group.company)}" style="height:25px; padding:0 8px; font-size:11.5px;" title="Keep ${escapeHtml(displayLabel)} in lineup, but restore ${escapeHtml(group.builtInDefaultLabel || "built-in")} as default">Restore ${escapeHtml(group.builtInDefaultLabel || "Original")} Default</button>` : ""}
+              ${m.isCustom ? `<button type="button" class="archive-tab-btn" data-remove-lineup-provider="${escapeHtml(group.provider)}" data-remove-lineup-key="${escapeHtml(m.submodelKey || "")}" data-remove-lineup-id="${escapeHtml(m.id)}" data-remove-lineup-label="${escapeHtml(displayLabel)}" style="height:25px; padding:0 8px; font-size:11.5px; color:var(--muted);" title="Remove ${escapeHtml(displayLabel)} from ${escapeHtml(group.company)} lineup">Remove</button>` : ""}
+            `;
+          }
+
           return `
             <div class="model-update-row">
               <div>
-                <div class="model-update-name">${escapeHtml(m.shortLabel || m.name)}</div>
+                <div class="model-update-name-row">
+                  <span class="model-update-name">${escapeHtml(displayLabel)}</span>
+                  ${pills}
+                </div>
                 <div class="model-update-meta">${escapeHtml(meta || m.id)}</div>
               </div>
               <div class="model-update-actions">
-                <button type="button" class="archive-tab-btn" data-adopt-provider="${escapeHtml(group.provider)}" data-adopt-id="${escapeHtml(m.id)}" data-adopt-name="${escapeHtml(m.name)}" style="height:27px; padding:0 10px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Agree &amp; Set as Default</button>
-                ${m.dismissed ? "" : `<button type="button" class="archive-tab-btn" data-dismiss-id="${escapeHtml(m.id)}" style="height:27px; padding:0 9px; font-size:12px;">Dismiss</button>`}
+                ${actionsHtml}
               </div>
             </div>
           `;
@@ -20347,13 +20438,62 @@
         `;
       }).join("");
 
-      bodyEl.querySelectorAll("[data-adopt-id]").forEach((btn) => {
+      bodyEl.querySelectorAll("[data-add-lineup-id]").forEach((btn) => {
         btn.onclick = () => {
+          const label = btn.getAttribute("data-add-lineup-label") || btn.getAttribute("data-add-lineup-name");
+          const company = btn.getAttribute("data-add-lineup-company") || "provider";
+          const curDef = btn.getAttribute("data-add-lineup-default") || "current model";
           adoptModelUpdates([{
-            provider: btn.getAttribute("data-adopt-provider"),
-            id: btn.getAttribute("data-adopt-id"),
-            name: btn.getAttribute("data-adopt-name"),
-          }]);
+            provider: btn.getAttribute("data-add-lineup-provider"),
+            id: btn.getAttribute("data-add-lineup-id"),
+            name: btn.getAttribute("data-add-lineup-name"),
+          }], {
+            setAsDefault: false,
+            notice: `Added ${label} to ${company} lineup (${curDef} remains default).`,
+          });
+        };
+      });
+      bodyEl.querySelectorAll("[data-make-default-id]").forEach((btn) => {
+        btn.onclick = () => {
+          const label = btn.getAttribute("data-make-default-label") || btn.getAttribute("data-make-default-name");
+          const company = btn.getAttribute("data-make-default-company") || "provider";
+          adoptModelUpdates([{
+            provider: btn.getAttribute("data-make-default-provider"),
+            id: btn.getAttribute("data-make-default-id"),
+            name: btn.getAttribute("data-make-default-name"),
+            setAsDefault: true,
+          }], {
+            setAsDefault: true,
+            notice: `Added ${label} to ${company} lineup and set it as default.`,
+          });
+        };
+      });
+      bodyEl.querySelectorAll("[data-set-default-key]").forEach((btn) => {
+        btn.onclick = () => {
+          setLineupModelDefault(
+            btn.getAttribute("data-set-default-provider"),
+            btn.getAttribute("data-set-default-key"),
+            `Set ${btn.getAttribute("data-set-default-label") || "model"} as default for ${btn.getAttribute("data-set-default-company") || "provider"}.`
+          );
+        };
+      });
+      bodyEl.querySelectorAll("[data-reset-default-provider]").forEach((btn) => {
+        btn.onclick = () => {
+          setLineupModelDefault(
+            btn.getAttribute("data-reset-default-provider"),
+            "__builtin__",
+            `Restored ${btn.getAttribute("data-reset-default-label") || "original"} as default for ${btn.getAttribute("data-reset-default-company") || "provider"} (added model kept in lineup).`
+          );
+        };
+      });
+      bodyEl.querySelectorAll("[data-remove-lineup-key]").forEach((btn) => {
+        btn.onclick = () => {
+          removeLineupModel(
+            btn.getAttribute("data-remove-lineup-provider"),
+            btn.getAttribute("data-remove-lineup-key"),
+            btn.getAttribute("data-remove-lineup-id"),
+            btn.getAttribute("data-remove-lineup-label")
+          );
         };
       });
       bodyEl.querySelectorAll("[data-dismiss-id]").forEach((btn) => {
@@ -20364,7 +20504,7 @@
     async function checkHostModelUpdates(forceRefresh = false) {
       if (isGuestLikeUser(state.user)) return;
       const bodyEl = document.getElementById("hostModelUpdatesBody");
-      if (forceRefresh && bodyEl) bodyEl.textContent = "Checking all 9 AI companies…";
+      if (forceRefresh && bodyEl && !state.modelUpdatesData) bodyEl.textContent = "Checking all 9 AI companies…";
       try {
         const r = await fetch(`/api/host/model-updates${forceRefresh ? "?refresh=1" : ""}`, { cache: "no-store" });
         if (!r.ok) return;
@@ -20376,28 +20516,75 @@
       }
     }
 
-    async function adoptModelUpdates(items) {
+    async function adoptModelUpdates(items, { setAsDefault = false, notice = "" } = {}) {
       if (!items || !items.length) return;
       const bodyEl = document.getElementById("hostModelUpdatesBody");
-      if (bodyEl) bodyEl.textContent = "Updating default models…";
+      if (bodyEl) bodyEl.textContent = setAsDefault ? "Adding to lineup and updating default…" : "Adding to lineup…";
       try {
         const r = await fetch("/api/host/model-updates/adopt", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items }),
+          body: JSON.stringify({ items, setAsDefault: Boolean(setAsDefault) }),
         });
         const data = await r.json();
         if (!r.ok) {
-          alert(data.error || "Could not update default models.");
+          alert(data.error || "Could not add models to lineup.");
           renderHostModelUpdates();
           return;
         }
-        applySubmodelsAndDefaults(data.submodels, data.defaults, true);
+        const changedDefaults = Array.isArray(data.defaultChangedProviders) ? data.defaultChangedProviders : [];
+        applySubmodelsAndDefaults(data.submodels, data.defaults, changedDefaults.length ? changedDefaults : false);
         renderMessages();
+        showModelUpdatesNotice(notice || (setAsDefault ? "Added to lineup and updated default." : `Added ${items.length === 1 ? "model" : `${items.length} models`} to your lineup (defaults unchanged).`));
         await checkHostModelUpdates(true);
       } catch {
-        alert("Could not update default models right now.");
+        alert("Could not add models to lineup right now.");
         renderHostModelUpdates();
+      }
+    }
+
+    async function setLineupModelDefault(provider, key, notice = "") {
+      if (!provider) return;
+      try {
+        const r = await fetch("/api/host/model-updates/set-default", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider, key }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          alert(data.error || "Could not update default model.");
+          return;
+        }
+        applySubmodelsAndDefaults(data.submodels, data.defaults, [provider]);
+        renderMessages();
+        if (notice) showModelUpdatesNotice(notice);
+        await checkHostModelUpdates(true);
+      } catch {
+        alert("Could not update default model right now.");
+      }
+    }
+
+    async function removeLineupModel(provider, key, id, label = "") {
+      if (!provider || !key) return;
+      try {
+        const r = await fetch("/api/host/model-updates/remove", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider, key, id }),
+        });
+        const data = await r.json();
+        if (!r.ok) {
+          alert(data.error || "Could not remove model from lineup.");
+          return;
+        }
+        const changedDefaults = Array.isArray(data.defaultChangedProviders) ? data.defaultChangedProviders : [];
+        applySubmodelsAndDefaults(data.submodels, data.defaults, changedDefaults.length ? changedDefaults : false);
+        renderMessages();
+        showModelUpdatesNotice(`Removed ${label || key} from lineup.`);
+        await checkHostModelUpdates(true);
+      } catch {
+        alert("Could not remove model from lineup right now.");
       }
     }
 
@@ -20416,9 +20603,20 @@
     const refreshModelUpdatesBtnEl = document.getElementById("refreshModelUpdatesBtn");
     if (refreshModelUpdatesBtnEl) refreshModelUpdatesBtnEl.onclick = () => checkHostModelUpdates(true);
     const adoptAllModelsBtnEl = document.getElementById("adoptAllModelsBtn");
-    if (adoptAllModelsBtnEl) adoptAllModelsBtnEl.onclick = () => adoptModelUpdates(getTopNewestUpdateItems(state.modelUpdatesData));
+    if (adoptAllModelsBtnEl) {
+      adoptAllModelsBtnEl.onclick = () => {
+        const items = getUnaddedUpdateItems(state.modelUpdatesData, { onlyUnseen: false });
+        adoptModelUpdates(items, { setAsDefault: false });
+      };
+    }
     const bannerAdoptAllBtnEl = document.getElementById("bannerAdoptAllModelsBtn");
-    if (bannerAdoptAllBtnEl) bannerAdoptAllBtnEl.onclick = () => adoptModelUpdates(getTopNewestUpdateItems(state.modelUpdatesData));
+    if (bannerAdoptAllBtnEl) {
+      bannerAdoptAllBtnEl.onclick = () => {
+        const unseenItems = getUnaddedUpdateItems(state.modelUpdatesData, { onlyUnseen: true });
+        const items = unseenItems.length ? unseenItems : getUnaddedUpdateItems(state.modelUpdatesData, { onlyUnseen: false });
+        adoptModelUpdates(items, { setAsDefault: false });
+      };
+    }
     const reviewModelUpdatesBtnEl = document.getElementById("reviewModelUpdatesBtn");
     if (reviewModelUpdatesBtnEl) {
       reviewModelUpdatesBtnEl.onclick = () => {
