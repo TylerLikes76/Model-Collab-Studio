@@ -2881,6 +2881,112 @@
       justify-content: space-between;
       gap: 8px;
     }
+    .welcome-invites-ledger-wrap {
+      margin-top: 6px;
+    }
+    .welcome-invites-count {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: var(--muted);
+    }
+    .welcome-invites-ledger {
+      display: flex;
+      flex-direction: column;
+      margin-top: 2px;
+      border-top: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
+    }
+    .welcome-invite-line {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 2px;
+      border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: var(--text);
+      background: transparent;
+    }
+    .welcome-invite-line-info {
+      min-width: 0;
+      flex: 1 1 auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .welcome-invite-line .wi-name {
+      font-weight: 600;
+      color: var(--text);
+    }
+    .welcome-invite-line .wi-email {
+      color: var(--text);
+      font-weight: 500;
+    }
+    .welcome-invite-line .wi-sep {
+      color: var(--muted);
+      opacity: 0.65;
+      margin: 0 5px;
+    }
+    .welcome-invite-line .wi-meta {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .welcome-invite-line .wi-note {
+      color: var(--muted);
+      font-style: italic;
+      font-size: 12px;
+    }
+    .welcome-invite-line .wi-status-joined {
+      color: var(--ok);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .welcome-invite-line .wi-status-req {
+      color: var(--accent);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .welcome-invite-line-actions {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      white-space: nowrap;
+    }
+    .welcome-invite-link-btn {
+      appearance: none;
+      border: none;
+      background: none;
+      padding: 0;
+      margin: 0;
+      font: inherit;
+      font-size: 11.5px;
+      color: var(--muted);
+      cursor: pointer;
+      text-decoration: none;
+      transition: color 0.14s ease;
+    }
+    .welcome-invite-link-btn:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    .welcome-invite-link-btn.wi-remove-btn {
+      font-size: 13.5px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+    .welcome-invite-link-btn.wi-remove-btn:hover {
+      color: var(--danger);
+      text-decoration: none;
+    }
+    .welcome-invites-empty {
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 2px;
+      background: transparent;
+    }
     .archive-card {
       display: flex;
       align-items: center;
@@ -3580,13 +3686,89 @@
       background: var(--bg);
       border: 1px solid var(--border);
     }
-    .welcome-film-viewport:fullscreen {
+    .welcome-fs-exit-top-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--text);
+      background: var(--card);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .welcome-fs-exit-top-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .welcome-film-card:fullscreen,
+    .welcome-film-card:-webkit-full-screen,
+    .welcome-film-card.is-fullscreen {
+      position: fixed;
+      inset: 0;
+      z-index: 100000;
+      width: 100vw;
+      height: 100vh;
+      max-width: 100vw;
+      max-height: 100vh;
+      margin: 0;
       border-radius: 0;
       border: none;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      padding: 14px 24px 16px;
+      box-sizing: border-box;
       background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 9px;
+      overflow: hidden;
+    }
+    .welcome-film-card:fullscreen .welcome-fs-exit-top-btn,
+    .welcome-film-card:-webkit-full-screen .welcome-fs-exit-top-btn,
+    .welcome-film-card.is-fullscreen .welcome-fs-exit-top-btn {
+      display: inline-flex;
+    }
+    .welcome-film-card:fullscreen .welcome-film-viewport,
+    .welcome-film-card:-webkit-full-screen .welcome-film-viewport,
+    .welcome-film-card.is-fullscreen .welcome-film-viewport {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: auto;
+      height: auto;
+      max-width: min(100%, calc((100vh - 215px) * 16 / 9));
+      aspect-ratio: 16 / 9;
+      margin: 0 auto;
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.14);
+    }
+    .welcome-film-card:fullscreen .welcome-film-caption,
+    .welcome-film-card:-webkit-full-screen .welcome-film-caption,
+    .welcome-film-card.is-fullscreen .welcome-film-caption {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+      box-sizing: border-box;
+      font-size: 14.5px;
+    }
+    .welcome-film-card:fullscreen .welcome-film-controls,
+    .welcome-film-card:-webkit-full-screen .welcome-film-controls,
+    .welcome-film-card.is-fullscreen .welcome-film-controls,
+    .welcome-film-card:fullscreen .welcome-movements-bar,
+    .welcome-film-card:-webkit-full-screen .welcome-movements-bar,
+    .welcome-film-card.is-fullscreen .welcome-movements-bar {
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .welcome-film-card:fullscreen .welcome-movements-bar,
+    .welcome-film-card:-webkit-full-screen .welcome-movements-bar,
+    .welcome-film-card.is-fullscreen .welcome-movements-bar {
+      grid-template-columns: repeat(8, minmax(0, 1fr));
     }
     #welcomeFilmCanvas {
       display: block;
@@ -3705,14 +3887,20 @@
       color: var(--accent);
     }
     .welcome-scrub-wrap {
-      flex: 1;
-      min-width: 110px;
+      flex: 1 1 calc(100% - 92px);
+      min-width: 140px;
       display: flex;
       align-items: center;
       gap: 8px;
     }
+    .welcome-film-card:fullscreen .welcome-scrub-wrap,
+    .welcome-film-card:-webkit-full-screen .welcome-scrub-wrap,
+    .welcome-film-card.is-fullscreen .welcome-scrub-wrap {
+      flex: 1 1 180px;
+    }
     .welcome-scrub {
-      flex: 1;
+      flex: 1 1 auto;
+      min-width: 0;
       accent-color: var(--accent);
       cursor: pointer;
       height: 4px;
@@ -3721,12 +3909,14 @@
       font-size: 11.5px;
       font-variant-numeric: tabular-nums;
       color: var(--muted);
-      min-width: 64px;
+      min-width: 68px;
+      white-space: nowrap;
+      flex-shrink: 0;
       text-align: right;
     }
     .welcome-movements-bar {
       display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 5px;
     }
     .welcome-mvt-btn {
@@ -4006,6 +4196,140 @@
       transition: opacity 0.15s ease;
     }
     .welcome-gh-btn:hover { opacity: 0.9; }
+    .welcome-bottom-share-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 14px;
+      padding: 16px 20px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 6px 20px rgba(28, 27, 24, 0.04);
+    }
+    .welcome-bottom-share-actions {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .welcome-share-primary-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 36px;
+      padding: 0 16px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font-ui);
+      font-size: 12.8px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .welcome-share-primary-btn:hover { opacity: 0.92; transform: translateY(-1px); }
+    .welcome-share-sec-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+    .welcome-share-sec-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .welcome-sample-essay-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100020;
+      background: rgba(15, 16, 19, 0.56);
+      backdrop-filter: blur(5px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .welcome-sample-essay-overlay.open { display: flex; }
+    .welcome-sample-essay-sheet {
+      width: min(920px, 100%);
+      max-height: min(88vh, 880px);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .welcome-sample-essay-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--muted-bg);
+    }
+    .welcome-sample-essay-body {
+      padding: 22px 28px 28px;
+      overflow-y: auto;
+      font-family: var(--font-reading);
+      font-size: 15.5px;
+      line-height: 1.66;
+      color: var(--text);
+    }
+    .welcome-sample-essay-body h2 {
+      font-family: var(--font-reading);
+      font-size: 20px;
+      font-weight: 600;
+      margin: 22px 0 8px;
+      color: var(--text);
+    }
+    .welcome-sample-essay-body h3 {
+      font-family: var(--font-reading);
+      font-size: 17px;
+      font-weight: 600;
+      margin: 16px 0 6px;
+      color: var(--accent);
+    }
+    .welcome-sample-essay-body p {
+      margin: 0 0 12px;
+    }
+    .welcome-sample-essay-body ul {
+      margin: 0 0 14px;
+      padding-left: 20px;
+    }
+    .welcome-sample-essay-body li { margin-bottom: 7px; }
+    .welcome-sample-essay-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 16px;
+      font-family: var(--font-ui);
+      font-size: 12.5px;
+      line-height: 1.45;
+    }
+    .welcome-sample-essay-table th,
+    .welcome-sample-essay-table td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      vertical-align: top;
+      text-align: left;
+    }
+    .welcome-sample-essay-table th {
+      background: var(--muted-bg);
+      font-weight: 700;
+      color: var(--text);
+    }
     .welcome-colophon {
       text-align: center;
       padding-top: 12px;
@@ -5977,17 +6301,20 @@
       </section>
 
       <section class="welcome-stage-grid">
-        <div class="welcome-film-card">
+        <div class="welcome-film-card" id="welcomeFilmCard">
           <div class="welcome-film-head">
-            <span class="welcome-film-label">Studio Overview Film · Seven Movements</span>
-            <span class="welcome-film-movement-title" id="welcomeFilmMvtTitle">I. Beyond the Single Oracle</span>
+            <span class="welcome-film-label">Studio Overview Film · Eight Movements</span>
+            <div style="display:inline-flex; align-items:center; gap:10px;">
+              <span class="welcome-film-movement-title" id="welcomeFilmMvtTitle">I. Beyond the Single Oracle</span>
+              <button type="button" class="welcome-fs-exit-top-btn" id="welcomeFilmTopExitFsBtn" title="Exit Full Screen (Esc)">✕ Exit Full Screen</button>
+            </div>
           </div>
           <div class="welcome-film-viewport" id="welcomeFilmViewport">
             <canvas id="welcomeFilmCanvas" width="1280" height="720" aria-label="Animated Mozartian tour of Model Collab Studio"></canvas>
             <div class="welcome-film-poster" id="welcomeFilmPoster">
               <span class="welcome-poster-overline">Mozart K. 581 Basset Clarinet Quintet · Flagship AI Narrated</span>
               <h2 class="welcome-poster-title">How <span class="mc-app-wordmark" style="font-size:0.94em;">Model Collab Studio</span> Works</h2>
-              <p class="welcome-poster-sub">A narrated seven-movement tour of parallel multi-AI synthesis, customizable Secondary models, Cloud vs. Local editions, and self-hosting from GitHub.</p>
+              <p class="welcome-poster-sub">A narrated eight-movement tour showcasing how a complete multi-AI essay is laid out, customizable Secondary models, Cloud vs. Local editions, and self-hosting.</p>
               <button type="button" class="welcome-play-hero-btn" id="welcomeFilmHeroPlayBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
                 <span id="welcomeFilmHeroPlayLbl">Watch the Narrated Film</span>
@@ -6001,23 +6328,30 @@
               <span id="welcomeFilmPlayText">Play</span>
             </button>
             <div class="welcome-scrub-wrap">
-              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="126" step="0.1" value="0" aria-label="Film timeline" />
-              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 2:06</span>
+              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="150" step="0.1" value="0" aria-label="Film timeline" />
+              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 2:30</span>
             </div>
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmEssayBtn" title="Read the complete sample essay on Heidegger’s Destruktion shown in Movement IV">Sample Essay</button>
             <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI flagship warm female narrator (Marin HD)">Narrator On</button>
             <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), Vlad Weverbergh (Stadler basset clarinet) &amp; Terra Nova Collective">Mozart On</button>
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Fullscreen" aria-label="Fullscreen">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmShareBtn" title="Share this Welcome Page &amp; Narrated Film">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              <span>Share</span>
+            </button>
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Full Screen" aria-label="Full Screen">
+              <svg id="welcomeFilmFsIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+              <span id="welcomeFilmFsText">Full Screen</span>
             </button>
           </div>
           <div class="welcome-movements-bar" id="welcomeMovementsBar">
             <button type="button" class="welcome-mvt-btn active" data-mvt="0" title="I. Beyond the Single Oracle">I. Ensemble</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Primary Directors &amp; Infinite Secondary Models">II. Models</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Contrarian Red-Teaming &amp; Triangulation">III. Red-Team</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Full Manuscripts &amp; Five Modes">IV. Folios</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Cloud Version vs. Local Version">V. Editions</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="5" title="VI. Download from GitHub &amp; Become Your Own Host">VI. Self-Host</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="6" title="VII. Private Chambers &amp; Two Ways to Begin">VII. Enter</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Anatomy &amp; Layout of a Complete Synthesis Essay">IV. Full Essay</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Full-Book PDFs, Five Modes &amp; Exhaustive Depth">V. Folios</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="5" title="VI. Cloud Version vs. Local Version">VI. Editions</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="6" title="VII. Download from GitHub &amp; Become Your Own Host">VII. Self-Host</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="7" title="VIII. Private Chambers &amp; Two Ways to Begin">VIII. Enter</button>
           </div>
           <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Vlad Weverbergh, Stadler basset clarinet &amp; Terra Nova Collective · CC BY-SA 4.0) &nbsp;·&nbsp; Narrator: Studio AI Flagship Voice (Marin HD)</div>
         </div>
@@ -6198,9 +6532,39 @@
         </div>
       </section>
 
+      <div class="welcome-bottom-share-bar" id="welcomeBottomShareBar">
+        <div style="font-size:13px; color:var(--muted); line-height:1.48;">
+          <strong style="color:var(--text); font-family:var(--font-reading); font-size:15.5px;">Share <span class="mc-app-wordmark" style="font-size:0.95em;">Model Collab Studio</span> &amp; This Film</strong><br />
+          Send a colleague this informational Welcome Page, the narrated Mozartian tour, and the complete sample essay on Heidegger’s <em>Destruktion</em>.
+          <span id="welcomeBottomShareStatus" style="display:none; margin-left:6px; font-weight:600; color:var(--ok);"></span>
+        </div>
+        <div class="welcome-bottom-share-actions">
+          <button type="button" class="welcome-share-primary-btn" id="welcomeBottomShareBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span>Share This Page</span>
+          </button>
+          <button type="button" class="welcome-share-sec-btn" id="welcomeBottomCopyBtn">Copy Link</button>
+          <button type="button" class="welcome-share-sec-btn" id="welcomeBottomEmailBtn">Email a Friend</button>
+          <button type="button" class="welcome-share-sec-btn" id="welcomeBottomEssayBtn">Read Sample Essay</button>
+        </div>
+      </div>
+
       <footer class="welcome-colophon">
-        <span>✦</span> &nbsp; <strong class="mc-app-wordmark" style="font-size:0.96em;">Model Collab Studio</strong> is non-commercial, MIT open-source software. Request a Guest invitation above, or inspect and self-host the complete source at <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">github.com/TylerLikes76/Model-Collab-Studio</a>. &nbsp; <span>✦</span>
+        <span>✦</span> &nbsp; <strong class="mc-app-wordmark" style="font-size:0.96em;">Model Collab Studio</strong> is non-commercial, MIT open-source software. Request a Guest invitation above, or inspect and self-host the complete source on GitHub. &nbsp; <span>✦</span>
       </footer>
+    </div>
+
+    <div class="welcome-sample-essay-overlay" id="welcomeSampleEssayModal" role="dialog" aria-modal="true" aria-labelledby="welcomeSampleEssayTitle">
+      <div class="welcome-sample-essay-sheet">
+        <div class="welcome-sample-essay-head">
+          <div>
+            <div style="font-size:10.5px; font-weight:700; letter-spacing:0.12em; text-transform:uppercase; color:var(--muted);">Sample Complete Multi-AI Synthesis · Director Essay</div>
+            <div id="welcomeSampleEssayTitle" style="font-family:var(--font-reading); font-size:19px; font-weight:600; color:var(--text);">Unbuilding the Eternal Now: Heidegger’s <em>Destruktion</em> of Presence &amp; Its Afterlife</div>
+          </div>
+          <button type="button" class="cancel-btn" id="welcomeSampleEssayCloseBtn" style="padding:6px 12px; font-weight:700;">✕ Close</button>
+        </div>
+        <div class="welcome-sample-essay-body" id="welcomeSampleEssayBody"></div>
+      </div>
     </div>
   </div>
 
@@ -6379,6 +6743,13 @@
             </form>
             <div class="archive-section-title">Guests &amp; Metrics</div>
             <div id="hostGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+            <div id="hostWelcomeInvitesSection" class="welcome-invites-ledger-wrap">
+              <div class="archive-section-title" style="margin-top:18px;">
+                <span>Informational Page Invitations</span>
+                <span id="hostWelcomeInvitesCount" class="welcome-invites-count"></span>
+              </div>
+              <div id="hostWelcomeInvitesList" class="welcome-invites-ledger"></div>
+            </div>
           </section>
           <section class="host-pane" data-host-pane="secondary">
             <div id="hostSecondaryModelsRoot"></div>
@@ -6613,6 +6984,13 @@
             </form>
             <div class="archive-section-title">Your Sub-Guests</div>
             <div id="mgrSubGuestsList" style="display:flex; flex-direction:column; gap:12px;"></div>
+            <div id="mgrWelcomeInvitesSection" class="welcome-invites-ledger-wrap">
+              <div class="archive-section-title" style="margin-top:18px;">
+                <span>Informational Page Invitations</span>
+                <span id="mgrWelcomeInvitesCount" class="welcome-invites-count"></span>
+              </div>
+              <div id="mgrWelcomeInvitesList" class="welcome-invites-ledger"></div>
+            </div>
           </section>
           <section class="host-pane" data-mgr-pane="options">
             <div id="mgrOptionsPaneRoot"></div>
@@ -10512,7 +10890,7 @@
             } catch {}
           }
           const sendPayload = ctx.kind === "welcome_info"
-            ? { kind: "welcome_info", to: toVal, subject: subjVal, body: bodyVal }
+            ? { kind: "welcome_info", to: toVal, subject: subjVal, body: bodyVal, recipientName: ctx.recipientName || "", personalNote: ctx.personalNote || "" }
             : ctx.kind === "invite"
               ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
               : ctx.kind === "media"
@@ -10525,6 +10903,9 @@
           });
           const sendData = await sendRes.json().catch(() => ({}));
           if (!sendRes.ok) throw new Error(sendData.error || "Could not send email.");
+          if (Array.isArray(sendData.welcomeInvites) && typeof renderWelcomeInvitesLedger === "function") {
+            renderWelcomeInvitesLedger(sendData.welcomeInvites);
+          }
           const onSentCb = ctx.onSent;
           closeEmailComposeModal();
           showToast(ctx.kind === "welcome_info"
@@ -15376,8 +15757,12 @@
     }
 
     function renderSubGuests(subguests) {
+      state.subGuestsCache = Array.isArray(subguests) ? subguests : [];
       renderSubGuestsInto(document.getElementById("subGuestsList"), subguests);
       renderSubGuestsInto(document.getElementById("mgrSubGuestsList"), subguests);
+      if (Array.isArray(state.welcomeInvitesCache) && typeof renderWelcomeInvitesLedger === "function") {
+        renderWelcomeInvitesLedger(state.welcomeInvitesCache);
+      }
     }
 
     async function openSubGuestModal() {
@@ -15393,6 +15778,9 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not load Sub-Guests");
         renderSubGuests(data.subguests || []);
+        if (Array.isArray(data.welcomeInvites) && typeof renderWelcomeInvitesLedger === "function") {
+          renderWelcomeInvitesLedger(data.welcomeInvites);
+        }
       } catch (err) {
         if (list) list.innerHTML = `<div class="archive-empty">${escapeHtml(err.message)}</div>`;
       }
@@ -15574,35 +15962,49 @@
       },
       {
         start: 54,
-        end: 72,
+        end: 78,
         roman: "IV",
-        title: "IV. Full-Book PDFs, Five Modes & Exhaustive Depth",
+        title: "IV. Anatomy & Layout of a Complete Synthesis Essay",
+        caption: "Every full response is laid out like a finished essay rather than a chat fragment. It opens at the top with an essayistic title, subtitle, and framing thesis, then unfolds through Part One's unified synthesis — where shared historical, textual, and analytical ground is organized under clear headings. Part Two maps where each Primary model brings a distinct interpretive angle, followed by Secondary specialist and contrarian critiques from outside the consensus frame — while every model's complete, unedited response card remains preserved directly underneath.",
+      },
+      {
+        start: 78,
+        end: 96,
+        roman: "V",
+        title: "V. Full-Book PDFs, Five Modes & Exhaustive Depth",
         caption: "Upload two-hundred-plus page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation. Switch fluidly between Ask team, Debate, Review, Brainstorm, and Streamline across Brief, Auto, or Exhaustive depth — with zero time cutoffs for deep scholarly and strategic work.",
       },
       {
-        start: 72,
-        end: 90,
-        roman: "V",
-        title: "V. Cloud Version vs. Local Version",
+        start: 96,
+        end: 114,
+        roman: "VI",
+        title: "VI. Cloud Version vs. Local Version",
         caption: "Model Collab Studio comes in two editions. The Cloud Version runs in any browser on iPhone, Android, Mac, or PC through one OpenRouter key, letting a Host invite Guests into isolated private workspaces. The Local Version runs directly on your own computer, driving your personal Claude, ChatGPT, and Gemini subscriptions alongside OpenRouter specialists — with optional Cloud Sync uniting both.",
       },
       {
-        start: 90,
-        end: 108,
-        roman: "VI",
-        title: "VI. Download from GitHub & Become Your Own Host",
+        start: 114,
+        end: 132,
+        roman: "VII",
+        title: "VII. Download from GitHub & Become Your Own Host",
         caption: "Apart from joining as an invited Guest, anyone can visit GitHub, download the open-source files, and become an independent Host with zero permission required. Launch your own Local Version on Mac or PC in minutes, or deploy your own Cloud Version on Render with your own OpenRouter key to invite your own circle of Guests.",
       },
       {
-        start: 108,
-        end: 126,
-        roman: "VII",
-        title: "VII. Private Chambers & Two Ways to Begin",
+        start: 132,
+        end: 150,
+        roman: "VIII",
+        title: "VIII. Private Chambers & Two Ways to Begin",
         caption: "Every Guest works inside an isolated private workspace with formatted print PDFs, direct email sharing, and studio read-aloud. Sign in or request a Guest invitation right on this page — or scroll down to our step-by-step GitHub guide to run Model Collab Studio independently on your own computer.",
       },
     ];
-    const WELCOME_FILM_DURATION = WELCOME_MVT_LEN * WELCOME_FILM_MOVEMENTS.length;
     const WELCOME_MAX_MVT = WELCOME_FILM_MOVEMENTS.length - 1;
+    const WELCOME_FILM_DURATION = WELCOME_FILM_MOVEMENTS[WELCOME_MAX_MVT].end;
+    function getWelcomeMvtIndexAtTime(sec) {
+      const clamped = Math.max(0, Math.min(WELCOME_FILM_DURATION, Number(sec) || 0));
+      for (let i = 0; i < WELCOME_FILM_MOVEMENTS.length; i++) {
+        if (clamped < WELCOME_FILM_MOVEMENTS[i].end - 1e-6) return i;
+      }
+      return WELCOME_MAX_MVT;
+    }
 
     const welcomeFilm = {
       playing: false,
@@ -15811,7 +16213,7 @@
         }
       }).catch(() => {});
       resolveWelcomeNarrationUrl(0).then(() => {
-        [1, 2, 3, 4, 5, 6].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
+        [1, 2, 3, 4, 5, 6, 7].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
       }).catch(() => {});
     }
 
@@ -15972,8 +16374,9 @@
       ctx.scale(dpr, dpr);
       const pal = getWelcomeThemePalette();
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(t / WELCOME_MVT_LEN));
-      const localT = (t - mvtIdx * WELCOME_MVT_LEN) / WELCOME_MVT_LEN;
+      const mvtIdx = getWelcomeMvtIndexAtTime(t);
+      const mvtSpanObj = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const localT = (t - mvtSpanObj.start) / Math.max(1, mvtSpanObj.end - mvtSpanObj.start);
       const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
       // Archival rag paper background
@@ -16022,7 +16425,7 @@
       // Top movement header inside engraving (brand name rendered in exact app --font-brand)
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
       const brandTxt = "Model Collab Studio";
-      const subMvtTxt = `   ·   MOVEMENT ${mvt.roman} OF VII`;
+      const subMvtTxt = `   ·   MOVEMENT ${mvt.roman} OF VIII`;
       ctx.font = "800 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
       const bw = ctx.measureText(brandTxt).width;
       ctx.font = "600 12.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
@@ -16253,7 +16656,282 @@
           ctx.fillText(node.desc, node.x, node.y + 34);
         });
       } else if (mvtIdx === 3) {
-        // Movement IV: Full-Book Folio & Three Tempo Depths
+        // Movement IV: Anatomy & Layout of a Complete Synthesis Essay — Heidegger's Destruktion
+        const p = Math.max(0.92, ease(localT * 7.5));
+        ctx.globalAlpha = p;
+        // Hold longer on the opening essayistic title (first 14% of movement) before smoothly scrolling
+        const scrollRaw = localT <= 0.14 ? 0 : (localT >= 0.90 ? 1 : (localT - 0.14) / 0.76);
+        const scrollProg = ease(scrollRaw);
+
+        // Left Sidebar: How Every Essay Is Laid Out (6-Layer Architectural Map + Raw Panelists Below)
+        const lx = 54, lw = 286;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.roundRect(lx, 120, lw, 92, 13); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SAMPLE PROMPT  ·  ASK TEAM", lx + 16, 143);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "italic 600 14.2px 'Newsreader', Georgia, serif";
+        ctx.fillText("“Explain Heidegger’s ‘destruction’ of", lx + 16, 165);
+        ctx.fillText("the metaphysics of presence…”", lx + 16, 183);
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Gemini Directs  ·  20,951-char Essay", lx + 16, 201);
+
+        // Layout Map Card
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(lx, 222, lw, 294, 13); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.muted;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("HOW EVERY ESSAY IS LAID OUT", lx + 16, 246);
+        const layoutStages = [
+          { label: "1. Essayistic Title & Framing Thesis", at: 0.00 },
+          { label: "2. Part I · Unified Core Synthesis", at: 0.12 },
+          { label: "3. Numbered Sections & Lineage", at: 0.30 },
+          { label: "4. Enduring Critical Objections", at: 0.50 },
+          { label: "5. Part II · Each Primary AI’s Angle", at: 0.62 },
+          { label: "6. Specialist & Contrarian Horizons", at: 0.82 },
+          { label: "7. Raw Unedited Model Cards Below", at: 0.94 },
+        ];
+        let activeStage = 0;
+        for (let i = 0; i < layoutStages.length; i++) {
+          if (scrollProg >= layoutStages[i].at - 0.02) activeStage = i;
+        }
+        layoutStages.forEach((st, idx) => {
+          const sy = 264 + idx * 35;
+          const isAct = idx === activeStage;
+          if (isAct) {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.strokeStyle = pal.accent;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.roundRect(lx + 10, sy - 14, lw - 20, 28, 8); ctx.fill(); ctx.stroke();
+          }
+          ctx.fillStyle = isAct ? pal.accent : (idx < activeStage ? pal.ok : pal.muted);
+          ctx.beginPath(); ctx.arc(lx + 22, sy, isAct ? 4.5 : 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isAct ? pal.ink : pal.muted;
+          ctx.font = `${isAct ? "700" : "500"} 11.7px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillText(st.label, lx + 33, sy + 4);
+        });
+
+        // Bottom-left Raw Panelist Essays Preserved Card
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(lx, 526, lw, 146, 13); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ok;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("RAW MODEL CARDS PRESERVED BELOW", lx + 16, 549);
+        const rawChips = [
+          ["Claude · 13.6k", "ChatGPT · 66.4k"],
+          ["Gemini · 20.9k", "Grok · 2.1k"],
+          ["DeepSeek · 1.4k", "Mistral · Panel"],
+          ["Perplexity · Web", "Kimi & Ergo"],
+        ];
+        rawChips.forEach((pair, rIdx) => {
+          pair.forEach((chip, cIdx) => {
+            const cxChip = lx + 14 + cIdx * 132;
+            const cyChip = 560 + rIdx * 26;
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(cxChip, cyChip, 126, 21, 6); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 10.8px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(chip, cxChip + 8, cyChip + 14.5);
+          });
+        });
+
+        // Right Manuscript Folio Sheet: Complete Scrolling Typeset Essay
+        const fx = 356, fy = 120, fw = 870, fh = 552;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 14); ctx.fill(); ctx.stroke();
+
+        // Folio Top Running Header
+        ctx.fillStyle = pal.mutedBg;
+        ctx.beginPath(); ctx.roundRect(fx + 2, fy + 2, fw - 4, 38, [12, 12, 0, 0]); ctx.fill();
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(fx, fy + 40); ctx.lineTo(fx + fw, fy + 40); ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("DIRECTOR SYNTHESIS FOLIO  ·  ESSAY LAYOUT & ARCHITECTURE", fx + 20, fy + 25);
+        ctx.textAlign = "right";
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(`Folio Scroll ${Math.round(scrollProg * 100)}%  ·  Click “Sample Essay” below to read in full`, fx + fw - 20, fy + 25);
+
+        // Clipped Scrolling Essay Viewport
+        const vx = fx + 28, vy = fy + 48, vw = fw - 60, vh = fh - 58;
+        const totalDocH = 2040;
+        const maxScroll = Math.max(0, totalDocH - vh);
+        const offsetY = vy - scrollProg * maxScroll;
+        const midFolioX = vx + (vw - 8) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(fx + 6, vy - 4, fw - 20, vh + 6);
+        ctx.clip();
+
+        let dy = offsetY + 20;
+
+        // Prominent Essayistic Title Masthead at the Very Top of the Essay
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.fillText("ESSAY  ·  CONTINENTAL METAPHYSICS & POSTWAR LINEAGE", midFolioX, dy);
+        }
+        dy += 30;
+        ctx.fillStyle = pal.ink;
+        ctx.font = "600 27px 'Newsreader', Georgia, serif";
+        if (dy > vy - 35 && dy < vy + vh + 35) {
+          ctx.fillText("Unbuilding the Eternal Now", midFolioX, dy);
+        }
+        dy += 25;
+        ctx.fillStyle = pal.muted;
+        ctx.font = "italic 15.5px 'Newsreader', Georgia, serif";
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.fillText("Heidegger’s Destruktion of the Metaphysics of Presence, Derrida’s Différance, and the Afterlife of Being", midFolioX, dy);
+        }
+        dy += 18;
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(midFolioX - 155, dy); ctx.lineTo(midFolioX - 14, dy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(midFolioX + 14, dy); ctx.lineTo(midFolioX + 155, dy); ctx.stroke();
+          ctx.fillStyle = pal.accent;
+          ctx.font = "12px 'Newsreader', Georgia, serif";
+          ctx.fillText("✦", midFolioX, dy + 4);
+        }
+        dy += 24;
+
+        ctx.textAlign = "left";
+        const drawPara = (lines, fontStr, colStr, lineH = 20, gapAfter = 10) => {
+          ctx.font = fontStr;
+          ctx.fillStyle = colStr;
+          for (const ln of lines) {
+            if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(ln, vx, dy);
+            dy += lineH;
+          }
+          dy += gapAfter;
+        };
+        const drawPartBanner = (kicker, title) => {
+          dy += 8;
+          if (dy + 42 > vy - 35 && dy < vy + vh + 35) {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.strokeStyle = pal.border;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.roundRect(vx, dy - 16, vw - 10, 42, 8); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = pal.accent;
+            ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(kicker, vx + 12, dy - 1);
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 16.5px 'Newsreader', Georgia, serif";
+            ctx.fillText(title, vx + 12, dy + 18);
+          }
+          dy += 44;
+        };
+        const drawSubhead = (txt) => {
+          dy += 4;
+          ctx.font = "600 15.5px 'Newsreader', Georgia, serif";
+          ctx.fillStyle = pal.accent;
+          if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(txt, vx, dy);
+          dy += 21;
+        };
+
+        // Framing Thesis Paragraph
+        drawPara([
+          "One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western",
+          "philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation",
+          "of Being with presence. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s,",
+          "this critique transformed ontology, linguistics, ethics, theology, and political theory by showing that what",
+          "philosophy treats as immediate and foundational is actually the product of concealed temporal and historical relations.",
+        ], "14.3px 'Newsreader', Georgia, serif", pal.ink, 20, 10);
+
+        // Part I
+        drawPartBanner("PART I  ·  SHARED ARCHITECTURE ACROSS THE ENSEMBLE", "Core Synthesis and Consensus");
+
+        drawSubhead("1. What Heidegger Means by Destruktion (Critical Retrieval, Not Demolition)");
+        drawPara([
+          "In §6 of Being and Time (1927), Heidegger adapts Luther’s theological destructio and German Abbau (“un-building”) to",
+          "loosen hardened concepts—substance, subject, essence, actuality—and recover the lived experiences they concealed.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("2. The Diagnosis: Being as Constant Presence (Ousia & Ecstatic Temporality)");
+        drawPara([
+          "• Greek Clue: Ousia meant disposable homestead or estate—modeled on parousia / Anwesenheit (“constant presence”).",
+          "• Vulgar Time vs. Dasein: Metaphysics reduces time to a string of self-contained “nows” (and eternity to nunc stans),",
+          "  missing readiness-to-hand (Zuhandenheit), ecstatic temporality, being-toward-death, and truth as alētheia.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("3. The Later Heidegger: Onto-Theology, Enframing (Gestell), and Ereignis");
+        drawPara([
+          "After the 1930s Kehre, metaphysics appears as onto-theology culminating in modern technology’s Gestell—reducing",
+          "nature and humanity to standing-reserve (Bestand)—requiring convalescent Verwindung and Being thought as Ereignis.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("4. Derrida: From Destruktion to Deconstruction (Logocentrism & Différance)");
+        drawPara([
+          "• Voice vs. Writing: Across his 1967 trio, Derrida dismantles phonocentrism via Husserl’s retention and protention.",
+          "• Différance & Iterability: Every present sign relies on traces and repeatability—making pure self-presence impossible.",
+          "• Turning Heidegger Against Himself: Exposes Heidegger’s nostalgia for Greek origins, yielding hauntology & justice to come.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("5. Postwar Trajectories & Key Objections to the Thesis");
+        drawPara([
+          "• Trajectories: Levinas (diachrony of the Other), Gadamer (fusion of horizons), Deleuze (affirmative difference),",
+          "  Foucault, Butler (performative iterability), Irigaray (phallogocentrism), Nancy, Marion (God Without Being), Vattimo.",
+          "• Objections: Over-homogenizing Plotinus, Aquinas (esse as act), and Hegel; Habermas on performative contradiction.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
+
+        // Part II
+        drawPartBanner("PART II  ·  INTERPRETIVE DIVERGENCE AMONG DIRECTORS", "Where Each Primary AI Stands");
+        drawPara([
+          "• Gemini (Artisanal Poiēsis & Speculative Realism): Traces Greek presence to artisanal production (technē/eidos),",
+          "  contrasts Heidegger’s poetic Gelassenheit with Derrida’s forensic play, and maps Meillassoux & Harman’s 21st-c. mutiny.",
+          "• Claude (Philology & Analytic Cousins): Bridges Continental critique to Adorno’s attack on identity thinking,",
+          "  Wilfrid Sellars’s analytic demolition of the “Myth of the Given,” and Marion vs. Caputo in post-metaphysical theology.",
+          "• ChatGPT (Quasi-Transcendental Mechanics): Unpacks the broken hammer, Husserl’s A–B–C melody, Freud’s Nachträglichkeit,",
+          "  and Derrida’s signature formula—where conditions of possibility are simultaneously conditions of impossibility.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
+
+        // Part III: Specialist Horizons
+        drawPartBanner("SPECIALIST PERSPECTIVES  ·  OUTSIDE THE STANDARD SEMINAR FRAME", "Critical Horizons (DeepSeek & Grok)");
+        drawPara([
+          "• Non-Western Horizon (DeepSeek): Is “metaphysics of presence” an artifact of the Indo-European copula? Contrasts",
+          "  Daoist yǒu/wú polarity, Nāgārjuna’s śūnyatā, and Keiji Nishitani’s Kyoto School critique of relative nothingness.",
+          "• Contrarian Critique (Grok): Rejects a smooth Heidegger-to-Derrida baton-pass, notes how universities routinized",
+          "  deconstruction into a classroom formula, and confronts the political shadow of the Black Notebooks and Geschick.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 12);
+
+        if (dy > vy - 30 && dy < vy + vh + 35) {
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(vx, dy - 10, vw - 12, 34, 9); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.accent;
+          ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText("✦  DIRECTLY BELOW THIS UNIFIED ESSAY: EVERY INDIVIDUAL MODEL’S RAW, UNEDITED RESPONSE CARD  ✦", vx + (vw - 12) / 2, dy + 11);
+        }
+        ctx.restore();
+
+        // Right-margin Folio Scrollbar Track & Thumb
+        const sbX = fx + fw - 14, sbY = vy, sbH = vh - 6;
+        ctx.fillStyle = pal.mutedBg;
+        ctx.beginPath(); ctx.roundRect(sbX, sbY, 6, sbH, 3); ctx.fill();
+        const thumbH = Math.max(44, sbH * (vh / totalDocH));
+        const thumbY = sbY + scrollProg * (sbH - thumbH);
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.roundRect(sbX, thumbY, 6, thumbH, 3); ctx.fill();
+      } else if (mvtIdx === 4) {
+        // Movement V: Full-Book Folio & Three Tempo Depths
         const p = Math.max(0.90, ease(localT * 7.0));
         // Left: Open Engraved Book Folio
         ctx.globalAlpha = p;
@@ -16316,8 +16994,8 @@
           ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
           ctx.fillText(lbl, ex + 84, 530);
         });
-      } else if (mvtIdx === 4) {
-        // Movement V: Cloud Version vs. Local Version Symmetrical Diptych + Cloud Sync
+      } else if (mvtIdx === 5) {
+        // Movement VI: Cloud Version vs. Local Version Symmetrical Diptych + Cloud Sync
         const p = Math.max(0.92, ease(localT * 7.0));
         ctx.globalAlpha = p;
         const cards = [
@@ -16376,8 +17054,8 @@
         ctx.fillText("CLOUD SYNC", 640, 363);
         ctx.font = "italic 13px 'Newsreader', Georgia, serif";
         ctx.fillText("⇄  Same Email", 640, 383);
-      } else if (mvtIdx === 5) {
-        // Movement VI: Download from GitHub & Become Your Own Independent Host
+      } else if (mvtIdx === 6) {
+        // Movement VII: Download from GitHub & Become Your Own Independent Host
         const p = Math.max(0.92, ease(localT * 7.0));
         ctx.globalAlpha = p;
         const steps = [
@@ -16509,7 +17187,7 @@
 
     function syncWelcomeFilmUi() {
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(t / WELCOME_MVT_LEN));
+      const mvtIdx = getWelcomeMvtIndexAtTime(t);
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
       const titleEl = document.getElementById("welcomeFilmMvtTitle");
       if (titleEl) titleEl.textContent = mvt.title;
@@ -16552,9 +17230,11 @@
       welcomeFilm.lastFrameMs = nowMs;
       updateMozartDuckingVolume();
 
-      const curMvt = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
-      const mvtStart = curMvt * WELCOME_MVT_LEN;
-      const mvtEnd = (curMvt + 1) * WELCOME_MVT_LEN;
+      const curMvt = getWelcomeMvtIndexAtTime(welcomeFilm.t);
+      const curMvtObj = WELCOME_FILM_MOVEMENTS[curMvt] || WELCOME_FILM_MOVEMENTS[0];
+      const mvtStart = curMvtObj.start;
+      const mvtEnd = curMvtObj.end;
+      const curMvtLen = Math.max(1, mvtEnd - mvtStart);
 
       if (nowMs < welcomeFilm.stagingHoldUntilMs) {
         welcomeFilm.t = Math.min(mvtStart + 0.45, welcomeFilm.t + dt * 0.16);
@@ -16568,7 +17248,7 @@
         } else if (na && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
           if (Number.isFinite(na.duration) && na.duration > 1) {
             const prog = Math.max(0, Math.min(1, na.currentTime / na.duration));
-            welcomeFilm.t = mvtStart + prog * (WELCOME_MVT_LEN - 1.15);
+            welcomeFilm.t = mvtStart + prog * (curMvtLen - 1.15);
           } else {
             welcomeFilm.t = Math.min(mvtEnd - 1.2, welcomeFilm.t + dt * 0.85);
           }
@@ -16624,7 +17304,7 @@
       welcomeFilm.playing = true;
       const nowPerf = performance.now();
       welcomeFilm.lastFrameMs = nowPerf;
-      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+      const mvtIdx = getWelcomeMvtIndexAtTime(welcomeFilm.t);
 
       // Exact theatrical staging: 0.5s delay before Mozart begins, +0.5s (1.0s total) before narration begins
       const musicDelayMs = welcomeFilm.scoreEnabled ? 500 : 0;
@@ -16670,6 +17350,13 @@
       const scoreBtn = document.getElementById("welcomeFilmScoreBtn");
       const voiceBtn = document.getElementById("welcomeFilmVoiceBtn");
       const fsBtn = document.getElementById("welcomeFilmFsBtn");
+      const topExitFsBtn = document.getElementById("welcomeFilmTopExitFsBtn");
+      const shareFilmBtn = document.getElementById("welcomeFilmShareBtn");
+      const essayFilmBtn = document.getElementById("welcomeFilmEssayBtn");
+      const bottomShareBtn = document.getElementById("welcomeBottomShareBtn");
+      const bottomCopyBtn = document.getElementById("welcomeBottomCopyBtn");
+      const bottomEmailBtn = document.getElementById("welcomeBottomEmailBtn");
+      const bottomEssayBtn = document.getElementById("welcomeBottomEssayBtn");
       const closePrevBtn = document.getElementById("welcomeClosePreviewBtn");
 
       const togglePlay = () => {
@@ -16682,8 +17369,8 @@
       if (scrub) {
         scrub.oninput = () => {
           const newT = Number(scrub.value) || 0;
-          const prevMvt = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
-          const nextMvt = Math.min(WELCOME_MAX_MVT, Math.floor(newT / WELCOME_MVT_LEN));
+          const prevMvt = getWelcomeMvtIndexAtTime(welcomeFilm.t);
+          const nextMvt = getWelcomeMvtIndexAtTime(newT);
           welcomeFilm.t = newT;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled && nextMvt !== prevMvt) {
             welcomeFilm.sessionToken += 1;
@@ -16708,24 +17395,217 @@
           voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Narrator On" : "Narrator Muted";
           if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
             welcomeFilm.sessionToken += 1;
-            scheduleWelcomeVoiceAfterDelay(Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), 500);
+            scheduleWelcomeVoiceAfterDelay(getWelcomeMvtIndexAtTime(welcomeFilm.t), 500);
           } else {
             stopWelcomeVoice();
           }
         };
       }
+
+      const filmCard = document.getElementById("welcomeFilmCard");
+      const isFilmFs = () => Boolean(
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        (filmCard && filmCard.classList.contains("is-fullscreen"))
+      );
+      const syncFilmFsButtons = () => {
+        const active = isFilmFs();
+        const fsTxt = document.getElementById("welcomeFilmFsText");
+        const fsIcon = document.getElementById("welcomeFilmFsIcon");
+        if (fsBtn) {
+          fsBtn.classList.toggle("active", active);
+          fsBtn.title = active ? "Exit Full Screen (Esc)" : "Full Screen";
+          fsBtn.setAttribute("aria-label", active ? "Exit Full Screen" : "Full Screen");
+        }
+        if (fsTxt) fsTxt.textContent = active ? "Exit Full Screen" : "Full Screen";
+        if (fsIcon) {
+          fsIcon.innerHTML = active
+            ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+            : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+        }
+      };
+      const exitWelcomeFilmFullscreen = async () => {
+        if (filmCard) filmCard.classList.remove("is-fullscreen");
+        if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen().catch(() => {});
+        } else if (document.webkitFullscreenElement && document.webkitExitFullscreen) {
+          try { document.webkitExitFullscreen(); } catch {}
+        }
+        syncFilmFsButtons();
+      };
+      const enterWelcomeFilmFullscreen = async () => {
+        if (!filmCard) return;
+        if (filmCard.requestFullscreen) {
+          try {
+            await filmCard.requestFullscreen();
+            syncFilmFsButtons();
+            return;
+          } catch {}
+        } else if (filmCard.webkitRequestFullscreen) {
+          try {
+            filmCard.webkitRequestFullscreen();
+            syncFilmFsButtons();
+            return;
+          } catch {}
+        }
+        filmCard.classList.add("is-fullscreen");
+        syncFilmFsButtons();
+      };
       if (fsBtn) {
         fsBtn.onclick = () => {
-          const vp = document.getElementById("welcomeFilmViewport");
-          if (!vp) return;
-          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-          else if (vp.requestFullscreen) vp.requestFullscreen().catch(() => {});
+          if (isFilmFs()) exitWelcomeFilmFullscreen();
+          else enterWelcomeFilmFullscreen();
         };
       }
+      if (topExitFsBtn) topExitFsBtn.onclick = () => exitWelcomeFilmFullscreen();
+      document.addEventListener("fullscreenchange", () => {
+        if (!document.fullscreenElement && filmCard) filmCard.classList.remove("is-fullscreen");
+        syncFilmFsButtons();
+      });
+      document.addEventListener("webkitfullscreenchange", syncFilmFsButtons);
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape") {
+          const essayModal = document.getElementById("welcomeSampleEssayModal");
+          if (essayModal && essayModal.classList.contains("open")) {
+            essayModal.classList.remove("open");
+            return;
+          }
+          if (isFilmFs()) exitWelcomeFilmFullscreen();
+        }
+      });
+
+      const showBottomShareFeedback = (msg) => {
+        const st = document.getElementById("welcomeBottomShareStatus");
+        if (st) {
+          st.textContent = msg;
+          st.style.display = msg ? "inline" : "none";
+        }
+        if (typeof showToast === "function" && msg) showToast(msg, 3500);
+      };
+      const handlePublicWelcomeShare = async (mode = "share") => {
+        const payload = typeof buildWelcomeInfoSharePayload === "function"
+          ? buildWelcomeInfoSharePayload({})
+          : { subject: "Explore Model Collab Studio — Overview & Narrated Film", text: `${location.origin}/?welcome=1`, url: `${location.origin}/?welcome=1` };
+        if (mode === "email") {
+          if (isFilmFs()) await exitWelcomeFilmFullscreen();
+          if (state.user && typeof openEmailComposeModal === "function") {
+            openEmailComposeModal({
+              kind: "welcome_info",
+              to: "",
+              subject: payload.subject,
+              body: payload.text,
+            });
+            return;
+          }
+          location.href = `mailto:?subject=${encodeURIComponent(payload.subject)}&body=${encodeURIComponent(payload.text)}`;
+          return;
+        }
+        if (mode === "copy") {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.url);
+              showBottomShareFeedback(`Copied link: ${payload.url}`);
+              return;
+            } catch {}
+          }
+        }
+        if (mode === "share" && navigator.share) {
+          if (isFilmFs()) await exitWelcomeFilmFullscreen();
+          try {
+            await navigator.share({ title: payload.subject, text: payload.text, url: payload.url });
+            showBottomShareFeedback("Shared Model Collab Studio.");
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+          }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(payload.text);
+            showBottomShareFeedback("Copied invitation & link to clipboard.");
+            return;
+          } catch {}
+        }
+        window.prompt("Copy this Model Collab Studio link:", payload.url);
+      };
+      if (shareFilmBtn) shareFilmBtn.onclick = () => handlePublicWelcomeShare("share");
+      if (bottomShareBtn) bottomShareBtn.onclick = () => handlePublicWelcomeShare("share");
+      if (bottomCopyBtn) bottomCopyBtn.onclick = () => handlePublicWelcomeShare("copy");
+      if (bottomEmailBtn) bottomEmailBtn.onclick = () => handlePublicWelcomeShare("email");
+
+      const openSampleEssayModal = async () => {
+        if (welcomeFilm.playing) pauseWelcomeFilm();
+        if (isFilmFs()) await exitWelcomeFilmFullscreen();
+        const modal = document.getElementById("welcomeSampleEssayModal");
+        const body = document.getElementById("welcomeSampleEssayBody");
+        if (!modal || !body) return;
+        if (!body.getAttribute("data-populated")) {
+          body.setAttribute("data-populated", "1");
+          body.innerHTML = `
+            <div style="text-align:center; padding-bottom:16px; margin-bottom:18px; border-bottom:1px solid var(--border);">
+              <div style="font-family:var(--font-ui); font-size:10.5px; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:var(--accent); margin-bottom:6px;">Essay &middot; Continental Metaphysics &amp; Postwar Lineage</div>
+              <h1 style="font-family:var(--font-reading); font-size:28px; font-weight:600; line-height:1.2; margin:0 0 8px; color:var(--text);">Unbuilding the Eternal Now</h1>
+              <div style="font-family:var(--font-reading); font-style:italic; font-size:16.5px; color:var(--muted); max-width:680px; margin:0 auto;">Heidegger’s Destruktion of the Metaphysics of Presence, Derrida’s Différance, and the Afterlife of Being</div>
+              <div style="font-family:var(--font-ui); font-size:11.5px; color:var(--muted); margin-top:10px;">Prompt: &ldquo;Explain Heidegger’s &lsquo;destruction&rsquo; of the history of western metaphysics as the &lsquo;metaphysics of presence&rsquo;, and trace this idea through Derrida and others.&rdquo;</div>
+            </div>
+            <p>One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation of <em>Being</em> with <em>presence</em>. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s, the critique of the &ldquo;metaphysics of presence&rdquo; transformed ontology, linguistics, ethics, theology, and political theory by showing that what philosophy treats as self-evident, immediate, and foundational is actually the product of concealed temporal, linguistic, and historical relations.</p>
+            <h2>Part I: Core Synthesis and Consensus</h2>
+            <h3>1. What Heidegger Means by <em>Destruktion</em></h3>
+            <p>In &sect;6 of <em>Being and Time</em> (1927), Heidegger announces the task of a &ldquo;destruction&rdquo; (<em>Destruktion</em>) of the history of ontology. The English translation is notoriously misleading. Heidegger explicitly rejects the idea of demolishing the philosophical past or proving earlier thinkers simply wrong. Drawing partly on Martin Luther’s theological <em>destructio</em> (which sought to strip away scholastic accretions to recover original Christian experience) and using the parallel German term <em>Abbau</em> (&ldquo;dismantling&rdquo; or &ldquo;un-building&rdquo;), Heidegger proposes a <strong>critical retrieval</strong>.</p>
+            <p>Over centuries, foundational concepts like <em>substance</em>, <em>subject</em>, <em>essence</em>, <em>actuality</em>, and <em>objectivity</em> have hardened into self-evident truisms. Because we think inside this inherited vocabulary, the tradition simultaneously transmits philosophy and blocks access to the primordial lived experiences from which those concepts were originally drawn. <em>Destruktion</em> loosens this conceptual sediment, working backward through history to uncover both what the tradition made intelligible and what it systematically closed off.</p>
+            <h3>2. The Diagnosis: Being as Constant Presence</h3>
+            <p>Heidegger’s central thesis is that Western philosophy suffers from a <strong>forgetting of Being</strong> (<em>Seinsvergessenheit</em>) rooted in a failure to honor the <strong>ontological difference</strong>—the distinction between particular entities (<em>Seiende</em>, beings) and <em>Sein</em> (Being itself, the horizon or event through which entities show up as intelligible in the first place). Instead of asking how Being happens, Western metaphysics repeatedly defines Being by pointing to a supreme property of beings—and secretly models that property on a single mode of time: <strong>the present</strong>.</p>
+            <ul>
+              <li><strong>The Greek Clue:</strong> Heidegger points to the Greek word for substance or essence, <em>ousia</em>. In ordinary Greek, <em>ousia</em> meant one’s homestead, property, or disposable estate—that which lies stably available at hand. Philosophically, <em>ousia</em> is bound up with <em>parousia</em>, which Heidegger renders as <em>Anwesenheit</em> (&ldquo;presence&rdquo;) or <em>beständige Anwesenheit</em> (&ldquo;constant presence&rdquo;). From Plato’s eternal Forms (<em>eidos</em>) and Aristotle’s enduring substance to Descartes’s self-certain <em>cogito</em> and Hegel’s Absolute Spirit, to <em>truly be</em> means to stand forth stably, enduringly, and immediately before an inspecting gaze.</li>
+              <li><strong>The Vulgar Concept of Time:</strong> Within this framework, time is reduced to a linear sequence of self-contained &ldquo;nows.&rdquo; The past is merely a &ldquo;now&rdquo; that is no longer; the future is a &ldquo;now&rdquo; that is not yet. Even Christian eternity is conceived as a <em>nunc stans</em>—a permanent, frozen present.</li>
+              <li><strong>Presence-at-Hand vs. Ecstatic Temporality:</strong> Treating Being as constant presence privileges <strong>presence-at-hand</strong> (<em>Vorhandenheit</em>)—detached theoretical inspection—over <strong>readiness-to-hand</strong> (<em>Zuhandenheit</em>), our primary immersion in a web of tools, projects, and worldly relations. Worse, it misconstrues human existence (<strong>Dasein</strong>), which exists through <strong>ecstatic temporality</strong>—thrown into an inherited past, engaged in a situation, and projecting ahead toward future possibilities bounded by <strong>being-toward-death</strong>.</li>
+              <li><strong>Truth as Unconcealment:</strong> Propositional correctness presupposes a deeper truth: <em>alētheia</em> (unconcealment), an opening or clearing in which beings come into view only as other possibilities withdraw into concealment.</li>
+            </ul>
+            <h3>3. The Later Heidegger: Onto-Theology, Technology, and <em>Ereignis</em></h3>
+            <p>After the <em>Kehre</em> (&ldquo;turn&rdquo;) of the 1930s, Heidegger narrates the <strong>history of Being</strong> (<em>Seinsgeschichte</em>) and identifies the architecture of Western metaphysics as <strong>onto-theology</strong>: simultaneously defining the most universal trait of all beings (ontology) and grounding reality in a supreme, self-caused entity (theology). This trajectory culminates in modern technology’s <strong>enframing</strong> (<em>Gestell</em>), where constant presence mutates into constant availability and reduces nature, culture, and human beings to <strong>standing-reserve</strong> (<em>Bestand</em>). Abandoning willful &ldquo;overcoming&rdquo; in favor of <em>Verwindung</em> (a convalescent twisting free), the later Heidegger thinks Being as <em>Ereignis</em>—the dynamic event in which presencing and withdrawal belong inextricably together.</p>
+            <h3>4. Derrida: From <em>Destruktion</em> to Deconstruction</h3>
+            <p>While the diagnosis is Heidegger’s, the exact label <strong>&ldquo;metaphysics of presence&rdquo;</strong> was coined by Jacques Derrida, who forged <strong>deconstruction</strong> (<em>déconstruction</em>) directly from Heidegger’s <em>Destruktion</em> and <em>Abbau</em> across his 1967 trio (<em>Of Grammatology</em>, <em>Speech and Phenomena</em>, and <em>Writing and Difference</em>), expanding it into a critique of <strong>logocentrism</strong> and <strong>phonocentrism</strong>:</p>
+            <ul>
+              <li><strong>Voice vs. Writing:</strong> Examining Plato’s <em>pharmakon</em>, Rousseau, Saussure, and Husserl’s internal time-consciousness, Derrida shows that even silent inner speech depends on <strong>retention</strong> and <strong>protention</strong>; non-presence constitutes the living present from the inside.</li>
+              <li><strong><em>Différance</em>, the Trace, and Iterability:</strong> Every apparent presence is an effect of traces and <strong>iterability</strong>—the capacity of any sign or signature to be repeated in the absence of its original speaker, which simultaneously makes communication possible and pure, self-contained meaning impossible.</li>
+              <li><strong>Turning Heidegger Against Himself:</strong> Derrida argues that Heidegger’s nostalgia for &ldquo;primordial&rdquo; Greek unconcealment and the &ldquo;proper&rdquo; (<em>eigen</em>) character of <em>Ereignis</em> remains partially trapped in presence—leading Derrida toward immanent double reading, <strong>hauntology</strong> (<em>Specters of Marx</em>), and unprogrammable demands like <strong>justice</strong> and <strong>democracy to come</strong>.</li>
+            </ul>
+            <h3>5. Broader Trajectories and Enduring Criticisms</h3>
+            <ul>
+              <li><strong>Postwar Branches:</strong> <strong>Emmanuel Levinas</strong> (ethical diachrony of the face of the Other); <strong>Hans-Georg Gadamer</strong> (historicity and fusion of horizons); <strong>Gilles Deleuze</strong> (affirmative difference and becoming); <strong>Michel Foucault</strong> (genealogies of power-knowledge); <strong>Judith Butler</strong> (gender performativity via iterability); <strong>Luce Irigaray</strong> (phallogocentrism); <strong>Jean-Luc Nancy</strong> (<em>being-with</em>); <strong>Jean-Luc Marion</strong> (<em>God Without Being</em>); and <strong>Richard Rorty</strong> &amp; <strong>Gianni Vattimo</strong> (anti-foundationalist pragmatism and &ldquo;weak thought&rdquo;).</li>
+              <li><strong>Key Objections:</strong> (1) <em>Over-homogenization</em> of Plotinus, negative theology, Thomas Aquinas (whose <em>esse</em> is act, not static substance), and Hegel; and (2) Jürgen Habermas’s charge of performative contradiction and loss of normative political grounds.</li>
+            </ul>
+            <h2>Part II: Where Each Primary AI Stands</h2>
+            <ul>
+              <li><strong>Gemini’s Take (Director’s Perspective):</strong> Centers on the material root of Greek presence in artisanal production (<em>poiēsis / technē</em>—to be is to be produced according to an enduring <em>eidos</em>), contrasts Heidegger’s poetic <em>Gelassenheit</em> with Derrida’s forensic textual play, and traces the twenty-first-century mutiny against &ldquo;correlationism&rdquo; in Quentin Meillassoux’s Speculative Realism and Graham Harman’s Object-Oriented Ontology.</li>
+              <li><strong>Claude’s Angle (Philological Economy &amp; Analytic Bridges):</strong> Foregrounds Luther’s <em>destructio</em>, connects Continental critiques of presence to Theodor Adorno’s attack on &ldquo;identity thinking&rdquo; and Wilfrid Sellars’s analytic demolition of the &ldquo;Myth of the Given,&rdquo; and maps post-metaphysical theology across Derrida, Marion, and John Caputo.</li>
+              <li><strong>ChatGPT’s Angle (Quasi-Transcendental Mechanics):</strong> Walks through concrete phenomenological demonstrations (the broken hammer, Husserl’s A–B–C melody, Austin’s forged signature), integrates Sigmund Freud’s <em>Nachträglichkeit</em> (&ldquo;deferred action&rdquo;), and crystallizes Derrida’s <em>quasi-transcendental</em> formula: the exact condition that makes a phenomenon possible simultaneously makes its pure, self-present completion impossible.</li>
+            </ul>
+            <h2>Specialist Perspectives: Critical Horizons</h2>
+            <ul>
+              <li><strong>The Non-Western Horizon (via DeepSeek):</strong> Questions whether the &ldquo;metaphysics of presence&rdquo; is an Indo-European grammatical provincialism built on the copula (&ldquo;to be&rdquo;)—contrasting Classical Chinese Daoist polarity (<em>yǒu</em> 有 and <em>wú</em> 無 as mutually generative), Nāgārjuna’s Buddhist <em>śūnyatā</em>, and Keiji Nishitani’s Kyoto School critique of Western &ldquo;relative nothingness.&rdquo;</li>
+              <li><strong>The Contrarian Critique (via Grok):</strong> Rejects a flattering baton-pass narrative from Heidegger to Derrida, observes how universities paradoxically domesticated &ldquo;deconstruction&rdquo; into a predictable classroom machine, and refuses to quarantine Heidegger’s contempt for rootless modern publicness and longing for historical destiny (<em>Geschick</em>) from the political shadow of the <em>Black Notebooks</em>.</li>
+            </ul>
+          `;
+        }
+        modal.classList.add("open");
+      };
+      if (essayFilmBtn) essayFilmBtn.onclick = openSampleEssayModal;
+      if (bottomEssayBtn) bottomEssayBtn.onclick = openSampleEssayModal;
+      const essayModalEl = document.getElementById("welcomeSampleEssayModal");
+      const essayCloseBtn = document.getElementById("welcomeSampleEssayCloseBtn");
+      if (essayCloseBtn && essayModalEl) essayCloseBtn.onclick = () => essayModalEl.classList.remove("open");
+      if (essayModalEl) {
+        essayModalEl.addEventListener("click", (ev) => {
+          if (ev.target === essayModalEl) essayModalEl.classList.remove("open");
+        });
+      }
+
       document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
         btn.onclick = () => {
           const idx = Math.max(0, Math.min(WELCOME_MAX_MVT, Number(btn.dataset.mvt) || 0));
-          welcomeFilm.t = idx * WELCOME_MVT_LEN + 0.05;
+          const targetMvt = WELCOME_FILM_MOVEMENTS[idx] || WELCOME_FILM_MOVEMENTS[0];
+          welcomeFilm.t = targetMvt.start + 0.05;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled) {
             welcomeFilm.sessionToken += 1;
             scheduleWelcomeVoiceAfterDelay(idx, 500);
@@ -17035,7 +17915,11 @@
     }
 
     function renderHostGuests(guests) {
+      state.hostGuestsCache = Array.isArray(guests) ? guests : [];
       renderGuestSpendBreakdown(guests);
+      if (Array.isArray(state.welcomeInvitesCache) && typeof renderWelcomeInvitesLedger === "function") {
+        renderWelcomeInvitesLedger(state.welcomeInvitesCache, { skipGuestRecheck: true });
+      }
       const box = document.getElementById("hostGuestsList");
       if (!box) return;
       box.innerHTML = "";
@@ -17472,6 +18356,10 @@
         }
         seenInviteRequestIds = currentIds;
         renderHostInviteRequests(reqs);
+        if (Array.isArray(data.guests)) state.hostGuestsCache = data.guests;
+        if (Array.isArray(data.welcomeInvites)) {
+          renderWelcomeInvitesLedger(data.welcomeInvites);
+        }
         if (!isInitial) {
           const hostModal = document.getElementById("hostModal");
           if (hostModal && hostModal.classList.contains("open") && Array.isArray(data.guests)) {
@@ -17482,18 +18370,22 @@
     }
 
     function startHostInviteRequestsMonitor() {
+      if (!state.hostInviteFocusBound) {
+        state.hostInviteFocusBound = true;
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState !== "visible") return;
+          if (!isGuestLikeUser(state.user)) {
+            pollHostInviteRequests(false);
+          } else if (state.user && state.user.role === "guest") {
+            const mgrModal = document.getElementById("managerModal");
+            if (mgrModal && mgrModal.classList.contains("open")) loadManagerSubGuests();
+          }
+        });
+      }
       if (isGuestLikeUser(state.user)) return;
       pollHostInviteRequests(true);
       if (hostInviteMonitorTimer) clearInterval(hostInviteMonitorTimer);
       hostInviteMonitorTimer = setInterval(() => pollHostInviteRequests(false), 45000);
-      if (!state.hostInviteFocusBound) {
-        state.hostInviteFocusBound = true;
-        document.addEventListener("visibilitychange", () => {
-          if (document.visibilityState === "visible" && !isGuestLikeUser(state.user)) {
-            pollHostInviteRequests(false);
-          }
-        });
-      }
     }
 
     function resolvePublicWelcomePageUrl() {
@@ -17562,8 +18454,19 @@
         personalNote: (noteIn?.value || "").trim(),
       });
 
+      const logIfNamedOrEmailed = async (viaMethod) => {
+        const em = (emailIn?.value || "").trim();
+        const nm = (nameIn?.value || "").trim();
+        const nt = (noteIn?.value || "").trim();
+        if (!em && !nm) return false;
+        await logWelcomeInfoInvite({ emails: em, name: nm, note: nt, via: viaMethod });
+        return true;
+      };
+
       emailBtn.onclick = async () => {
         const toRaw = (emailIn?.value || "").trim();
+        const recName = (nameIn?.value || "").trim();
+        const recNote = (noteIn?.value || "").trim();
         const payload = currentPayload();
         const hasDirect = Boolean(state.user && state.user.hasEmailSend);
         if (hasDirect) {
@@ -17584,10 +18487,15 @@
                 to: toRaw,
                 subject: payload.subject,
                 body: payload.text,
+                recipientName: recName,
+                personalNote: recNote,
               }),
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(data.error || "Could not send Welcome Page email.");
+            if (Array.isArray(data.welcomeInvites)) {
+              renderWelcomeInvitesLedger(data.welcomeInvites);
+            }
             setStatus(`Emailed Welcome Page link to ${toRaw} from ${data.sentFrom}.`);
             showToast(`Emailed Welcome Page link to ${toRaw}.`, 4500);
             if (emailIn) emailIn.value = "";
@@ -17606,7 +18514,12 @@
           to: toRaw,
           subject: payload.subject,
           body: payload.text,
-          onSent: () => {
+          recipientName: recName,
+          personalNote: recNote,
+          onSent: (sendData) => {
+            if (sendData && Array.isArray(sendData.welcomeInvites)) {
+              renderWelcomeInvitesLedger(sendData.welcomeInvites);
+            }
             setStatus(`Emailed Welcome Page link${toRaw ? ` to ${toRaw}` : ""}.`);
             if (emailIn) emailIn.value = "";
             if (nameIn) nameIn.value = "";
@@ -17621,8 +18534,14 @@
           if (navigator.share) {
             try {
               await navigator.share({ title: payload.subject, text: payload.text });
-              setStatus("Shared informational Welcome Page invitation.");
+              const logged = await logIfNamedOrEmailed("share");
+              setStatus(logged ? "Shared informational Welcome Page invitation and recorded below." : "Shared informational Welcome Page invitation.");
               showToast("Shared Welcome Page invitation.", 3000);
+              if (logged) {
+                if (emailIn) emailIn.value = "";
+                if (nameIn) nameIn.value = "";
+                if (noteIn) noteIn.value = "";
+              }
               return;
             } catch (err) {
               if (err && err.name === "AbortError") return;
@@ -17631,11 +18550,18 @@
           if (navigator.clipboard && navigator.clipboard.writeText) {
             try {
               await navigator.clipboard.writeText(payload.text);
+              const logged = await logIfNamedOrEmailed("share");
               setStatus("Copied Welcome Page message & link — paste it into Mail, Messages, or WhatsApp.");
               showToast("Copied Welcome Page invitation text.", 3500);
+              if (logged) {
+                if (emailIn) emailIn.value = "";
+                if (nameIn) nameIn.value = "";
+                if (noteIn) noteIn.value = "";
+              }
               return;
             } catch {}
           }
+          await logIfNamedOrEmailed("share");
           setStatus("Copy the Welcome Page invitation text below:", false, payload.text);
         };
       }
@@ -17646,11 +18572,18 @@
           if (navigator.clipboard && navigator.clipboard.writeText) {
             try {
               await navigator.clipboard.writeText(payload.text);
-              setStatus("Copied Welcome Page invitation text.");
+              const logged = await logIfNamedOrEmailed("copy");
+              setStatus(logged ? "Copied Welcome Page invitation text and recorded below." : "Copied Welcome Page invitation text.");
               showToast("Copied Welcome Page invitation text.", 3000);
+              if (logged) {
+                if (emailIn) emailIn.value = "";
+                if (nameIn) nameIn.value = "";
+                if (noteIn) noteIn.value = "";
+              }
               return;
             } catch {}
           }
+          await logIfNamedOrEmailed("copy");
           setStatus("Copy the Welcome Page invitation text below:", false, payload.text);
         };
       }
@@ -17669,6 +18602,214 @@
           setStatus("Copy the Welcome Page link below:", false, payload.url);
         };
       }
+    }
+
+    async function logWelcomeInfoInvite({ emails = "", name = "", note = "", via = "share" } = {}) {
+      try {
+        const res = await fetch("/api/welcome-invites", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ emails, name, note, via }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(data.welcomeInvites)) {
+          renderWelcomeInvitesLedger(data.welcomeInvites);
+        }
+      } catch {}
+    }
+
+    function formatWelcomeInviteShortDate(iso) {
+      if (!iso) return "";
+      try {
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return "";
+        const now = new Date();
+        const sameYear = d.getFullYear() === now.getFullYear();
+        const datePart = d.toLocaleDateString("en-US", sameYear ? { month: "short", day: "numeric" } : { month: "short", day: "numeric", year: "numeric" });
+        const timePart = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+        return `${datePart}, ${timePart}`;
+      } catch {
+        return "";
+      }
+    }
+
+    async function resendWelcomeInfoInvite(item) {
+      if (!item || !item.email) return;
+      const payload = buildWelcomeInfoSharePayload({
+        recipientName: item.name || "",
+        personalNote: item.note || "",
+      });
+      const hasDirect = Boolean(state.user && state.user.hasEmailSend);
+      if (hasDirect) {
+        try {
+          const res = await fetch("/api/email/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "welcome_info",
+              to: item.email,
+              subject: payload.subject,
+              body: payload.text,
+              recipientName: item.name || "",
+              personalNote: item.note || "",
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "Could not resend Welcome Page email.");
+          if (Array.isArray(data.welcomeInvites)) renderWelcomeInvitesLedger(data.welcomeInvites);
+          showToast(`Re-sent Welcome Page link to ${item.email}.`, 4000);
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : "Could not resend email.", 4500);
+        }
+        return;
+      }
+      openEmailComposeModal({
+        kind: "welcome_info",
+        to: item.email,
+        subject: payload.subject,
+        body: payload.text,
+        recipientName: item.name || "",
+        personalNote: item.note || "",
+        onSent: (sendData) => {
+          if (sendData && Array.isArray(sendData.welcomeInvites)) {
+            renderWelcomeInvitesLedger(sendData.welcomeInvites);
+          }
+        },
+      });
+    }
+
+    async function deleteWelcomeInfoInvite(id) {
+      if (!id) return;
+      try {
+        const res = await fetch(`/api/welcome-invites/${encodeURIComponent(id)}`, { method: "DELETE" });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || "Could not remove record.");
+        if (Array.isArray(data.welcomeInvites)) renderWelcomeInvitesLedger(data.welcomeInvites);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Could not remove record.", 3500);
+      }
+    }
+
+    function prefillGuestInviteFromWelcome(item, isManagerPane = false) {
+      if (!item) return;
+      if (isManagerPane) {
+        const emEl = document.getElementById("mgrSubGuestEmailInput");
+        const nmEl = document.getElementById("mgrSubGuestNameInput");
+        if (emEl && item.email) emEl.value = item.email;
+        if (nmEl && item.name) nmEl.value = item.name;
+        document.getElementById("mgrSubGuestInviteForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+        emEl?.focus();
+        return;
+      }
+      const emEl = document.getElementById("inviteEmailInput");
+      const nmEl = document.getElementById("inviteNameInput");
+      if (emEl && item.email) emEl.value = item.email;
+      if (nmEl && item.name) nmEl.value = item.name;
+      document.getElementById("hostInviteForm")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      emEl?.focus();
+    }
+
+    function renderWelcomeInvitesLedgerInto(boxId, countId, list, isManagerPane = false) {
+      const box = document.getElementById(boxId);
+      const countEl = document.getElementById(countId);
+      if (!box) return;
+      const items = Array.isArray(list) ? list : [];
+      if (countEl) {
+        countEl.textContent = items.length ? `${items.length} sent` : "";
+      }
+      box.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "welcome-invites-empty";
+        empty.textContent = "No informational page invitations sent yet.";
+        box.appendChild(empty);
+        return;
+      }
+      const knownGuests = isManagerPane ? (state.subGuestsCache || []) : (state.hostGuestsCache || []);
+      const guestByEmail = new Map();
+      for (const g of knownGuests) {
+        if (g && g.email) guestByEmail.set(String(g.email).toLowerCase(), g);
+      }
+      const reqEmailSet = new Set(
+        (!isManagerPane ? (state.pendingInviteRequests || []) : [])
+          .map((r) => String(r?.email || "").toLowerCase())
+          .filter(Boolean)
+      );
+      for (const item of items) {
+        const row = document.createElement("div");
+        row.className = "welcome-invite-line";
+        const emLower = String(item.email || "").trim().toLowerCase();
+        const matchedGuest = emLower ? guestByEmail.get(emLower) : null;
+        const hasPendingReq = !matchedGuest && emLower && reqEmailSet.has(emLower);
+        const viaWord = item.via === "share" ? "Shared" : (item.via === "copy" ? "Copied" : "Emailed");
+        const whenStr = formatWelcomeInviteShortDate(item.sentAt || item.updatedAt);
+        const countSuffix = Number(item.sendCount || 1) > 1 ? ` (${Number(item.sendCount)}×)` : "";
+        const parts = [];
+        if (item.name && item.email) {
+          parts.push(`<span class="wi-name">${escapeHtml(item.name)}</span>`);
+          parts.push(`<span class="wi-email">${escapeHtml(item.email)}</span>`);
+        } else if (item.email) {
+          parts.push(`<span class="wi-name">${escapeHtml(item.email)}</span>`);
+        } else if (item.name) {
+          parts.push(`<span class="wi-name">${escapeHtml(item.name)}</span>`);
+        }
+        parts.push(`<span class="wi-meta">${escapeHtml(viaWord + (whenStr ? ` ${whenStr}` : "") + countSuffix)}</span>`);
+        if (matchedGuest) {
+          const gLabel = matchedGuest.status === "active" ? "Active Guest" : "Guest invited";
+          parts.push(`<span class="wi-status-joined">${escapeHtml(gLabel)}</span>`);
+        } else if (hasPendingReq) {
+          parts.push(`<span class="wi-status-req">Requested login</span>`);
+        }
+        if (item.note) {
+          const oneLineNote = String(item.note).replace(/\s+/g, " ").trim();
+          const shortNote = oneLineNote.length > 72 ? `${oneLineNote.slice(0, 71)}…` : oneLineNote;
+          parts.push(`<span class="wi-note" title="${escapeHtml(oneLineNote)}">&ldquo;${escapeHtml(shortNote)}&rdquo;</span>`);
+        }
+        const infoEl = document.createElement("div");
+        infoEl.className = "welcome-invite-line-info";
+        infoEl.innerHTML = parts.join(`<span class="wi-sep">&middot;</span>`);
+        row.appendChild(infoEl);
+
+        const actionsEl = document.createElement("div");
+        actionsEl.className = "welcome-invite-line-actions";
+        if (item.email && !matchedGuest) {
+          const promoteBtn = document.createElement("button");
+          promoteBtn.type = "button";
+          promoteBtn.className = "welcome-invite-link-btn";
+          promoteBtn.textContent = isManagerPane ? "Invite Sub-Guest" : "Invite Guest";
+          promoteBtn.title = isManagerPane ? "Prefill Sub-Guest invitation form above" : "Prefill Guest account invitation form above";
+          promoteBtn.onclick = () => prefillGuestInviteFromWelcome(item, isManagerPane);
+          actionsEl.appendChild(promoteBtn);
+        }
+        if (item.email) {
+          const resendBtn = document.createElement("button");
+          resendBtn.type = "button";
+          resendBtn.className = "welcome-invite-link-btn";
+          resendBtn.textContent = "Resend";
+          resendBtn.title = `Email informational Welcome Page link again to ${item.email}`;
+          resendBtn.onclick = () => resendWelcomeInfoInvite(item);
+          actionsEl.appendChild(resendBtn);
+        }
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "welcome-invite-link-btn wi-remove-btn";
+        delBtn.innerHTML = "&times;";
+        delBtn.title = "Remove from informational invitations list";
+        delBtn.setAttribute("aria-label", "Remove informational invitation record");
+        delBtn.onclick = () => deleteWelcomeInfoInvite(item.id);
+        actionsEl.appendChild(delBtn);
+        row.appendChild(actionsEl);
+        box.appendChild(row);
+      }
+    }
+
+    function renderWelcomeInvitesLedger(items) {
+      if (Array.isArray(items)) {
+        state.welcomeInvitesCache = items;
+      }
+      const list = Array.isArray(state.welcomeInvitesCache) ? state.welcomeInvitesCache : [];
+      renderWelcomeInvitesLedgerInto("hostWelcomeInvitesList", "hostWelcomeInvitesCount", list, false);
+      renderWelcomeInvitesLedgerInto("mgrWelcomeInvitesList", "mgrWelcomeInvitesCount", list, true);
     }
 
     wireWelcomeInfoShareCard({
@@ -17706,6 +18847,7 @@
         }
         renderHostInviteRequests(data.inviteRequests || []);
         renderHostGuests(data.guests || []);
+        renderWelcomeInvitesLedger(data.welcomeInvites || []);
       } catch {
         if (box) box.innerHTML = `<div class="archive-empty">Could not reach server.</div>`;
       }
@@ -18782,6 +19924,7 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || "Could not load Sub-Guests");
         renderSubGuests(data.subguests || []);
+        renderWelcomeInvitesLedger(data.welcomeInvites || []);
       } catch (err) {
         if (list) list.innerHTML = `<div class="archive-empty">${escapeHtml(err.message)}</div>`;
       }
@@ -20196,6 +21339,29 @@
             if (nextActive && Number(nextActive.messageCount || 0) !== prevCount && typeof openChat === "function") {
               openChat(state.chatId);
             }
+          }
+        }
+        if (Array.isArray(data.inviteRequests) && typeof renderHostInviteRequests === "function") {
+          if (JSON.stringify(state.pendingInviteRequests || []) !== JSON.stringify(data.inviteRequests)) {
+            if (typeof seenInviteRequestIds !== "undefined" && seenInviteRequestIds !== null) {
+              seenInviteRequestIds = new Set(data.inviteRequests.map((r) => String(r.id || r.email || "")));
+            }
+            renderHostInviteRequests(data.inviteRequests);
+          }
+        }
+        if (Array.isArray(data.guests) && typeof renderHostGuests === "function") {
+          if (JSON.stringify(state.hostGuestsCache || []) !== JSON.stringify(data.guests)) {
+            renderHostGuests(data.guests);
+          }
+        }
+        if (Array.isArray(data.subguests) && typeof renderSubGuests === "function") {
+          if (JSON.stringify(state.subGuestsCache || []) !== JSON.stringify(data.subguests)) {
+            renderSubGuests(data.subguests);
+          }
+        }
+        if (Array.isArray(data.welcomeInvites) && typeof renderWelcomeInvitesLedger === "function") {
+          if (JSON.stringify(state.welcomeInvitesCache || []) !== JSON.stringify(data.welcomeInvites)) {
+            renderWelcomeInvitesLedger(data.welcomeInvites);
           }
         }
       }

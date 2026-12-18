@@ -736,8 +736,66 @@ function makeSessionCookie(req, token, clear = false) {
   return parts.join("; ");
 }
 
+function normSyncEmail(v) {
+  return String(v || "").trim().toLowerCase();
+}
+
+function normSyncTextKey(v) {
+  return String(v || "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function toSyncEpochMs(iso) {
+  if (!iso) return 0;
+  const ms = Date.parse(String(iso));
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+function maxSyncIso(a, b) {
+  const ma = toSyncEpochMs(a);
+  const mb = toSyncEpochMs(b);
+  if (!ma && !mb) return null;
+  return ma >= mb ? String(a) : String(b);
+}
+
+function minSyncIso(a, b) {
+  const ma = toSyncEpochMs(a);
+  const mb = toSyncEpochMs(b);
+  if (ma && mb) return ma <= mb ? String(a) : String(b);
+  return ma ? String(a) : (mb ? String(b) : null);
+}
+
+function normalizeDeletedUsersSync(raw) {
+  const cutoffMs = Date.now() - 180 * 86400 * 1000;
+  const cleanMap = (obj) => {
+    const out = {};
+    if (!obj || typeof obj !== "object") return out;
+    for (const [k, v] of Object.entries(obj)) {
+      const key = String(k || "").trim().toLowerCase();
+      const ms = toSyncEpochMs(v);
+      if (key && ms >= cutoffMs) out[key] = new Date(ms).toISOString();
+    }
+    return out;
+  };
+  return {
+    guests: cleanMap(raw?.guests),
+    inviteRequests: cleanMap(raw?.inviteRequests),
+    welcomeInvites: cleanMap(raw?.welcomeInvites),
+  };
+}
+
+function ensureDeletedUsersSync(users) {
+  users.deletedUsersSync = normalizeDeletedUsersSync(users?.deletedUsersSync);
+  return users.deletedUsersSync;
+}
+
 function loadUsers() {
-  const empty = { host: null, guests: [], inviteRequests: [] };
+  const empty = {
+    host: null,
+    guests: [],
+    inviteRequests: [],
+    welcomeInvites: [],
+    deletedUsersSync: { guests: {}, inviteRequests: {}, welcomeInvites: {} },
+  };
   try {
     if (!fs.existsSync(USERS_PATH)) return empty;
     const parsed = JSON.parse(fs.readFileSync(USERS_PATH, "utf8"));
@@ -745,14 +803,23 @@ function loadUsers() {
       host: parsed && typeof parsed.host === "object" ? parsed.host : null,
       guests: Array.isArray(parsed?.guests) ? parsed.guests : [],
       inviteRequests: Array.isArray(parsed?.inviteRequests) ? parsed.inviteRequests : [],
+      welcomeInvites: Array.isArray(parsed?.welcomeInvites) ? parsed.welcomeInvites : [],
+      deletedUsersSync: normalizeDeletedUsersSync(parsed?.deletedUsersSync),
     };
   } catch {
     return empty;
   }
 }
 
-function saveUsers(users) {
+function saveUsers(users, opts = {}) {
+  ensureDeletedUsersSync(users);
+  if (!Array.isArray(users.welcomeInvites)) users.welcomeInvites = [];
+  if (!Array.isArray(users.inviteRequests)) users.inviteRequests = [];
+  if (!Array.isArray(users.guests)) users.guests = [];
   fs.writeFileSync(USERS_PATH, JSON.stringify(users, null, 2), { encoding: "utf8", mode: 0o600 });
+  if (!CLOUD_MODE && !opts.skipSyncTrigger) {
+    scheduleLocalCloudSync("users", 1200);
+  }
 }
 
 const inviteRequestRateMap = new Map();
@@ -766,6 +833,547 @@ function summarizeInviteRequest(r) {
     createdAt: r?.createdAt || null,
     updatedAt: r?.updatedAt || r?.createdAt || null,
   };
+}
+
+function getWelcomeInviteSenderScope(w) {
+  const role = w && w.invitedByRole === "guest" ? "guest" : "host";
+  if (role === "guest") {
+    const em = normSyncEmail(w?.invitedByEmail);
+    return em ? `guest:${em}` : `guest_id:${String(w?.invitedByGuestId || "")}`;
+  }
+  return "host";
+}
+
+function getWelcomeInviteKey(w, overrideScope = "") {
+  const scope = overrideScope || getWelcomeInviteSenderScope(w);
+  const em = normSyncEmail(w?.email);
+  if (em) return `${scope}|email:${em}`;
+  const nm = normSyncTextKey(w?.name);
+  if (nm) return `${scope}|name:${nm}`;
+  return `${scope}|id:${String(w?.id || "").trim().toLowerCase()}`;
+}
+
+function summarizeWelcomeInvite(w) {
+  return {
+    id: String(w?.id || ""),
+    email: normSyncEmail(w?.email),
+    name: String(w?.name || "").trim(),
+    note: String(w?.note || "").trim(),
+    via: ["email", "share", "copy"].includes(w?.via) ? w.via : "email",
+    sentAt: w?.sentAt || w?.updatedAt || null,
+    firstSentAt: w?.firstSentAt || w?.sentAt || null,
+    updatedAt: w?.updatedAt || w?.sentAt || null,
+    sendCount: Math.max(1, Math.floor(Number(w?.sendCount || 1))),
+    invitedByRole: w?.invitedByRole === "guest" ? "guest" : "host",
+    invitedByEmail: normSyncEmail(w?.invitedByEmail),
+    invitedByGuestId: w?.invitedByGuestId || null,
+  };
+}
+
+function doesWelcomeInviteBelongToUser(w, users, reqUser) {
+  if (!w || typeof w !== "object") return false;
+  if (!reqUser || reqUser.role === "host") {
+    return w.invitedByRole !== "guest";
+  }
+  if (w.invitedByRole !== "guest") return false;
+  const uEmail = normSyncEmail(reqUser.email);
+  const wEmail = normSyncEmail(w.invitedByEmail);
+  if (reqUser.id && w.invitedByGuestId && w.invitedByGuestId === reqUser.id) return true;
+  if (uEmail && wEmail && uEmail === wEmail) return true;
+  return false;
+}
+
+function listWelcomeInvitesForUser(users, reqUser) {
+  const arr = Array.isArray(users?.welcomeInvites) ? users.welcomeInvites : [];
+  return arr
+    .filter((w) => doesWelcomeInviteBelongToUser(w, users, reqUser))
+    .slice()
+    .sort((a, b) => toSyncEpochMs(b?.sentAt || b?.updatedAt) - toSyncEpochMs(a?.sentAt || a?.updatedAt))
+    .map(summarizeWelcomeInvite);
+}
+
+function recordWelcomeInvites(users, reqUser, { emails = [], name = "", note = "", via = "email" } = {}) {
+  if (!Array.isArray(users.welcomeInvites)) users.welcomeInvites = [];
+  const del = ensureDeletedUsersSync(users);
+  const cleanEmails = (Array.isArray(emails) ? emails : [emails])
+    .flatMap((x) => String(x || "").split(/[,;]+/))
+    .map((x) => normSyncEmail(x))
+    .filter((x) => x && x.includes("@"));
+  const cleanName = String(name || "").trim().slice(0, 80);
+  const cleanNote = String(note || "").trim().slice(0, 500);
+  const cleanVia = ["email", "share", "copy"].includes(via) ? via : "email";
+  const isGuestSender = Boolean(reqUser && reqUser.role === "guest");
+  const senderRole = isGuestSender ? "guest" : "host";
+  const senderEmail = isGuestSender
+    ? normSyncEmail(reqUser.email)
+    : normSyncEmail(resolveHostSignedInEmail(users));
+  const senderGuestId = isGuestSender ? (reqUser.id || null) : null;
+  const targets = cleanEmails.length > 0
+    ? cleanEmails.map((em) => ({ email: em, name: cleanEmails.length === 1 ? cleanName : "" }))
+    : (cleanName ? [{ email: "", name: cleanName }] : []);
+  if (targets.length === 0) return [];
+  const nowIso = new Date().toISOString();
+  const touched = [];
+  for (const t of targets) {
+    const probe = {
+      email: t.email,
+      name: t.name,
+      invitedByRole: senderRole,
+      invitedByEmail: senderEmail,
+      invitedByGuestId: senderGuestId,
+    };
+    const key = getWelcomeInviteKey(probe);
+    delete del.welcomeInvites[key];
+    let item = users.welcomeInvites.find((w) => getWelcomeInviteKey(w) === key);
+    if (item) {
+      if (t.email) item.email = t.email;
+      if (t.name) item.name = t.name;
+      if (cleanNote) item.note = cleanNote;
+      item.via = cleanVia;
+      item.sentAt = nowIso;
+      item.updatedAt = nowIso;
+      item.sendCount = Math.max(1, Math.floor(Number(item.sendCount || 1))) + 1;
+      item.invitedByRole = senderRole;
+      if (senderEmail && senderEmail !== "local@host") item.invitedByEmail = senderEmail;
+      if (senderGuestId) item.invitedByGuestId = senderGuestId;
+    } else {
+      item = {
+        id: "wi_" + crypto.randomBytes(6).toString("hex"),
+        email: t.email,
+        name: t.name,
+        note: cleanNote,
+        via: cleanVia,
+        sentAt: nowIso,
+        firstSentAt: nowIso,
+        updatedAt: nowIso,
+        sendCount: 1,
+        invitedByRole: senderRole,
+        invitedByEmail: senderEmail,
+        invitedByGuestId: senderGuestId,
+      };
+      users.welcomeInvites.unshift(item);
+    }
+    touched.push(summarizeWelcomeInvite(item));
+  }
+  if (users.welcomeInvites.length > 500) users.welcomeInvites.length = 500;
+  return touched;
+}
+
+function sanitizeGuestForSyncWire(g) {
+  const u = ensureGuestUsageShape(g);
+  return {
+    id: String(g?.id || ""),
+    email: normSyncEmail(g?.email),
+    name: String(g?.name || "").trim().slice(0, 80),
+    role: getGuestRole(g),
+    hasPassword: Boolean(g?.passwordHash || g?.remoteActivated),
+    hasGuestApiKey: Boolean(g?.guestOpenrouterApiKey || g?.remoteHasGuestApiKey),
+    apiMode: g?.apiMode === "guest" ? "guest" : "host",
+    hostApiDailyLimit: Number.isFinite(Number(g?.hostApiDailyLimit)) ? Math.max(-1, Math.floor(Number(g.hostApiDailyLimit))) : DEFAULT_HOST_API_DAILY_LIMIT,
+    donatedHostCredits: Math.max(0, Math.floor(Number(g?.donatedHostCredits || 0))),
+    creditDonationsDaily: g?.creditDonationsDaily && typeof g.creditDonationsDaily === "object" ? g.creditDonationsDaily : {},
+    totalCreditsDonated: Math.max(0, Math.floor(Number(g?.totalCreditsDonated || 0))),
+    grantHostWorkAccess: Boolean(g?.grantHostWorkAccess),
+    inviteMessage: String(g?.inviteMessage || "").slice(0, 1000),
+    invitedByGuestId: g?.invitedByGuestId || null,
+    invitedByName: String(g?.invitedByName || ""),
+    invitedByEmail: normSyncEmail(g?.invitedByEmail),
+    usage: JSON.parse(JSON.stringify(u)),
+    invitedAt: g?.invitedAt || null,
+    inviteEmailSentAt: g?.inviteEmailSentAt || null,
+    lastActiveAt: g?.lastActiveAt || null,
+    activatedAt: g?.activatedAt || null,
+    updatedAt: g?.updatedAt || g?.inviteEmailSentAt || g?.invitedAt || null,
+  };
+}
+
+function mergeUsageBucketsSync(curUsage, inUsage) {
+  const target = { usage: curUsage ? JSON.parse(JSON.stringify(curUsage)) : {} };
+  const dst = ensureGuestUsageShape(target);
+  const srcHolder = { usage: inUsage && typeof inUsage === "object" ? JSON.parse(JSON.stringify(inUsage)) : {} };
+  const src = ensureGuestUsageShape(srcHolder);
+  for (const bucketKey of ["hostApi", "guestApi"]) {
+    const dB = dst[bucketKey];
+    const sB = src[bucketKey];
+    const allDays = new Set([...Object.keys(dB.daily || {}), ...Object.keys(sB.daily || {})]);
+    let sumPrompts = 0;
+    let sumModels = 0;
+    let sumElapsed = 0;
+    let sumCost = 0;
+    for (const day of allDays) {
+      const a = dB.daily[day] || {};
+      const b = sB.daily[day] || {};
+      const mergedDay = {
+        prompts: Math.max(Number(a.prompts || 0), Number(b.prompts || 0)),
+        models: Math.max(Number(a.models || 0), Number(b.models || 0)),
+        elapsedMs: Math.max(Number(a.elapsedMs || 0), Number(b.elapsedMs || 0)),
+        costUsd: Math.max(Number(a.costUsd || 0), Number(b.costUsd || 0)),
+      };
+      dB.daily[day] = mergedDay;
+      sumPrompts += mergedDay.prompts;
+      sumModels += mergedDay.models;
+      sumElapsed += mergedDay.elapsedMs;
+      sumCost += mergedDay.costUsd;
+    }
+    dB.totalPrompts = Math.max(Number(dB.totalPrompts || 0), Number(sB.totalPrompts || 0), sumPrompts);
+    dB.totalModels = Math.max(Number(dB.totalModels || 0), Number(sB.totalModels || 0), sumModels);
+    dB.totalElapsedMs = Math.max(Number(dB.totalElapsedMs || 0), Number(sB.totalElapsedMs || 0), sumElapsed);
+    dB.totalCostUsd = Math.max(Number(dB.totalCostUsd || 0), Number(sB.totalCostUsd || 0), sumCost);
+    const allModels = new Set([...Object.keys(dB.modelCounts || {}), ...Object.keys(sB.modelCounts || {})]);
+    for (const mk of allModels) {
+      dB.modelCounts[mk] = Math.max(Number(dB.modelCounts[mk] || 0), Number(sB.modelCounts[mk] || 0));
+    }
+  }
+  return dst;
+}
+
+function buildInvitesSyncPayload(users, syncActor) {
+  const role = syncActor && syncActor.role === "guest" ? "guest" : "host";
+  const actorEmail = normSyncEmail(syncActor?.email);
+  const del = normalizeDeletedUsersSync(users?.deletedUsersSync);
+  if (role === "guest") {
+    const subguests = (users?.guests || [])
+      .filter((g) => {
+        if (!g || !normSyncEmail(g.email)) return false;
+        if (syncActor.isLocalPeer) return true;
+        return g.role === "subguest" && (
+          (syncActor.id && g.invitedByGuestId === syncActor.id) ||
+          (actorEmail && normSyncEmail(g.invitedByEmail) === actorEmail)
+        );
+      })
+      .map((g) => {
+        const s = sanitizeGuestForSyncWire(g);
+        s.role = "subguest";
+        if (actorEmail) s.invitedByEmail = actorEmail;
+        return s;
+      });
+    const welcomeInvites = (users?.welcomeInvites || [])
+      .filter((w) => {
+        if (!w) return false;
+        if (syncActor.isLocalPeer && w.invitedByRole !== "guest") return true;
+        return w.invitedByRole === "guest" && (
+          (syncActor.id && w.invitedByGuestId === syncActor.id) ||
+          (actorEmail && normSyncEmail(w.invitedByEmail) === actorEmail)
+        );
+      })
+      .map((w) => {
+        const sw = summarizeWelcomeInvite(w);
+        sw.invitedByRole = "guest";
+        if (actorEmail) sw.invitedByEmail = actorEmail;
+        return sw;
+      });
+    const scopedWelcomeTombstones = {};
+    const guestPrefix = actorEmail ? `guest:${actorEmail}|` : "";
+    for (const [k, ts] of Object.entries(del.welcomeInvites || {})) {
+      if ((guestPrefix && k.startsWith(guestPrefix)) || (syncActor.isLocalPeer && k.startsWith("host|"))) {
+        const normalizedKey = guestPrefix && k.startsWith("host|") ? `${guestPrefix}${k.slice(5)}` : k;
+        scopedWelcomeTombstones[normalizedKey] = ts;
+      }
+    }
+    return {
+      scope: "guest",
+      email: actorEmail,
+      guests: subguests,
+      inviteRequests: [],
+      welcomeInvites,
+      deletedUsersSync: {
+        guests: del.guests,
+        inviteRequests: {},
+        welcomeInvites: scopedWelcomeTombstones,
+      },
+    };
+  }
+  const guests = (users?.guests || [])
+    .filter((g) => g && normSyncEmail(g.email))
+    .map(sanitizeGuestForSyncWire);
+  const inviteRequests = (users?.inviteRequests || [])
+    .filter((r) => r && normSyncEmail(r.email))
+    .map(summarizeInviteRequest);
+  const welcomeInvites = (users?.welcomeInvites || [])
+    .filter((w) => w && w.invitedByRole !== "guest" && (normSyncEmail(w.email) || normSyncTextKey(w.name)))
+    .map((w) => {
+      const sw = summarizeWelcomeInvite(w);
+      sw.invitedByRole = "host";
+      if (actorEmail && (!sw.invitedByEmail || sw.invitedByEmail === "local@host")) {
+        sw.invitedByEmail = actorEmail;
+      }
+      return sw;
+    });
+  return {
+    scope: "host",
+    email: actorEmail,
+    guests,
+    inviteRequests,
+    welcomeInvites,
+    deletedUsersSync: del,
+  };
+}
+
+function mergeInvitesSyncIntoUsers(users, incomingSync, syncActor) {
+  if (!incomingSync || typeof incomingSync !== "object") return false;
+  const beforeJson = JSON.stringify(users);
+  const isGuestScope = Boolean(syncActor && syncActor.role === "guest");
+  const actorEmail = normSyncEmail(syncActor?.email);
+  const del = ensureDeletedUsersSync(users);
+  const inDel = normalizeDeletedUsersSync(incomingSync.deletedUsersSync);
+
+  if (!isGuestScope && syncActor?.isLocalPeer && actorEmail && users.host && (!users.host.email || users.host.email === "local@host")) {
+    users.host.email = actorEmail;
+  }
+
+  // 1. Merge tombstones
+  for (const [k, ts] of Object.entries(inDel.guests || {})) {
+    if (isGuestScope) {
+      const existingOther = (users.guests || []).find((g) => normSyncEmail(g?.email) === k);
+      if (existingOther && !syncActor.isLocalPeer && !(existingOther.role === "subguest" && (existingOther.invitedByGuestId === syncActor.id || normSyncEmail(existingOther.invitedByEmail) === actorEmail))) {
+        continue;
+      }
+    }
+    del.guests[k] = maxSyncIso(del.guests[k], ts) || ts;
+  }
+  if (!isGuestScope) {
+    for (const [k, ts] of Object.entries(inDel.inviteRequests || {})) {
+      del.inviteRequests[k] = maxSyncIso(del.inviteRequests[k], ts) || ts;
+    }
+  }
+  for (const [rawKey, ts] of Object.entries(inDel.welcomeInvites || {})) {
+    let k = rawKey;
+    if (isGuestScope && syncActor.isLocalPeer && actorEmail && k.startsWith(`guest:${actorEmail}|`)) {
+      k = `host|${k.slice((`guest:${actorEmail}|`).length)}`;
+    }
+    if (isGuestScope && !syncActor.isLocalPeer && actorEmail && !k.startsWith(`guest:${actorEmail}|`)) {
+      continue;
+    }
+    if (!isGuestScope && !k.startsWith("host|")) continue;
+    del.welcomeInvites[k] = maxSyncIso(del.welcomeInvites[k], ts) || ts;
+  }
+
+  // 2. Merge guests / subguests
+  const hostEmail = normSyncEmail(users?.host?.email || (!isGuestScope ? actorEmail : ""));
+  const inGuests = Array.isArray(incomingSync.guests) ? incomingSync.guests : [];
+  for (const rawIn of inGuests) {
+    const em = normSyncEmail(rawIn?.email);
+    if (!em || !em.includes("@")) continue;
+    if (hostEmail && em === hostEmail) continue;
+    const inItemMs = toSyncEpochMs(rawIn?.updatedAt || rawIn?.inviteEmailSentAt || rawIn?.invitedAt);
+    const delMs = toSyncEpochMs(del.guests[em]);
+    if (delMs > 0 && delMs >= inItemMs) continue;
+    if (delMs > 0 && inItemMs > delMs) delete del.guests[em];
+
+    const existing = users.guests.find((g) => normSyncEmail(g?.email) === em);
+    if (existing) {
+      if (isGuestScope && !syncActor.isLocalPeer) {
+        const ownedByActor = existing.role === "subguest" && (
+          (syncActor.id && existing.invitedByGuestId === syncActor.id) ||
+          (actorEmail && normSyncEmail(existing.invitedByEmail) === actorEmail)
+        );
+        if (!ownedByActor) continue;
+      }
+      const curMs = toSyncEpochMs(existing.updatedAt || existing.inviteEmailSentAt || existing.invitedAt);
+      const incomingNewer = inItemMs > curMs;
+      if (incomingNewer) {
+        if (rawIn.name) existing.name = String(rawIn.name).trim().slice(0, 80);
+        if (!isGuestScope) {
+          existing.role = rawIn.role === "subguest" ? "subguest" : "guest";
+          if (Number.isFinite(Number(rawIn.hostApiDailyLimit))) {
+            existing.hostApiDailyLimit = Math.max(-1, Math.floor(Number(rawIn.hostApiDailyLimit)));
+          }
+        }
+        if (typeof rawIn.inviteMessage === "string") existing.inviteMessage = rawIn.inviteMessage.slice(0, 1000);
+        if (typeof rawIn.grantHostWorkAccess === "boolean") existing.grantHostWorkAccess = rawIn.grantHostWorkAccess;
+        if (rawIn.apiMode === "guest" || rawIn.apiMode === "host") existing.apiMode = rawIn.apiMode;
+        if (Number.isFinite(Number(rawIn.donatedHostCredits))) {
+          existing.donatedHostCredits = Math.max(0, Math.floor(Number(rawIn.donatedHostCredits)));
+        }
+      } else if (!existing.name && rawIn.name) {
+        existing.name = String(rawIn.name).trim().slice(0, 80);
+      }
+      if (rawIn.hasPassword && !existing.passwordHash) existing.remoteActivated = true;
+      if (rawIn.hasGuestApiKey && !existing.guestOpenrouterApiKey) existing.remoteHasGuestApiKey = true;
+      existing.invitedAt = minSyncIso(existing.invitedAt, rawIn.invitedAt) || existing.invitedAt || rawIn.invitedAt || new Date().toISOString();
+      existing.inviteEmailSentAt = maxSyncIso(existing.inviteEmailSentAt, rawIn.inviteEmailSentAt);
+      existing.lastActiveAt = maxSyncIso(existing.lastActiveAt, rawIn.lastActiveAt);
+      existing.activatedAt = minSyncIso(existing.activatedAt, rawIn.activatedAt);
+      existing.updatedAt = maxSyncIso(existing.updatedAt, rawIn.updatedAt) || existing.inviteEmailSentAt || existing.invitedAt;
+      if (rawIn.creditDonationsDaily && typeof rawIn.creditDonationsDaily === "object") {
+        if (!existing.creditDonationsDaily || typeof existing.creditDonationsDaily !== "object") existing.creditDonationsDaily = {};
+        for (const [dKey, amt] of Object.entries(rawIn.creditDonationsDaily)) {
+          existing.creditDonationsDaily[dKey] = Math.max(Number(existing.creditDonationsDaily[dKey] || 0), Number(amt || 0));
+        }
+      }
+      existing.totalCreditsDonated = Math.max(Number(existing.totalCreditsDonated || 0), Number(rawIn.totalCreditsDonated || 0));
+      existing.usage = mergeUsageBucketsSync(existing.usage, rawIn.usage);
+      if (isGuestScope && !syncActor.isLocalPeer && syncActor.id) {
+        existing.role = "subguest";
+        existing.invitedByGuestId = syncActor.id;
+        existing.invitedByEmail = actorEmail;
+        if (syncActor.name) existing.invitedByName = syncActor.name;
+      } else if (!isGuestScope && existing.role === "subguest" && !existing.invitedByGuestId && rawIn.invitedByEmail) {
+        const parentG = users.guests.find((pg) => normSyncEmail(pg?.email) === normSyncEmail(rawIn.invitedByEmail));
+        if (parentG) existing.invitedByGuestId = parentG.id;
+        existing.invitedByEmail = normSyncEmail(rawIn.invitedByEmail);
+        if (rawIn.invitedByName) existing.invitedByName = String(rawIn.invitedByName);
+      }
+    } else {
+      const role = isGuestScope && !syncActor.isLocalPeer ? "subguest" : (rawIn.role === "subguest" ? "subguest" : "guest");
+      let invitedByGuestId = rawIn.invitedByGuestId || null;
+      let invitedByEmail = normSyncEmail(rawIn.invitedByEmail);
+      let invitedByName = String(rawIn.invitedByName || "");
+      if (isGuestScope && !syncActor.isLocalPeer) {
+        invitedByGuestId = syncActor.id || null;
+        invitedByEmail = actorEmail;
+        invitedByName = syncActor.name || actorEmail;
+      } else if (role === "subguest" && invitedByEmail) {
+        const parentG = users.guests.find((pg) => normSyncEmail(pg?.email) === invitedByEmail);
+        if (parentG) invitedByGuestId = parentG.id;
+      }
+      const created = {
+        id: String(rawIn.id || "").trim() || (role === "subguest" ? "sub_" + crypto.randomBytes(6).toString("hex") : crypto.randomUUID()),
+        email: em,
+        name: String(rawIn.name || em.split("@")[0]).trim().slice(0, 80),
+        role,
+        passwordHash: "",
+        remoteActivated: Boolean(rawIn.hasPassword),
+        apiMode: role === "subguest" ? (Number(rawIn.donatedHostCredits || 0) > 0 ? "host" : "guest") : (rawIn.apiMode === "guest" ? "guest" : "host"),
+        guestOpenrouterApiKey: "",
+        remoteHasGuestApiKey: Boolean(rawIn.hasGuestApiKey),
+        hostApiDailyLimit: role === "subguest" ? 0 : (Number.isFinite(Number(rawIn.hostApiDailyLimit)) ? Math.max(-1, Math.floor(Number(rawIn.hostApiDailyLimit))) : DEFAULT_HOST_API_DAILY_LIMIT),
+        donatedHostCredits: Math.max(0, Math.floor(Number(rawIn.donatedHostCredits || 0))),
+        creditDonationsDaily: rawIn.creditDonationsDaily && typeof rawIn.creditDonationsDaily === "object" ? rawIn.creditDonationsDaily : {},
+        totalCreditsDonated: Math.max(0, Math.floor(Number(rawIn.totalCreditsDonated || 0))),
+        grantHostWorkAccess: Boolean(rawIn.grantHostWorkAccess),
+        inviteMessage: String(rawIn.inviteMessage || "").slice(0, 1000),
+        ...(role === "subguest" ? { invitedByGuestId, invitedByName, invitedByEmail } : {}),
+        usage: mergeUsageBucketsSync(null, rawIn.usage),
+        invitedAt: rawIn.invitedAt || new Date().toISOString(),
+        inviteEmailSentAt: rawIn.inviteEmailSentAt || null,
+        lastActiveAt: rawIn.lastActiveAt || null,
+        activatedAt: rawIn.activatedAt || null,
+        updatedAt: rawIn.updatedAt || rawIn.inviteEmailSentAt || rawIn.invitedAt || new Date().toISOString(),
+      };
+      users.guests.push(created);
+    }
+  }
+
+  // Apply guest tombstones to local list
+  users.guests = (users.guests || []).filter((g) => {
+    const em = normSyncEmail(g?.email);
+    if (!em) return false;
+    if (isGuestScope && !syncActor.isLocalPeer) {
+      const owned = g.role === "subguest" && ((syncActor.id && g.invitedByGuestId === syncActor.id) || (actorEmail && normSyncEmail(g.invitedByEmail) === actorEmail));
+      if (!owned) return true;
+    }
+    const itemMs = toSyncEpochMs(g.updatedAt || g.inviteEmailSentAt || g.invitedAt);
+    const delMs = toSyncEpochMs(del.guests[em]);
+    return !(delMs > 0 && delMs >= itemMs);
+  });
+  users.guests.sort((a, b) => toSyncEpochMs(b?.invitedAt || b?.updatedAt) - toSyncEpochMs(a?.invitedAt || a?.updatedAt));
+
+  // 3. Merge inviteRequests (Host scope only)
+  if (!isGuestScope) {
+    const guestEmailSet = new Set((users.guests || []).map((g) => normSyncEmail(g?.email)).filter(Boolean));
+    const inReqs = Array.isArray(incomingSync.inviteRequests) ? incomingSync.inviteRequests : [];
+    for (const rawR of inReqs) {
+      const em = normSyncEmail(rawR?.email);
+      if (!em || !em.includes("@") || guestEmailSet.has(em) || (hostEmail && em === hostEmail)) continue;
+      const rMs = toSyncEpochMs(rawR?.updatedAt || rawR?.createdAt);
+      const delMs = toSyncEpochMs(del.inviteRequests[em]);
+      if (delMs > 0 && delMs >= rMs) continue;
+      if (delMs > 0 && rMs > delMs) delete del.inviteRequests[em];
+      const existingR = (users.inviteRequests || []).find((r) => normSyncEmail(r?.email) === em);
+      if (existingR) {
+        const curMs = toSyncEpochMs(existingR.updatedAt || existingR.createdAt);
+        if (rMs > curMs) {
+          if (rawR.name) existingR.name = String(rawR.name).trim().slice(0, 80);
+          if (rawR.note) existingR.note = String(rawR.note).trim().slice(0, 800);
+          existingR.updatedAt = rawR.updatedAt || rawR.createdAt;
+        }
+        existingR.createdAt = minSyncIso(existingR.createdAt, rawR.createdAt) || existingR.createdAt;
+      } else {
+        users.inviteRequests.push({
+          id: String(rawR.id || "").trim() || crypto.randomUUID(),
+          email: em,
+          name: String(rawR.name || "").trim().slice(0, 80),
+          note: String(rawR.note || "").trim().slice(0, 800),
+          createdAt: rawR.createdAt || new Date().toISOString(),
+          updatedAt: rawR.updatedAt || rawR.createdAt || new Date().toISOString(),
+        });
+      }
+    }
+    users.inviteRequests = (users.inviteRequests || []).filter((r) => {
+      const em = normSyncEmail(r?.email);
+      if (!em || guestEmailSet.has(em)) return false;
+      const rMs = toSyncEpochMs(r.updatedAt || r.createdAt);
+      const delMs = toSyncEpochMs(del.inviteRequests[em]);
+      return !(delMs > 0 && delMs >= rMs);
+    });
+    users.inviteRequests.sort((a, b) => toSyncEpochMs(b?.updatedAt || b?.createdAt) - toSyncEpochMs(a?.updatedAt || a?.createdAt));
+  }
+
+  // 4. Merge welcomeInvites
+  if (!Array.isArray(users.welcomeInvites)) users.welcomeInvites = [];
+  const targetWelcomeRole = (isGuestScope && !syncActor.isLocalPeer) ? "guest" : "host";
+  const targetWelcomeScope = targetWelcomeRole === "guest" ? `guest:${actorEmail}` : "host";
+  const inWelcome = Array.isArray(incomingSync.welcomeInvites) ? incomingSync.welcomeInvites : [];
+  for (const rawW of inWelcome) {
+    const em = normSyncEmail(rawW?.email);
+    const nm = String(rawW?.name || "").trim().slice(0, 80);
+    if (!em && !nm) continue;
+    const normalizedIn = {
+      id: String(rawW?.id || "").trim() || ("wi_" + crypto.randomBytes(6).toString("hex")),
+      email: em,
+      name: nm,
+      note: String(rawW?.note || "").trim().slice(0, 500),
+      via: ["email", "share", "copy"].includes(rawW?.via) ? rawW.via : "email",
+      sentAt: rawW?.sentAt || rawW?.updatedAt || new Date().toISOString(),
+      firstSentAt: rawW?.firstSentAt || rawW?.sentAt || new Date().toISOString(),
+      updatedAt: rawW?.updatedAt || rawW?.sentAt || new Date().toISOString(),
+      sendCount: Math.max(1, Math.floor(Number(rawW?.sendCount || 1))),
+      invitedByRole: targetWelcomeRole,
+      invitedByEmail: actorEmail || normSyncEmail(rawW?.invitedByEmail),
+      invitedByGuestId: targetWelcomeRole === "guest" ? (syncActor?.id || rawW?.invitedByGuestId || null) : null,
+    };
+    const key = getWelcomeInviteKey(normalizedIn, targetWelcomeScope);
+    const wMs = toSyncEpochMs(normalizedIn.updatedAt || normalizedIn.sentAt);
+    const delMs = toSyncEpochMs(del.welcomeInvites[key]);
+    if (delMs > 0 && delMs >= wMs) continue;
+    if (delMs > 0 && wMs > delMs) delete del.welcomeInvites[key];
+
+    const existingW = users.welcomeInvites.find((w) => getWelcomeInviteKey(w) === key);
+    if (existingW) {
+      const curMs = toSyncEpochMs(existingW.updatedAt || existingW.sentAt);
+      if (wMs > curMs) {
+        if (normalizedIn.name) existingW.name = normalizedIn.name;
+        if (normalizedIn.note) existingW.note = normalizedIn.note;
+        existingW.via = normalizedIn.via;
+        existingW.sentAt = maxSyncIso(existingW.sentAt, normalizedIn.sentAt) || normalizedIn.sentAt;
+        existingW.updatedAt = normalizedIn.updatedAt;
+      } else {
+        if (!existingW.name && normalizedIn.name) existingW.name = normalizedIn.name;
+        if (!existingW.note && normalizedIn.note) existingW.note = normalizedIn.note;
+      }
+      existingW.firstSentAt = minSyncIso(existingW.firstSentAt, normalizedIn.firstSentAt) || existingW.sentAt;
+      existingW.sendCount = Math.max(Number(existingW.sendCount || 1), Number(normalizedIn.sendCount || 1));
+      if (actorEmail && (!existingW.invitedByEmail || existingW.invitedByEmail === "local@host")) {
+        existingW.invitedByEmail = actorEmail;
+      }
+      if (targetWelcomeRole === "guest" && syncActor?.id) existingW.invitedByGuestId = syncActor.id;
+    } else {
+      users.welcomeInvites.push(normalizedIn);
+    }
+  }
+  users.welcomeInvites = users.welcomeInvites.filter((w) => {
+    if (!w) return false;
+    const scope = getWelcomeInviteSenderScope(w);
+    if (scope !== targetWelcomeScope) return true;
+    const key = getWelcomeInviteKey(w, targetWelcomeScope);
+    const wMs = toSyncEpochMs(w.updatedAt || w.sentAt);
+    const delMs = toSyncEpochMs(del.welcomeInvites[key]);
+    return !(delMs > 0 && delMs >= wMs);
+  });
+  users.welcomeInvites.sort((a, b) => toSyncEpochMs(b?.sentAt || b?.updatedAt) - toSyncEpochMs(a?.sentAt || a?.updatedAt));
+
+  return beforeJson !== JSON.stringify(users);
 }
 
 function ensureGuestUsageShape(guest) {
@@ -899,9 +1507,9 @@ function summarizeGuestForHost(g) {
     email: g.email,
     name: g.name || g.email.split("@")[0],
     role: getGuestRole(g),
-    status: g.passwordHash ? "active" : (g.inviteEmailSentAt ? "invited" : "pending_email"),
+    status: (g.passwordHash || g.remoteActivated) ? "active" : (g.inviteEmailSentAt ? "invited" : "pending_email"),
     apiMode: effectiveApiMode,
-    hasGuestApiKey: Boolean(g.guestOpenrouterApiKey),
+    hasGuestApiKey: Boolean(g.guestOpenrouterApiKey || g.remoteHasGuestApiKey),
     hostApiDailyLimit: sub ? 0 : (Number.isFinite(Number(g.hostApiDailyLimit)) ? Number(g.hostApiDailyLimit) : DEFAULT_HOST_API_DAILY_LIMIT),
     donatedHostCredits: sub ? donatedCredits : 0,
     hostCreditsDonatedToday: sub ? 0 : stats.hostCreditsDonatedToday,
@@ -2077,12 +2685,21 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
     }
     try {
       const localStore = loadStore(null);
+      const localUsers = loadUsers();
+      const localSyncActor = {
+        role: cs.userRole === "guest" ? "guest" : "host",
+        email: cs.email,
+        name: cs.userName || "",
+        isLocalPeer: true,
+      };
+      const localInvitesSync = buildInvitesSyncPayload(localUsers, localSyncActor);
       const resp = await postCloudJson(
         `${cs.cloudUrl}/api/sync/merge`,
         { Authorization: `Bearer ${cs.token}` },
         {
           email: cs.email,
           store: localStore,
+          invitesSync: localInvitesSync,
           client: "local",
           reason,
         },
@@ -2102,10 +2719,19 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
       const finalStore = mergeStores(freshLocal, data.store);
       const prevJson = JSON.stringify(freshLocal);
       const nextJson = JSON.stringify(finalStore);
-      const changed = prevJson !== nextJson;
-      if (changed) {
+      const storeChanged = prevJson !== nextJson;
+      if (storeChanged) {
         saveStore(finalStore, null, { skipSyncTrigger: true });
       }
+      let usersChanged = false;
+      if (data.invitesSync && typeof data.invitesSync === "object") {
+        const freshUsers = loadUsers();
+        usersChanged = mergeInvitesSyncIntoUsers(freshUsers, data.invitesSync, localSyncActor);
+        if (usersChanged) {
+          saveUsers(freshUsers, { skipSyncTrigger: true });
+        }
+      }
+      const changed = storeChanged || usersChanged;
       const syncedAt = data.syncedAt || new Date().toISOString();
       const latestSettings = loadSettings();
       latestSettings.cloudSync = {
@@ -2114,7 +2740,7 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
         lastError: "",
       };
       saveSettings(latestSettings);
-      return { ok: true, syncedAt, changed, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
+      return { ok: true, syncedAt, changed, usersChanged, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
     } catch (err) {
       const detail = (err && (err.code || (err.cause && err.cause.code) || err.message)) || "network error";
       const errMsg = `Could not reach Cloud Version: ${detail}`;
@@ -8630,11 +9256,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 409, { error: "This account is already set up. Please sign in instead." });
         return;
       }
+      const activatedIso = new Date().toISOString();
       guest.passwordHash = hashPassword(password);
       if (name) guest.name = name;
       guest.loginCount = 1;
       guest.hostNoteDismissedAt = null;
-      guest.lastActiveAt = new Date().toISOString();
+      guest.activatedAt = guest.activatedAt || activatedIso;
+      guest.lastActiveAt = activatedIso;
+      guest.updatedAt = activatedIso;
       saveUsers(users);
       const gRole = getGuestRole(guest);
       const token = createSessionToken({ role: gRole, id: guest.id, email: guest.email, exp: Date.now() + 30 * 86400 * 1000 });
@@ -8760,6 +9389,8 @@ const server = http.createServer(async (req, res) => {
       }
 
       const nowIso = new Date().toISOString();
+      ensureDeletedUsersSync(users);
+      delete users.deletedUsersSync.inviteRequests[email];
       if (!Array.isArray(users.inviteRequests)) users.inviteRequests = [];
       const existingReq = users.inviteRequests.find((r) => r && String(r.email || "").toLowerCase() === email);
       if (existingReq) {
@@ -8811,7 +9442,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const welcomeNarrMatch = url.pathname.match(/^\/api\/welcome-narration\/([0-6])$/);
+    const welcomeNarrMatch = url.pathname.match(/^\/api\/welcome-narration\/([0-7])$/);
     if (req.method === "GET" && welcomeNarrMatch) {
       const segIdx = Number(welcomeNarrMatch[1]);
       try {
@@ -8880,11 +9511,29 @@ const server = http.createServer(async (req, res) => {
       if (JSON.stringify(currentStore) !== JSON.stringify(merged)) {
         saveStore(merged, reqUser, { skipSyncTrigger: true });
       }
+      const cloudUsers = loadUsers();
+      const cloudActor = {
+        role: reqUser && reqUser.role === "guest" ? "guest" : "host",
+        id: reqUser?.id || "host",
+        email: reqEmail,
+        name: reqUser?.name || "",
+        isLocalPeer: false,
+      };
+      if (body.invitesSync && typeof body.invitesSync === "object" && (!reqUser || reqUser.role === "host" || reqUser.role === "guest")) {
+        const usersChanged = mergeInvitesSyncIntoUsers(cloudUsers, body.invitesSync, cloudActor);
+        if (usersChanged) {
+          saveUsers(cloudUsers, { skipSyncTrigger: true });
+        }
+      }
+      const mergedInvitesSync = (!reqUser || reqUser.role === "host" || reqUser.role === "guest")
+        ? buildInvitesSyncPayload(cloudUsers, cloudActor)
+        : null;
       sendJson(res, 200, {
         ok: true,
         email: reqEmail,
         syncedAt: new Date().toISOString(),
         store: merged,
+        ...(mergedInvitesSync ? { invitesSync: mergedInvitesSync } : {}),
       });
       return;
     }
@@ -8936,6 +9585,7 @@ const server = http.createServer(async (req, res) => {
         saveSettings(settings);
         const syncResult = await runLocalCloudSync({ force: true, reason: "connect" });
         const store = loadStore(null);
+        const syncedUsers = loadUsers();
         sendJson(res, 200, {
           ok: true,
           syncOk: Boolean(syncResult && syncResult.ok),
@@ -8944,6 +9594,9 @@ const server = http.createServer(async (req, res) => {
           projects: store.projects,
           chats: summarizeChats(store.chats),
           archiveFolders: store.archiveFolders || [],
+          guests: syncedUsers.guests.map(summarizeGuestForHost),
+          inviteRequests: (syncedUsers.inviteRequests || []).map(summarizeInviteRequest),
+          welcomeInvites: listWelcomeInvitesForUser(syncedUsers, reqUser),
         });
         return;
       } catch (err) {
@@ -8956,6 +9609,7 @@ const server = http.createServer(async (req, res) => {
     if (!CLOUD_MODE && req.method === "POST" && url.pathname === "/api/sync/now") {
       const syncResult = await runLocalCloudSync({ force: true, reason: "manual" });
       const store = loadStore(null);
+      const syncedUsers = loadUsers();
       sendJson(res, syncResult.ok ? 200 : 502, {
         ok: Boolean(syncResult.ok),
         error: syncResult.ok ? "" : (syncResult.error || "Sync failed."),
@@ -8963,6 +9617,9 @@ const server = http.createServer(async (req, res) => {
         projects: store.projects,
         chats: summarizeChats(store.chats),
         archiveFolders: store.archiveFolders || [],
+        guests: syncedUsers.guests.map(summarizeGuestForHost),
+        inviteRequests: (syncedUsers.inviteRequests || []).map(summarizeInviteRequest),
+        welcomeInvites: listWelcomeInvitesForUser(syncedUsers, reqUser),
       });
       return;
     }
@@ -9054,17 +9711,77 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (url.pathname === "/api/welcome-invites" || url.pathname.startsWith("/api/welcome-invites/")) {
+      if (!reqUser || (reqUser.role !== "host" && reqUser.role !== "guest")) {
+        sendJson(res, 403, { error: "Only the Host or a Guest can manage informational page invitations." });
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/api/welcome-invites") {
+        const users = loadUsers();
+        sendJson(res, 200, { ok: true, welcomeInvites: listWelcomeInvitesForUser(users, reqUser) });
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/api/welcome-invites") {
+        const body = await readBody(req);
+        const users = loadUsers();
+        const emails = body.emails !== undefined ? body.emails : (body.email || "");
+        const recorded = recordWelcomeInvites(users, reqUser, {
+          emails,
+          name: body.name || "",
+          note: body.note || "",
+          via: body.via || "share",
+        });
+        if (recorded.length > 0) {
+          saveUsers(users);
+        }
+        sendJson(res, 200, {
+          ok: true,
+          recorded,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
+        return;
+      }
+      const wiDelMatch = url.pathname.match(/^\/api\/welcome-invites\/([^/]+)$/);
+      if (req.method === "DELETE" && wiDelMatch) {
+        const wiId = decodeURIComponent(wiDelMatch[1]);
+        const users = loadUsers();
+        if (!Array.isArray(users.welcomeInvites)) users.welcomeInvites = [];
+        const idx = users.welcomeInvites.findIndex((w) => w && w.id === wiId && doesWelcomeInviteBelongToUser(w, users, reqUser));
+        if (idx < 0) {
+          sendJson(res, 404, { error: "Informational invitation record not found." });
+          return;
+        }
+        const [removed] = users.welcomeInvites.splice(idx, 1);
+        const del = ensureDeletedUsersSync(users);
+        del.welcomeInvites[getWelcomeInviteKey(removed)] = new Date().toISOString();
+        saveUsers(users);
+        sendJson(res, 200, {
+          ok: true,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
+        return;
+      }
+      sendJson(res, 404, { error: "Not found" });
+      return;
+    }
+
     if (url.pathname === "/api/guest/subguests" || url.pathname.startsWith("/api/guest/subguests/")) {
       if (!reqUser || reqUser.role !== "guest") {
         sendJson(res, 403, { error: "Only Guests invited by the Host can invite Sub-Guests." });
         return;
       }
+      const ownsSubGuest = (g) => g && g.role === "subguest" && (
+        g.invitedByGuestId === reqUser.id ||
+        (reqUser.email && normSyncEmail(g.invitedByEmail) === normSyncEmail(reqUser.email))
+      );
       if (req.method === "GET" && url.pathname === "/api/guest/subguests") {
         const users = loadUsers();
-        const list = users.guests
-          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
-          .map(summarizeGuestForHost);
-        sendJson(res, 200, { ok: true, subguests: list });
+        const list = users.guests.filter(ownsSubGuest).map(summarizeGuestForHost);
+        sendJson(res, 200, {
+          ok: true,
+          subguests: list,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
         return;
       }
       if (req.method === "POST" && url.pathname === "/api/guest/subguests") {
@@ -9085,6 +9802,9 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 409, { error: "That email is already invited." });
           return;
         }
+        const nowIso = new Date().toISOString();
+        ensureDeletedUsersSync(users);
+        delete users.deletedUsersSync.guests[email];
         const subguest = {
           id: "sub_" + crypto.randomBytes(6).toString("hex"),
           email,
@@ -9103,16 +9823,20 @@ const server = http.createServer(async (req, res) => {
             hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
           },
-          invitedAt: new Date().toISOString(),
+          invitedAt: nowIso,
+          updatedAt: nowIso,
           inviteEmailSentAt: null,
           lastActiveAt: null,
         };
         users.guests.unshift(subguest);
         saveUsers(users);
-        const list = users.guests
-          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
-          .map(summarizeGuestForHost);
-        sendJson(res, 200, { ok: true, subguest: summarizeGuestForHost(subguest), subguests: list });
+        const list = users.guests.filter(ownsSubGuest).map(summarizeGuestForHost);
+        sendJson(res, 200, {
+          ok: true,
+          subguest: summarizeGuestForHost(subguest),
+          subguests: list,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
         return;
       }
       const donateMatch = url.pathname.match(/^\/api\/guest\/subguests\/([^/]+)\/donate$/);
@@ -9126,7 +9850,7 @@ const server = http.createServer(async (req, res) => {
         }
         const users = loadUsers();
         const donor = users.guests.find((g) => g.id === reqUser.id && getGuestRole(g) === "guest");
-        const subguest = users.guests.find((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        const subguest = users.guests.find((g) => g.id === subId && ownsSubGuest(g));
         if (!donor || !subguest) {
           sendJson(res, 404, { error: "Sub-Guest not found." });
           return;
@@ -9148,22 +9872,24 @@ const server = http.createServer(async (req, res) => {
         if (!donor.creditDonationsDaily || typeof donor.creditDonationsDaily !== "object") {
           donor.creditDonationsDaily = {};
         }
+        const nowIso = new Date().toISOString();
         donor.creditDonationsDaily[today] = Math.max(0, Math.floor(Number(donor.creditDonationsDaily[today] || 0))) + amount;
         donor.totalCreditsDonated = Math.max(0, Math.floor(Number(donor.totalCreditsDonated || 0))) + amount;
+        donor.updatedAt = nowIso;
         subguest.donatedHostCredits = Math.max(0, Math.floor(Number(subguest.donatedHostCredits || 0))) + amount;
+        subguest.updatedAt = nowIso;
         if (!subguest.guestOpenrouterApiKey) {
           subguest.apiMode = "host";
         }
         saveUsers(users);
-        const list = users.guests
-          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
-          .map(summarizeGuestForHost);
+        const list = users.guests.filter(ownsSubGuest).map(summarizeGuestForHost);
         sendJson(res, 200, {
           ok: true,
           donated: amount,
           user: summarizeUserSelf({ ...donor, role: "guest" }),
           subguest: summarizeGuestForHost(subguest),
           subguests: list,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
         });
         return;
       }
@@ -9172,35 +9898,44 @@ const server = http.createServer(async (req, res) => {
         const subId = decodeURIComponent(subMatch[1]);
         const body = await readBody(req);
         const users = loadUsers();
-        const subguest = users.guests.find((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        const subguest = users.guests.find((g) => g.id === subId && ownsSubGuest(g));
         if (!subguest) {
           sendJson(res, 404, { error: "Sub-Guest not found." });
           return;
         }
+        const nowIso = new Date().toISOString();
         if (body.markInviteEmailSent === true) {
-          subguest.inviteEmailSentAt = new Date().toISOString();
+          subguest.inviteEmailSentAt = nowIso;
         }
+        subguest.updatedAt = nowIso;
         saveUsers(users);
-        const list = users.guests
-          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
-          .map(summarizeGuestForHost);
-        sendJson(res, 200, { ok: true, subguest: summarizeGuestForHost(subguest), subguests: list });
+        const list = users.guests.filter(ownsSubGuest).map(summarizeGuestForHost);
+        sendJson(res, 200, {
+          ok: true,
+          subguest: summarizeGuestForHost(subguest),
+          subguests: list,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
         return;
       }
       if (req.method === "DELETE" && subMatch) {
         const subId = decodeURIComponent(subMatch[1]);
         const users = loadUsers();
-        const idx = users.guests.findIndex((g) => g.id === subId && g.role === "subguest" && g.invitedByGuestId === reqUser.id);
+        const idx = users.guests.findIndex((g) => g.id === subId && ownsSubGuest(g));
         if (idx < 0) {
           sendJson(res, 404, { error: "Sub-Guest not found." });
           return;
         }
-        users.guests.splice(idx, 1);
+        const [removed] = users.guests.splice(idx, 1);
+        const del = ensureDeletedUsersSync(users);
+        if (removed && removed.email) del.guests[normSyncEmail(removed.email)] = new Date().toISOString();
         saveUsers(users);
-        const list = users.guests
-          .filter((g) => g.role === "subguest" && g.invitedByGuestId === reqUser.id)
-          .map(summarizeGuestForHost);
-        sendJson(res, 200, { ok: true, subguests: list });
+        const list = users.guests.filter(ownsSubGuest).map(summarizeGuestForHost);
+        sendJson(res, 200, {
+          ok: true,
+          subguests: list,
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
+        });
         return;
       }
       sendJson(res, 404, { error: "Not found" });
@@ -9339,6 +10074,7 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       if (req.method === "GET" && url.pathname === "/api/host/guests") {
+        if (!CLOUD_MODE) triggerThrottledLocalCloudSync(5000);
         const users = loadUsers();
         sendJson(res, 200, {
           ok: true,
@@ -9346,6 +10082,7 @@ const server = http.createServer(async (req, res) => {
           defaultDailyLimit: DEFAULT_HOST_API_DAILY_LIMIT,
           guests: users.guests.map(summarizeGuestForHost),
           inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
         });
         return;
       }
@@ -9369,6 +10106,12 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 409, { error: "That email is already invited." });
           return;
         }
+        const nowIso = new Date().toISOString();
+        const del = ensureDeletedUsersSync(users);
+        delete del.guests[email];
+        if ((users.inviteRequests || []).some((r) => normSyncEmail(r?.email) === email)) {
+          del.inviteRequests[email] = nowIso;
+        }
         const guest = {
           id: crypto.randomUUID(),
           email,
@@ -9384,7 +10127,8 @@ const server = http.createServer(async (req, res) => {
             hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
           },
-          invitedAt: new Date().toISOString(),
+          invitedAt: nowIso,
+          updatedAt: nowIso,
           inviteEmailSentAt: null,
           lastActiveAt: null,
         };
@@ -9396,6 +10140,7 @@ const server = http.createServer(async (req, res) => {
           guest: summarizeGuestForHost(guest),
           guests: users.guests.map(summarizeGuestForHost),
           inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
         });
         return;
       }
@@ -9415,6 +10160,10 @@ const server = http.createServer(async (req, res) => {
         const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
         const limitRaw = body.hostApiDailyLimit;
         const limit = Number.isFinite(Number(limitRaw)) ? Math.max(-1, Math.floor(Number(limitRaw))) : DEFAULT_HOST_API_DAILY_LIMIT;
+        const nowIso = new Date().toISOString();
+        const del = ensureDeletedUsersSync(users);
+        delete del.guests[email];
+        del.inviteRequests[email] = nowIso;
 
         let guest = users.guests.find((g) => String(g.email || "").toLowerCase() === email);
         if (!guest) {
@@ -9433,11 +10182,14 @@ const server = http.createServer(async (req, res) => {
               hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
               guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
             },
-            invitedAt: new Date().toISOString(),
+            invitedAt: nowIso,
+            updatedAt: nowIso,
             inviteEmailSentAt: null,
             lastActiveAt: null,
           };
           users.guests.unshift(guest);
+        } else {
+          guest.updatedAt = nowIso;
         }
         users.inviteRequests.splice(reqIdx, 1);
 
@@ -9467,7 +10219,9 @@ const server = http.createServer(async (req, res) => {
                 subject: "Your Model Collab Studio Invitation",
                 text: msgLines.join("\n"),
               });
-              guest.inviteEmailSentAt = new Date().toISOString();
+              const sentIso = new Date().toISOString();
+              guest.inviteEmailSentAt = sentIso;
+              guest.updatedAt = sentIso;
               emailSent = true;
             } catch (err) {
               emailError = err instanceof Error ? err.message : "Could not send email.";
@@ -9483,6 +10237,7 @@ const server = http.createServer(async (req, res) => {
           guest: summarizeGuestForHost(guest),
           guests: users.guests.map(summarizeGuestForHost),
           inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
         });
         return;
       }
@@ -9490,12 +10245,20 @@ const server = http.createServer(async (req, res) => {
       if (req.method === "DELETE" && reqDeleteMatch) {
         const reqId = decodeURIComponent(reqDeleteMatch[1]);
         const users = loadUsers();
+        const del = ensureDeletedUsersSync(users);
+        const nowIso = new Date().toISOString();
+        for (const r of users.inviteRequests || []) {
+          if (r && r.id === reqId && normSyncEmail(r.email)) {
+            del.inviteRequests[normSyncEmail(r.email)] = nowIso;
+          }
+        }
         users.inviteRequests = (users.inviteRequests || []).filter((r) => r && r.id !== reqId);
         saveUsers(users);
         sendJson(res, 200, {
           ok: true,
           guests: users.guests.map(summarizeGuestForHost),
           inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+          welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
         });
         return;
       }
@@ -9558,23 +10321,29 @@ const server = http.createServer(async (req, res) => {
           if (body.resetPassword === true) {
             guest.passwordHash = "";
           }
+          const nowIso = new Date().toISOString();
           if (body.markInviteEmailSent === true) {
-            guest.inviteEmailSentAt = new Date().toISOString();
+            guest.inviteEmailSentAt = nowIso;
           }
+          guest.updatedAt = nowIso;
           saveUsers(users);
           sendJson(res, 200, {
             ok: true,
             guest: summarizeGuestForHost(guest),
             guests: users.guests.map(summarizeGuestForHost),
+            welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
           });
           return;
         }
         if (req.method === "DELETE") {
-          users.guests.splice(idx, 1);
+          const [removed] = users.guests.splice(idx, 1);
+          const del = ensureDeletedUsersSync(users);
+          if (removed && removed.email) del.guests[normSyncEmail(removed.email)] = new Date().toISOString();
           saveUsers(users);
           sendJson(res, 200, {
             ok: true,
             guests: users.guests.map(summarizeGuestForHost),
+            welcomeInvites: listWelcomeInvitesForUser(users, reqUser),
           });
           return;
         }
@@ -9943,10 +10712,26 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && url.pathname === "/api/chats") {
       if (!CLOUD_MODE) triggerThrottledLocalCloudSync(5000);
       const store = loadStore(reqUser);
+      const usersSnapshot = (!reqUser || reqUser.role === "host" || reqUser.role === "guest") ? loadUsers() : null;
+      const invitePayload = !usersSnapshot
+        ? {}
+        : (!reqUser || reqUser.role === "host")
+          ? {
+              guests: usersSnapshot.guests.map(summarizeGuestForHost),
+              inviteRequests: (usersSnapshot.inviteRequests || []).map(summarizeInviteRequest),
+              welcomeInvites: listWelcomeInvitesForUser(usersSnapshot, reqUser),
+            }
+          : {
+              subguests: usersSnapshot.guests
+                .filter((g) => g && g.role === "subguest" && (g.invitedByGuestId === reqUser.id || (reqUser.email && normSyncEmail(g.invitedByEmail) === normSyncEmail(reqUser.email))))
+                .map(summarizeGuestForHost),
+              welcomeInvites: listWelcomeInvitesForUser(usersSnapshot, reqUser),
+            };
       sendJson(res, 200, {
         projects: store.projects,
         chats: summarizeChats(store.chats),
         archiveFolders: store.archiveFolders || [],
+        ...invitePayload,
       });
       return;
     }
@@ -11573,15 +12358,28 @@ const server = http.createServer(async (req, res) => {
       try {
         const result = await sendDirectEmail(cfg, { senderName, toList, subject, text, attachment });
         let markedInvited = false;
+        let welcomeInvitesOut = undefined;
         if (kind === "invite" && body.guestId) {
           const users = loadUsers();
           const g = users.guests.find((x) => x.id === String(body.guestId));
           const canMark = g && (reqUser.role === "host" || (g.invitedByGuestId && g.invitedByGuestId === reqUser.id));
-          if (canMark && !g.inviteEmailSentAt) {
-            g.inviteEmailSentAt = new Date().toISOString();
+          if (canMark) {
+            const nowIso = new Date().toISOString();
+            if (!g.inviteEmailSentAt) markedInvited = true;
+            g.inviteEmailSentAt = g.inviteEmailSentAt || nowIso;
+            g.updatedAt = nowIso;
             saveUsers(users);
-            markedInvited = true;
           }
+        } else if (kind === "welcome_info") {
+          const users = loadUsers();
+          recordWelcomeInvites(users, reqUser, {
+            emails: toList,
+            name: body.recipientName || "",
+            note: body.personalNote || "",
+            via: "email",
+          });
+          saveUsers(users);
+          welcomeInvitesOut = listWelcomeInvitesForUser(users, reqUser);
         }
         sendJson(res, 200, {
           ok: true,
@@ -11589,6 +12387,7 @@ const server = http.createServer(async (req, res) => {
           to: toList,
           filename: attachment ? attachment.filename : "",
           markedInvited,
+          ...(welcomeInvitesOut ? { welcomeInvites: welcomeInvitesOut } : {}),
         });
       } catch (err) {
         sendJson(res, 502, { error: err instanceof Error ? err.message : "Could not send email." });
@@ -11864,6 +12663,7 @@ const WELCOME_FILM_NARRATION_SCRIPTS = [
   "Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.",
   "Three fixed Primary Models — Claude, ChatGPT, and Gemini — anchor the Studio and serve as your Directors. Around them sit six built-in Secondary specialists — DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo — and Secondary models are infinitely customizable: add Qwen, Llama, Gemma, Cohere, Phi, Nemotron, or hundreds of OpenRouter models anytime.",
   "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures side by side exposes hallucinations immediately.",
+  "Every full response is laid out like a finished essay rather than a chat fragment. It opens at the top with an essayistic title, subtitle, and framing thesis, then unfolds through Part One's unified synthesis — where shared historical, textual, and analytical ground is organized under clear headings. Part Two maps where each Primary model brings a distinct interpretive angle, followed by Secondary specialist and contrarian critiques from outside the consensus frame — while every model's complete, unedited response card remains preserved directly underneath.",
   "Upload two-hundred-plus page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation. Switch fluidly between Ask team, Debate, Review, Brainstorm, and Streamline across Brief, Auto, or Exhaustive depth — with zero time cutoffs for deep scholarly and strategic work.",
   "Model Collab Studio comes in two editions. The Cloud Version runs in any browser on iPhone, Android, Mac, or PC through one OpenRouter key, letting a Host invite Guests into isolated private workspaces. The Local Version runs directly on your own computer, driving your personal Claude, ChatGPT, and Gemini subscriptions alongside OpenRouter specialists — with optional Cloud Sync uniting both.",
   "Apart from joining as an invited Guest, anyone can visit GitHub, download the open-source files, and become an independent Host with zero permission required. Launch your own Local Version on Mac or PC in minutes, or deploy your own Cloud Version on Render with your own OpenRouter key to invite your own circle of Guests.",
@@ -11912,11 +12712,15 @@ async function ensureWelcomeNarrationAsset(segIdx) {
   if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
   const wavPath = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.wav`);
   const mp3Path = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.mp3`);
-  if (fs.existsSync(wavPath) && fs.statSync(wavPath).size > 2000) {
-    return { filePath: wavPath, mime: "audio/wav", voice: preferredVoice, model: "openai/gpt-audio" };
-  }
-  if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 2000) {
-    return { filePath: mp3Path, mime: "audio/mpeg", voice: preferredVoice, model: "openai/gpt-4o-mini-tts" };
+  for (let probeIdx = 0; probeIdx <= 9; probeIdx++) {
+    const pWav = path.join(GENERATED_DIR, `welcome_narr_${probeIdx}_${hash}.wav`);
+    if (fs.existsSync(pWav) && fs.statSync(pWav).size > 2000) {
+      return { filePath: pWav, mime: "audio/wav", voice: preferredVoice, model: "openai/gpt-audio" };
+    }
+    const pMp3 = path.join(GENERATED_DIR, `welcome_narr_${probeIdx}_${hash}.mp3`);
+    if (fs.existsSync(pMp3) && fs.statSync(pMp3).size > 2000) {
+      return { filePath: pMp3, mime: "audio/mpeg", voice: preferredVoice, model: "openai/gpt-4o-mini-tts" };
+    }
   }
   if (welcomeNarrationInflight.has(idx)) {
     return welcomeNarrationInflight.get(idx);
