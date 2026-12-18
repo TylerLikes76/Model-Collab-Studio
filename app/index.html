@@ -3652,11 +3652,12 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 14px;
+      padding: 16px 18px;
       box-shadow: 0 10px 30px rgba(28, 27, 24, 0.055);
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      justify-content: space-between;
+      gap: 12px;
     }
     .welcome-film-head {
       display: flex;
@@ -3846,31 +3847,57 @@
       color: #fff;
     }
     .welcome-film-caption {
-      min-height: 44px;
-      padding: 9px 14px;
+      min-height: 108px;
+      padding: 10px 16px;
       border-radius: 9px;
       background: var(--muted-bg);
       border: 1px solid var(--border);
       font-family: var(--font-reading);
-      font-size: 14px;
-      line-height: 1.48;
+      font-size: 13.8px;
+      line-height: 1.46;
       color: var(--text);
       text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+    }
+    .welcome-film-caption-inner {
       display: block;
+      width: 100%;
     }
     .welcome-film-controls {
       display: flex;
+      flex-direction: column;
+      gap: 9px;
+      width: 100%;
+    }
+    .welcome-film-transport-row {
+      display: flex;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 10px;
+      width: 100%;
+    }
+    .welcome-film-actions-row {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      width: 100%;
+    }
+    @media (max-width: 640px) {
+      .welcome-film-actions-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     .welcome-ctl-btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 5px;
-      height: 30px;
+      height: 33px;
       padding: 0 10px;
+      width: 100%;
+      box-sizing: border-box;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--card);
@@ -3878,8 +3905,15 @@
       font-family: var(--font-ui);
       font-size: 11.8px;
       font-weight: 600;
+      white-space: nowrap;
       cursor: pointer;
       transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .welcome-film-transport-row .welcome-ctl-btn {
+      width: 86px;
+      min-width: 86px;
+      padding: 0 10px;
+      flex-shrink: 0;
     }
     .welcome-ctl-btn:hover { border-color: var(--accent); color: var(--accent); }
     .welcome-ctl-btn.active {
@@ -3888,23 +3922,71 @@
       color: var(--accent);
     }
     .welcome-scrub-wrap {
-      flex: 1 1 calc(100% - 92px);
-      min-width: 140px;
+      flex: 1 1 auto;
+      min-width: 120px;
       display: flex;
       align-items: center;
-      gap: 8px;
-    }
-    .welcome-film-card:fullscreen .welcome-scrub-wrap,
-    .welcome-film-card:-webkit-full-screen .welcome-scrub-wrap,
-    .welcome-film-card.is-fullscreen .welcome-scrub-wrap {
-      flex: 1 1 180px;
+      gap: 10px;
     }
     .welcome-scrub {
+      position: relative;
       flex: 1 1 auto;
       min-width: 0;
-      accent-color: var(--accent);
+      height: 28px;
+      display: flex;
+      align-items: center;
       cursor: pointer;
-      height: 4px;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .welcome-scrub:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+    .welcome-scrub-track {
+      position: relative;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .welcome-scrub-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: var(--scrub-pct, 0%);
+      background: var(--accent);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .welcome-scrub-thumb {
+      position: absolute;
+      top: 50%;
+      left: var(--scrub-pct, 0%);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2.5px solid var(--card);
+      box-shadow: 0 1.5px 6px rgba(28, 27, 24, 0.28);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+    .welcome-scrub:hover .welcome-scrub-thumb {
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+    .welcome-scrub.is-dragging {
+      cursor: grabbing;
+    }
+    .welcome-scrub.is-dragging .welcome-scrub-thumb {
+      transform: translate(-50%, -50%) scale(1.18);
+      box-shadow: 0 2px 9px rgba(37, 87, 167, 0.42);
     }
     .welcome-timecode {
       font-size: 11.5px;
@@ -3914,33 +3996,65 @@
       white-space: nowrap;
       flex-shrink: 0;
       text-align: right;
+    }    .welcome-film-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      width: 100%;
     }
     .welcome-movements-bar {
+      flex: 1 1 auto;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 5px;
+      grid-auto-rows: minmax(35px, 1fr);
+      gap: 9px 10px;
+      align-content: stretch;
+      margin-top: 2px;
+    }
+    @media (max-width: 640px) {
+      .welcome-movements-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
     .welcome-mvt-btn {
-      padding: 5px 6px;
-      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 35px;
+      padding: 7px 10px;
+      border-radius: 9px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--muted);
       font-family: var(--font-reading);
-      font-size: 11.8px;
+      font-size: 12.6px;
       cursor: pointer;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
-      transition: all 0.15s ease;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, transform 0.15s ease;
     }
-    .welcome-mvt-btn:hover { border-color: var(--accent); color: var(--text); }
+    .welcome-mvt-btn:hover {
+      border-color: var(--accent);
+      color: var(--text);
+      transform: translateY(-0.5px);
+    }
     .welcome-mvt-btn.active {
-      background: var(--card);
+      background: var(--accent-soft);
       border-color: var(--accent);
       color: var(--accent);
       font-weight: 600;
     }
+    .welcome-film-credit {
+      font-size: 11px;
+      color: var(--muted);
+      text-align: center;
+      padding-top: 2px;
+      font-family: var(--font-reading);
+      font-style: italic;
+      line-height: 1.4;
+    }
+
     .welcome-access-card {
       position: relative;
       max-width: none;
@@ -6515,31 +6629,38 @@
               </button>
             </div>
           </div>
-          <div class="welcome-film-caption" id="welcomeFilmCaption">Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. <span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span> convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.</div>
+          <div class="welcome-film-caption"><span class="welcome-film-caption-inner" id="welcomeFilmCaption">Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. <span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span> convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.</span></div>
           <div class="welcome-film-controls">
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
-              <svg id="welcomeFilmPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
-              <span id="welcomeFilmPlayText">Play</span>
-            </button>
-            <div class="welcome-scrub-wrap">
-              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="160" step="0.1" value="0" aria-label="Film timeline" />
-              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 2:40</span>
+            <div class="welcome-film-transport-row">
+              <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
+                <svg id="welcomeFilmPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+                <span id="welcomeFilmPlayText">Play</span>
+              </button>
+              <div class="welcome-scrub-wrap">
+                <div class="welcome-scrub" id="welcomeFilmScrub" role="slider" tabindex="0" aria-label="Film timeline" aria-valuemin="0" aria-valuemax="160" aria-valuenow="0">
+                  <div class="welcome-scrub-track"><div class="welcome-scrub-fill"></div></div>
+                  <div class="welcome-scrub-thumb"></div>
+                </div>
+                <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 2:40</span>
+              </div>
             </div>
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmEssayBtn" title="Read the full unabridged Heidegger Destruktion essay and clickable individual model replies">Sample Essay</button>
-            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI flagship warm female narrator (Marin HD)">Narrator On</button>
-            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), Vlad Weverbergh (Stadler basset clarinet) &amp; Terra Nova Collective">Mozart On</button>
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmShareBtn" title="Share this Welcome Page &amp; Narrated Film">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-              <span>Share</span>
-            </button>
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Full Screen" aria-label="Full Screen">
-              <svg id="welcomeFilmFsIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
-              <span id="welcomeFilmFsText">Full Screen</span>
-            </button>
+            <div class="welcome-film-actions-row">
+              <button type="button" class="welcome-ctl-btn" id="welcomeFilmEssayBtn" title="Read the full unabridged Heidegger Destruktion essay and clickable individual model replies">Sample Essay</button>
+              <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI flagship warm female narrator (Marin HD)">Narrator On</button>
+              <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), Vlad Weverbergh (Stadler basset clarinet) &amp; Terra Nova Collective">Mozart On</button>
+              <button type="button" class="welcome-ctl-btn" id="welcomeFilmShareBtn" title="Share this Welcome Page &amp; Narrated Film">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+                <span>Share</span>
+              </button>
+              <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Full Screen" aria-label="Full Screen">
+                <svg id="welcomeFilmFsIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+                <span id="welcomeFilmFsText">Full Screen</span>
+              </button>
+            </div>
           </div>
           <div class="welcome-movements-bar" id="welcomeMovementsBar">
             <button type="button" class="welcome-mvt-btn active" data-mvt="0" title="I. Beyond the Single Oracle">I. Ensemble</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Primary Directors &amp; Infinite Secondary Models">II. Models</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Primary Directors &amp; Infinite Custom Secondary Models">II. Models</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Contrarian Red-Teaming &amp; Triangulation">III. Red-Team</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Anatomy &amp; Layout of a Complete Synthesis Essay">IV. Full Essay</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Full-Book PDFs, Five Modes &amp; Exhaustive Depth">V. Folios</button>
@@ -6547,7 +6668,7 @@
             <button type="button" class="welcome-mvt-btn" data-mvt="6" title="VII. Download from GitHub &amp; Become Your Own Host">VII. Self-Host</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="7" title="VIII. Private Chambers &amp; Two Ways to Begin">VIII. Enter</button>
           </div>
-          <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Vlad Weverbergh, Stadler basset clarinet &amp; Terra Nova Collective · CC BY-SA 4.0) &nbsp;·&nbsp; Narrator: Studio AI Flagship Voice (Marin HD)</div>
+                    <div class="welcome-film-credit">Mozart: Clarinet Quintet in A major, K. 581 — II. Larghetto (Vlad Weverbergh &amp; Terra Nova Collective · CC BY-SA 4.0)</div>
         </div>
 
         <div class="auth-card welcome-access-card" id="welcomeAccessCard" data-auth-view="login">
@@ -16255,6 +16376,10 @@
       voiceDelayTimer: 0,
       voiceScheduledMvt: -1,
       stagingHoldUntilMs: 0,
+      isScrubbing: false,
+      seekAnchorT: -1,
+      seekAnchorPerfMs: 0,
+      seekSettled: true,
       narrUrls: new Map(),
       narrInflight: new Map(),
       mozartUrl: "/api/welcome-mozart-chamber",
@@ -16400,6 +16525,20 @@
       };
     }
 
+    async function toInMemoryAudioBlobUrl(rawUrl) {
+      if (!rawUrl || rawUrl.startsWith("blob:")) return rawUrl;
+      try {
+        const resp = await fetch(rawUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          if (blob && blob.size > 1000) {
+            return URL.createObjectURL(blob);
+          }
+        }
+      } catch {}
+      return rawUrl;
+    }
+
     async function resolveWelcomeNarrationUrl(mvtIdx) {
       if (welcomeFilm.narrUrls.has(mvtIdx)) return welcomeFilm.narrUrls.get(mvtIdx);
       if (welcomeFilm.narrInflight.has(mvtIdx)) return welcomeFilm.narrInflight.get(mvtIdx);
@@ -16411,8 +16550,9 @@
           if (r.ok) {
             const d = await r.json().catch(() => ({}));
             if (d && d.url) {
-              welcomeFilm.narrUrls.set(mvtIdx, d.url);
-              return d.url;
+              const fastUrl = await toInMemoryAudioBlobUrl(d.url);
+              welcomeFilm.narrUrls.set(mvtIdx, fastUrl);
+              return fastUrl;
             }
           }
         } catch {}
@@ -16425,8 +16565,9 @@
           if (r2.ok) {
             const d2 = await r2.json().catch(() => ({}));
             if (d2 && d2.url) {
-              welcomeFilm.narrUrls.set(mvtIdx, d2.url);
-              return d2.url;
+              const fastUrl2 = await toInMemoryAudioBlobUrl(d2.url);
+              welcomeFilm.narrUrls.set(mvtIdx, fastUrl2);
+              return fastUrl2;
             }
           }
         } catch {}
@@ -16496,7 +16637,7 @@
       }
     }
 
-    function scheduleWelcomeVoiceAfterDelay(mvtIdx, delayMs = 500) {
+    function scheduleWelcomeVoiceAfterDelay(mvtIdx, delayMs = 500, seekFrac = 0) {
       if (welcomeFilm.voiceDelayTimer) {
         clearTimeout(welcomeFilm.voiceDelayTimer);
         welcomeFilm.voiceDelayTimer = 0;
@@ -16521,6 +16662,11 @@
           try { na.load(); } catch {}
         }
       }).catch(() => {});
+      if (delayMs <= 0) {
+        welcomeFilm.voiceScheduledMvt = -1;
+        speakWelcomeMovementIfNeeded(mvtIdx, true, seekFrac);
+        return;
+      }
       welcomeFilm.voiceDelayTimer = setTimeout(() => {
         welcomeFilm.voiceDelayTimer = 0;
         if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
@@ -16528,11 +16674,11 @@
           return;
         }
         welcomeFilm.voiceScheduledMvt = -1;
-        speakWelcomeMovementIfNeeded(mvtIdx, true);
+        speakWelcomeMovementIfNeeded(mvtIdx, true, seekFrac);
       }, Math.max(0, delayMs));
     }
 
-    async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false) {
+    async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false, seekFrac = 0) {
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
       if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt || mvtIdx === welcomeFilm.voiceScheduledMvt)) return;
       ensureWelcomeStudioMasteringGraph();
@@ -16543,6 +16689,7 @@
       welcomeFilm.activeNarrMvt = -1;
       welcomeFilm.narrEndedMvt = -1;
       welcomeFilm.postSpeechPauseSec = 0;
+      const initialFrac = Math.max(0, Math.min(0.995, Number(seekFrac) || 0));
       const tok = welcomeFilm.sessionToken;
       const url = await resolveWelcomeNarrationUrl(mvtIdx);
       if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled || tok !== welcomeFilm.sessionToken) {
@@ -16553,28 +16700,96 @@
         welcomeFilm.narrLoadingMvt = -1;
         welcomeFilm.activeNarrMvt = mvtIdx;
         welcomeFilm.narrEndedMvt = mvtIdx;
+        welcomeFilm.seekSettled = true;
         return;
       }
       na.onended = () => {
         if (tok !== welcomeFilm.sessionToken) return;
         welcomeFilm.narrEndedMvt = mvtIdx;
         welcomeFilm.postSpeechPauseSec = 0;
+        welcomeFilm.seekSettled = true;
       };
       na.onerror = () => {
         if (tok !== welcomeFilm.sessionToken) return;
         welcomeFilm.narrEndedMvt = mvtIdx;
+        welcomeFilm.seekSettled = true;
       };
-      if (na.getAttribute("data-preloaded-url") !== url || !na.src) {
+
+      const computeLiveFrac = () => {
+        if (!welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
+          const livePos = computeWelcomeSeekPosition(welcomeFilm.t);
+          if (livePos.mvtIdx === mvtIdx) {
+            return livePos.inTail ? 0.998 : livePos.seekFrac;
+          }
+        }
+        return initialFrac;
+      };
+
+      const syncAudioToLiveFrac = () => {
+        if (tok !== welcomeFilm.sessionToken) return false;
+        if (!Number.isFinite(na.duration) || na.duration <= 0.4) return false;
+        const f = computeLiveFrac();
+        if (f >= 0.996) {
+          welcomeFilm.narrEndedMvt = mvtIdx;
+          welcomeFilm.seekSettled = true;
+          try { na.pause(); } catch {}
+          return true;
+        }
+        const destSec = f > 0 ? Math.min(na.duration - 0.06, f * na.duration) : 0;
+        try { na.currentTime = Math.max(0, destSec); } catch {}
+        return true;
+      };
+
+      const sameUrlLoaded = na.getAttribute("data-preloaded-url") === url && Boolean(na.src);
+      if (!sameUrlLoaded) {
         na.src = url;
         na.setAttribute("data-preloaded-url", url);
       }
-      try { na.currentTime = 0; } catch {}
+
+      if (na.readyState >= 1 && Number.isFinite(na.duration) && na.duration > 0.4) {
+        syncAudioToLiveFrac();
+      } else {
+        await new Promise((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            na.removeEventListener("loadedmetadata", finish);
+            na.removeEventListener("error", finish);
+            resolve();
+          };
+          na.addEventListener("loadedmetadata", finish, { once: true });
+          na.addEventListener("error", finish, { once: true });
+          try { na.load(); } catch {}
+          setTimeout(finish, 1500);
+        });
+        if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
+          welcomeFilm.narrLoadingMvt = -1;
+          return;
+        }
+        syncAudioToLiveFrac();
+      }
+
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.activeNarrMvt = mvtIdx;
+      if (welcomeFilm.narrEndedMvt === mvtIdx) return;
       try {
         await na.play();
+        if (tok === welcomeFilm.sessionToken) {
+          // Verify post-play currentTime wasn't reset to 0 by the browser media pipeline
+          const fNow = computeLiveFrac();
+          if (fNow > 0.03 && Number.isFinite(na.duration) && na.duration > 0.4) {
+            const expectedSec = Math.min(na.duration - 0.06, fNow * na.duration);
+            if (Math.abs(na.currentTime - expectedSec) > 0.45) {
+              try { na.currentTime = expectedSec; } catch {}
+            }
+          }
+          welcomeFilm.seekSettled = true;
+          welcomeFilm.seekAnchorT = -1;
+        }
       } catch {
         welcomeFilm.narrEndedMvt = mvtIdx;
+        welcomeFilm.seekSettled = true;
       }
     }
 
@@ -17007,7 +17222,7 @@
 
         // Clipped Scrolling Essay Viewport
         const vx = fx + 28, vy = fy + 48, vw = fw - 60, vh = fh - 58;
-        const totalDocH = 2040;
+        const totalDocH = 1255;
         const maxScroll = Math.max(0, totalDocH - vh);
         const offsetY = vy - scrollProg * maxScroll;
         const midFolioX = vx + (vw - 8) / 2;
@@ -17159,6 +17374,30 @@
           ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
           ctx.fillText("✦  DIRECTLY BELOW THIS UNIFIED ESSAY: EVERY INDIVIDUAL MODEL’S RAW, UNEDITED RESPONSE CARD  ✦", vx + (vw - 12) / 2, dy + 11);
         }
+        dy += 36;
+        const folioPeers = [
+          ["▸  Claude · Fable 5.2", "13,590 chars · 99s · Click to read full response"],
+          ["▸  ChatGPT · 6.3 Astra", "66,450 chars · 291s · Click to read full response"],
+          ["▸  DeepSeek · DeepSeek V4 Pro 0813", "1,437 chars · 44s · Click to read full response"],
+          ["▸  Grok · Grok 4.7", "2,107 chars · 48s · Click to read full response"],
+        ];
+        folioPeers.forEach(([pName, pMeta]) => {
+          if (dy + 34 > vy - 30 && dy < vy + vh + 35) {
+            ctx.fillStyle = pal.bg;
+            ctx.strokeStyle = pal.border;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.roundRect(vx, dy, vw - 12, 32, 8); ctx.fill(); ctx.stroke();
+            ctx.textAlign = "left";
+            ctx.fillStyle = pal.ink;
+            ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(pName, vx + 12, dy + 20);
+            ctx.textAlign = "right";
+            ctx.fillStyle = pal.muted;
+            ctx.font = "500 11px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(pMeta, vx + vw - 24, dy + 20);
+          }
+          dy += 38;
+        });
         ctx.restore();
 
         // Right-margin Folio Scrollbar Track & Thumb
@@ -17517,7 +17756,7 @@
       ctx.restore();
     }
 
-    function syncWelcomeFilmUi() {
+    function syncWelcomeFilmUi(opts = {}) {
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
       const mvtIdx = getWelcomeMvtIndexAtTime(t);
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
@@ -17526,14 +17765,17 @@
       if (titleEl) titleEl.textContent = inMozartCodaUi ? "VIII. Chamber Coda — Mozart K. 581 · II. Larghetto" : mvt.title;
       const capEl = document.getElementById("welcomeFilmCaption");
       if (capEl) {
-        const inMozartCoda = mvtIdx === WELCOME_MAX_MVT && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
-        const capText = inMozartCoda
+        const capText = inMozartCodaUi
           ? "Chamber Coda — W. A. Mozart, Clarinet Quintet in A major, K. 581 (II. Larghetto), performed by Vlad Weverbergh on Stadler basset clarinet with Terra Nova Collective. Explore the full unabridged sample essay or request a Guest invitation below."
           : mvt.caption;
         capEl.innerHTML = escapeHtml(capText).replace(/Model Collab Studio/g, '<span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span>');
       }
       const scrubEl = document.getElementById("welcomeFilmScrub");
-      if (scrubEl && document.activeElement !== scrubEl) scrubEl.value = t.toFixed(1);
+      if (scrubEl) {
+        const pct = Math.max(0, Math.min(100, (t / Math.max(1, WELCOME_FILM_DURATION)) * 100));
+        scrubEl.style.setProperty("--scrub-pct", pct.toFixed(3) + "%");
+        scrubEl.setAttribute("aria-valuenow", t.toFixed(1));
+      }
       const timeEl = document.getElementById("welcomeFilmTime");
       if (timeEl) {
         const s = Math.floor(t);
@@ -17557,7 +17799,78 @@
           ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
           : '<polygon points="6,4 20,12 6,20"/>';
       }
-      drawWelcomeFilmFrame();
+      if (opts.deferCanvas) {
+        if (!welcomeFilm.scrubCanvasRaf) {
+          welcomeFilm.scrubCanvasRaf = requestAnimationFrame(() => {
+            welcomeFilm.scrubCanvasRaf = 0;
+            drawWelcomeFilmFrame();
+          });
+        }
+      } else {
+        drawWelcomeFilmFrame();
+      }
+    }
+
+    function computeWelcomeSeekPosition(targetT) {
+      const clampedT = Math.max(0, Math.min(WELCOME_FILM_DURATION, Number(targetT) || 0));
+      const mvtIdx = getWelcomeMvtIndexAtTime(clampedT);
+      const mvtObj = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const mvtLen = Math.max(1, mvtObj.end - mvtObj.start);
+      const tailSpanSec = mvtIdx === WELCOME_MAX_MVT ? WELCOME_MOZART_CODA_SEC : 1.15;
+      const speechSpanSec = Math.max(2, mvtLen - tailSpanSec);
+      const offsetInMvt = Math.max(0, clampedT - mvtObj.start);
+      const inTail = offsetInMvt >= speechSpanSec - 0.04;
+      const seekFrac = inTail ? 1 : Math.max(0, Math.min(0.995, offsetInMvt / speechSpanSec));
+      const tailElapsed = inTail ? Math.max(0, offsetInMvt - speechSpanSec) : 0;
+      return { clampedT, mvtIdx, mvtObj, tailSpanSec, speechSpanSec, offsetInMvt, inTail, seekFrac, tailElapsed };
+    }
+
+    function commitWelcomeFilmSeek(targetT) {
+      const pos = computeWelcomeSeekPosition(targetT);
+      welcomeFilm.t = pos.clampedT;
+      welcomeFilm.stagingHoldUntilMs = 0;
+      if (welcomeFilm.voiceDelayTimer) {
+        clearTimeout(welcomeFilm.voiceDelayTimer);
+        welcomeFilm.voiceDelayTimer = 0;
+      }
+      welcomeFilm.voiceScheduledMvt = -1;
+      welcomeFilm.sessionToken += 1;
+
+      if (welcomeFilm.mozartAudio && Number.isFinite(welcomeFilm.mozartAudio.duration) && welcomeFilm.mozartAudio.duration > 1) {
+        try {
+          welcomeFilm.mozartAudio.currentTime = pos.clampedT % welcomeFilm.mozartAudio.duration;
+        } catch {}
+      }
+      if (welcomeFilm.playing && welcomeFilm.scoreEnabled && welcomeFilm.mozartAudio && welcomeFilm.mozartAudio.paused) {
+        if (welcomeFilm.musicDelayTimer) {
+          clearTimeout(welcomeFilm.musicDelayTimer);
+          welcomeFilm.musicDelayTimer = 0;
+        }
+        startWelcomeChamberScore({ softFadeIn: false });
+      }
+
+      if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
+        welcomeFilm.seekSettled = true;
+        welcomeFilm.seekAnchorT = -1;
+        stopWelcomeVoice();
+        syncWelcomeFilmUi();
+        return;
+      }
+
+      if (pos.inTail) {
+        stopWelcomeVoice();
+        welcomeFilm.seekSettled = true;
+        welcomeFilm.seekAnchorT = -1;
+        welcomeFilm.activeNarrMvt = pos.mvtIdx;
+        welcomeFilm.narrEndedMvt = pos.mvtIdx;
+        welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
+      } else {
+        welcomeFilm.seekSettled = false;
+        welcomeFilm.seekAnchorT = pos.clampedT;
+        welcomeFilm.seekAnchorPerfMs = performance.now();
+        speakWelcomeMovementIfNeeded(pos.mvtIdx, true, pos.seekFrac);
+      }
+      syncWelcomeFilmUi();
     }
 
     function stepWelcomeFilm(nowMs) {
@@ -17566,6 +17879,21 @@
       const dt = Math.min(0.1, Math.max(0, (nowMs - welcomeFilm.lastFrameMs) / 1000));
       welcomeFilm.lastFrameMs = nowMs;
       updateMozartDuckingVolume();
+
+      // While user is actively dragging the blue scrubber thumb, never mutate t automatically
+      if (welcomeFilm.isScrubbing) {
+        welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
+        return;
+      }
+
+      // While an audio seek is loading/settling, advance smoothly along wall-clock time from seekAnchorT so t never snaps back!
+      if (!welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
+        const elapsedSec = Math.max(0, (nowMs - welcomeFilm.seekAnchorPerfMs) / 1000);
+        welcomeFilm.t = Math.min(WELCOME_FILM_DURATION, welcomeFilm.seekAnchorT + elapsedSec);
+        syncWelcomeFilmUi();
+        welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
+        return;
+      }
 
       const curMvt = getWelcomeMvtIndexAtTime(welcomeFilm.t);
       const curMvtObj = WELCOME_FILM_MOVEMENTS[curMvt] || WELCOME_FILM_MOVEMENTS[0];
@@ -17579,13 +17907,23 @@
         welcomeFilm.t = Math.min(mvtStart + 0.45, welcomeFilm.t + dt * 0.16);
       } else if (welcomeFilm.voiceEnabled) {
         if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt && welcomeFilm.voiceScheduledMvt !== curMvt) {
-          scheduleWelcomeVoiceAfterDelay(curMvt, 500);
+          const resumeFrac = Math.max(0, Math.min(0.99, (welcomeFilm.t - mvtStart) / speechSpanSec));
+          if (resumeFrac > 0.02) {
+            welcomeFilm.seekSettled = false;
+            welcomeFilm.seekAnchorT = welcomeFilm.t;
+            welcomeFilm.seekAnchorPerfMs = nowMs;
+            scheduleWelcomeVoiceAfterDelay(curMvt, 0, resumeFrac);
+          } else {
+            scheduleWelcomeVoiceAfterDelay(curMvt, 500, 0);
+          }
         }
         const na = welcomeFilm.narrAudio;
         if (welcomeFilm.narrLoadingMvt === curMvt || welcomeFilm.voiceScheduledMvt === curMvt) {
-          welcomeFilm.t = Math.min(mvtStart + 0.8, welcomeFilm.t + dt * 0.22);
+          welcomeFilm.t = Math.min(mvtEnd - tailSpanSec, welcomeFilm.t + dt * 0.35);
         } else if (na && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
-          if (Number.isFinite(na.duration) && na.duration > 1) {
+          if (na.seeking) {
+            welcomeFilm.t = Math.min(mvtEnd - tailSpanSec, welcomeFilm.t + dt * 0.85);
+          } else if (Number.isFinite(na.duration) && na.duration > 1) {
             const prog = Math.max(0, Math.min(1, na.currentTime / na.duration));
             welcomeFilm.t = mvtStart + prog * speechSpanSec;
           } else {
@@ -17600,7 +17938,7 @@
               welcomeFilm.t = WELCOME_FILM_DURATION;
             } else {
               welcomeFilm.t = mvtEnd + 0.02;
-              scheduleWelcomeVoiceAfterDelay(curMvt + 1, 500);
+              scheduleWelcomeVoiceAfterDelay(curMvt + 1, 500, 0);
             }
           }
         }
@@ -17642,30 +17980,45 @@
       welcomeFilm.playing = true;
       const nowPerf = performance.now();
       welcomeFilm.lastFrameMs = nowPerf;
-      const mvtIdx = getWelcomeMvtIndexAtTime(welcomeFilm.t);
-      const codaStartSec = WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC;
-      const resumingInsideMozartCoda = mvtIdx === WELCOME_MAX_MVT && welcomeFilm.t >= codaStartSec;
 
-      // Exact theatrical staging: 0.5s delay before Mozart begins, +0.5s (1.0s total) before narration begins
-      const musicDelayMs = welcomeFilm.scoreEnabled ? 500 : 0;
-      const voiceDelayMs = welcomeFilm.scoreEnabled ? 1000 : 500;
-      welcomeFilm.stagingHoldUntilMs = resumingInsideMozartCoda ? 0 : (nowPerf + (welcomeFilm.voiceEnabled ? voiceDelayMs : musicDelayMs));
+      const pos = computeWelcomeSeekPosition(welcomeFilm.t);
+      const startingFromBeginning = pos.clampedT <= 0.25;
+
+      const musicDelayMs = startingFromBeginning ? (welcomeFilm.scoreEnabled ? 500 : 0) : 0;
+      const voiceDelayMs = startingFromBeginning ? (welcomeFilm.scoreEnabled ? 1000 : 500) : 0;
+      welcomeFilm.stagingHoldUntilMs = startingFromBeginning ? (nowPerf + (welcomeFilm.voiceEnabled ? voiceDelayMs : musicDelayMs)) : 0;
 
       if (welcomeFilm.scoreEnabled) {
-        welcomeFilm.musicDelayTimer = setTimeout(() => {
-          welcomeFilm.musicDelayTimer = 0;
-          if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
+        if (musicDelayMs > 0) {
+          welcomeFilm.musicDelayTimer = setTimeout(() => {
+            welcomeFilm.musicDelayTimer = 0;
+            if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
+            startWelcomeChamberScore({ softFadeIn: true });
+          }, musicDelayMs);
+        } else {
           startWelcomeChamberScore({ softFadeIn: true });
-        }, resumingInsideMozartCoda ? 80 : 500);
+        }
       }
-      if (resumingInsideMozartCoda) {
+
+      if (pos.inTail) {
         stopWelcomeVoice();
-        welcomeFilm.activeNarrMvt = WELCOME_MAX_MVT;
-        welcomeFilm.narrEndedMvt = WELCOME_MAX_MVT;
-        welcomeFilm.postSpeechPauseSec = Math.max(0, welcomeFilm.t - codaStartSec);
+        welcomeFilm.seekSettled = true;
+        welcomeFilm.seekAnchorT = -1;
+        welcomeFilm.activeNarrMvt = pos.mvtIdx;
+        welcomeFilm.narrEndedMvt = pos.mvtIdx;
+        welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
       } else if (welcomeFilm.voiceEnabled) {
-        scheduleWelcomeVoiceAfterDelay(mvtIdx, voiceDelayMs);
+        if (!startingFromBeginning) {
+          welcomeFilm.seekSettled = false;
+          welcomeFilm.seekAnchorT = pos.clampedT;
+          welcomeFilm.seekAnchorPerfMs = nowPerf;
+        } else {
+          welcomeFilm.seekSettled = true;
+          welcomeFilm.seekAnchorT = -1;
+        }
+        scheduleWelcomeVoiceAfterDelay(pos.mvtIdx, voiceDelayMs, startingFromBeginning ? 0 : pos.seekFrac);
       }
+
       syncWelcomeFilmUi();
       if (welcomeFilm.rafId) cancelAnimationFrame(welcomeFilm.rafId);
       welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
@@ -17674,6 +18027,9 @@
     function pauseWelcomeFilm() {
       welcomeFilm.sessionToken += 1;
       welcomeFilm.playing = false;
+      welcomeFilm.isScrubbing = false;
+      welcomeFilm.seekSettled = true;
+      welcomeFilm.seekAnchorT = -1;
       welcomeFilm.lastFrameMs = 0;
       clearWelcomeStagingTimers();
       if (welcomeFilm.rafId) {
@@ -17712,23 +18068,94 @@
       if (playBtn) playBtn.onclick = togglePlay;
       if (canvas) canvas.onclick = togglePlay;
       if (scrub) {
-        scrub.oninput = () => {
-          const newT = Number(scrub.value) || 0;
-          const prevMvt = getWelcomeMvtIndexAtTime(welcomeFilm.t);
-          const nextMvt = getWelcomeMvtIndexAtTime(newT);
-          const codaStartSec = WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC;
-          welcomeFilm.t = newT;
-          if (nextMvt === WELCOME_MAX_MVT && newT >= codaStartSec) {
-            stopWelcomeVoice();
-            welcomeFilm.activeNarrMvt = WELCOME_MAX_MVT;
-            welcomeFilm.narrEndedMvt = WELCOME_MAX_MVT;
-            welcomeFilm.postSpeechPauseSec = Math.max(0, newT - codaStartSec);
-          } else if (welcomeFilm.playing && welcomeFilm.voiceEnabled && (nextMvt !== prevMvt || welcomeFilm.narrEndedMvt === nextMvt)) {
-            welcomeFilm.sessionToken += 1;
-            scheduleWelcomeVoiceAfterDelay(nextMvt, 500);
-          }
-          syncWelcomeFilmUi();
+        const clientXToFilmTime = (clientX) => {
+          const rect = scrub.getBoundingClientRect();
+          const pad = 9;
+          const usableW = Math.max(1, rect.width - pad * 2);
+          const ratio = Math.max(0, Math.min(1, (clientX - (rect.left + pad)) / usableW));
+          return ratio * WELCOME_FILM_DURATION;
         };
+
+        const startDragAt = (clientX) => {
+          welcomeFilm.isScrubbing = true;
+          scrub.classList.add("is-dragging");
+          if (welcomeFilm.voiceDelayTimer) {
+            clearTimeout(welcomeFilm.voiceDelayTimer);
+            welcomeFilm.voiceDelayTimer = 0;
+          }
+          if (welcomeFilm.narrAudio && !welcomeFilm.narrAudio.paused) {
+            try { welcomeFilm.narrAudio.pause(); } catch {}
+          }
+          welcomeFilm.t = clientXToFilmTime(clientX);
+          syncWelcomeFilmUi({ deferCanvas: true });
+        };
+
+        const moveDragAt = (clientX) => {
+          if (!welcomeFilm.isScrubbing) return;
+          welcomeFilm.t = clientXToFilmTime(clientX);
+          syncWelcomeFilmUi({ deferCanvas: true });
+        };
+
+        const finishDragAt = (clientX) => {
+          if (!welcomeFilm.isScrubbing) return;
+          if (typeof clientX === "number" && Number.isFinite(clientX)) {
+            welcomeFilm.t = clientXToFilmTime(clientX);
+          }
+          welcomeFilm.isScrubbing = false;
+          scrub.classList.remove("is-dragging");
+          commitWelcomeFilmSeek(welcomeFilm.t);
+        };
+
+        if (window.PointerEvent) {
+          let activePid = null;
+          scrub.addEventListener("pointerdown", (ev) => {
+            if (ev.button !== undefined && ev.button !== 0) return;
+            ev.preventDefault();
+            activePid = ev.pointerId;
+            try { scrub.setPointerCapture(ev.pointerId); } catch {}
+            startDragAt(ev.clientX);
+          });
+          window.addEventListener("pointermove", (ev) => {
+            if (!welcomeFilm.isScrubbing || (activePid !== null && ev.pointerId !== activePid)) return;
+            ev.preventDefault();
+            moveDragAt(ev.clientX);
+          }, { passive: false });
+          const onPtrEnd = (ev) => {
+            if (!welcomeFilm.isScrubbing || (activePid !== null && ev.pointerId !== activePid)) return;
+            if (activePid !== null) {
+              try { scrub.releasePointerCapture(activePid); } catch {}
+            }
+            activePid = null;
+            finishDragAt(ev.type === "pointercancel" ? undefined : ev.clientX);
+          };
+          window.addEventListener("pointerup", onPtrEnd);
+          window.addEventListener("pointercancel", onPtrEnd);
+        } else {
+          scrub.addEventListener("mousedown", (ev) => {
+            if (ev.button !== 0) return;
+            ev.preventDefault();
+            startDragAt(ev.clientX);
+          });
+          window.addEventListener("mousemove", (ev) => {
+            if (!welcomeFilm.isScrubbing) return;
+            ev.preventDefault();
+            moveDragAt(ev.clientX);
+          });
+          window.addEventListener("mouseup", (ev) => {
+            if (!welcomeFilm.isScrubbing) return;
+            finishDragAt(ev.clientX);
+          });
+        }
+
+        scrub.addEventListener("keydown", (ev) => {
+          if (ev.key === "ArrowRight" || ev.key === "ArrowUp") {
+            ev.preventDefault();
+            commitWelcomeFilmSeek(Math.min(WELCOME_FILM_DURATION, welcomeFilm.t + 5));
+          } else if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") {
+            ev.preventDefault();
+            commitWelcomeFilmSeek(Math.max(0, welcomeFilm.t - 5));
+          }
+        });
       }
       if (scoreBtn) {
         scoreBtn.onclick = () => {
@@ -17956,12 +18383,7 @@
         btn.onclick = () => {
           const idx = Math.max(0, Math.min(WELCOME_MAX_MVT, Number(btn.dataset.mvt) || 0));
           const targetMvt = WELCOME_FILM_MOVEMENTS[idx] || WELCOME_FILM_MOVEMENTS[0];
-          welcomeFilm.t = targetMvt.start + 0.05;
-          if (welcomeFilm.playing && welcomeFilm.voiceEnabled) {
-            welcomeFilm.sessionToken += 1;
-            scheduleWelcomeVoiceAfterDelay(idx, 500);
-          }
-          syncWelcomeFilmUi();
+          commitWelcomeFilmSeek(targetMvt.start + 0.02);
         };
       });
       document.querySelectorAll(".welcome-jump-link").forEach((lnk) => {
