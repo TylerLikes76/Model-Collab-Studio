@@ -3449,6 +3449,7 @@
     }
     .auth-input:focus { outline: none; border-color: var(--accent); background: var(--card); }
     .auth-error { color: var(--danger); font-size: 12.5px; font-weight: 600; min-height: 16px; line-height: 1.4; }
+    .auth-error:empty { display: none; }
     .auth-success {
       display: none;
       background: var(--ok-bg);
@@ -3941,44 +3942,202 @@
       font-weight: 600;
     }
     .welcome-access-card {
+      position: relative;
       max-width: none;
       height: 100%;
       justify-content: space-between;
-      padding: 24px 22px;
+      gap: 12px;
+      padding: 22px 22px 18px;
       box-shadow: 0 10px 30px rgba(28, 27, 24, 0.06);
+      overflow: hidden;
+    }
+    .welcome-access-card::before {
+      content: "";
+      position: absolute;
+      inset: 6px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      opacity: 0.62;
+      pointer-events: none;
     }
     .welcome-access-top {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-direction: column;
-      gap: 13px;
+      gap: 11px;
     }
     .welcome-access-heading {
       text-align: center;
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 2px;
     }
     .welcome-access-overline {
       font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.13em;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--muted);
     }
     .welcome-access-title {
       margin: 0;
       font-family: var(--font-reading);
-      font-size: 23px;
+      font-size: 23.5px;
       font-weight: 500;
       color: var(--text);
     }
-    .welcome-access-foot {
-      margin-top: 8px;
-      padding-top: 12px;
-      border-top: 1px solid var(--border);
-      font-size: 11.5px;
+    .welcome-access-fleuron {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-top: 2px;
+      color: var(--accent);
+      font-family: var(--font-reading);
+      font-size: 11px;
+      line-height: 1;
+      opacity: 0.82;
+    }
+    .welcome-access-fleuron::before,
+    .welcome-access-fleuron::after {
+      content: "";
+      width: 52px;
+      height: 1px;
+      background: var(--border);
+    }
+    .welcome-chamber-intermezzo {
+      position: relative;
+      z-index: 1;
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      margin: 2px 0;
+    }
+    .welcome-chamber-box {
+      position: relative;
+      background: linear-gradient(180deg, var(--bg) 0%, var(--muted-bg) 100%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      overflow: hidden;
+    }
+    .welcome-chamber-rosette {
+      position: absolute;
+      right: -18px;
+      bottom: -22px;
+      width: 124px;
+      height: 124px;
+      color: var(--text);
+      opacity: 0.055;
+      pointer-events: none;
+    }
+    .welcome-chamber-kicker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 9.8px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
       color: var(--muted);
-      line-height: 1.48;
+      margin-bottom: 1px;
+    }
+    .welcome-chamber-kicker::before,
+    .welcome-chamber-kicker::after {
+      content: "";
+      flex: 1;
+      max-width: 44px;
+      height: 1px;
+      background: var(--border);
+    }
+    .welcome-chamber-door {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 24px minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      text-align: left;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-decoration: none;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+      box-sizing: border-box;
+    }
+    .welcome-chamber-door:hover {
+      border-color: var(--accent);
+      transform: translateY(-0.5px);
+    }
+    .welcome-chamber-door.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .welcome-chamber-roman {
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-weight: 600;
+      font-size: 13.5px;
+      color: var(--accent);
+      text-align: center;
+    }
+    .welcome-chamber-door-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+    .welcome-chamber-door-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.25;
+    }
+    .welcome-chamber-door-sub {
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-size: 11.8px;
+      color: var(--muted);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .welcome-chamber-door-arrow {
+      font-size: 12px;
+      color: var(--accent);
+      font-weight: 700;
+      padding-left: 2px;
+    }
+    .welcome-access-card[data-auth-view="register"] .welcome-chamber-box,
+    .welcome-access-card[data-auth-view="request"] .welcome-chamber-box {
+      padding: 9px 11px;
+      gap: 5px;
+    }
+    .welcome-access-card[data-auth-view="register"] .welcome-chamber-door,
+    .welcome-access-card[data-auth-view="request"] .welcome-chamber-door {
+      padding: 5px 9px;
+    }
+    .welcome-access-foot {
+      position: relative;
+      z-index: 1;
+      margin-top: 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 11.3px;
+      color: var(--muted);
+      line-height: 1.46;
       text-align: center;
     }
     /* Symmetrical 6-Part Roman Numeral Folio Grid */
@@ -6391,11 +6550,12 @@
           <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Vlad Weverbergh, Stadler basset clarinet &amp; Terra Nova Collective · CC BY-SA 4.0) &nbsp;·&nbsp; Narrator: Studio AI Flagship Voice (Marin HD)</div>
         </div>
 
-        <div class="auth-card welcome-access-card">
+        <div class="auth-card welcome-access-card" id="welcomeAccessCard" data-auth-view="login">
           <div class="welcome-access-top">
             <div class="welcome-access-heading">
               <span class="welcome-access-overline">Private Circle Access</span>
               <h2 class="welcome-access-title">Enter the Studio</h2>
+              <div class="welcome-access-fleuron" aria-hidden="true"><span>&#10022;</span></div>
             </div>
             <div class="segmented auth-tabs auth-tabs-3" id="authModeTabs">
               <button type="button" class="active" data-authmode="login">Sign In</button>
@@ -6418,7 +6578,7 @@
               </div>
               <div id="authRequestNoteWrap" class="hidden">
                 <label class="auth-lbl" for="authRequestNote">Note to Host <span style="font-weight:500;">(optional)</span></label>
-                <textarea id="authRequestNote" class="auth-input" rows="3" maxlength="800" placeholder="How you know the Host, or the historical, strategic, or writing work you plan to explore…" style="resize:vertical;"></textarea>
+                <textarea id="authRequestNote" class="auth-input" rows="2" maxlength="800" placeholder="How you know the Host, or the historical, strategic, or writing work you plan to explore…" style="resize:vertical;"></textarea>
                 <input type="text" id="authWebsiteTrap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
               </div>
               <div class="auth-error" id="authError"></div>
@@ -6426,9 +6586,46 @@
               <button type="submit" class="send-btn auth-submit" id="authSubmitBtn">Sign In</button>
             </form>
           </div>
+
+          <div class="welcome-chamber-intermezzo" aria-label="Three Paths Into the Circle">
+            <div class="welcome-chamber-box">
+              <svg class="welcome-chamber-rosette" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true">
+                <circle cx="60" cy="60" r="54"/>
+                <circle cx="60" cy="60" r="38"/>
+                <circle cx="60" cy="60" r="18"/>
+                <polygon points="60,8 75,45 112,60 75,75 60,112 45,75 8,60 45,45"/>
+                <polygon points="23,23 60,40 97,23 80,60 97,97 60,80 23,97 40,60"/>
+              </svg>
+              <div class="welcome-chamber-kicker"><span>&#10022; &nbsp; Three Paths Into the Circle &nbsp; &#10022;</span></div>
+              <button type="button" class="welcome-chamber-door" id="welcomeDoorRegister" data-door-authmode="register">
+                <span class="welcome-chamber-roman">I.</span>
+                <span class="welcome-chamber-door-copy">
+                  <span class="welcome-chamber-door-title">Invited Guest Activation</span>
+                  <span class="welcome-chamber-door-sub">First visit? Set your password under Create Account</span>
+                </span>
+                <span class="welcome-chamber-door-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <button type="button" class="welcome-chamber-door" id="welcomeDoorRequest" data-door-authmode="request">
+                <span class="welcome-chamber-roman">II.</span>
+                <span class="welcome-chamber-door-copy">
+                  <span class="welcome-chamber-door-title">Request a Private Chamber</span>
+                  <span class="welcome-chamber-door-sub">No invite yet? Send a brief note to notify the Host</span>
+                </span>
+                <span class="welcome-chamber-door-arrow" aria-hidden="true">&rarr;</span>
+              </button>
+              <a href="#welcomeSelfHostSection" class="welcome-chamber-door" id="welcomeDoorSelfHost">
+                <span class="welcome-chamber-roman">III.</span>
+                <span class="welcome-chamber-door-copy">
+                  <span class="welcome-chamber-door-title">Become Your Own Host</span>
+                  <span class="welcome-chamber-door-sub">MIT open source &mdash; run locally or deploy via GitHub</span>
+                </span>
+                <span class="welcome-chamber-door-arrow" aria-hidden="true">&darr;</span>
+              </a>
+            </div>
+          </div>
+
           <div class="welcome-access-foot" id="authFooterNote">
-            Invited already? Choose <strong>Create Account</strong> on your first visit to set your password. Forgot your password? Ask your Host to click <strong>Reset Password</strong>, then set a new one under <strong>Create Account</strong>.<br />
-            <a href="#welcomeSelfHostSection" class="welcome-jump-link">Want to run your own independent Host copy instead? See GitHub &amp; Self-Hosting Guide ↓</a>
+            Every member works inside an isolated private chamber. Forgot your password? Ask your Host to click <strong>Reset Password</strong>, then set a new one under <strong>Create Account</strong>.
           </div>
         </div>
       </section>
@@ -17790,6 +17987,11 @@
       document.querySelectorAll("#authModeTabs button").forEach((b) => {
         b.classList.toggle("active", b.dataset.authmode === state.authMode);
       });
+      const welcomeAccessCardEl = document.getElementById("welcomeAccessCard");
+      if (welcomeAccessCardEl) welcomeAccessCardEl.setAttribute("data-auth-view", state.authMode);
+      document.querySelectorAll(".welcome-chamber-door[data-door-authmode]").forEach((d) => {
+        d.classList.toggle("active", d.getAttribute("data-door-authmode") === state.authMode);
+      });
       const isReg = state.authMode === "register";
       const isReq = state.authMode === "request";
       const nameWrap = document.getElementById("authNameWrap");
@@ -17853,6 +18055,14 @@
 
     document.querySelectorAll("#authModeTabs button").forEach((btn) => {
       btn.onclick = () => setAuthMode(btn.dataset.authmode, state.hostSetupNeeded);
+    });
+    document.querySelectorAll(".welcome-chamber-door[data-door-authmode]").forEach((doorBtn) => {
+      doorBtn.onclick = () => {
+        const targetMode = doorBtn.getAttribute("data-door-authmode");
+        setAuthMode(targetMode, state.hostSetupNeeded);
+        const focusEl = document.getElementById(targetMode === "login" ? "authEmail" : "authName");
+        if (focusEl) focusEl.focus();
+      };
     });
 
     document.getElementById("authForm").onsubmit = async (e) => {
