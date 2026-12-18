@@ -737,13 +737,14 @@ function makeSessionCookie(req, token, clear = false) {
 }
 
 function loadUsers() {
-  const empty = { host: null, guests: [] };
+  const empty = { host: null, guests: [], inviteRequests: [] };
   try {
     if (!fs.existsSync(USERS_PATH)) return empty;
     const parsed = JSON.parse(fs.readFileSync(USERS_PATH, "utf8"));
     return {
       host: parsed && typeof parsed.host === "object" ? parsed.host : null,
       guests: Array.isArray(parsed?.guests) ? parsed.guests : [],
+      inviteRequests: Array.isArray(parsed?.inviteRequests) ? parsed.inviteRequests : [],
     };
   } catch {
     return empty;
@@ -752,6 +753,19 @@ function loadUsers() {
 
 function saveUsers(users) {
   fs.writeFileSync(USERS_PATH, JSON.stringify(users, null, 2), { encoding: "utf8", mode: 0o600 });
+}
+
+const inviteRequestRateMap = new Map();
+
+function summarizeInviteRequest(r) {
+  return {
+    id: String(r?.id || ""),
+    email: String(r?.email || ""),
+    name: String(r?.name || ""),
+    note: String(r?.note || ""),
+    createdAt: r?.createdAt || null,
+    updatedAt: r?.updatedAt || r?.createdAt || null,
+  };
 }
 
 function ensureGuestUsageShape(guest) {
@@ -8691,6 +8705,109 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/auth/request-invite") {
+      const body = await readBody(req);
+      if (String(body.website || "").trim()) {
+        sendJson(res, 200, { ok: true, requested: true, message: "Invitation request received." });
+        return;
+      }
+      const clientIp = String((req.headers["x-forwarded-for"] || "").split(",")[0] || req.socket?.remoteAddress || "unknown").trim();
+      const nowMs = Date.now();
+      const recentHits = (inviteRequestRateMap.get(clientIp) || []).filter((ts) => nowMs - ts < 15 * 60 * 1000);
+      if (recentHits.length >= 8) {
+        sendJson(res, 429, { error: "Too many invitation requests from this connection. Please wait a few minutes and try again." });
+        return;
+      }
+      recentHits.push(nowMs);
+      inviteRequestRateMap.set(clientIp, recentHits);
+
+      const email = String(body.email || "").trim().toLowerCase();
+      const name = String(body.name || "").trim().slice(0, 80);
+      const note = String(body.note || "").trim().slice(0, 800);
+      if (!name) {
+        sendJson(res, 400, { error: "Please enter your name so the Host knows who is requesting access." });
+        return;
+      }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        sendJson(res, 400, { error: "Please enter a valid email address." });
+        return;
+      }
+      const users = loadUsers();
+      if (users.host && users.host.email && users.host.email.toLowerCase() === email) {
+        sendJson(res, 200, {
+          ok: true,
+          alreadyActive: true,
+          message: "This email already belongs to the Host account. Switch to Sign In above.",
+        });
+        return;
+      }
+      const existingGuest = users.guests.find((g) => g.email && g.email.toLowerCase() === email);
+      if (existingGuest) {
+        if (existingGuest.passwordHash) {
+          sendJson(res, 200, {
+            ok: true,
+            alreadyActive: true,
+            message: "Your account is already active! Switch to Sign In above to enter your workspace.",
+          });
+        } else {
+          sendJson(res, 200, {
+            ok: true,
+            alreadyInvited: true,
+            message: "Good news — your email is already invited! Switch to Create Account above to choose a password and sign in.",
+          });
+        }
+        return;
+      }
+
+      const nowIso = new Date().toISOString();
+      if (!Array.isArray(users.inviteRequests)) users.inviteRequests = [];
+      const existingReq = users.inviteRequests.find((r) => r && String(r.email || "").toLowerCase() === email);
+      if (existingReq) {
+        existingReq.name = name || existingReq.name;
+        if (note) existingReq.note = note;
+        existingReq.updatedAt = nowIso;
+      } else {
+        users.inviteRequests.unshift({
+          id: crypto.randomUUID(),
+          email,
+          name,
+          note,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        });
+        if (users.inviteRequests.length > 250) users.inviteRequests.length = 250;
+      }
+      saveUsers(users);
+
+      // Best-effort instant email alert to Host when Resend or Gmail OAuth is configured
+      try {
+        const hostEmail = resolveHostSignedInEmail(users);
+        const hostCfg = getEmailSendConfigForUser({ role: "host", id: "host", email: hostEmail });
+        if (hostCfg && hostEmail && hostEmail !== "local@host" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail)) {
+          const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+          const siteOrigin = (process.env.PUBLIC_URL || `${proto}://${req.headers.host || `localhost:${PORT}`}`).replace(/\/+$/, "");
+          const lines = [
+            `${name} (${email}) requested a Guest invitation to Model Collab Studio.`,
+            note ? `\nNote from ${name}:\n"${note}"` : "",
+            `\nApprove in one click in Host Control Panel → Guests & Invites:\n${siteOrigin}`,
+          ].filter(Boolean);
+          sendDirectEmail(hostCfg, {
+            senderName: "Model Collab Studio",
+            toList: [hostEmail],
+            subject: `Model Collab Invitation Request — ${name}`,
+            text: lines.join("\n"),
+          }).catch(() => {});
+        }
+      } catch {}
+
+      sendJson(res, 200, {
+        ok: true,
+        requested: true,
+        message: "Your request has been sent to the Host. Once approved, you'll receive an invitation email (or you can return here and set your password under Create Account).",
+      });
+      return;
+    }
+
     const reqUser = getRequestUser(req);
     if (CLOUD_MODE && url.pathname.startsWith("/api/") && !reqUser) {
       sendJson(res, 401, { error: "Please sign in to continue.", authRequired: true });
@@ -9176,6 +9293,7 @@ const server = http.createServer(async (req, res) => {
           cloudMode: CLOUD_MODE,
           defaultDailyLimit: DEFAULT_HOST_API_DAILY_LIMIT,
           guests: users.guests.map(summarizeGuestForHost),
+          inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
         });
         return;
       }
@@ -9183,7 +9301,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         const email = String(body.email || "").trim().toLowerCase();
         const name = String(body.name || "").trim().slice(0, 80);
-      const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
+        const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
         const limitRaw = body.hostApiDailyLimit;
         const limit = Number.isFinite(Number(limitRaw)) ? Math.max(-1, Math.floor(Number(limitRaw))) : DEFAULT_HOST_API_DAILY_LIMIT;
         if (!email || !email.includes("@")) {
@@ -9209,7 +9327,7 @@ const server = http.createServer(async (req, res) => {
           guestOpenrouterApiKey: "",
           hostApiDailyLimit: limit,
           grantHostWorkAccess: false,
-        inviteMessage,
+          inviteMessage,
           usage: {
             hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
             guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
@@ -9219,11 +9337,113 @@ const server = http.createServer(async (req, res) => {
           lastActiveAt: null,
         };
         users.guests.unshift(guest);
+        users.inviteRequests = (users.inviteRequests || []).filter((r) => String(r?.email || "").toLowerCase() !== email);
         saveUsers(users);
         sendJson(res, 200, {
           ok: true,
           guest: summarizeGuestForHost(guest),
           guests: users.guests.map(summarizeGuestForHost),
+          inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+        });
+        return;
+      }
+      const reqApproveMatch = url.pathname.match(/^\/api\/host\/invite-requests\/([^/]+)\/approve$/);
+      if (req.method === "POST" && reqApproveMatch) {
+        const reqId = decodeURIComponent(reqApproveMatch[1]);
+        const body = await readBody(req);
+        const users = loadUsers();
+        const reqIdx = (users.inviteRequests || []).findIndex((r) => r && r.id === reqId);
+        if (reqIdx < 0) {
+          sendJson(res, 404, { error: "Invitation request not found." });
+          return;
+        }
+        const reqItem = users.inviteRequests[reqIdx];
+        const email = String(reqItem.email || "").trim().toLowerCase();
+        const name = String(body.name || reqItem.name || email.split("@")[0]).trim().slice(0, 80);
+        const inviteMessage = String(body.inviteMessage || "").trim().slice(0, 1000);
+        const limitRaw = body.hostApiDailyLimit;
+        const limit = Number.isFinite(Number(limitRaw)) ? Math.max(-1, Math.floor(Number(limitRaw))) : DEFAULT_HOST_API_DAILY_LIMIT;
+
+        let guest = users.guests.find((g) => String(g.email || "").toLowerCase() === email);
+        if (!guest) {
+          guest = {
+            id: crypto.randomUUID(),
+            email,
+            name: name || email.split("@")[0],
+            role: "guest",
+            passwordHash: "",
+            apiMode: "host",
+            guestOpenrouterApiKey: "",
+            hostApiDailyLimit: limit,
+            grantHostWorkAccess: false,
+            inviteMessage,
+            usage: {
+              hostApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+              guestApi: { totalPrompts: 0, totalModels: 0, totalElapsedMs: 0, daily: {} },
+            },
+            invitedAt: new Date().toISOString(),
+            inviteEmailSentAt: null,
+            lastActiveAt: null,
+          };
+          users.guests.unshift(guest);
+        }
+        users.inviteRequests.splice(reqIdx, 1);
+
+        let emailSent = false;
+        let emailError = "";
+        if (body.sendEmail !== false) {
+          const cfg = getEmailSendConfigForUser(reqUser);
+          if (cfg) {
+            const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+            const siteUrl = (process.env.PUBLIC_URL || `${proto}://${req.headers.host || `localhost:${PORT}`}`).replace(/\/+$/, "");
+            const inviter = String((reqUser && (reqUser.name || reqUser.email)) || "Your Host").trim();
+            const msgLines = [
+              `${inviter} has approved your invitation to Model Collab Studio.`,
+              inviteMessage ? `\n${inviteMessage}` : "",
+              "",
+              `Open: ${siteUrl}`,
+              `Activate your account under Create Account using: ${guest.email}`,
+              `Add the "Model Collab" icon to your phone or desktop: ${siteUrl}/?shortcut=1`,
+              "You can use the Host API allowance or your own OpenRouter API key.",
+              "",
+              "Want your own free Host version? Model Collab Studio is open source (MIT License) at https://github.com/TylerLikes76/Model-Collab-Studio.",
+            ].filter((x) => x !== undefined);
+            try {
+              await sendDirectEmail(cfg, {
+                senderName: inviter.replace(/[\r\n"]/g, ""),
+                toList: [guest.email],
+                subject: "Your Model Collab Studio Invitation",
+                text: msgLines.join("\n"),
+              });
+              guest.inviteEmailSentAt = new Date().toISOString();
+              emailSent = true;
+            } catch (err) {
+              emailError = err instanceof Error ? err.message : "Could not send email.";
+            }
+          }
+        }
+
+        saveUsers(users);
+        sendJson(res, 200, {
+          ok: true,
+          emailSent,
+          emailError,
+          guest: summarizeGuestForHost(guest),
+          guests: users.guests.map(summarizeGuestForHost),
+          inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
+        });
+        return;
+      }
+      const reqDeleteMatch = url.pathname.match(/^\/api\/host\/invite-requests\/([^/]+)$/);
+      if (req.method === "DELETE" && reqDeleteMatch) {
+        const reqId = decodeURIComponent(reqDeleteMatch[1]);
+        const users = loadUsers();
+        users.inviteRequests = (users.inviteRequests || []).filter((r) => r && r.id !== reqId);
+        saveUsers(users);
+        sendJson(res, 200, {
+          ok: true,
+          guests: users.guests.map(summarizeGuestForHost),
+          inviteRequests: (users.inviteRequests || []).map(summarizeInviteRequest),
         });
         return;
       }
@@ -9346,10 +9566,14 @@ const server = http.createServer(async (req, res) => {
         ergo: { available: hasOR, enabled: Boolean((isGuest ? false : settings.ergoEnabled) && hasOR) },
       };
       const store = loadStore(reqUser);
+      const pendingInviteRequestsCount = (!isGuest && Array.isArray(loadUsers().inviteRequests))
+        ? loadUsers().inviteRequests.length
+        : 0;
       sendJson(res, 200, {
         version: APP_VERSION,
         cloudMode: CLOUD_MODE,
         user: summarizeUserSelf(reqUser),
+        pendingInviteRequestsCount,
         openrouter: apiStatus.openrouter,
         clis: {
           gemini,

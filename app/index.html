@@ -3293,7 +3293,7 @@
       border: 1px solid var(--border);
     }
 
-    /* Auth overlay */
+    /* Auth overlay & Mozartian Welcome Page */
     .auth-overlay {
       display: none;
       position: fixed;
@@ -3326,6 +3326,8 @@
     .auth-brand img { width: 38px; height: 38px; border-radius: 10px; }
     .auth-brand strong { font-family: var(--font-brand); font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
     .auth-tabs { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .auth-tabs.auth-tabs-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .auth-tabs.auth-tabs-3 button { padding: 7px 6px; font-size: 12.2px; white-space: nowrap; }
     .auth-hint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.45; text-align: center; }
     .auth-form { display: flex; flex-direction: column; gap: 11px; }
     .auth-lbl { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 4px; }
@@ -3334,14 +3336,586 @@
       padding: 9px 11px;
       border-radius: 9px;
       border: 1.5px solid var(--border);
-      background: #fdfcfa;
+      background: var(--card);
       color: var(--text);
       font-family: inherit;
       font-size: 14px;
     }
-    .auth-input:focus { outline: none; border-color: var(--accent); background: #fff; }
-    .auth-error { color: var(--danger); font-size: 12.5px; font-weight: 600; min-height: 16px; }
+    .auth-input:focus { outline: none; border-color: var(--accent); background: var(--card); }
+    .auth-error { color: var(--danger); font-size: 12.5px; font-weight: 600; min-height: 16px; line-height: 1.4; }
+    .auth-success {
+      display: none;
+      background: var(--ok-bg);
+      color: var(--ok);
+      border: 1px solid var(--ok-border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.8px;
+      font-weight: 600;
+      line-height: 1.48;
+    }
+    .auth-success.show { display: block; }
+    .auth-nudge-btn {
+      background: none;
+      border: none;
+      padding: 0;
+      margin-top: 4px;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+      text-align: left;
+    }
     .auth-submit { width: 100%; padding: 11px 16px; }
+
+    /* Full-Page Mozartian Welcome Overlay (#authModal) */
+    #authModal.welcome-overlay {
+      align-items: flex-start;
+      justify-content: center;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 0;
+      background-color: var(--bg);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%2343403a' stroke-width='0.72' opacity='0.092'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+      background-size: 120px 120px;
+      background-position: center top;
+    }
+    html[data-theme="midnight"] #authModal.welcome-overlay,
+    html[data-theme="obsidian"] #authModal.welcome-overlay {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%23e8e4dc' stroke-width='0.72' opacity='0.072'%3E%3Cpath d='M60 0L120 60L60 120L0 60Z'/%3E%3Cpath d='M30 0L120 90M0 30L90 120M90 0L0 90M120 30L30 120'/%3E%3Ccircle cx='60' cy='60' r='42.4'/%3E%3Ccircle cx='60' cy='60' r='24'/%3E%3Ccircle cx='0' cy='0' r='42.4'/%3E%3Ccircle cx='120' cy='0' r='42.4'/%3E%3Ccircle cx='0' cy='120' r='42.4'/%3E%3Ccircle cx='120' cy='120' r='42.4'/%3E%3Cpolygon points='60,18 90,30 102,60 90,90 60,102 30,90 18,60 30,30'/%3E%3C/g%3E%3C/svg%3E");
+    }
+    .welcome-shell {
+      position: relative;
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 22px 28px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+    .welcome-geo-watermark {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(88vw, 88vh, 1080px);
+      height: min(88vw, 88vh, 1080px);
+      pointer-events: none;
+      user-select: none;
+      opacity: 0.16;
+      z-index: 0;
+    }
+    .welcome-geo-watermark .empty-geo-bg {
+      position: static;
+      transform: none;
+      width: 100%;
+      height: 100%;
+      opacity: 1;
+    }
+    .welcome-shell > *:not(.welcome-geo-watermark) {
+      position: relative;
+      z-index: 2;
+    }
+    .welcome-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .welcome-brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .welcome-brand-lockup img {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+    }
+    .welcome-brand-name {
+      font-family: var(--font-reading);
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      color: var(--text);
+    }
+    .welcome-license-pill {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+    }
+    .welcome-topbar-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .welcome-gh-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 12.2px;
+      font-weight: 600;
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+    .welcome-gh-link:hover { border-color: var(--accent); color: var(--accent); }
+    .welcome-masthead {
+      text-align: center;
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .welcome-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .welcome-kicker::before,
+    .welcome-kicker::after {
+      content: "";
+      display: inline-block;
+      width: 34px;
+      height: 1px;
+      background: var(--border);
+    }
+    .welcome-headline {
+      margin: 0;
+      font-family: var(--font-reading);
+      font-size: clamp(29px, 3.7vw, 44px);
+      font-weight: 500;
+      line-height: 1.13;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .welcome-headline em {
+      font-style: italic;
+      font-weight: 400;
+    }
+    .welcome-subhead {
+      margin: 2px 0 0;
+      font-family: var(--font-reading);
+      font-size: clamp(15.5px, 1.45vw, 18px);
+      line-height: 1.56;
+      color: var(--muted);
+      max-width: 720px;
+    }
+    /* Golden-Ratio Centerpiece: 1.618fr Film Stage : 1fr Access Card */
+    .welcome-stage-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.618fr) minmax(320px, 1fr);
+      gap: 24px;
+      align-items: stretch;
+    }
+    .welcome-film-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(28, 27, 24, 0.055);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .welcome-film-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 2px;
+    }
+    .welcome-film-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .welcome-film-movement-title {
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .welcome-film-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 11px;
+      overflow: hidden;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .welcome-film-viewport:fullscreen {
+      border-radius: 0;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg);
+    }
+    #welcomeFilmCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    .welcome-film-poster {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 20px;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(247, 246, 242, 0.72) 0%, rgba(247, 246, 242, 0.92) 82%);
+      transition: opacity 0.28s ease;
+    }
+    html[data-theme="midnight"] .welcome-film-poster,
+    html[data-theme="obsidian"] .welcome-film-poster {
+      background: radial-gradient(circle at center, rgba(18, 21, 26, 0.68) 0%, rgba(18, 21, 26, 0.90) 82%);
+    }
+    .welcome-film-poster.playing {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .welcome-poster-overline {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .welcome-poster-title {
+      font-family: var(--font-reading);
+      font-size: clamp(20px, 2.3vw, 28px);
+      font-weight: 500;
+      color: var(--text);
+      margin: 0;
+      letter-spacing: -0.015em;
+    }
+    .welcome-poster-sub {
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-size: 14px;
+      color: var(--muted);
+      margin: 0;
+      max-width: 440px;
+    }
+    .welcome-play-hero-btn {
+      margin-top: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      border: 1px solid var(--text);
+      background: var(--text);
+      color: var(--bg);
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(28, 27, 24, 0.14);
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+    .welcome-play-hero-btn:hover {
+      transform: translateY(-1px);
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    .welcome-film-caption {
+      min-height: 44px;
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-reading);
+      font-size: 14px;
+      line-height: 1.46;
+      color: var(--text);
+      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .welcome-film-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .welcome-ctl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 11.8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+    .welcome-ctl-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .welcome-ctl-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .welcome-scrub-wrap {
+      flex: 1;
+      min-width: 110px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .welcome-scrub {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+    }
+    .welcome-timecode {
+      font-size: 11.5px;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      min-width: 64px;
+      text-align: right;
+    }
+    .welcome-movements-bar {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .welcome-mvt-btn {
+      padding: 5px 6px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: var(--font-reading);
+      font-size: 11.8px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: all 0.15s ease;
+    }
+    .welcome-mvt-btn:hover { border-color: var(--accent); color: var(--text); }
+    .welcome-mvt-btn.active {
+      background: var(--card);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
+    }
+    .welcome-access-card {
+      max-width: none;
+      height: 100%;
+      justify-content: space-between;
+      padding: 24px 22px;
+      box-shadow: 0 10px 30px rgba(28, 27, 24, 0.06);
+    }
+    .welcome-access-top {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+    .welcome-access-heading {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .welcome-access-overline {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .welcome-access-title {
+      margin: 0;
+      font-family: var(--font-reading);
+      font-size: 23px;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .welcome-access-foot {
+      margin-top: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+      line-height: 1.48;
+      text-align: center;
+    }
+    /* Symmetrical 6-Part Roman Numeral Folio Grid */
+    .welcome-folio-section {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .welcome-section-divider {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .welcome-section-divider::before,
+    .welcome-section-divider::after {
+      content: "";
+      flex: 1;
+      max-width: 220px;
+      height: 1px;
+      background: var(--border);
+    }
+    .welcome-folio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .welcome-folio-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 18px 18px 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .welcome-folio-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .welcome-folio-numeral {
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    .welcome-folio-icon {
+      width: 18px;
+      height: 18px;
+      color: var(--muted);
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.7;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .welcome-folio-title {
+      margin: 0;
+      font-family: var(--font-reading);
+      font-size: 17.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--text);
+    }
+    .welcome-folio-desc {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.54;
+      color: var(--muted);
+    }
+    .welcome-colophon {
+      text-align: center;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-reading);
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+    .welcome-colophon a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .welcome-colophon a:hover { text-decoration: underline; }
+    .host-req-count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 10.5px;
+      font-weight: 800;
+      margin-left: auto;
+    }
+    @media (max-width: 960px) {
+      .welcome-stage-grid {
+        grid-template-columns: 1fr;
+      }
+      .welcome-folio-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 620px) {
+      .welcome-shell {
+        padding: 16px 14px 36px;
+        gap: 20px;
+      }
+      .welcome-folio-grid {
+        grid-template-columns: 1fr;
+      }
+      .welcome-movements-bar {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+      }
+      .welcome-mvt-btn {
+        font-size: 11px;
+        padding: 5px 2px;
+      }
+    }
 
     /* Guest account box in sidebar */
     .guest-box {
@@ -5230,34 +5804,172 @@
     </div>
   </div>
 
-  <div class="auth-overlay" id="authModal">
-    <div class="auth-card">
-      <div class="auth-brand">
-        <img src="/icon.png" alt="" />
-        <strong>Model Collab Studio</strong>
-      </div>
-      <div class="segmented auth-tabs" id="authModeTabs">
-        <button type="button" class="active" data-authmode="login">Sign In</button>
-        <button type="button" data-authmode="register">Create Account</button>
-      </div>
-      <p class="auth-hint" id="authHint">Sign in with your Host, Guest, or Sub-Guest email and password.</p>
-      <form id="authForm" class="auth-form">
-        <div id="authNameWrap" class="hidden">
-          <label class="auth-lbl" for="authName">Your Name</label>
-          <input type="text" id="authName" class="auth-input" placeholder="e.g. Alex" autocomplete="name" />
+  <div class="auth-overlay welcome-overlay" id="authModal">
+    <div class="welcome-shell">
+      <div class="welcome-geo-watermark" id="welcomeGeoBg" aria-hidden="true"></div>
+
+      <header class="welcome-topbar">
+        <div class="welcome-brand-lockup">
+          <img src="/icon.png" alt="Model Collab Studio" />
+          <span class="welcome-brand-name">Model Collab Studio</span>
+          <span class="welcome-license-pill">Open Source · MIT</span>
         </div>
-        <div>
-          <label class="auth-lbl" for="authEmail">Email</label>
-          <input type="email" id="authEmail" class="auth-input" placeholder="name@example.com" required autocomplete="email" />
+        <div class="welcome-topbar-actions">
+          <a class="welcome-gh-link" href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+            <span>GitHub Source</span>
+          </a>
+          <button type="button" class="archive-tab-btn hidden" id="welcomeClosePreviewBtn" style="height:31px; padding:0 13px; font-size:12.2px;">Return to Workspace</button>
         </div>
-        <div>
-          <label class="auth-lbl" for="authPassword">Password</label>
-          <input type="password" id="authPassword" class="auth-input" placeholder="At least 6 characters" required autocomplete="current-password" />
+      </header>
+
+      <section class="welcome-masthead">
+        <div class="welcome-kicker">Ensemble Intelligence for Scholarship, Strategy &amp; Manuscripts</div>
+        <h1 class="welcome-headline">Many Voices, <em>One Score.</em></h1>
+        <p class="welcome-subhead">Convene rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above and every model’s raw, unedited dissent preserved below.</p>
+      </section>
+
+      <section class="welcome-stage-grid">
+        <div class="welcome-film-card">
+          <div class="welcome-film-head">
+            <span class="welcome-film-label">Studio Overview Film · Five Movements</span>
+            <span class="welcome-film-movement-title" id="welcomeFilmMvtTitle">I. Beyond the Single Oracle</span>
+          </div>
+          <div class="welcome-film-viewport" id="welcomeFilmViewport">
+            <canvas id="welcomeFilmCanvas" width="1280" height="720" aria-label="Animated Mozartian tour of Model Collab Studio"></canvas>
+            <div class="welcome-film-poster" id="welcomeFilmPoster">
+              <span class="welcome-poster-overline">Allegretto · 1 Minute 10 Seconds</span>
+              <h2 class="welcome-poster-title">How Model Collab Studio Works</h2>
+              <p class="welcome-poster-sub">An architectural tour of parallel multi-AI synthesis, contrarian red-teaming, and full-manuscript analysis.</p>
+              <button type="button" class="welcome-play-hero-btn" id="welcomeFilmHeroPlayBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+                <span id="welcomeFilmHeroPlayLbl">Watch the 70-Second Film</span>
+              </button>
+            </div>
+          </div>
+          <div class="welcome-film-caption" id="welcomeFilmCaption">Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier models on the same prompt at once.</div>
+          <div class="welcome-film-controls">
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
+              <svg id="welcomeFilmPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
+              <span id="welcomeFilmPlayText">Play</span>
+            </button>
+            <div class="welcome-scrub-wrap">
+              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="70" step="0.1" value="0" aria-label="Film timeline" />
+              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 1:10</span>
+            </div>
+            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="Toggle classical chamber score">Score On</button>
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmVoiceBtn" title="Toggle spoken narration">Voice Off</button>
+            <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Fullscreen" aria-label="Fullscreen">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            </button>
+          </div>
+          <div class="welcome-movements-bar" id="welcomeMovementsBar">
+            <button type="button" class="welcome-mvt-btn active" data-mvt="0" title="I. Beyond the Single Oracle">I. Ensemble</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Director &amp; Raw Dissents">II. Director</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Red-Teaming &amp; Triangulation">III. Red-Team</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Full Manuscripts &amp; Three Depths">IV. Folios</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Private Chambers &amp; Open Source">V. Privacy</button>
+          </div>
         </div>
-        <div class="auth-error" id="authError"></div>
-        <button type="submit" class="send-btn auth-submit" id="authSubmitBtn">Sign In</button>
-        <p style="font-size:11.5px; color:var(--muted); text-align:center; margin:8px 0 0;">Forgot your password? Ask your Host to click <strong>Reset Password</strong> in the Host panel, then set a new one under <strong>Create Account</strong>.</p>
-      </form>
+
+        <div class="auth-card welcome-access-card">
+          <div class="welcome-access-top">
+            <div class="welcome-access-heading">
+              <span class="welcome-access-overline">Private Circle Access</span>
+              <h2 class="welcome-access-title">Enter the Studio</h2>
+            </div>
+            <div class="segmented auth-tabs auth-tabs-3" id="authModeTabs">
+              <button type="button" class="active" data-authmode="login">Sign In</button>
+              <button type="button" data-authmode="register">Create Account</button>
+              <button type="button" data-authmode="request">Request Invite</button>
+            </div>
+            <p class="auth-hint" id="authHint">Sign in with your Host, Guest, or Sub-Guest email and password.</p>
+            <form id="authForm" class="auth-form">
+              <div id="authNameWrap" class="hidden">
+                <label class="auth-lbl" for="authName" id="authNameLabel">Your Name</label>
+                <input type="text" id="authName" class="auth-input" placeholder="e.g. Dr. Sarah Jenkins" autocomplete="name" />
+              </div>
+              <div>
+                <label class="auth-lbl" for="authEmail">Email Address</label>
+                <input type="email" id="authEmail" class="auth-input" placeholder="name@example.com" required autocomplete="email" />
+              </div>
+              <div id="authPasswordWrap">
+                <label class="auth-lbl" for="authPassword">Password</label>
+                <input type="password" id="authPassword" class="auth-input" placeholder="At least 6 characters" required autocomplete="current-password" />
+              </div>
+              <div id="authRequestNoteWrap" class="hidden">
+                <label class="auth-lbl" for="authRequestNote">Note to Host <span style="font-weight:500;">(optional)</span></label>
+                <textarea id="authRequestNote" class="auth-input" rows="3" maxlength="800" placeholder="How you know the Host, or the historical, strategic, or writing work you plan to explore…" style="resize:vertical;"></textarea>
+                <input type="text" id="authWebsiteTrap" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" />
+              </div>
+              <div class="auth-error" id="authError"></div>
+              <div class="auth-success" id="authSuccess"></div>
+              <button type="submit" class="send-btn auth-submit" id="authSubmitBtn">Sign In</button>
+            </form>
+          </div>
+          <div class="welcome-access-foot" id="authFooterNote">
+            Invited already? Choose <strong>Create Account</strong> on your first visit to set your password. Forgot your password? Ask your Host to click <strong>Reset Password</strong>, then set a new one under <strong>Create Account</strong>.
+          </div>
+        </div>
+      </section>
+
+      <section class="welcome-folio-section" aria-label="Studio Architecture and Capabilities">
+        <div class="welcome-section-divider"><span>✦ &nbsp; Six Architectural Pillars &nbsp; ✦</span></div>
+        <div class="welcome-folio-grid">
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">I.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v8"/><path d="M10.5 7L5.8 15.6"/><path d="M13.5 7l4.7 8.6"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Director Synthesis &amp; Raw Dissents</h3>
+            <p class="welcome-folio-desc">Run <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> alongside <strong>DeepSeek</strong>, <strong>Grok</strong>, <strong>Perplexity</strong>, <strong>Mistral</strong>, <strong>Kimi</strong>, and <strong>Amazon Ergo</strong> in parallel. Your chosen Director composes one unified brief while keeping every model’s unedited reply card intact below.</p>
+          </article>
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">II.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/><path d="M12 12L4 7.5"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Contrarian Red-Teaming &amp; Triangulation</h3>
+            <p class="welcome-folio-desc"><strong>Grok</strong> pressure-tests consensus blind spots and social-media counterarguments (with a subtle toggle when you want its natural voice), <strong>Perplexity</strong> grounds claims in live web sources, and rival architectures expose hallucinations immediately.</p>
+          </article>
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">III.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="16" y2="11"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Full-Book &amp; Archival PDFs Intact</h3>
+            <p class="welcome-folio-desc">Upload 200+ page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation — powered by multi-engine Unicode PDF extraction and automatic continuation.</p>
+          </article>
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">IV.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Five Modes &amp; Unlimited Exhaustive Depth</h3>
+            <p class="welcome-folio-desc">Switch fluidly between <strong>Ask team</strong>, <strong>Debate</strong>, <strong>Review</strong>, <strong>Brainstorm</strong>, and <strong>Streamline</strong> across <strong>Brief</strong>, <strong>Auto</strong>, or <strong>Exhaustive</strong> depth (zero time cutoffs for deep scholarly and strategic work).</p>
+          </article>
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">V.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Private Chambers, Audio &amp; Print PDFs</h3>
+            <p class="welcome-folio-desc">Each guest works in an isolated private workspace hidden from other guests (and private from the Host by default). Export formatted PDFs, email briefs directly, or listen aloud to any synthesis or individual dissent.</p>
+          </article>
+          <article class="welcome-folio-card">
+            <div class="welcome-folio-head">
+              <span class="welcome-folio-numeral">VI.</span>
+              <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="10" rx="2"/><rect x="16" y="9" width="6" height="11" rx="1.5"/><line x1="6" y1="18" x2="12" y2="18"/></svg>
+            </div>
+            <h3 class="welcome-folio-title">Every Device · 100% Free &amp; Open Source</h3>
+            <p class="welcome-folio-desc">Runs in any browser on iPhone, Android, Mac, or PC using Host credits or your own OpenRouter API key — or download the MIT-licensed code on GitHub to host your own independent Cloud Version or Local Version.</p>
+          </article>
+        </div>
+      </section>
+
+      <footer class="welcome-colophon">
+        <span>✦</span> &nbsp; <strong>Model Collab Studio</strong> is non-commercial, MIT open-source software. Request a Guest invitation above, or inspect and self-host the complete source at <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">github.com/TylerLikes76/Model-Collab-Studio</a>. &nbsp; <span>✦</span>
+      </footer>
     </div>
   </div>
 
@@ -5349,6 +6061,7 @@
           <button type="button" class="host-nav-btn" data-host-section="guests">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
             <span>Guests &amp; Invites</span>
+            <span class="host-req-count-pill hidden" id="hostNavReqBadge">0</span>
           </button>
           <button type="button" class="host-nav-btn" data-host-section="secondary">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3"/><path d="M12 19v3"/><path d="M4.93 4.93l2.12 2.12"/><path d="M16.95 16.95l2.12 2.12"/><path d="M2 12h3"/><path d="M19 12h3"/><path d="M4.93 19.07l2.12-2.12"/><path d="M16.95 7.05l2.12-2.12"/></svg>
@@ -5388,8 +6101,21 @@
             </div>
           </section>
           <section class="host-pane" data-host-pane="guests">
+            <div class="host-invite-card hidden" id="hostInviteRequestsCard" style="border-color:var(--accent);">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="host-invite-title" style="display:flex; align-items:center; gap:8px;">
+                  <span>Pending Invitation Requests</span>
+                  <span class="host-req-count-pill" id="hostReqCardCount" style="margin-left:0;">0</span>
+                </div>
+                <span class="host-muted" style="font-size:12px;">Submitted from the Welcome Page</span>
+              </div>
+              <div id="hostInviteRequestsList" style="display:flex; flex-direction:column; gap:10px; margin-top:4px;"></div>
+            </div>
             <form class="host-invite-card" id="hostInviteForm" novalidate>
-              <div class="host-invite-title">Invite a Guest (2 Steps)</div>
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="host-invite-title">Invite a Guest (2 Steps)</div>
+                <button type="button" class="archive-tab-btn" id="previewWelcomePageBtn" style="height:28px; padding:0 11px; font-size:12px;">Preview Welcome Page &amp; Film</button>
+              </div>
               <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below. Status switches to &ldquo;Invited&rdquo; once sent.</div>
               <div class="host-invite-row">
                 <input type="email" id="inviteEmailInput" class="auth-input" placeholder="guest@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
@@ -6113,6 +6839,8 @@
       cloudSync: null,
       user: null,
       authMode: "login",
+      hostSetupNeeded: false,
+      pendingInviteRequestsCount: 0,
       chatId: null,
       parentChatId: null,
       followUpParentChatId: null,
@@ -11296,6 +12024,16 @@
       return out.join("\n");
     }
 
+    function getInitialRequestedAuthMode(hostSetupNeeded = false) {
+      if (hostSetupNeeded) return "register";
+      try {
+        const params = new URLSearchParams(location.search);
+        if (params.get("request") === "1" || params.get("mode") === "request") return "request";
+        if (params.get("register") === "1" || params.get("mode") === "register") return "register";
+      } catch {}
+      return "login";
+    }
+
     async function loadInitial() {
       try {
         const authRes = await fetch("/api/auth/me", { cache: "no-store" });
@@ -11303,9 +12041,10 @@
           const authData = await authRes.json();
           state.cloudMode = Boolean(authData.cloudMode);
           state.user = authData.user || null;
+          state.hostSetupNeeded = Boolean(authData.hostSetupNeeded);
           if (state.cloudMode && !authData.authenticated) {
             applyRoleUi();
-            openAuthModal(authData.hostSetupNeeded ? "register" : "login", Boolean(authData.hostSetupNeeded));
+            openAuthModal(getInitialRequestedAuthMode(state.hostSetupNeeded), state.hostSetupNeeded);
             return;
           }
         }
@@ -11313,13 +12052,22 @@
 
       const res = await fetch("/api/status");
       if (res.status === 401) {
-        openAuthModal("login", false);
+        openAuthModal(getInitialRequestedAuthMode(false), false);
         return;
       }
       const data = await res.json();
       state.cloudMode = Boolean(data.cloudMode);
       if (data.user) state.user = data.user;
+      if (typeof data.pendingInviteRequestsCount === "number") {
+        updatePendingInviteRequestsBadge(data.pendingInviteRequestsCount);
+      }
       applyRoleUi();
+      try {
+        const params = new URLSearchParams(location.search);
+        if (params.get("welcome") === "1") {
+          openAuthModal(getInitialRequestedAuthMode(false), false);
+        }
+      } catch {}
       if (!state.cloudMode && data.version !== "4.2") {
         const warn = document.createElement("div");
         warn.style.cssText =
@@ -14515,44 +15263,755 @@
       }
     };
 
+    /* Mozartian 70-Second Welcome Film Engine (Canvas + Web Audio Chamber Score + Optional Voice) */
+    const WELCOME_FILM_DURATION = 70;
+    const WELCOME_FILM_MOVEMENTS = [
+      {
+        start: 0,
+        end: 14,
+        roman: "I",
+        title: "I. Beyond the Single Oracle",
+        caption: "Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier models on the same prompt at once.",
+      },
+      {
+        start: 14,
+        end: 28,
+        roman: "II",
+        title: "II. The Director & The Raw Dissents",
+        caption: "First, every selected model writes independently in parallel. Then your chosen Director composes one unified synthesis up top — while preserving every individual model's raw argument below.",
+      },
+      {
+        start: 28,
+        end: 42,
+        roman: "III",
+        title: "III. Contrarian Red-Teaming & Live Sources",
+        caption: "Grok stress-tests consensus assumptions and social-media blind spots, Perplexity anchors live web citations, and comparing rival architectures exposes hallucinations immediately.",
+      },
+      {
+        start: 42,
+        end: 56,
+        roman: "IV",
+        title: "IV. Full Manuscripts & Three Depths",
+        caption: "Upload 200-page policy bills, archival PDFs, or full book manuscripts intact. Move from Brief takeaways to Exhaustive mode with zero time limits, and export formatted PDFs or listen aloud.",
+      },
+      {
+        start: 56,
+        end: 70,
+        roman: "V",
+        title: "V. Private Chambers & MIT Open Source",
+        caption: "Every guest works in an isolated private workspace — and the entire studio is free, MIT open-source software. Sign in with your invited email, or request a guest invitation on this page.",
+      },
+    ];
+
+    const welcomeFilm = {
+      playing: false,
+      t: 0,
+      lastFrameMs: 0,
+      rafId: 0,
+      scoreEnabled: true,
+      voiceEnabled: false,
+      lastSpokenMvt: -1,
+      audioCtx: null,
+      nextNoteTime: 0,
+      noteStep: 0,
+      scoreTimer: 0,
+      inited: false,
+    };
+
+    function getWelcomeThemePalette() {
+      const cs = getComputedStyle(document.documentElement);
+      const pick = (v, fb) => (cs.getPropertyValue(v) || "").trim() || fb;
+      const dark = document.documentElement.getAttribute("data-theme") === "midnight" || document.documentElement.getAttribute("data-theme") === "obsidian";
+      return {
+        dark,
+        bg: pick("--bg", "#f7f6f2"),
+        card: pick("--card", "#ffffff"),
+        mutedBg: pick("--muted-bg", "#f1efe9"),
+        ink: pick("--text", "#1c1b18"),
+        muted: pick("--muted", "#656159"),
+        border: pick("--border", "#e2ded5"),
+        accent: pick("--accent", "#2557a7"),
+        ok: pick("--ok", "#258554"),
+        warn: pick("--warn", "#a66c1a"),
+      };
+    }
+
+    function startWelcomeChamberScore() {
+      if (!welcomeFilm.scoreEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!welcomeFilm.audioCtx) welcomeFilm.audioCtx = new AudioCtx();
+        if (welcomeFilm.audioCtx.state === "suspended") welcomeFilm.audioCtx.resume().catch(() => {});
+        welcomeFilm.nextNoteTime = Math.max(welcomeFilm.audioCtx.currentTime + 0.04, welcomeFilm.nextNoteTime || 0);
+        if (welcomeFilm.scoreTimer) clearInterval(welcomeFilm.scoreTimer);
+        // Mozartian C-major Alberti-bass chamber progression (I - IV - V7 - I - vi - ii - V7 - I)
+        const measures = [
+          [261.63, 392.00, 329.63, 392.00, 523.25, 392.00, 329.63, 392.00],
+          [293.66, 440.00, 349.23, 440.00, 587.33, 440.00, 349.23, 440.00],
+          [246.94, 392.00, 293.66, 392.00, 493.88, 392.00, 349.23, 392.00],
+          [261.63, 392.00, 329.63, 392.00, 523.25, 392.00, 329.63, 392.00],
+          [220.00, 329.63, 261.63, 329.63, 440.00, 329.63, 261.63, 329.63],
+          [293.66, 349.23, 440.00, 349.23, 587.33, 440.00, 349.23, 440.00],
+          [196.00, 392.00, 293.66, 392.00, 493.88, 392.00, 349.23, 392.00],
+          [261.63, 329.63, 392.00, 523.25, 659.25, 523.25, 392.00, 329.63],
+        ];
+        const stepDur = 0.31;
+        welcomeFilm.scoreTimer = setInterval(() => {
+          if (!welcomeFilm.playing || !welcomeFilm.scoreEnabled || !welcomeFilm.audioCtx) return;
+          const ctx = welcomeFilm.audioCtx;
+          while (welcomeFilm.nextNoteTime < ctx.currentTime + 0.35) {
+            const step = welcomeFilm.noteStep++;
+            const bar = measures[Math.floor(step / 8) % measures.length];
+            const freq = bar[step % 8];
+            const isDownbeat = (step % 4) === 0;
+            const t0 = welcomeFilm.nextNoteTime;
+            const osc = ctx.createOscillator();
+            const osc2 = ctx.createOscillator();
+            const filt = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            osc.type = "triangle";
+            osc2.type = "sine";
+            osc.frequency.setValueAtTime(freq, t0);
+            osc2.frequency.setValueAtTime(freq * 2, t0);
+            filt.type = "lowpass";
+            filt.frequency.setValueAtTime(isDownbeat ? 1650 : 1280, t0);
+            const peak = isDownbeat ? 0.032 : 0.021;
+            gain.gain.setValueAtTime(0.0001, t0);
+            gain.gain.linearRampToValueAtTime(peak, t0 + 0.014);
+            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + stepDur * 1.45);
+            osc.connect(filt);
+            osc2.connect(filt);
+            filt.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(t0);
+            osc2.start(t0);
+            osc.stop(t0 + stepDur * 1.5);
+            osc2.stop(t0 + stepDur * 1.5);
+            welcomeFilm.nextNoteTime += stepDur;
+          }
+        }, 120);
+      } catch {}
+    }
+
+    function stopWelcomeChamberScore() {
+      if (welcomeFilm.scoreTimer) {
+        clearInterval(welcomeFilm.scoreTimer);
+        welcomeFilm.scoreTimer = 0;
+      }
+    }
+
+    function speakWelcomeMovementIfNeeded(mvtIdx) {
+      if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
+      if (mvtIdx === welcomeFilm.lastSpokenMvt) return;
+      welcomeFilm.lastSpokenMvt = mvtIdx;
+      try {
+        if (!("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const m = WELCOME_FILM_MOVEMENTS[mvtIdx];
+        if (!m) return;
+        const utt = new SpeechSynthesisUtterance(m.caption);
+        utt.rate = 1.02;
+        utt.pitch = 1.0;
+        window.speechSynthesis.speak(utt);
+      } catch {}
+    }
+
+    function stopWelcomeVoice() {
+      welcomeFilm.lastSpokenMvt = -1;
+      try {
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      } catch {}
+    }
+
+    function drawWelcomeFilmFrame() {
+      const canvas = document.getElementById("welcomeFilmCanvas");
+      if (!canvas) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cw = 1280, ch = 720;
+      if (canvas.width !== cw * dpr || canvas.height !== ch * dpr) {
+        canvas.width = cw * dpr;
+        canvas.height = ch * dpr;
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const pal = getWelcomeThemePalette();
+      const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
+      const mvtIdx = Math.min(4, Math.floor(t / 14));
+      const localT = (t - mvtIdx * 14) / 14;
+      const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
+
+      // Archival rag paper background
+      ctx.fillStyle = pal.bg;
+      ctx.fillRect(0, 0, cw, ch);
+
+      // Subtle Mozartian engraving grid & double border rules
+      ctx.strokeStyle = pal.ink;
+      ctx.globalAlpha = pal.dark ? 0.10 : 0.08;
+      ctx.lineWidth = 1;
+      for (let gx = 80; gx < cw; gx += 160) {
+        ctx.beginPath(); ctx.moveTo(gx, 24); ctx.lineTo(gx, ch - 24); ctx.stroke();
+      }
+      for (let gy = 60; gy < ch; gy += 150) {
+        ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(cw - 24, gy); ctx.stroke();
+      }
+      ctx.globalAlpha = pal.dark ? 0.28 : 0.22;
+      ctx.strokeRect(18, 18, cw - 36, ch - 36);
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(25, 25, cw - 50, ch - 50);
+      // Corner compass rosettes
+      for (const [rx, ry] of [[25, 25], [cw - 25, 25], [25, ch - 25], [cw - 25, ch - 25]]) {
+        ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Rotating background guilloche / rhodonea sacred geometry
+      const cx = cw / 2, cy = ch / 2 + 6;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.045);
+      ctx.globalAlpha = pal.dark ? 0.14 : 0.11;
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 360; i++) {
+        const ang = (i / 360) * Math.PI * 2;
+        const r = 240 + 26 * Math.cos(8 * ang) + 12 * Math.cos(16 * ang);
+        const px = r * Math.cos(ang), py = r * Math.sin(ang);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 285, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 188, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Top movement header inside engraving
+      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = pal.muted;
+      ctx.font = "600 13px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`MODEL COLLAB STUDIO   ·   MOVEMENT ${mvt.roman} OF V`, cx, 58);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.ink;
+      ctx.font = "italic 500 28px 'Newsreader', Georgia, serif";
+      ctx.fillText(mvt.title.replace(/^[IVX]+\.\s*/, ""), cx, 94);
+
+      const providers = [
+        { name: "Claude", role: "Director", primary: true },
+        { name: "ChatGPT", role: "Primary", primary: true },
+        { name: "Gemini", role: "Primary", primary: true },
+        { name: "Grok", role: "Contrarian", warn: true },
+        { name: "DeepSeek", role: "Reasoning" },
+        { name: "Perplexity", role: "Live Web", ok: true },
+        { name: "Mistral", role: "Specialist" },
+        { name: "Kimi", role: "Long-Context" },
+        { name: "Amazon Ergo", role: "Specialist" },
+      ];
+
+      if (mvtIdx === 0) {
+        // Movement I: Lone oracle flattening vs 9-model harmonic constellation
+        const splitP = Math.max(0.90, ease(localT * 7.0));
+        const leftX = 300, rightX = 855, midY = 395;
+        // Left: Single Chatbot box
+        ctx.globalAlpha = 0.92;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(110, 235, 380, 310, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.muted;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SINGLE CHATBOT", leftX, 274);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "italic 21px 'Newsreader', Georgia, serif";
+        ctx.fillText("One Smoothed-Out Voice", leftX, 306);
+        // Flattening wave
+        ctx.strokeStyle = pal.muted;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x <= 280; x += 4) {
+          const damp = Math.max(0.06, 1 - x / 220);
+          const y = 398 + Math.sin(x * 0.08 + t * 3) * 38 * damp;
+          if (x === 0) ctx.moveTo(160 + x, y); else ctx.lineTo(160 + x, y);
+        }
+        ctx.stroke();
+        ctx.fillStyle = pal.muted;
+        ctx.font = "14px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Nuance & minority dissents sanded flat", leftX, 495);
+
+        // Right: 9-Model Constellation
+        ctx.globalAlpha = splitP;
+        const rad = 162 + 6 * Math.sin(t * 0.9);
+        // Chords
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.15;
+        ctx.globalAlpha = 0.28;
+        for (let i = 0; i < providers.length; i++) {
+          const a1 = -Math.PI / 2 + (i * Math.PI * 2) / providers.length + t * 0.08;
+          const x1 = rightX + rad * Math.cos(a1), y1 = midY + rad * Math.sin(a1);
+          ctx.beginPath(); ctx.moveTo(rightX, midY); ctx.lineTo(x1, y1); ctx.stroke();
+          const a2 = -Math.PI / 2 + (((i + 3) % providers.length) * Math.PI * 2) / providers.length + t * 0.08;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(rightX + rad * Math.cos(a2), midY + rad * Math.sin(a2)); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(rightX, midY, 38, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("9 MODELS", rightX, midY - 3);
+        ctx.font = "italic 12px 'Newsreader', Georgia, serif";
+        ctx.fillText("in parallel", rightX, midY + 14);
+
+        providers.forEach((p, idx) => {
+          const ang = -Math.PI / 2 + (idx * Math.PI * 2) / providers.length + t * 0.08;
+          const nx = rightX + rad * Math.cos(ang);
+          const ny = midY + rad * Math.sin(ang);
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = p.primary ? pal.accent : pal.ink;
+          ctx.lineWidth = p.primary ? 2 : 1.2;
+          ctx.beginPath(); ctx.roundRect(nx - 48, ny - 18, 96, 36, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = `${p.primary ? "700" : "600"} 12.5px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillText(p.name, nx, ny + 4);
+        });
+      } else if (mvtIdx === 1) {
+        // Movement II: Phase 1 Parallel Ensemble -> Phase 2 Director Synthesis + Preserved Raw Cards
+        const p1 = Math.max(0.92, ease(localT * 7.0));
+        const p2 = Math.max(0.88, ease((localT - 0.06) * 6.0));
+        // Top Unified Synthesis Folio
+        ctx.globalAlpha = p2;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(250, 138, 780, 210, 16); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillText("PHASE 2 · UNIFIED DIRECTOR SYNTHESIS   (CLAUDE · CHATGPT · GEMINI)", 282, 172);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "500 23px 'Newsreader', Georgia, serif";
+        ctx.fillText("Where the Ensemble Converges — and Where It Divides", 282, 206);
+        // Simulated typeset lines
+        ctx.fillStyle = pal.muted;
+        for (let ln = 0; ln < 4; ln++) {
+          const w = (ln === 3 ? 420 : 710) * Math.max(0.35, ease((localT - 0.04 - ln * 0.04) * 5.0));
+          if (w > 4) {
+            ctx.globalAlpha = 0.26;
+            ctx.fillRect(282, 226 + ln * 22, w, 9);
+          }
+        }
+        ctx.globalAlpha = 1;
+        // Connecting counterpoint streams from bottom cards up to synthesis
+        const cols = ["Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Perplexity"];
+        cols.forEach((name, i) => {
+          const bx = 135 + i * 172;
+          const by = 450;
+          ctx.strokeStyle = i < 3 ? pal.accent : pal.muted;
+          ctx.globalAlpha = 0.32 * p1;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(bx + 72, by);
+          ctx.bezierCurveTo(bx + 72, 390, cx, 390, cx, 348);
+          ctx.stroke();
+
+          ctx.globalAlpha = 0.95 * p1;
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = i < 3 ? pal.accent : pal.border;
+          ctx.lineWidth = i < 3 ? 1.6 : 1.2;
+          ctx.beginPath(); ctx.roundRect(bx, by, 148, 175, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.textAlign = "left";
+          ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(name, bx + 14, by + 28);
+          ctx.fillStyle = i === 3 ? pal.warn : (i < 3 ? pal.accent : pal.muted);
+          ctx.font = "italic 12px 'Newsreader', Georgia, serif";
+          ctx.fillText(i < 3 ? "Primary Reply" : (i === 3 ? "Raw Dissent" : "Specialist Note"), bx + 14, by + 47);
+          ctx.fillStyle = pal.muted;
+          ctx.globalAlpha = 0.24 * p1;
+          for (let r = 0; r < 5; r++) {
+            ctx.fillRect(bx + 14, by + 66 + r * 18, r === 4 ? 84 : 118, 7);
+          }
+        });
+        ctx.textAlign = "center";
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("PHASE 1 · EVERY INDIVIDUAL MODEL'S RAW REPLY REMAINS INSPECTABLE BELOW", cx, 656);
+      } else if (mvtIdx === 2) {
+        // Movement III: Contrarian Red-Teaming & Source Triangulation
+        const p = Math.max(0.90, ease(localT * 7.0));
+        const tri = [
+          { x: 330, y: 265, title: "Consensus Thesis", sub: "Claude · ChatGPT · Gemini", col: pal.accent, desc: "Maps structural core & shared reasoning" },
+          { x: 950, y: 265, title: "Contrarian Stress-Test", sub: "Grok · Red-Team Lens", col: pal.warn, desc: "Attacks weak assumptions & social blind spots" },
+          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · DeepSeek · Mistral · Kimi", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
+        ];
+        // Intersecting triangle chords
+        ctx.strokeStyle = pal.ink;
+        ctx.globalAlpha = 0.25 * p;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.moveTo(tri[0].x, tri[0].y); ctx.lineTo(tri[1].x, tri[1].y);
+        ctx.lineTo(tri[2].x, tri[2].y); ctx.closePath(); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Center Fault-Line Medallion
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(640, 365, 58, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ink;
+        ctx.textAlign = "center";
+        ctx.font = "italic 600 16px 'Newsreader', Georgia, serif";
+        ctx.fillText("Truth via", 640, 360);
+        ctx.fillText("Counterpoint", 640, 381);
+
+        tri.forEach((node) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = node.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(node.x - 195, node.y - 64, 390, 128, 14); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = node.col;
+          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(node.sub.toUpperCase(), node.x, node.y - 28);
+          ctx.fillStyle = pal.ink;
+          ctx.font = "500 22px 'Newsreader', Georgia, serif";
+          ctx.fillText(node.title, node.x, node.y + 4);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(node.desc, node.x, node.y + 34);
+        });
+      } else if (mvtIdx === 3) {
+        // Movement IV: Full-Book Folio & Three Tempo Depths
+        const p = Math.max(0.90, ease(localT * 7.0));
+        // Left: Open Engraved Book Folio
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(115, 185, 470, 360, 14); ctx.fill(); ctx.stroke();
+        // Spine line
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(350, 198); ctx.lineTo(350, 532); ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.textAlign = "center";
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TYPESET PDFs & MONOGRAPHS", 232, 232);
+        ctx.fillText("750,000-CHAR CAPACITY", 468, 232);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "italic 20px 'Newsreader', Georgia, serif";
+        ctx.fillText("200+ Page Folio", 232, 264);
+        ctx.fillText("Intact & Uncut", 468, 264);
+        ctx.fillStyle = pal.muted;
+        ctx.globalAlpha = 0.25 * p;
+        for (let r = 0; r < 9; r++) {
+          ctx.fillRect(148, 294 + r * 22, 168, 7);
+          ctx.fillRect(382, 294 + r * 22, 168, 7);
+        }
+        // Right: Three Depth Tempos + Export Pills
+        ctx.globalAlpha = p;
+        const depths = [
+          { name: "Brief", tempo: "Allegro", desc: "Rapid executive takeaways & crisp cross-checks" },
+          { name: "Auto", tempo: "Moderato", desc: "Balanced multi-AI synthesis with submodel failover" },
+          { name: "Exhaustive", tempo: "Senza Misura", desc: "Zero time cutoffs & 16x continuation for full books", hi: true },
+        ];
+        depths.forEach((d, idx) => {
+          const dy = 185 + idx * 104;
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = d.hi ? pal.accent : pal.border;
+          ctx.lineWidth = d.hi ? 2 : 1.4;
+          ctx.beginPath(); ctx.roundRect(640, dy, 525, 88, 13); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 20px 'Newsreader', Georgia, serif";
+          ctx.fillText(d.name, 666, dy + 35);
+          ctx.fillStyle = pal.accent;
+          ctx.font = "italic 14px 'Newsreader', Georgia, serif";
+          ctx.fillText(`·  ${d.tempo}`, 775, dy + 35);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(d.desc, 666, dy + 63);
+        });
+        // Export Trio
+        ["Exact-Screen PDF", "Spoken Audio", "Direct Email Share"].forEach((lbl, idx) => {
+          const ex = 640 + idx * 178;
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(ex, 505, 168, 40, 20); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(lbl, ex + 84, 530);
+        });
+      } else {
+        // Movement V: Private Chambers & MIT Open-Source Coda
+        const p = Math.max(0.90, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        // Concentric Mozartian Star & Medallion
+        ctx.save();
+        ctx.translate(cx, 372);
+        ctx.rotate(-t * 0.06);
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.35 * p;
+        ctx.lineWidth = 1.4;
+        for (let step = 0; step < 2; step++) {
+          ctx.beginPath();
+          for (let i = 0; i <= 8; i++) {
+            const a = (i * 3 * Math.PI * 2) / 8 + step * (Math.PI / 8);
+            const px = 155 * Math.cos(a), py = 155 * Math.sin(a);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(cx - 290, 290, 580, 168, 18); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("ISOLATED PRIVATE GUEST WORKSPACES  ·  MIT OPEN SOURCE", cx, 334);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "500 28px 'Newsreader', Georgia, serif";
+        ctx.fillText("Sign In, Activate Your Invite, or Request Access", cx, 376);
+        ctx.fillStyle = pal.muted;
+        ctx.font = "italic 16px 'Newsreader', Georgia, serif";
+        ctx.fillText("Phone, Tablet & Desktop  ·  Zero Subscriptions  ·  Zero Lock-In", cx, 414);
+      }
+
+      ctx.restore();
+    }
+
+    function syncWelcomeFilmUi() {
+      const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
+      const mvtIdx = Math.min(4, Math.floor(t / 14));
+      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const titleEl = document.getElementById("welcomeFilmMvtTitle");
+      if (titleEl) titleEl.textContent = mvt.title;
+      const capEl = document.getElementById("welcomeFilmCaption");
+      if (capEl) capEl.textContent = mvt.caption;
+      const scrubEl = document.getElementById("welcomeFilmScrub");
+      if (scrubEl && document.activeElement !== scrubEl) scrubEl.value = t.toFixed(1);
+      const timeEl = document.getElementById("welcomeFilmTime");
+      if (timeEl) {
+        const s = Math.floor(t);
+        const mm = Math.floor(s / 60);
+        const ss = String(s % 60).padStart(2, "0");
+        timeEl.textContent = `${mm}:${ss} / 1:10`;
+      }
+      document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.mvt) === mvtIdx);
+      });
+      const poster = document.getElementById("welcomeFilmPoster");
+      if (poster) poster.classList.toggle("playing", welcomeFilm.playing || t > 0.15);
+      const playTxt = document.getElementById("welcomeFilmPlayText");
+      const playIcon = document.getElementById("welcomeFilmPlayIcon");
+      if (playTxt) playTxt.textContent = welcomeFilm.playing ? "Pause" : (t >= WELCOME_FILM_DURATION - 0.2 ? "Replay" : "Play");
+      if (playIcon) {
+        playIcon.innerHTML = welcomeFilm.playing
+          ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+          : '<polygon points="6,4 20,12 6,20"/>';
+      }
+      drawWelcomeFilmFrame();
+    }
+
+    function stepWelcomeFilm(nowMs) {
+      if (!welcomeFilm.playing) return;
+      if (!welcomeFilm.lastFrameMs) welcomeFilm.lastFrameMs = nowMs;
+      const dt = Math.min(0.1, Math.max(0, (nowMs - welcomeFilm.lastFrameMs) / 1000));
+      welcomeFilm.lastFrameMs = nowMs;
+      welcomeFilm.t += dt;
+      if (welcomeFilm.t >= WELCOME_FILM_DURATION) {
+        welcomeFilm.t = WELCOME_FILM_DURATION;
+        pauseWelcomeFilm();
+        const poster = document.getElementById("welcomeFilmPoster");
+        const lbl = document.getElementById("welcomeFilmHeroPlayLbl");
+        if (lbl) lbl.textContent = "Replay the 70-Second Film";
+        if (poster) poster.classList.remove("playing");
+        syncWelcomeFilmUi();
+        return;
+      }
+      const mvtIdx = Math.min(4, Math.floor(welcomeFilm.t / 14));
+      speakWelcomeMovementIfNeeded(mvtIdx);
+      syncWelcomeFilmUi();
+      welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
+    }
+
+    function playWelcomeFilm() {
+      if (welcomeFilm.t >= WELCOME_FILM_DURATION - 0.15) {
+        welcomeFilm.t = 0;
+        welcomeFilm.lastSpokenMvt = -1;
+      }
+      welcomeFilm.playing = true;
+      welcomeFilm.lastFrameMs = performance.now();
+      startWelcomeChamberScore();
+      speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+      syncWelcomeFilmUi();
+      if (welcomeFilm.rafId) cancelAnimationFrame(welcomeFilm.rafId);
+      welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
+    }
+
+    function pauseWelcomeFilm() {
+      welcomeFilm.playing = false;
+      welcomeFilm.lastFrameMs = 0;
+      if (welcomeFilm.rafId) {
+        cancelAnimationFrame(welcomeFilm.rafId);
+        welcomeFilm.rafId = 0;
+      }
+      stopWelcomeChamberScore();
+      stopWelcomeVoice();
+      syncWelcomeFilmUi();
+    }
+
+    function initWelcomeFilmControls() {
+      if (welcomeFilm.inited) return;
+      welcomeFilm.inited = true;
+      const heroBtn = document.getElementById("welcomeFilmHeroPlayBtn");
+      const playBtn = document.getElementById("welcomeFilmPlayBtn");
+      const canvas = document.getElementById("welcomeFilmCanvas");
+      const scrub = document.getElementById("welcomeFilmScrub");
+      const scoreBtn = document.getElementById("welcomeFilmScoreBtn");
+      const voiceBtn = document.getElementById("welcomeFilmVoiceBtn");
+      const fsBtn = document.getElementById("welcomeFilmFsBtn");
+      const closePrevBtn = document.getElementById("welcomeClosePreviewBtn");
+
+      const togglePlay = () => {
+        if (welcomeFilm.playing) pauseWelcomeFilm();
+        else playWelcomeFilm();
+      };
+      if (heroBtn) heroBtn.onclick = () => playWelcomeFilm();
+      if (playBtn) playBtn.onclick = togglePlay;
+      if (canvas) canvas.onclick = togglePlay;
+      if (scrub) {
+        scrub.oninput = () => {
+          welcomeFilm.t = Number(scrub.value) || 0;
+          welcomeFilm.lastSpokenMvt = -1;
+          if (welcomeFilm.playing) speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+          syncWelcomeFilmUi();
+        };
+      }
+      if (scoreBtn) {
+        scoreBtn.onclick = () => {
+          welcomeFilm.scoreEnabled = !welcomeFilm.scoreEnabled;
+          scoreBtn.classList.toggle("active", welcomeFilm.scoreEnabled);
+          scoreBtn.textContent = welcomeFilm.scoreEnabled ? "Score On" : "Score Muted";
+          if (welcomeFilm.scoreEnabled && welcomeFilm.playing) startWelcomeChamberScore();
+          else stopWelcomeChamberScore();
+        };
+      }
+      if (voiceBtn) {
+        voiceBtn.onclick = () => {
+          welcomeFilm.voiceEnabled = !welcomeFilm.voiceEnabled;
+          voiceBtn.classList.toggle("active", welcomeFilm.voiceEnabled);
+          voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Voice On" : "Voice Off";
+          if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
+            welcomeFilm.lastSpokenMvt = -1;
+            speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+          } else {
+            stopWelcomeVoice();
+          }
+        };
+      }
+      if (fsBtn) {
+        fsBtn.onclick = () => {
+          const vp = document.getElementById("welcomeFilmViewport");
+          if (!vp) return;
+          if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+          else if (vp.requestFullscreen) vp.requestFullscreen().catch(() => {});
+        };
+      }
+      document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
+        btn.onclick = () => {
+          const idx = Math.max(0, Math.min(4, Number(btn.dataset.mvt) || 0));
+          welcomeFilm.t = idx * 14 + 0.05;
+          welcomeFilm.lastSpokenMvt = -1;
+          if (welcomeFilm.playing) speakWelcomeMovementIfNeeded(idx);
+          syncWelcomeFilmUi();
+        };
+      });
+      if (closePrevBtn) {
+        closePrevBtn.onclick = () => {
+          if (state.user || !state.cloudMode) closeAuthModal();
+        };
+      }
+      syncWelcomeFilmUi();
+    }
+
     function setAuthMode(mode, hostSetupNeeded = false) {
-      state.authMode = mode === "register" ? "register" : "login";
+      state.authMode = mode === "register" ? "register" : (mode === "request" ? "request" : "login");
       document.querySelectorAll("#authModeTabs button").forEach((b) => {
         b.classList.toggle("active", b.dataset.authmode === state.authMode);
       });
+      const isReg = state.authMode === "register";
+      const isReq = state.authMode === "request";
       const nameWrap = document.getElementById("authNameWrap");
-      if (nameWrap) nameWrap.classList.toggle("hidden", state.authMode !== "register");
+      const nameInput = document.getElementById("authName");
+      if (nameWrap) nameWrap.classList.toggle("hidden", !(isReg || isReq));
+      if (nameInput) nameInput.required = isReq;
+      const pwWrap = document.getElementById("authPasswordWrap");
+      const pwInput = document.getElementById("authPassword");
+      if (pwWrap) pwWrap.classList.toggle("hidden", isReq);
+      if (pwInput) pwInput.required = !isReq;
+      const noteWrap = document.getElementById("authRequestNoteWrap");
+      if (noteWrap) noteWrap.classList.toggle("hidden", !isReq);
       const submitBtn = document.getElementById("authSubmitBtn");
-      if (submitBtn) submitBtn.textContent = state.authMode === "register" ? "Create Account" : "Sign In";
+      if (submitBtn) {
+        submitBtn.textContent = isReq
+          ? "Request Guest Invitation"
+          : (isReg ? "Create Account" : "Sign In");
+      }
       const hint = document.getElementById("authHint");
       if (hint) {
-        if (hostSetupNeeded && state.authMode === "register") {
+        if (hostSetupNeeded && isReg) {
           hint.textContent = "First-time setup: create your Host account using your configured Host email.";
-        } else if (state.authMode === "register") {
-          hint.textContent = "Invited Guests & Sub-Guests: enter your invited email and choose a password to activate your account.";
+        } else if (isReg) {
+          hint.textContent = "Already invited? Enter your invited email and choose a password to activate your private workspace.";
+        } else if (isReq) {
+          hint.textContent = "Don't have an invitation yet? Send a quick note to the Host to request a private Guest account.";
         } else {
           hint.textContent = "Sign in with your Host, Guest, or Sub-Guest email and password.";
         }
       }
       const errEl = document.getElementById("authError");
-      if (errEl) errEl.textContent = "";
+      if (errEl) errEl.innerHTML = "";
+      const succEl = document.getElementById("authSuccess");
+      if (succEl) { succEl.classList.remove("show"); succEl.innerHTML = ""; }
     }
 
     function openAuthModal(mode = "login", hostSetupNeeded = false) {
+      initWelcomeFilmControls();
+      const geoEl = document.getElementById("welcomeGeoBg");
+      if (geoEl && !geoEl.innerHTML && typeof buildMozartGeometrySvg === "function") {
+        geoEl.innerHTML = buildMozartGeometrySvg();
+      }
+      const closePrevBtn = document.getElementById("welcomeClosePreviewBtn");
+      if (closePrevBtn) {
+        closePrevBtn.classList.toggle("hidden", !(state.user || !state.cloudMode));
+      }
       setAuthMode(mode, hostSetupNeeded);
       const modal = document.getElementById("authModal");
-      if (modal) modal.classList.add("open");
-      const emailEl = document.getElementById("authEmail");
-      if (emailEl) setTimeout(() => emailEl.focus(), 50);
+      if (modal) {
+        modal.classList.add("open");
+        modal.scrollTop = 0;
+      }
+      drawWelcomeFilmFrame();
     }
 
     function closeAuthModal() {
+      pauseWelcomeFilm();
       const modal = document.getElementById("authModal");
       if (modal) modal.classList.remove("open");
     }
 
     document.querySelectorAll("#authModeTabs button").forEach((btn) => {
-      btn.onclick = () => setAuthMode(btn.dataset.authmode, false);
+      btn.onclick = () => setAuthMode(btn.dataset.authmode, state.hostSetupNeeded);
     });
 
     document.getElementById("authForm").onsubmit = async (e) => {
@@ -14560,11 +16019,57 @@
       const email = document.getElementById("authEmail").value.trim();
       const password = document.getElementById("authPassword").value;
       const name = document.getElementById("authName").value.trim();
+      const noteEl = document.getElementById("authRequestNote");
+      const trapEl = document.getElementById("authWebsiteTrap");
       const errEl = document.getElementById("authError");
+      const succEl = document.getElementById("authSuccess");
       const submitBtn = document.getElementById("authSubmitBtn");
-      errEl.textContent = "";
+      errEl.innerHTML = "";
+      if (succEl) { succEl.classList.remove("show"); succEl.innerHTML = ""; }
       submitBtn.disabled = true;
       try {
+        if (state.authMode === "request") {
+          const res = await fetch("/api/auth/request-invite", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name,
+              email,
+              note: noteEl ? noteEl.value.trim() : "",
+              website: trapEl ? trapEl.value : "",
+            }),
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            errEl.textContent = data.error || "Could not send invitation request.";
+            return;
+          }
+          if (succEl) {
+            succEl.innerHTML = escapeHtml(data.message || "Invitation request sent to the Host.");
+            if (data.alreadyInvited) {
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "auth-nudge-btn";
+              jumpBtn.style.display = "block";
+              jumpBtn.textContent = "Switch to Create Account to set your password →";
+              jumpBtn.onclick = () => setAuthMode("register", false);
+              succEl.appendChild(jumpBtn);
+            } else if (data.alreadyActive) {
+              const jumpBtn = document.createElement("button");
+              jumpBtn.type = "button";
+              jumpBtn.className = "auth-nudge-btn";
+              jumpBtn.style.display = "block";
+              jumpBtn.textContent = "Switch to Sign In →";
+              jumpBtn.onclick = () => setAuthMode("login", false);
+              succEl.appendChild(jumpBtn);
+            } else if (noteEl) {
+              noteEl.value = "";
+            }
+            succEl.classList.add("show");
+          }
+          return;
+        }
+
         const endpoint = state.authMode === "register" ? "/api/auth/register" : "/api/auth/login";
         const body = state.authMode === "register" ? { email, name, password } : { email, password };
         const res = await fetch(endpoint, {
@@ -14575,6 +16080,15 @@
         const data = await res.json().catch(() => ({}));
         if (!res.ok) {
           errEl.textContent = data.error || "Sign-in failed. Please check your details.";
+          if (res.status === 403 || /invite-only/i.test(String(data.error || ""))) {
+            const reqBtn = document.createElement("button");
+            reqBtn.type = "button";
+            reqBtn.className = "auth-nudge-btn";
+            reqBtn.style.display = "block";
+            reqBtn.textContent = "Not invited yet? Request a Guest invitation →";
+            reqBtn.onclick = () => setAuthMode("request", false);
+            errEl.appendChild(reqBtn);
+          }
           return;
         }
         document.getElementById("authPassword").value = "";
@@ -14972,6 +16486,113 @@
       }
     }
 
+    function updatePendingInviteRequestsBadge(count) {
+      const n = Math.max(0, Number(count) || 0);
+      state.pendingInviteRequestsCount = n;
+      const navBadge = document.getElementById("hostNavReqBadge");
+      if (navBadge) {
+        navBadge.textContent = String(n);
+        navBadge.classList.toggle("hidden", n === 0);
+      }
+      const cardCount = document.getElementById("hostReqCardCount");
+      if (cardCount) cardCount.textContent = String(n);
+      const dotEl = document.getElementById("hostUpdatesDot");
+      if (dotEl && n > 0) dotEl.classList.remove("hidden");
+    }
+
+    function renderHostInviteRequests(requests) {
+      const card = document.getElementById("hostInviteRequestsCard");
+      const list = document.getElementById("hostInviteRequestsList");
+      const items = Array.isArray(requests) ? requests : [];
+      updatePendingInviteRequestsBadge(items.length);
+      if (!card || !list) return;
+      if (!items.length) {
+        card.classList.add("hidden");
+        list.innerHTML = "";
+        return;
+      }
+      card.classList.remove("hidden");
+      list.innerHTML = "";
+      const hasDirectEmail = Boolean(state.user && state.user.hasEmailSend);
+      for (const reqItem of items) {
+        const row = document.createElement("div");
+        row.style.cssText = "border:1px solid var(--border); border-radius:10px; padding:12px 14px; background:var(--muted-bg); display:flex; flex-direction:column; gap:8px;";
+        const when = reqItem.createdAt
+          ? new Date(reqItem.createdAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })
+          : "";
+        row.innerHTML = `
+          <div style="display:flex; align-items:flex-start; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:700; font-size:14px; color:var(--text);">${escapeHtml(reqItem.name || reqItem.email)}</div>
+              <div style="font-size:12.5px; color:var(--muted);">${escapeHtml(reqItem.email)}${when ? ` · Requested ${escapeHtml(when)}` : ""}</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <label style="font-size:11.5px; color:var(--muted); font-weight:600;">Daily limit:</label>
+              <input type="number" class="host-limit-input req-limit-input" value="25" min="-1" max="10000" style="width:64px;" title="-1 = unlimited, 0 = Guest API only" />
+              <button type="button" class="send-btn req-approve-btn" style="padding:6px 12px; font-size:12px;">${hasDirectEmail ? "Approve &amp; Email Invite" : "Approve Guest"}</button>
+              <button type="button" class="share-btn req-dismiss-btn" style="padding:6px 10px; font-size:12px;">Dismiss</button>
+            </div>
+          </div>
+          ${reqItem.note ? `<div style="font-size:12.8px; color:var(--text); background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 10px; line-height:1.45;">${escapeHtml(reqItem.note)}</div>` : ""}
+        `;
+        const approveBtn = row.querySelector(".req-approve-btn");
+        const dismissBtn = row.querySelector(".req-dismiss-btn");
+        const limIn = row.querySelector(".req-limit-input");
+        if (approveBtn) {
+          approveBtn.onclick = async () => {
+            approveBtn.disabled = true;
+            approveBtn.textContent = "Approving…";
+            const limVal = parseInt(limIn?.value || "25", 10);
+            try {
+              const res = await fetch(`/api/host/invite-requests/${encodeURIComponent(reqItem.id)}/approve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  hostApiDailyLimit: Number.isNaN(limVal) ? 25 : limVal,
+                  sendEmail: hasDirectEmail,
+                }),
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || "Could not approve request.");
+              renderHostInviteRequests(data.inviteRequests || []);
+              renderHostGuests(data.guests || []);
+              if (data.emailSent) {
+                showToast(`Approved and emailed invitation to ${reqItem.email}.`, 4500);
+              } else {
+                showToast(`Approved ${reqItem.email}. Send their invite link from their Guest card below.`, 5000);
+              }
+            } catch (err) {
+              showToast(err.message || "Could not approve request.", 4000);
+              approveBtn.disabled = false;
+              approveBtn.textContent = hasDirectEmail ? "Approve & Email Invite" : "Approve Guest";
+            }
+          };
+        }
+        if (dismissBtn) {
+          dismissBtn.onclick = async () => {
+            dismissBtn.disabled = true;
+            try {
+              const res = await fetch(`/api/host/invite-requests/${encodeURIComponent(reqItem.id)}`, { method: "DELETE" });
+              const data = await res.json().catch(() => ({}));
+              if (res.ok) {
+                renderHostInviteRequests(data.inviteRequests || []);
+                showToast(`Dismissed request from ${reqItem.email}.`, 3000);
+              }
+            } catch {}
+          };
+        }
+        list.appendChild(row);
+      }
+    }
+
+    const previewWelcomePageBtnEl = document.getElementById("previewWelcomePageBtn");
+    if (previewWelcomePageBtnEl) {
+      previewWelcomePageBtnEl.onclick = () => {
+        closeHostModal();
+        openAuthModal("request", false);
+      };
+    }
+
     async function loadHostGuests() {
       const box = document.getElementById("hostGuestsList");
       if (box) box.innerHTML = `<div class="archive-empty">Loading Guests…</div>`;
@@ -14982,6 +16603,7 @@
           if (box) box.innerHTML = `<div class="archive-empty">${escapeHtml(data.error || "Could not load Guests.")}</div>`;
           return;
         }
+        renderHostInviteRequests(data.inviteRequests || []);
         renderHostGuests(data.guests || []);
       } catch {
         if (box) box.innerHTML = `<div class="archive-empty">Could not reach server.</div>`;
@@ -15100,7 +16722,7 @@
       const unseenGroups = updates.filter((g) => (g.newerModels || []).some((m) => !m.dismissed));
       const hasUnseen = unseenGroups.length > 0;
 
-      if (dotEl) dotEl.classList.toggle("hidden", !hasUnseen);
+      if (dotEl) dotEl.classList.toggle("hidden", !(hasUnseen || state.pendingInviteRequestsCount > 0));
       if (bannerEl && bannerTextEl) {
         if (hasUnseen && !state.modelUpdatesBannerDismissedSession && !isGuestLikeUser(state.user)) {
           const companyNames = unseenGroups.map((g) => g.company.replace(/\s*\([^)]*\)/, "")).slice(0, 4);
@@ -16267,6 +17889,7 @@
         emailEl.value = "";
         nameEl.value = "";
         if (msgEl) msgEl.value = "";
+        if (Array.isArray(data.inviteRequests)) renderHostInviteRequests(data.inviteRequests);
         renderHostGuests(data.guests || []);
         setInviteFormStatus(statusEl, `Added ${email}. Tap Email Invitation or Share / Text on their card below.`);
         showToast(`Added ${email}. Now share their invitation in Step 2 below.`, 4500);
