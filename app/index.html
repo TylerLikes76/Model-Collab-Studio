@@ -3952,9 +3952,7 @@
       border-color: var(--accent);
       color: var(--accent);
     }
-    .welcome-ctl-btn.is-disabled-iphone,
-    .welcome-ctl-btn:disabled,
-    html.is-iphone-device #welcomeFilmFsBtn {
+    .welcome-ctl-btn:disabled {
       opacity: 0.42;
       background: var(--muted-bg) !important;
       border-color: var(--border) !important;
@@ -3962,6 +3960,102 @@
       cursor: not-allowed !important;
       pointer-events: none;
       box-shadow: none !important;
+    }
+    /* iPhone Chamber Theater Spotlight (dims & immobilizes surrounding page in-place without layout shift) */
+    .welcome-iphone-theater-veil {
+      position: fixed;
+      inset: 0;
+      z-index: 940;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 122% 60% at 50% 44%,
+        rgba(28, 25, 21, 0.64) 0%,
+        rgba(15, 14, 12, 0.82) 100%
+      );
+      backdrop-filter: blur(2px) saturate(0.52);
+      -webkit-backdrop-filter: blur(2px) saturate(0.52);
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+    }
+    #authModal.welcome-overlay.is-iphone-theater {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+      touch-action: none !important;
+    }
+    #authModal.welcome-overlay.is-iphone-theater .welcome-iphone-theater-veil {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    #authModal.welcome-overlay.is-iphone-theater .welcome-shell > .welcome-stage-grid {
+      z-index: auto;
+    }
+    #authModal.welcome-overlay.is-iphone-theater #welcomeFilmViewport {
+      position: relative;
+      z-index: 950;
+      touch-action: manipulation;
+      box-shadow:
+        0 0 0 1.5px rgba(247, 243, 234, 0.48),
+        0 18px 48px rgba(0, 0, 0, 0.52);
+      transition: box-shadow 0.24s ease;
+    }
+    #authModal.welcome-overlay.is-iphone-theater .welcome-film-transport-row {
+      position: relative;
+      z-index: 950;
+      background: var(--card);
+      border-radius: 9px;
+      box-shadow:
+        0 0 0 5px var(--card),
+        0 0 0 6px rgba(247, 243, 234, 0.32),
+        0 12px 30px rgba(0, 0, 0, 0.42);
+      transition: box-shadow 0.24s ease, background 0.24s ease;
+    }
+    .welcome-iphone-exit-fs-btn {
+      position: fixed;
+      top: max(12px, calc(env(safe-area-inset-top, 0px) + 10px));
+      right: max(14px, calc(env(safe-area-inset-right, 0px) + 14px));
+      z-index: 960;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(247, 243, 234, 0.55);
+      background: rgba(251, 249, 244, 0.96);
+      color: #1c1b18;
+      font-family: var(--font-ui);
+      font-size: 12.2px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      touch-action: manipulation;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(-4px);
+      transition: opacity 0.22s ease, transform 0.22s ease, visibility 0.22s ease, background 0.15s ease, color 0.15s ease;
+    }
+    html[data-theme="midnight"] .welcome-iphone-exit-fs-btn,
+    html[data-theme="obsidian"] .welcome-iphone-exit-fs-btn {
+      background: rgba(30, 29, 26, 0.96);
+      color: #f3efe6;
+      border-color: rgba(243, 239, 230, 0.34);
+    }
+    .welcome-iphone-exit-fs-btn:active,
+    .welcome-iphone-exit-fs-btn:hover {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    #authModal.welcome-overlay.is-iphone-theater .welcome-iphone-exit-fs-btn {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0);
     }
     .welcome-scrub-wrap {
       flex: 1 1 auto;
@@ -6777,6 +6871,11 @@
   </div>
 
   <div class="auth-overlay welcome-overlay" id="authModal">
+    <div class="welcome-iphone-theater-veil" id="welcomeIphoneTheaterVeil" aria-hidden="true"></div>
+    <button type="button" class="welcome-iphone-exit-fs-btn" id="welcomeIphoneExitFsBtn" title="Exit Full Screen" aria-label="Exit Full Screen">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+      <span>Exit Full Screen</span>
+    </button>
     <div class="welcome-shell">
       <div class="welcome-geo-watermark" id="welcomeGeoBg" aria-hidden="true"></div>
 
@@ -18751,11 +18850,66 @@
       }
 
       const filmCard = document.getElementById("welcomeFilmCard");
+      const authOverlayEl = document.getElementById("authModal");
+      const iphoneExitFsBtn = document.getElementById("welcomeIphoneExitFsBtn");
+      let iphoneTheaterLockedScrollTop = 0;
+
+      const isIphoneWelcomeDevice = () => {
+        try {
+          if (new URLSearchParams(window.location.search).get("iphone") === "1") return true;
+        } catch {}
+        const ua = String((navigator && navigator.userAgent) || "");
+        if (/\biPhone\b|\biPod\b/i.test(ua)) return true;
+        const touchPts = Number((navigator && navigator.maxTouchPoints) || 0);
+        const shortSide = Math.min(Number(window.screen && window.screen.width) || 9999, Number(window.screen && window.screen.height) || 9999);
+        return touchPts > 1 && shortSide > 0 && shortSide <= 450;
+      };
+      if (isIphoneWelcomeDevice()) {
+        document.documentElement.classList.add("is-iphone-device");
+      }
+
+      const isIphoneTheaterActive = () => Boolean(
+        authOverlayEl && authOverlayEl.classList.contains("is-iphone-theater")
+      );
       const isFilmFs = () => Boolean(
+        isIphoneTheaterActive() ||
         document.fullscreenElement ||
         document.webkitFullscreenElement ||
         (filmCard && filmCard.classList.contains("is-fullscreen"))
       );
+
+      // Immobilize all page scrolling/rubber-banding while iPhone theater spotlight is active, except scrubbing #welcomeFilmScrub
+      const blockIphoneTheaterTouchMove = (ev) => {
+        if (!isIphoneTheaterActive()) return;
+        const onScrubber = welcomeFilm.isScrubbing || Boolean(ev.target && ev.target.closest && ev.target.closest("#welcomeFilmScrub"));
+        if (onScrubber) {
+          // If PointerEvent is not driving scrubbing (older fallback), allow horizontal scrub updates while still blocking vertical page scroll
+          if (!window.PointerEvent && ev.touches && ev.touches[0] && scrub) {
+            const rect = scrub.getBoundingClientRect();
+            if (rect.width > 0) {
+              const ratio = Math.max(0, Math.min(1, (ev.touches[0].clientX - rect.left) / rect.width));
+              commitWelcomeFilmSeek(ratio * WELCOME_FILM_DURATION);
+            }
+          }
+          if (ev.cancelable) ev.preventDefault();
+          return;
+        }
+        if (ev.cancelable) ev.preventDefault();
+      };
+      const blockIphoneTheaterWheel = (ev) => {
+        if (!isIphoneTheaterActive()) return;
+        if (ev.cancelable) ev.preventDefault();
+      };
+      const pinIphoneTheaterScroll = () => {
+        if (!isIphoneTheaterActive() || !authOverlayEl) return;
+        if (authOverlayEl.scrollTop !== iphoneTheaterLockedScrollTop) {
+          authOverlayEl.scrollTop = iphoneTheaterLockedScrollTop;
+        }
+      };
+      window.addEventListener("touchmove", blockIphoneTheaterTouchMove, { passive: false, capture: true });
+      window.addEventListener("wheel", blockIphoneTheaterWheel, { passive: false, capture: true });
+      if (authOverlayEl) authOverlayEl.addEventListener("scroll", pinIphoneTheaterScroll, { passive: true });
+
       const syncFilmFsButtons = () => {
         const active = isFilmFs();
         const fsTxt = document.getElementById("welcomeFilmFsText");
@@ -18773,6 +18927,7 @@
         }
       };
       const exitWelcomeFilmFullscreen = async () => {
+        if (authOverlayEl) authOverlayEl.classList.remove("is-iphone-theater");
         if (filmCard) filmCard.classList.remove("is-fullscreen");
         if (document.fullscreenElement && document.exitFullscreen) {
           await document.exitFullscreen().catch(() => {});
@@ -18781,24 +18936,15 @@
         }
         syncFilmFsButtons();
       };
-      const isIphoneWelcomeDevice = () => {
-        const ua = String((navigator && navigator.userAgent) || "");
-        if (/\biPhone\b|\biPod\b/i.test(ua)) return true;
-        const touchPts = Number((navigator && navigator.maxTouchPoints) || 0);
-        const shortSide = Math.min(Number(window.screen && window.screen.width) || 9999, Number(window.screen && window.screen.height) || 9999);
-        return touchPts > 1 && shortSide > 0 && shortSide <= 450;
-      };
-      if (isIphoneWelcomeDevice()) {
-        document.documentElement.classList.add("is-iphone-device");
-        if (fsBtn) {
-          fsBtn.disabled = true;
-          fsBtn.classList.add("is-disabled-iphone");
-          fsBtn.setAttribute("aria-disabled", "true");
-          fsBtn.title = "Full Screen is unavailable on iPhone";
-        }
-      }
       const enterWelcomeFilmFullscreen = async () => {
-        if (isIphoneWelcomeDevice()) return;
+        if (isIphoneWelcomeDevice()) {
+          if (authOverlayEl) {
+            iphoneTheaterLockedScrollTop = authOverlayEl.scrollTop;
+            authOverlayEl.classList.add("is-iphone-theater");
+          }
+          syncFilmFsButtons();
+          return;
+        }
         if (!filmCard) return;
         if (filmCard.requestFullscreen) {
           try {
@@ -18818,12 +18964,12 @@
       };
       if (fsBtn) {
         fsBtn.onclick = () => {
-          if (isIphoneWelcomeDevice() || fsBtn.disabled) return;
           if (isFilmFs()) exitWelcomeFilmFullscreen();
           else enterWelcomeFilmFullscreen();
         };
       }
       if (topExitFsBtn) topExitFsBtn.onclick = () => exitWelcomeFilmFullscreen();
+      if (iphoneExitFsBtn) iphoneExitFsBtn.onclick = () => exitWelcomeFilmFullscreen();
       document.addEventListener("fullscreenchange", () => {
         if (!document.fullscreenElement && filmCard) filmCard.classList.remove("is-fullscreen");
         syncFilmFsButtons();
