@@ -8779,22 +8779,25 @@ const server = http.createServer(async (req, res) => {
       }
       saveUsers(users);
 
-      // Best-effort instant email alert to Host when Resend or Gmail OAuth is configured
+      // Instant email notification to the Host when Resend, Gmail OAuth, or SMTP is configured
       try {
         const hostEmail = resolveHostSignedInEmail(users);
         const hostCfg = getEmailSendConfigForUser({ role: "host", id: "host", email: hostEmail });
-        if (hostCfg && hostEmail && hostEmail !== "local@host" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail)) {
+        const recipientEmail = (hostEmail && hostEmail !== "local@host" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostEmail))
+          ? hostEmail
+          : (hostCfg && hostCfg.replyTo && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hostCfg.replyTo) ? hostCfg.replyTo : "");
+        if (hostCfg && recipientEmail) {
           const proto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
           const siteOrigin = (process.env.PUBLIC_URL || `${proto}://${req.headers.host || `localhost:${PORT}`}`).replace(/\/+$/, "");
           const lines = [
-            `${name} (${email}) requested a Guest invitation to Model Collab Studio.`,
+            `${name} (${email}) submitted an invitation request on your Model Collab Studio Welcome Page.`,
             note ? `\nNote from ${name}:\n"${note}"` : "",
-            `\nApprove in one click in Host Control Panel → Guests & Invites:\n${siteOrigin}`,
+            `\nTo invite them as a Guest (or dismiss this request), open your Studio and click Host → Guests & Invites:\n${siteOrigin}`,
           ].filter(Boolean);
           sendDirectEmail(hostCfg, {
             senderName: "Model Collab Studio",
-            toList: [hostEmail],
-            subject: `Model Collab Invitation Request — ${name}`,
+            toList: [recipientEmail],
+            subject: `Model Collab Guest Request — ${name} (${email})`,
             text: lines.join("\n"),
           }).catch(() => {});
         }
@@ -11556,7 +11559,11 @@ const server = http.createServer(async (req, res) => {
         if (!subject) subject = String(body.mediaTitle || "Model Collab Studio Media").trim();
         if (!text) text = `Please see the attached file (${filename}).`;
       } else {
-        if (!subject) subject = "Model Collab Invitation";
+        if (!subject) {
+          subject = kind === "welcome_info"
+            ? "Explore Model Collab Studio — Overview & Narrated Film"
+            : "Model Collab Invitation";
+        }
         if (!text) {
           sendJson(res, 400, { error: "Email message body is required." });
           return;
@@ -11901,7 +11908,7 @@ async function ensureWelcomeNarrationAsset(segIdx) {
   }
   const scriptText = WELCOME_FILM_NARRATION_SCRIPTS[idx];
   const preferredVoice = "marin";
-  const hash = crypto.createHash("sha256").update(`welcome_marin_hd_v5|${preferredVoice}|${scriptText}`).digest("hex").slice(0, 20);
+  const hash = crypto.createHash("sha256").update(`welcome_marin_hd_v6|${preferredVoice}|${scriptText}`).digest("hex").slice(0, 20);
   if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
   const wavPath = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.wav`);
   const mp3Path = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.mp3`);
@@ -11921,9 +11928,12 @@ async function ensureWelcomeNarrationAsset(segIdx) {
     let lastErr = "Studio AI Voice did not return audio.";
 
     const wrapPcmWav = (pcmBuf, sampleRate = 24000) => {
+      const leadSilence = Buffer.alloc(Math.round(sampleRate * 0.22) * 2);
+      const tailSilence = Buffer.alloc(Math.round(sampleRate * 0.12) * 2);
+      const paddedPcm = Buffer.concat([leadSilence, pcmBuf, tailSilence]);
       const header = Buffer.alloc(44);
       header.write("RIFF", 0);
-      header.writeUInt32LE(36 + pcmBuf.length, 4);
+      header.writeUInt32LE(36 + paddedPcm.length, 4);
       header.write("WAVE", 8);
       header.write("fmt ", 12);
       header.writeUInt32LE(16, 16);
@@ -11934,8 +11944,8 @@ async function ensureWelcomeNarrationAsset(segIdx) {
       header.writeUInt16LE(2, 32);
       header.writeUInt16LE(16, 34);
       header.write("data", 36);
-      header.writeUInt32LE(pcmBuf.length, 40);
-      return Buffer.concat([header, pcmBuf]);
+      header.writeUInt32LE(paddedPcm.length, 40);
+      return Buffer.concat([header, paddedPcm]);
     };
 
     // Primary Tier: Full Flagship OpenAI Audio Model (openai/gpt-audio -> gpt-4o-audio-preview) with flagship natural female voice (marin -> coral)

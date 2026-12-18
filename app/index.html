@@ -3436,17 +3436,23 @@
       gap: 11px;
     }
     .welcome-brand-lockup img {
-      width: 36px;
-      height: 36px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      flex-shrink: 0;
+    }
+    .welcome-brand-name,
+    .mc-app-wordmark {
+      font-family: var(--font-brand);
+      font-weight: 800;
+      letter-spacing: -0.028em;
+      font-style: normal;
+      color: var(--text);
     }
     .welcome-brand-name {
-      font-family: var(--font-reading);
-      font-size: 21px;
-      font-weight: 600;
-      letter-spacing: -0.015em;
-      color: var(--text);
+      font-size: 22.5px;
+      line-height: 1.15;
+      white-space: nowrap;
     }
     .welcome-license-pill {
       font-size: 10.5px;
@@ -3658,18 +3664,16 @@
     }
     .welcome-film-caption {
       min-height: 44px;
-      padding: 8px 12px;
+      padding: 9px 14px;
       border-radius: 9px;
       background: var(--muted-bg);
       border: 1px solid var(--border);
       font-family: var(--font-reading);
       font-size: 14px;
-      line-height: 1.46;
+      line-height: 1.48;
       color: var(--text);
       text-align: center;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: block;
     }
     .welcome-film-controls {
       display: flex;
@@ -5982,7 +5986,7 @@
             <canvas id="welcomeFilmCanvas" width="1280" height="720" aria-label="Animated Mozartian tour of Model Collab Studio"></canvas>
             <div class="welcome-film-poster" id="welcomeFilmPoster">
               <span class="welcome-poster-overline">Mozart K. 581 Basset Clarinet Quintet · Flagship AI Narrated</span>
-              <h2 class="welcome-poster-title">How Model Collab Studio Works</h2>
+              <h2 class="welcome-poster-title">How <span class="mc-app-wordmark" style="font-size:0.94em;">Model Collab Studio</span> Works</h2>
               <p class="welcome-poster-sub">A narrated seven-movement tour of parallel multi-AI synthesis, customizable Secondary models, Cloud vs. Local editions, and self-hosting from GitHub.</p>
               <button type="button" class="welcome-play-hero-btn" id="welcomeFilmHeroPlayBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
@@ -5990,7 +5994,7 @@
               </button>
             </div>
           </div>
-          <div class="welcome-film-caption" id="welcomeFilmCaption">Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.</div>
+          <div class="welcome-film-caption" id="welcomeFilmCaption">Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. <span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span> convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.</div>
           <div class="welcome-film-controls">
             <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
               <svg id="welcomeFilmPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
@@ -6120,7 +6124,7 @@
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Fixed Ensemble Core · The Only Directors</span>
             <h3 class="welcome-diptych-title">Three Primary Models Anchor Every Session</h3>
-            <p class="welcome-diptych-desc"><strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> form the permanent triad at the heart of Model Collab Studio. They are the only models eligible to serve as the <strong>Phase 2 Director</strong> — composing the unified synthesis brief above while automatic Director and submodel failover seamlessly steps down to the next tier if any flagship model times out. In the <strong>Local Version</strong>, all three can also run directly through your personal CLI subscriptions.</p>
+            <p class="welcome-diptych-desc"><strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> form the permanent triad at the heart of <span class="mc-app-wordmark" style="font-size:0.96em;">Model Collab Studio</span>. They are the only models eligible to serve as the <strong>Phase 2 Director</strong> — composing the unified synthesis brief above while automatic Director and submodel failover seamlessly steps down to the next tier if any flagship model times out. In the <strong>Local Version</strong>, all three can also run directly through your personal CLI subscriptions.</p>
             <div class="welcome-chip-cloud" aria-label="Primary Director Models">
               <span class="welcome-chip-pill primary-pill">Claude (Default Director)</span>
               <span class="welcome-chip-pill primary-pill">ChatGPT (Primary &amp; Director)</span>
@@ -6195,7 +6199,7 @@
       </section>
 
       <footer class="welcome-colophon">
-        <span>✦</span> &nbsp; <strong>Model Collab Studio</strong> is non-commercial, MIT open-source software. Request a Guest invitation above, or inspect and self-host the complete source at <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">github.com/TylerLikes76/Model-Collab-Studio</a>. &nbsp; <span>✦</span>
+        <span>✦</span> &nbsp; <strong class="mc-app-wordmark" style="font-size:0.96em;">Model Collab Studio</strong> is non-commercial, MIT open-source software. Request a Guest invitation above, or inspect and self-host the complete source at <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">github.com/TylerLikes76/Model-Collab-Studio</a>. &nbsp; <span>✦</span>
       </footer>
     </div>
   </div>
@@ -6338,10 +6342,29 @@
               </div>
               <div id="hostInviteRequestsList" style="display:flex; flex-direction:column; gap:10px; margin-top:4px;"></div>
             </div>
+            <div class="host-invite-card" id="hostShareWelcomeCard">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+                <div class="host-invite-title">Invite Someone to View the Informational Welcome Page</div>
+                <button type="button" class="archive-tab-btn" id="previewWelcomePageBtn" style="height:28px; padding:0 11px; font-size:12px;">Preview Welcome Page &amp; Film</button>
+              </div>
+              <div class="host-invite-sub">Send someone the informational Welcome Page, narrated 7-movement Mozartian film, and GitHub self-hosting guide — <strong>without creating a Guest account yet</strong>. From that page, they can watch the tour, request a Guest login (which notifies you immediately), or self-host their own copy.</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <input type="text" id="welcomeInfoEmailInput" class="auth-input" style="flex:1.4 1 200px;" placeholder="friend@example.com (or multiple emails)" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
+                <input type="text" id="welcomeInfoNameInput" class="auth-input" style="flex:0.9 1 140px;" placeholder="Name (optional)" />
+                <button type="button" id="welcomeInfoEmailBtn" class="send-btn" style="padding:9px 15px; touch-action:manipulation; white-space:nowrap; flex:0 0 auto;">Email Welcome Page</button>
+              </div>
+              <textarea id="welcomeInfoNoteInput" class="auth-input host-invite-msg" rows="2" maxlength="1000" placeholder="Personal note (optional) — included at the top of the message…"></textarea>
+              <div class="host-invite-send-actions" style="margin-top:8px;">
+                <button type="button" class="share-btn" id="welcomeInfoShareBtn" style="touch-action:manipulation;">Share / Text</button>
+                <button type="button" class="share-btn" id="welcomeInfoCopyTextBtn" style="touch-action:manipulation;">Copy Invitation Text</button>
+                <button type="button" class="share-btn" id="welcomeInfoCopyLinkBtn" style="touch-action:manipulation;">Copy Welcome Link</button>
+              </div>
+              <div id="welcomeInfoStatus" class="host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
+              <textarea id="welcomeInfoFallbackBox" class="auth-input" readonly rows="5" style="display:none; margin-top:8px; font-size:12px; width:100%;"></textarea>
+            </div>
             <form class="host-invite-card" id="hostInviteForm" novalidate>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                <div class="host-invite-title">Invite a Guest (2 Steps)</div>
-                <button type="button" class="archive-tab-btn" id="previewWelcomePageBtn" style="height:28px; padding:0 11px; font-size:12px;">Preview Welcome Page &amp; Film</button>
+                <div class="host-invite-title">Invite a Guest Account (2 Steps)</div>
               </div>
               <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their account. <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below. Status switches to &ldquo;Invited&rdquo; once sent.</div>
               <div class="host-invite-row">
@@ -6560,6 +6583,23 @@
             <div id="managerSecondaryModelsRoot"></div>
           </section>
           <section class="host-pane" data-mgr-pane="subguests">
+            <div class="host-invite-card" id="mgrShareWelcomeCard">
+              <div class="host-invite-title">Invite Someone to View the Informational Welcome Page</div>
+              <div class="host-invite-sub">Send someone the informational Welcome Page and narrated 7-movement film without creating an account yet.</div>
+              <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                <input type="text" id="mgrWelcomeInfoEmailInput" class="auth-input" style="flex:1.4 1 200px;" placeholder="friend@example.com" inputmode="email" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="email" />
+                <input type="text" id="mgrWelcomeInfoNameInput" class="auth-input" style="flex:0.9 1 140px;" placeholder="Name (optional)" />
+                <button type="button" id="mgrWelcomeInfoEmailBtn" class="send-btn" style="padding:9px 15px; touch-action:manipulation; white-space:nowrap; flex:0 0 auto;">Email Welcome Page</button>
+              </div>
+              <textarea id="mgrWelcomeInfoNoteInput" class="auth-input host-invite-msg" rows="2" maxlength="1000" placeholder="Personal note (optional)…"></textarea>
+              <div class="host-invite-send-actions" style="margin-top:8px;">
+                <button type="button" class="share-btn" id="mgrWelcomeInfoShareBtn" style="touch-action:manipulation;">Share / Text</button>
+                <button type="button" class="share-btn" id="mgrWelcomeInfoCopyTextBtn" style="touch-action:manipulation;">Copy Invitation Text</button>
+                <button type="button" class="share-btn" id="mgrWelcomeInfoCopyLinkBtn" style="touch-action:manipulation;">Copy Welcome Link</button>
+              </div>
+              <div id="mgrWelcomeInfoStatus" class="host-muted" style="font-size:12px; margin-top:6px; display:none;"></div>
+              <textarea id="mgrWelcomeInfoFallbackBox" class="auth-input" readonly rows="5" style="display:none; margin-top:8px; font-size:12px; width:100%;"></textarea>
+            </div>
             <form class="host-invite-card" id="mgrSubGuestInviteForm" novalidate>
               <div class="host-invite-title">Invite a Sub-Guest (2 Steps)</div>
               <div class="host-invite-sub"><strong>Step 1:</strong> Add their email below to authorize their Sub-Guest account (uses their own OpenRouter API key or credits you donate). <strong>Step 2:</strong> Tap <strong>Email Invitation</strong> (sends directly via email) or <strong>Share / Text</strong> on their card below.</div>
@@ -6878,8 +6918,8 @@
       </div>
       <div class="topbar-right">
         <button type="button" class="menu-btn" id="menuBtn" aria-label="Open Chats"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg><span>Chats</span></button>
-        <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, usage metrics, and Host API limits">
-          <span id="hostTabBtnLabel">Host</span><span class="host-updates-dot hidden" id="hostUpdatesDot" title="Newer AI models available"></span>
+        <button type="button" class="archive-tab-btn" id="hostTabBtn" title="Manage invited Guests, invitation requests, usage metrics, and Host API limits">
+          <span id="hostTabBtnLabel">Host</span><span class="host-req-count-pill hidden" id="hostTopReqBadge" style="margin-left:6px;" title="Pending Guest invitation requests">0</span><span class="host-updates-dot hidden" id="hostUpdatesDot" title="Pending updates or Guest invitation requests"></span>
         </button>
         <button type="button" class="archive-tab-btn hidden" id="guestUserBadge" title="Open Guest Control Panel">
           <span id="guestUserBadgeLabel">Guest</span>
@@ -6896,6 +6936,14 @@
           <svg class="tab-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
           <span>Sign Out</span>
         </button>
+      </div>
+    </div>
+
+    <div class="model-updates-banner hidden" id="inviteRequestsBanner">
+      <div id="inviteRequestsBannerText">A visitor requested a Guest invitation on the Welcome Page.</div>
+      <div class="model-updates-banner-actions">
+        <button type="button" class="archive-tab-btn" id="reviewInviteRequestsBannerBtn" style="height:28px; padding:0 11px; font-size:12px; background:var(--accent); color:#fff; border-color:var(--accent);">Review &amp; Invite Guest</button>
+        <button type="button" class="archive-tab-btn" id="dismissInviteRequestsBannerBtn" style="height:28px; padding:0 10px; font-size:12px;">Later</button>
       </div>
     </div>
 
@@ -10168,7 +10216,11 @@
       const sendBtn = document.getElementById("emailModalSendBtn");
       const footerEl = document.getElementById("emailModalFooter");
 
-      if (titleEl) titleEl.textContent = ctx.kind === "invite" ? "Email Invitation" : (ctx.kind === "media" ? "Email Attachment" : "Email PDF");
+      if (titleEl) {
+        titleEl.textContent = ctx.kind === "welcome_info"
+          ? "Email Welcome Page"
+          : (ctx.kind === "invite" ? "Email Invitation" : (ctx.kind === "media" ? "Email Attachment" : "Email PDF"));
+      }
       if (fromLabel) {
         fromLabel.textContent = (isConnected && replyToEmail && actualSenderEmail && replyToEmail.toLowerCase() !== actualSenderEmail.toLowerCase())
           ? `From (replies go to ${replyToEmail})`
@@ -10187,7 +10239,7 @@
       if (subjEl) subjEl.value = ctx.subject || "";
       if (bodyEl) {
         bodyEl.value = ctx.body || "";
-        bodyEl.rows = ctx.kind === "invite" ? 6 : 3;
+        bodyEl.rows = (ctx.kind === "invite" || ctx.kind === "welcome_info") ? 6 : 3;
       }
       if (attachEl) {
         if ((ctx.kind === "pdf" || ctx.kind === "media") && ctx.fileName) {
@@ -10459,11 +10511,13 @@
               }
             } catch {}
           }
-          const sendPayload = ctx.kind === "invite"
-            ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
-            : ctx.kind === "media"
-              ? { kind: "media", to: toVal, subject: subjVal, note: bodyVal, mediaUrl: ctx.mediaUrl || "", mediaTitle: ctx.mediaTitle || "" }
-              : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, fileName: ctx.fileName || "", chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, peerIndex: (ctx.msg && Number.isInteger(ctx.msg.peerIndex)) ? ctx.msg.peerIndex : -1, includePanelists: ctx.includePanelists, pdfBase64 };
+          const sendPayload = ctx.kind === "welcome_info"
+            ? { kind: "welcome_info", to: toVal, subject: subjVal, body: bodyVal }
+            : ctx.kind === "invite"
+              ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
+              : ctx.kind === "media"
+                ? { kind: "media", to: toVal, subject: subjVal, note: bodyVal, mediaUrl: ctx.mediaUrl || "", mediaTitle: ctx.mediaTitle || "" }
+                : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, fileName: ctx.fileName || "", chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, peerIndex: (ctx.msg && Number.isInteger(ctx.msg.peerIndex)) ? ctx.msg.peerIndex : -1, includePanelists: ctx.includePanelists, pdfBase64 };
           const sendRes = await fetch("/api/email/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -10473,9 +10527,11 @@
           if (!sendRes.ok) throw new Error(sendData.error || "Could not send email.");
           const onSentCb = ctx.onSent;
           closeEmailComposeModal();
-          showToast(ctx.kind === "invite"
-            ? `Emailed invitation to ${toVal} from ${sendData.sentFrom}.`
-            : `Emailed ${sendData.filename || "attachment"} to ${toVal} from ${sendData.sentFrom}.`, 5000);
+          showToast(ctx.kind === "welcome_info"
+            ? `Emailed Welcome Page link to ${toVal} from ${sendData.sentFrom}.`
+            : (ctx.kind === "invite"
+              ? `Emailed invitation to ${toVal} from ${sendData.sentFrom}.`
+              : `Emailed ${sendData.filename || "attachment"} to ${toVal} from ${sendData.sentFrom}.`), 5000);
           if (typeof onSentCb === "function") await onSentCb(sendData);
         } catch (err) {
           setModalStatus(err instanceof Error ? err.message : "Could not send email.", true);
@@ -12332,12 +12388,14 @@
       state.projects = data.projects || [];
       state.chats = data.chats || [];
       state.archiveFolders = Array.isArray(data.archiveFolders) ? data.archiveFolders : [];
+      state.cloudSync = data.cloudSync || null;
       if (!state.cloudMode && window.CloudSync) {
         window.CloudSync.updateUi(data.cloudSync || null);
       }
       renderSidebar();
       if (!isGuestLikeUser(state.user)) {
         checkHostModelUpdates(false);
+        startHostInviteRequestsMonitor();
       } else if (!state.user.welcomeSeen) {
         openGuestCreditsModal("welcome");
       }
@@ -15558,6 +15616,10 @@
       narrEndedMvt: -1,
       postSpeechPauseSec: 0,
       sessionToken: 0,
+      musicDelayTimer: 0,
+      voiceDelayTimer: 0,
+      voiceScheduledMvt: -1,
+      stagingHoldUntilMs: 0,
       narrUrls: new Map(),
       narrInflight: new Map(),
       mozartUrl: "/api/welcome-mozart-chamber",
@@ -15569,6 +15631,19 @@
       masteringReady: false,
       inited: false,
     };
+
+    function clearWelcomeStagingTimers() {
+      if (welcomeFilm.musicDelayTimer) {
+        clearTimeout(welcomeFilm.musicDelayTimer);
+        welcomeFilm.musicDelayTimer = 0;
+      }
+      if (welcomeFilm.voiceDelayTimer) {
+        clearTimeout(welcomeFilm.voiceDelayTimer);
+        welcomeFilm.voiceDelayTimer = 0;
+      }
+      welcomeFilm.voiceScheduledMvt = -1;
+      welcomeFilm.stagingHoldUntilMs = 0;
+    }
 
     function ensureWelcomeAudioElements() {
       if (!welcomeFilm.mozartAudio) {
@@ -15743,23 +15818,24 @@
     function updateMozartDuckingVolume() {
       const ma = welcomeFilm.mozartAudio;
       if (!ma) return;
+      if (welcomeFilm.musicDelayTimer) return;
       const na = welcomeFilm.narrAudio;
       const narrSpeaking = Boolean(welcomeFilm.voiceEnabled && welcomeFilm.playing && na && !na.paused && !na.ended);
-      const targetVol = !welcomeFilm.scoreEnabled ? 0 : (narrSpeaking ? 0.19 : 0.42);
+      const targetVol = !welcomeFilm.scoreEnabled || ma.paused ? 0 : (narrSpeaking ? 0.19 : 0.38);
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
         const cur = welcomeFilm.mozartGainNode.gain.value;
-        welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * 0.14));
+        welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * 0.12));
       } else {
-        ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * 0.14));
+        ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * 0.12));
       }
     }
 
-    function startWelcomeChamberScore() {
+    function startWelcomeChamberScore(opts = {}) {
       ensureWelcomeStudioMasteringGraph();
       const ma = welcomeFilm.mozartAudio;
       if (!ma || !welcomeFilm.scoreEnabled) return;
       if (!ma.src) ma.src = welcomeFilm.mozartUrl;
-      const initVol = welcomeFilm.voiceEnabled ? 0.19 : 0.42;
+      const initVol = opts.softFadeIn ? 0.03 : (welcomeFilm.voiceEnabled ? 0.19 : 0.38);
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
         ma.volume = 1;
         welcomeFilm.mozartGainNode.gain.value = initVol;
@@ -15770,15 +15846,55 @@
     }
 
     function stopWelcomeChamberScore() {
+      if (welcomeFilm.musicDelayTimer) {
+        clearTimeout(welcomeFilm.musicDelayTimer);
+        welcomeFilm.musicDelayTimer = 0;
+      }
       const ma = welcomeFilm.mozartAudio;
       if (ma) {
         try { ma.pause(); } catch {}
       }
     }
 
+    function scheduleWelcomeVoiceAfterDelay(mvtIdx, delayMs = 500) {
+      if (welcomeFilm.voiceDelayTimer) {
+        clearTimeout(welcomeFilm.voiceDelayTimer);
+        welcomeFilm.voiceDelayTimer = 0;
+      }
+      if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
+      ensureWelcomeStudioMasteringGraph();
+      const na = welcomeFilm.narrAudio;
+      if (na) {
+        try { na.pause(); } catch {}
+      }
+      welcomeFilm.activeNarrMvt = -1;
+      welcomeFilm.narrLoadingMvt = -1;
+      welcomeFilm.narrEndedMvt = -1;
+      welcomeFilm.postSpeechPauseSec = 0;
+      welcomeFilm.voiceScheduledMvt = mvtIdx;
+      const tok = welcomeFilm.sessionToken;
+      resolveWelcomeNarrationUrl(mvtIdx).then((url) => {
+        if (!url || tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) return;
+        if (na && welcomeFilm.activeNarrMvt === -1 && na.getAttribute("data-preloaded-url") !== url) {
+          na.src = url;
+          na.setAttribute("data-preloaded-url", url);
+          try { na.load(); } catch {}
+        }
+      }).catch(() => {});
+      welcomeFilm.voiceDelayTimer = setTimeout(() => {
+        welcomeFilm.voiceDelayTimer = 0;
+        if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
+          welcomeFilm.voiceScheduledMvt = -1;
+          return;
+        }
+        welcomeFilm.voiceScheduledMvt = -1;
+        speakWelcomeMovementIfNeeded(mvtIdx, true);
+      }, Math.max(0, delayMs));
+    }
+
     async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false) {
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
-      if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt)) return;
+      if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt || mvtIdx === welcomeFilm.voiceScheduledMvt)) return;
       ensureWelcomeStudioMasteringGraph();
       const na = welcomeFilm.narrAudio;
       if (!na) return;
@@ -15808,8 +15924,11 @@
         if (tok !== welcomeFilm.sessionToken) return;
         welcomeFilm.narrEndedMvt = mvtIdx;
       };
-      na.src = url;
-      na.currentTime = 0;
+      if (na.getAttribute("data-preloaded-url") !== url || !na.src) {
+        na.src = url;
+        na.setAttribute("data-preloaded-url", url);
+      }
+      try { na.currentTime = 0; } catch {}
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.activeNarrMvt = mvtIdx;
       try {
@@ -15820,6 +15939,11 @@
     }
 
     function stopWelcomeVoice() {
+      if (welcomeFilm.voiceDelayTimer) {
+        clearTimeout(welcomeFilm.voiceDelayTimer);
+        welcomeFilm.voiceDelayTimer = 0;
+      }
+      welcomeFilm.voiceScheduledMvt = -1;
       welcomeFilm.activeNarrMvt = -1;
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.narrEndedMvt = -1;
@@ -15895,13 +16019,25 @@
       ctx.beginPath(); ctx.arc(0, 0, 188, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
-      // Top movement header inside engraving
+      // Top movement header inside engraving (brand name rendered in exact app --font-brand)
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const brandTxt = "Model Collab Studio";
+      const subMvtTxt = `   ·   MOVEMENT ${mvt.roman} OF VII`;
+      ctx.font = "800 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      const bw = ctx.measureText(brandTxt).width;
+      ctx.font = "600 12.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      const sw = ctx.measureText(subMvtTxt).width;
+      const startX = cx - (bw + sw) / 2;
+      ctx.textAlign = "left";
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = pal.ink;
+      ctx.font = "800 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillText(brandTxt, startX, 58);
       ctx.globalAlpha = 0.72;
       ctx.fillStyle = pal.muted;
-      ctx.font = "600 13px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      ctx.font = "600 12.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      ctx.fillText(subMvtTxt, startX + bw, 58);
       ctx.textAlign = "center";
-      ctx.fillText(`MODEL COLLAB STUDIO   ·   MOVEMENT ${mvt.roman} OF VII`, cx, 58);
       ctx.globalAlpha = 1;
       ctx.fillStyle = pal.ink;
       ctx.font = "italic 500 28px 'Newsreader', Georgia, serif";
@@ -16336,8 +16472,19 @@
         ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText("ISOLATED PRIVATE GUEST WORKSPACES  ·  MIT OPEN SOURCE", cx, 292);
         ctx.fillStyle = pal.ink;
-        ctx.font = "500 28px 'Newsreader', Georgia, serif";
-        ctx.fillText("Two Ways to Enter Model Collab Studio", cx, 334);
+        const leadEnter = "Two Ways to Enter ";
+        const brandEnter = "Model Collab Studio";
+        ctx.font = "500 27px 'Newsreader', Georgia, serif";
+        const lw = ctx.measureText(leadEnter).width;
+        ctx.font = "800 25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        const mw = ctx.measureText(brandEnter).width;
+        const enterStartX = cx - (lw + mw) / 2;
+        ctx.textAlign = "left";
+        ctx.font = "500 27px 'Newsreader', Georgia, serif";
+        ctx.fillText(leadEnter, enterStartX, 334);
+        ctx.font = "800 25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(brandEnter, enterStartX + lw, 334);
+        ctx.textAlign = "center";
         // Two balanced Mozartian doorway pills
         const doors = [
           { x: cx - 324, lbl: "1. Join Here as an Invited Guest", sub: "Sign In · Create Account · Request Invite" },
@@ -16367,7 +16514,9 @@
       const titleEl = document.getElementById("welcomeFilmMvtTitle");
       if (titleEl) titleEl.textContent = mvt.title;
       const capEl = document.getElementById("welcomeFilmCaption");
-      if (capEl) capEl.textContent = mvt.caption;
+      if (capEl) {
+        capEl.innerHTML = escapeHtml(mvt.caption).replace(/Model Collab Studio/g, '<span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span>');
+      }
       const scrubEl = document.getElementById("welcomeFilmScrub");
       if (scrubEl && document.activeElement !== scrubEl) scrubEl.value = t.toFixed(1);
       const timeEl = document.getElementById("welcomeFilmTime");
@@ -16407,13 +16556,15 @@
       const mvtStart = curMvt * WELCOME_MVT_LEN;
       const mvtEnd = (curMvt + 1) * WELCOME_MVT_LEN;
 
-      if (welcomeFilm.voiceEnabled) {
-        if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt) {
-          speakWelcomeMovementIfNeeded(curMvt, true);
+      if (nowMs < welcomeFilm.stagingHoldUntilMs) {
+        welcomeFilm.t = Math.min(mvtStart + 0.45, welcomeFilm.t + dt * 0.16);
+      } else if (welcomeFilm.voiceEnabled) {
+        if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt && welcomeFilm.voiceScheduledMvt !== curMvt) {
+          scheduleWelcomeVoiceAfterDelay(curMvt, 500);
         }
         const na = welcomeFilm.narrAudio;
-        if (welcomeFilm.narrLoadingMvt === curMvt) {
-          welcomeFilm.t = Math.min(mvtStart + 0.8, welcomeFilm.t + dt * 0.25);
+        if (welcomeFilm.narrLoadingMvt === curMvt || welcomeFilm.voiceScheduledMvt === curMvt) {
+          welcomeFilm.t = Math.min(mvtStart + 0.8, welcomeFilm.t + dt * 0.22);
         } else if (na && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
           if (Number.isFinite(na.duration) && na.duration > 1) {
             const prog = Math.max(0, Math.min(1, na.currentTime / na.duration));
@@ -16431,7 +16582,7 @@
               welcomeFilm.t = WELCOME_FILM_DURATION;
             } else {
               welcomeFilm.t = mvtEnd + 0.02;
-              speakWelcomeMovementIfNeeded(curMvt + 1, true);
+              scheduleWelcomeVoiceAfterDelay(curMvt + 1, 500);
             }
           }
         }
@@ -16454,20 +16605,41 @@
     }
 
     function playWelcomeFilm() {
-      ensureWelcomeAudioElements();
+      ensureWelcomeStudioMasteringGraph();
+      clearWelcomeStagingTimers();
       if (welcomeFilm.t >= WELCOME_FILM_DURATION - 0.15) {
         welcomeFilm.t = 0;
         if (welcomeFilm.mozartAudio) {
           try { welcomeFilm.mozartAudio.currentTime = 0; } catch {}
         }
       }
+      if (welcomeFilm.mozartAudio) {
+        try { welcomeFilm.mozartAudio.pause(); } catch {}
+      }
+      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
+        welcomeFilm.mozartGainNode.gain.value = 0;
+      }
       welcomeFilm.sessionToken += 1;
+      const tok = welcomeFilm.sessionToken;
       welcomeFilm.playing = true;
-      welcomeFilm.lastFrameMs = performance.now();
+      const nowPerf = performance.now();
+      welcomeFilm.lastFrameMs = nowPerf;
       const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
-      startWelcomeChamberScore();
+
+      // Exact theatrical staging: 0.5s delay before Mozart begins, +0.5s (1.0s total) before narration begins
+      const musicDelayMs = welcomeFilm.scoreEnabled ? 500 : 0;
+      const voiceDelayMs = welcomeFilm.scoreEnabled ? 1000 : 500;
+      welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled ? voiceDelayMs : musicDelayMs);
+
+      if (welcomeFilm.scoreEnabled) {
+        welcomeFilm.musicDelayTimer = setTimeout(() => {
+          welcomeFilm.musicDelayTimer = 0;
+          if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
+          startWelcomeChamberScore({ softFadeIn: true });
+        }, 500);
+      }
       if (welcomeFilm.voiceEnabled) {
-        speakWelcomeMovementIfNeeded(mvtIdx, true);
+        scheduleWelcomeVoiceAfterDelay(mvtIdx, voiceDelayMs);
       }
       syncWelcomeFilmUi();
       if (welcomeFilm.rafId) cancelAnimationFrame(welcomeFilm.rafId);
@@ -16478,6 +16650,7 @@
       welcomeFilm.sessionToken += 1;
       welcomeFilm.playing = false;
       welcomeFilm.lastFrameMs = 0;
+      clearWelcomeStagingTimers();
       if (welcomeFilm.rafId) {
         cancelAnimationFrame(welcomeFilm.rafId);
         welcomeFilm.rafId = 0;
@@ -16514,7 +16687,7 @@
           welcomeFilm.t = newT;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled && nextMvt !== prevMvt) {
             welcomeFilm.sessionToken += 1;
-            speakWelcomeMovementIfNeeded(nextMvt, true);
+            scheduleWelcomeVoiceAfterDelay(nextMvt, 500);
           }
           syncWelcomeFilmUi();
         };
@@ -16524,7 +16697,7 @@
           welcomeFilm.scoreEnabled = !welcomeFilm.scoreEnabled;
           scoreBtn.classList.toggle("active", welcomeFilm.scoreEnabled);
           scoreBtn.textContent = welcomeFilm.scoreEnabled ? "Mozart On" : "Mozart Muted";
-          if (welcomeFilm.scoreEnabled && welcomeFilm.playing) startWelcomeChamberScore();
+          if (welcomeFilm.scoreEnabled && welcomeFilm.playing) startWelcomeChamberScore({ softFadeIn: true });
           else stopWelcomeChamberScore();
         };
       }
@@ -16535,7 +16708,7 @@
           voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Narrator On" : "Narrator Muted";
           if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
             welcomeFilm.sessionToken += 1;
-            speakWelcomeMovementIfNeeded(Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), true);
+            scheduleWelcomeVoiceAfterDelay(Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), 500);
           } else {
             stopWelcomeVoice();
           }
@@ -16555,7 +16728,7 @@
           welcomeFilm.t = idx * WELCOME_MVT_LEN + 0.05;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled) {
             welcomeFilm.sessionToken += 1;
-            speakWelcomeMovementIfNeeded(idx, true);
+            scheduleWelcomeVoiceAfterDelay(idx, 500);
           }
           syncWelcomeFilmUi();
         };
@@ -17120,7 +17293,7 @@
       }
     }
 
-    function updatePendingInviteRequestsBadge(count) {
+    function updatePendingInviteRequestsBadge(count, requestsList = null) {
       const n = Math.max(0, Number(count) || 0);
       state.pendingInviteRequestsCount = n;
       const navBadge = document.getElementById("hostNavReqBadge");
@@ -17128,17 +17301,45 @@
         navBadge.textContent = String(n);
         navBadge.classList.toggle("hidden", n === 0);
       }
+      const topBadge = document.getElementById("hostTopReqBadge");
+      if (topBadge) {
+        topBadge.textContent = String(n);
+        topBadge.classList.toggle("hidden", n === 0 || isGuestLikeUser(state.user));
+      }
       const cardCount = document.getElementById("hostReqCardCount");
       if (cardCount) cardCount.textContent = String(n);
       const dotEl = document.getElementById("hostUpdatesDot");
-      if (dotEl && n > 0) dotEl.classList.remove("hidden");
+      if (dotEl && n > 0 && !isGuestLikeUser(state.user)) dotEl.classList.remove("hidden");
+
+      const reqBanner = document.getElementById("inviteRequestsBanner");
+      const reqBannerTxt = document.getElementById("inviteRequestsBannerText");
+      if (reqBanner && reqBannerTxt) {
+        if (n > 0 && !state.inviteRequestsBannerDismissedSession && !isGuestLikeUser(state.user)) {
+          const items = Array.isArray(requestsList) ? requestsList : (Array.isArray(state.pendingInviteRequests) ? state.pendingInviteRequests : []);
+          if (items.length === 1) {
+            const r0 = items[0];
+            const who = r0.name ? `<strong>${escapeHtml(r0.name)}</strong> (${escapeHtml(r0.email)})` : `<strong>${escapeHtml(r0.email)}</strong>`;
+            reqBannerTxt.innerHTML = `<strong>Guest Invitation Request:</strong> ${who} requested access on the Welcome Page.`;
+          } else if (items.length > 1) {
+            const names = items.slice(0, 2).map((r) => escapeHtml(r.name || r.email)).join(", ");
+            const extra = items.length > 2 ? ` + ${items.length - 2} more` : "";
+            reqBannerTxt.innerHTML = `<strong>${n} Guest Invitation Requests waiting</strong> (${names}${extra}). Review to invite them as Guests.`;
+          } else {
+            reqBannerTxt.innerHTML = `<strong>${n} Guest Invitation ${n === 1 ? "Request" : "Requests"} waiting</strong> in Host Control Panel → Guests &amp; Invites.`;
+          }
+          reqBanner.classList.remove("hidden");
+        } else {
+          reqBanner.classList.add("hidden");
+        }
+      }
     }
 
     function renderHostInviteRequests(requests) {
       const card = document.getElementById("hostInviteRequestsCard");
       const list = document.getElementById("hostInviteRequestsList");
       const items = Array.isArray(requests) ? requests : [];
-      updatePendingInviteRequestsBadge(items.length);
+      state.pendingInviteRequests = items;
+      updatePendingInviteRequestsBadge(items.length, items);
       if (!card || !list) return;
       if (!items.length) {
         card.classList.add("hidden");
@@ -17226,6 +17427,272 @@
         openAuthModal("request", false);
       };
     }
+
+    const reviewInviteRequestsBannerBtnEl = document.getElementById("reviewInviteRequestsBannerBtn");
+    if (reviewInviteRequestsBannerBtnEl) {
+      reviewInviteRequestsBannerBtnEl.onclick = () => {
+        openHostModal("guests");
+      };
+    }
+    const dismissInviteRequestsBannerBtnEl = document.getElementById("dismissInviteRequestsBannerBtn");
+    if (dismissInviteRequestsBannerBtnEl) {
+      dismissInviteRequestsBannerBtnEl.onclick = () => {
+        state.inviteRequestsBannerDismissedSession = true;
+        const b = document.getElementById("inviteRequestsBanner");
+        if (b) b.classList.add("hidden");
+      };
+    }
+
+    let hostInviteMonitorTimer = 0;
+    let seenInviteRequestIds = null;
+    async function pollHostInviteRequests(isInitial = false) {
+      if (isGuestLikeUser(state.user)) return;
+      try {
+        const res = await fetch("/api/host/guests", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json().catch(() => ({}));
+        const reqs = Array.isArray(data.inviteRequests) ? data.inviteRequests : [];
+        const currentIds = new Set(reqs.map((r) => String(r.id || r.email || "")));
+        if (seenInviteRequestIds !== null) {
+          const newlyArrived = reqs.filter((r) => !seenInviteRequestIds.has(String(r.id || r.email || "")));
+          if (newlyArrived.length > 0) {
+            state.inviteRequestsBannerDismissedSession = false;
+            const latest = newlyArrived[0];
+            const label = latest.name ? `${latest.name} (${latest.email})` : latest.email;
+            showToast(`New Guest invitation request from ${label} — click Review & Invite Guest above.`, 7000);
+            if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+              try {
+                new Notification("Model Collab Studio — Guest Request", {
+                  body: `${label} requested a Guest invitation on your Welcome Page.`,
+                  icon: "/icon.png",
+                });
+              } catch {}
+            }
+          }
+        }
+        seenInviteRequestIds = currentIds;
+        renderHostInviteRequests(reqs);
+        if (!isInitial) {
+          const hostModal = document.getElementById("hostModal");
+          if (hostModal && hostModal.classList.contains("open") && Array.isArray(data.guests)) {
+            renderHostGuests(data.guests);
+          }
+        }
+      } catch {}
+    }
+
+    function startHostInviteRequestsMonitor() {
+      if (isGuestLikeUser(state.user)) return;
+      pollHostInviteRequests(true);
+      if (hostInviteMonitorTimer) clearInterval(hostInviteMonitorTimer);
+      hostInviteMonitorTimer = setInterval(() => pollHostInviteRequests(false), 45000);
+      if (!state.hostInviteFocusBound) {
+        state.hostInviteFocusBound = true;
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && !isGuestLikeUser(state.user)) {
+            pollHostInviteRequests(false);
+          }
+        });
+      }
+    }
+
+    function resolvePublicWelcomePageUrl() {
+      const isLocal = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      if (!isLocal) return `${location.origin}/?welcome=1`;
+      const syncedUrl = String((state.cloudSync && state.cloudSync.cloudUrl) || "").trim().replace(/\/+$/, "");
+      if (syncedUrl) return `${syncedUrl}/?welcome=1`;
+      const cloudHref = String(document.querySelector("#hostCloudCard a[href]")?.getAttribute("href") || location.origin).trim().replace(/\/+$/, "");
+      return `${cloudHref}/?welcome=1`;
+    }
+
+    function buildWelcomeInfoSharePayload({ recipientName = "", personalNote = "" } = {}) {
+      const welcomeUrl = resolvePublicWelcomePageUrl();
+      const sender = (state.user && (state.user.name || state.user.email)) || "A colleague";
+      const subject = `${sender} shared Model Collab Studio with you`;
+      const lines = [];
+      if (recipientName) lines.push(`Hi ${recipientName},`, "");
+      if (personalNote) {
+        lines.push(personalNote, "");
+      } else {
+        lines.push(`${sender} wanted to share an overview of Model Collab Studio with you.`, "");
+      }
+      lines.push(
+        "Explore the informational Welcome Page & watch the short narrated Mozartian film:",
+        welcomeUrl,
+        "",
+        "Model Collab Studio convenes Claude, ChatGPT, and Gemini in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, Amazon Ergo, and customizable specialists like Qwen or Llama — composing one unified Director synthesis above while keeping every model's raw, unedited dissent intact below.",
+        "",
+        "From the Welcome Page, you can request a Guest login anytime (which notifies the Host right away) — or download the free MIT open-source files on GitHub to run your own independent copy."
+      );
+      return { subject, text: lines.join("\n"), url: welcomeUrl };
+    }
+
+    function wireWelcomeInfoShareCard(ids) {
+      const emailIn = document.getElementById(ids.email);
+      const nameIn = document.getElementById(ids.name);
+      const noteIn = document.getElementById(ids.note);
+      const emailBtn = document.getElementById(ids.emailBtn);
+      const shareBtn = document.getElementById(ids.shareBtn);
+      const copyTextBtn = document.getElementById(ids.copyTextBtn);
+      const copyLinkBtn = document.getElementById(ids.copyLinkBtn);
+      const statusEl = document.getElementById(ids.status);
+      const fallbackBox = document.getElementById(ids.fallback);
+      if (!emailBtn) return;
+
+      const setStatus = (msg, isError = false, fallbackText = "") => {
+        if (statusEl) {
+          statusEl.textContent = msg;
+          statusEl.style.color = isError ? "var(--danger)" : "var(--ok)";
+          statusEl.style.display = msg ? "block" : "none";
+        }
+        if (fallbackBox) {
+          if (fallbackText) {
+            fallbackBox.value = fallbackText;
+            fallbackBox.style.display = "block";
+            fallbackBox.focus();
+            fallbackBox.select();
+          } else {
+            fallbackBox.style.display = "none";
+          }
+        }
+      };
+
+      const currentPayload = () => buildWelcomeInfoSharePayload({
+        recipientName: (nameIn?.value || "").trim(),
+        personalNote: (noteIn?.value || "").trim(),
+      });
+
+      emailBtn.onclick = async () => {
+        const toRaw = (emailIn?.value || "").trim();
+        const payload = currentPayload();
+        const hasDirect = Boolean(state.user && state.user.hasEmailSend);
+        if (hasDirect) {
+          if (!toRaw || !toRaw.includes("@")) {
+            setStatus("Enter at least one recipient email address above to send directly.", true);
+            emailIn?.focus();
+            return;
+          }
+          emailBtn.disabled = true;
+          emailBtn.textContent = "Sending…";
+          setStatus("");
+          try {
+            const res = await fetch("/api/email/send", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                kind: "welcome_info",
+                to: toRaw,
+                subject: payload.subject,
+                body: payload.text,
+              }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || "Could not send Welcome Page email.");
+            setStatus(`Emailed Welcome Page link to ${toRaw} from ${data.sentFrom}.`);
+            showToast(`Emailed Welcome Page link to ${toRaw}.`, 4500);
+            if (emailIn) emailIn.value = "";
+            if (nameIn) nameIn.value = "";
+            if (noteIn) noteIn.value = "";
+          } catch (err) {
+            setStatus(err instanceof Error ? err.message : "Could not send email.", true);
+          } finally {
+            emailBtn.disabled = false;
+            emailBtn.textContent = "Email Welcome Page";
+          }
+          return;
+        }
+        openEmailComposeModal({
+          kind: "welcome_info",
+          to: toRaw,
+          subject: payload.subject,
+          body: payload.text,
+          onSent: () => {
+            setStatus(`Emailed Welcome Page link${toRaw ? ` to ${toRaw}` : ""}.`);
+            if (emailIn) emailIn.value = "";
+            if (nameIn) nameIn.value = "";
+            if (noteIn) noteIn.value = "";
+          },
+        });
+      };
+
+      if (shareBtn) {
+        shareBtn.onclick = async () => {
+          const payload = currentPayload();
+          if (navigator.share) {
+            try {
+              await navigator.share({ title: payload.subject, text: payload.text });
+              setStatus("Shared informational Welcome Page invitation.");
+              showToast("Shared Welcome Page invitation.", 3000);
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+            }
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.text);
+              setStatus("Copied Welcome Page message & link — paste it into Mail, Messages, or WhatsApp.");
+              showToast("Copied Welcome Page invitation text.", 3500);
+              return;
+            } catch {}
+          }
+          setStatus("Copy the Welcome Page invitation text below:", false, payload.text);
+        };
+      }
+
+      if (copyTextBtn) {
+        copyTextBtn.onclick = async () => {
+          const payload = currentPayload();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.text);
+              setStatus("Copied Welcome Page invitation text.");
+              showToast("Copied Welcome Page invitation text.", 3000);
+              return;
+            } catch {}
+          }
+          setStatus("Copy the Welcome Page invitation text below:", false, payload.text);
+        };
+      }
+
+      if (copyLinkBtn) {
+        copyLinkBtn.onclick = async () => {
+          const payload = currentPayload();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            try {
+              await navigator.clipboard.writeText(payload.url);
+              setStatus(`Copied Welcome Page link: ${payload.url}`);
+              showToast(`Copied link: ${payload.url}`, 3000);
+              return;
+            } catch {}
+          }
+          setStatus("Copy the Welcome Page link below:", false, payload.url);
+        };
+      }
+    }
+
+    wireWelcomeInfoShareCard({
+      email: "welcomeInfoEmailInput",
+      name: "welcomeInfoNameInput",
+      note: "welcomeInfoNoteInput",
+      emailBtn: "welcomeInfoEmailBtn",
+      shareBtn: "welcomeInfoShareBtn",
+      copyTextBtn: "welcomeInfoCopyTextBtn",
+      copyLinkBtn: "welcomeInfoCopyLinkBtn",
+      status: "welcomeInfoStatus",
+      fallback: "welcomeInfoFallbackBox",
+    });
+    wireWelcomeInfoShareCard({
+      email: "mgrWelcomeInfoEmailInput",
+      name: "mgrWelcomeInfoNameInput",
+      note: "mgrWelcomeInfoNoteInput",
+      emailBtn: "mgrWelcomeInfoEmailBtn",
+      shareBtn: "mgrWelcomeInfoShareBtn",
+      copyTextBtn: "mgrWelcomeInfoCopyTextBtn",
+      copyLinkBtn: "mgrWelcomeInfoCopyLinkBtn",
+      status: "mgrWelcomeInfoStatus",
+      fallback: "mgrWelcomeInfoFallbackBox",
+    });
 
     async function loadHostGuests() {
       const box = document.getElementById("hostGuestsList");
