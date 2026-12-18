@@ -3542,6 +3542,15 @@
       align-items: center;
       gap: 11px;
     }
+    .welcome-brand-core {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .welcome-license-pill-mobile {
+      display: none;
+    }
+
     .welcome-brand-lockup img {
       width: 40px;
       height: 40px;
@@ -3886,7 +3895,29 @@
     }
     @media (max-width: 640px) {
       .welcome-film-actions-row {
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .welcome-film-actions-row > .welcome-ctl-btn:nth-child(-n+3) {
+        grid-column: span 2;
+      }
+      .welcome-film-actions-row > .welcome-ctl-btn:nth-child(n+4) {
+        grid-column: span 3;
+      }
+      .welcome-bottom-share-bar {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .welcome-bottom-share-actions {
+        display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+        gap: 8px;
+      }
+      .welcome-bottom-share-actions > button {
+        width: 100%;
+        justify-content: center;
       }
     }
     .welcome-ctl-btn {
@@ -4679,10 +4710,119 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
+    @media (max-width: 720px) {
+      .welcome-topbar {
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 11px;
+        padding-top: max(2px, env(safe-area-inset-top));
+        padding-bottom: 14px;
+        text-align: center;
+      }
+      .welcome-brand-lockup {
+        width: 100%;
+        display: flex;
+        justify-content: center;
+      }
+      .welcome-brand-core {
+        justify-content: center;
+        gap: 10px;
+      }
+      .welcome-brand-lockup img {
+        width: 40px;
+        height: 40px;
+        border-radius: 11px;
+      }
+      .welcome-brand-name {
+        font-size: clamp(22.5px, 6.3vw, 26px);
+      }
+      .welcome-brand-lockup > .welcome-license-pill {
+        display: none;
+      }
+      .welcome-topbar-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        width: 100%;
+        max-width: 348px;
+        margin: 0 auto;
+      }
+      .welcome-license-pill-mobile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 33px;
+        padding: 0 10px;
+        box-sizing: border-box;
+        white-space: nowrap;
+        font-size: 10.5px;
+      }
+      .welcome-topbar-actions:has(#welcomeClosePreviewBtn:not(.hidden)) .welcome-license-pill-mobile {
+        display: none;
+      }
+      .welcome-topbar-actions .welcome-gh-link,
+      .welcome-topbar-actions #welcomeClosePreviewBtn {
+        width: 100%;
+        height: 33px !important;
+        padding: 0 11px !important;
+        border-radius: 999px;
+        justify-content: center;
+        box-sizing: border-box;
+        white-space: nowrap;
+        font-size: 12px !important;
+      }
+    }
     @media (max-width: 620px) {
       .welcome-shell {
         padding: 16px 14px 36px;
         gap: 20px;
+      }
+      .welcome-kicker {
+        font-size: 9.8px;
+        letter-spacing: 0.11em;
+        gap: 7px;
+      }
+      .welcome-kicker::before,
+      .welcome-kicker::after {
+        width: 18px;
+      }
+      .welcome-film-card {
+        padding: 13px 13px 15px;
+        gap: 10px;
+      }
+      .welcome-film-head {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 3px;
+      }
+      .welcome-film-poster {
+        padding: 10px 14px;
+        gap: 5px;
+      }
+      .welcome-poster-overline {
+        font-size: 8.5px;
+        letter-spacing: 0.11em;
+        line-height: 1.25;
+      }
+      .welcome-poster-title {
+        font-size: 17.5px;
+        line-height: 1.18;
+      }
+      .welcome-poster-sub {
+        font-size: 11.4px;
+        line-height: 1.32;
+        max-width: 305px;
+      }
+      .welcome-play-hero-btn {
+        margin-top: 2px;
+        padding: 7px 15px;
+        font-size: 11.8px;
+        gap: 7px;
       }
       .welcome-folio-grid {
         grid-template-columns: 1fr;
@@ -4691,8 +4831,8 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .welcome-mvt-btn {
-        font-size: 11px;
-        padding: 5px 4px;
+        font-size: 11.5px;
+        padding: 6px 6px;
       }
     }
 
@@ -6589,11 +6729,14 @@
 
       <header class="welcome-topbar">
         <div class="welcome-brand-lockup">
-          <img src="/icon.png" alt="Model Collab Studio" />
-          <span class="welcome-brand-name">Model Collab Studio</span>
+          <div class="welcome-brand-core">
+            <img src="/icon.png" alt="Model Collab Studio" />
+            <span class="welcome-brand-name">Model Collab Studio</span>
+          </div>
           <span class="welcome-license-pill">Open Source · MIT</span>
         </div>
         <div class="welcome-topbar-actions">
+          <span class="welcome-license-pill welcome-license-pill-mobile">Open Source · MIT</span>
           <a class="welcome-gh-link" href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
             <span>GitHub Source</span>
@@ -16360,6 +16503,8 @@
       return WELCOME_MAX_MVT;
     }
 
+    const WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC = 2.18;
+
     const welcomeFilm = {
       playing: false,
       t: 0,
@@ -16376,6 +16521,17 @@
       voiceDelayTimer: 0,
       voiceScheduledMvt: -1,
       stagingHoldUntilMs: 0,
+      stagingHoldBaseT: 0,
+      playTapPerfMs: 0,
+      mozartEntryPerfMs: 0,
+      mozartAudiblePerfMs: 0,
+      mozartSoftEntryPerfMs: 0,
+      awaitingMozartBeforeVoice: false,
+      pendingVoiceMvt: -1,
+      pendingVoiceSeekFrac: 0,
+      pendingVoiceFromStart: true,
+      voiceGateMuted: false,
+      narrUnlockedOnce: false,
       isScrubbing: false,
       seekAnchorT: -1,
       seekAnchorPerfMs: 0,
@@ -16383,6 +16539,9 @@
       narrUrls: new Map(),
       narrInflight: new Map(),
       mozartUrl: "/api/welcome-mozart-chamber",
+      mozartResolvedUrl: "",
+      mozartBlobPromise: null,
+      mozartFirstNoteSec: WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC,
       mozartAudio: null,
       narrAudio: null,
       audioCtx: null,
@@ -16391,6 +16550,31 @@
       masteringReady: false,
       inited: false,
     };
+
+    function setWelcomeVoiceHardwareMute(muted) {
+      welcomeFilm.voiceGateMuted = Boolean(muted);
+      const na = welcomeFilm.narrAudio;
+      if (na) {
+        na.muted = Boolean(muted);
+        if (!welcomeFilm.masteringReady) {
+          na.volume = muted ? 0 : 1;
+        } else {
+          na.volume = 1;
+        }
+      }
+      if (welcomeFilm.masteringReady && welcomeFilm.narrGainNode) {
+        welcomeFilm.narrGainNode.gain.value = muted ? 0 : 1.22;
+      }
+    }
+
+    function getMozartTrackOffsetForFilmTime(filmTimeSec, ma) {
+      const firstNote = Math.max(0, Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC);
+      const clampedFilmT = Math.max(0, Number(filmTimeSec) || 0);
+      if (clampedFilmT <= 0.25) return firstNote;
+      const dur = ma && Number.isFinite(ma.duration) && ma.duration > firstNote + 20 ? ma.duration : 333.0;
+      const usableSpan = Math.max(30, dur - firstNote - 4);
+      return firstNote + (clampedFilmT % usableSpan);
+    }
 
     function clearWelcomeStagingTimers() {
       if (welcomeFilm.musicDelayTimer) {
@@ -16403,6 +16587,10 @@
       }
       welcomeFilm.voiceScheduledMvt = -1;
       welcomeFilm.stagingHoldUntilMs = 0;
+      welcomeFilm.mozartEntryPerfMs = 0;
+      welcomeFilm.mozartAudiblePerfMs = 0;
+      welcomeFilm.awaitingMozartBeforeVoice = false;
+      welcomeFilm.pendingVoiceMvt = -1;
     }
 
     function ensureWelcomeAudioElements() {
@@ -16412,6 +16600,12 @@
         ma.loop = true;
         ma.setAttribute("playsinline", "");
         ma.style.display = "none";
+        ma.addEventListener("timeupdate", () => {
+          const fn = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+          if (welcomeFilm.playing && !welcomeFilm.mozartEntryPerfMs && ma.currentTime < fn - 0.15) {
+            try { ma.currentTime = fn; } catch {}
+          }
+        });
         document.body.appendChild(ma);
         welcomeFilm.mozartAudio = ma;
       }
@@ -16757,40 +16951,177 @@
       return layout;
     }
 
+    function resolveWelcomeMozartAudio() {
+      if (welcomeFilm.mozartResolvedUrl) return Promise.resolve(welcomeFilm.mozartResolvedUrl);
+      if (welcomeFilm.mozartBlobPromise) return welcomeFilm.mozartBlobPromise;
+      welcomeFilm.mozartBlobPromise = (async () => {
+        try {
+          const resp = await fetch(welcomeFilm.mozartUrl);
+          if (!resp.ok) throw new Error("HTTP " + resp.status);
+          const ab = await resp.arrayBuffer();
+          if (ab && ab.byteLength > 20000) {
+            const blobUrl = URL.createObjectURL(new Blob([ab], { type: "audio/mpeg" }));
+            welcomeFilm.mozartResolvedUrl = blobUrl;
+            const ma = welcomeFilm.mozartAudio;
+            if (ma && (!welcomeFilm.playing || ma.paused)) {
+              ma.src = blobUrl;
+              try { ma.load(); } catch {}
+            }
+            // Dynamically verify exact first audible note offset so leading track silence is always trimmed
+            try {
+              const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+              const AC = window.AudioContext || window.webkitAudioContext;
+              const decCtx = OAC ? new OAC(1, 44100, 44100) : (welcomeFilm.audioCtx || (AC ? new AC() : null));
+              if (decCtx && decCtx.decodeAudioData) {
+                const audioBuf = await decCtx.decodeAudioData(ab.slice(0));
+                const ch0 = audioBuf.getChannelData(0);
+                const sr = audioBuf.sampleRate;
+                const win = Math.max(256, Math.floor(sr * 0.025));
+                const maxS = Math.min(ch0.length, Math.floor(sr * 8));
+                for (let s = 0; s < maxS; s += win) {
+                  let sum = 0;
+                  const cnt = Math.min(win, maxS - s);
+                  for (let k = 0; k < cnt; k++) {
+                    const v = ch0[s + k];
+                    sum += v * v;
+                  }
+                  const rms = Math.sqrt(sum / cnt);
+                  if (rms >= 0.0075) {
+                    welcomeFilm.mozartFirstNoteSec = Math.max(0, (s / sr) - 0.02);
+                    break;
+                  }
+                }
+              }
+            } catch {}
+            return blobUrl;
+          }
+        } catch {}
+        return welcomeFilm.mozartUrl;
+      })();
+      return welcomeFilm.mozartBlobPromise;
+    }
+
     function prefetchWelcomeFilmAudio() {
       ensureWelcomeAudioElements();
       ensureWelcomeRealSampleEssayLoaded();
-      fetch("/api/welcome-mozart-chamber?meta=1").then(() => {
-        if (welcomeFilm.mozartAudio && !welcomeFilm.mozartAudio.src) {
-          welcomeFilm.mozartAudio.src = welcomeFilm.mozartUrl;
+      resolveWelcomeMozartAudio().catch(() => {});
+      resolveWelcomeNarrationUrl(0).then((url0) => {
+        const na = welcomeFilm.narrAudio;
+        if (url0 && na && !welcomeFilm.playing && !na.src) {
+          na.src = url0;
+          na.setAttribute("data-preloaded-url", url0);
+          try { na.load(); } catch {}
         }
-      }).catch(() => {});
-      resolveWelcomeNarrationUrl(0).then(() => {
         [1, 2, 3, 4, 5, 6, 7].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
       }).catch(() => {});
     }
 
-    function updateMozartDuckingVolume() {
+    function triggerPendingWelcomeVoiceAfterMozart(nowMs) {
+      if (!welcomeFilm.awaitingMozartBeforeVoice) return;
+      if (welcomeFilm.voiceDelayTimer) return;
+      const tok = welcomeFilm.sessionToken;
+      const mvtIdx = welcomeFilm.pendingVoiceMvt >= 0 ? welcomeFilm.pendingVoiceMvt : getWelcomeMvtIndexAtTime(welcomeFilm.t);
+      const seekFrac = welcomeFilm.pendingVoiceSeekFrac || 0;
+      // 1.50s (1500ms) total audible solo Mozart window before the voice speaks
+      // (1360ms timer + ~140ms natural TTS initial breath in Marin HD = 1500ms exact spoken entrance)
+      const voiceHoldMs = 1500;
+      const voiceFireMs = seekFrac > 0.01 ? 1460 : 1360;
+      welcomeFilm.stagingHoldUntilMs = nowMs + voiceHoldMs;
+      if (!welcomeFilm.pendingVoiceFromStart && !welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
+        welcomeFilm.seekAnchorPerfMs = nowMs + voiceHoldMs;
+      }
+      welcomeFilm.voiceScheduledMvt = mvtIdx;
+      welcomeFilm.voiceDelayTimer = setTimeout(() => {
+        welcomeFilm.voiceDelayTimer = 0;
+        if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) {
+          welcomeFilm.voiceScheduledMvt = -1;
+          welcomeFilm.awaitingMozartBeforeVoice = false;
+          return;
+        }
+        welcomeFilm.awaitingMozartBeforeVoice = false;
+        welcomeFilm.voiceScheduledMvt = -1;
+        if (!welcomeFilm.voiceEnabled) return;
+        setWelcomeVoiceHardwareMute(false);
+        window.__welcomeAudioTiming = Object.assign(window.__welcomeAudioTiming || {}, {
+          voiceTriggeredMs: Math.round(performance.now() - (welcomeFilm.playTapPerfMs || 0)),
+          mozartToVoiceMs: Math.round(performance.now() - (welcomeFilm.mozartAudiblePerfMs || performance.now())),
+        });
+        speakWelcomeMovementIfNeeded(mvtIdx, true, seekFrac);
+      }, voiceFireMs);
+    }
+
+    function updateMozartDuckingVolume(nowPerfArg) {
       const ma = welcomeFilm.mozartAudio;
       if (!ma) return;
-      if (welcomeFilm.musicDelayTimer) return;
+      const nowPerf = typeof nowPerfArg === "number" && nowPerfArg > 0 ? nowPerfArg : performance.now();
+
+      // Hold Mozart strictly at 0.000 gain during the exact 0.40s (400ms) pre-music breath after Play is tapped
+      if (welcomeFilm.playing && welcomeFilm.mozartEntryPerfMs > 0 && nowPerf < welcomeFilm.mozartEntryPerfMs) {
+        if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
+          ma.volume = 1;
+          welcomeFilm.mozartGainNode.gain.value = 0;
+        } else {
+          ma.volume = 0;
+        }
+        return;
+      }
+
+      if (welcomeFilm.playing && welcomeFilm.scoreEnabled && welcomeFilm.mozartEntryPerfMs > 0 && nowPerf >= welcomeFilm.mozartEntryPerfMs) {
+        const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+        if (ma.readyState >= 1 && ma.currentTime < firstNote - 0.06) {
+          try { ma.currentTime = firstNote; } catch {}
+        }
+        if (ma.paused) {
+          ma.play().catch(() => {});
+        }
+        const mozartPlayingAudibly = Boolean(!ma.paused && ma.readyState >= 2 && ma.currentTime >= firstNote - 0.08);
+        const timedOutWaiting = (nowPerf - (welcomeFilm.playTapPerfMs || nowPerf)) > 3600;
+        if (!welcomeFilm.mozartAudiblePerfMs && (mozartPlayingAudibly || timedOutWaiting)) {
+          welcomeFilm.mozartAudiblePerfMs = nowPerf;
+          welcomeFilm.mozartSoftEntryPerfMs = nowPerf;
+          window.__welcomeAudioTiming = {
+            mozartAudibleMs: Math.round(nowPerf - (welcomeFilm.playTapPerfMs || nowPerf)),
+            mozartTrackSec: +(ma.currentTime || 0).toFixed(2),
+          };
+          if (welcomeFilm.awaitingMozartBeforeVoice) {
+            triggerPendingWelcomeVoiceAfterMozart(nowPerf);
+          }
+        }
+      }
+
       const na = welcomeFilm.narrAudio;
-      const narrSpeaking = Boolean(welcomeFilm.voiceEnabled && welcomeFilm.playing && na && !na.paused && !na.ended);
+      const narrSpeaking = Boolean(
+        !welcomeFilm.voiceGateMuted &&
+        !welcomeFilm.awaitingMozartBeforeVoice &&
+        welcomeFilm.voiceEnabled &&
+        welcomeFilm.playing &&
+        na &&
+        !na.paused &&
+        !na.ended
+      );
       const remSec = Math.max(0, WELCOME_FILM_DURATION - welcomeFilm.t);
       const endFade = remSec < 2.1 ? Math.max(0, Math.min(1, remSec / 2.1)) : 1;
       const inFinalCoda = welcomeFilm.t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.15 && !narrSpeaking;
-      const inOpeningOverture = Boolean(
-        welcomeFilm.mozartSoftEntryPerfMs &&
-        (performance.now() - welcomeFilm.mozartSoftEntryPerfMs) < 1650 &&
+      const inSoloOpeningOverture = Boolean(
+        welcomeFilm.playing &&
+        welcomeFilm.scoreEnabled &&
         !narrSpeaking &&
-        !inFinalCoda
+        !inFinalCoda &&
+        (welcomeFilm.awaitingMozartBeforeVoice ||
+          (welcomeFilm.mozartSoftEntryPerfMs && (nowPerf - welcomeFilm.mozartSoftEntryPerfMs) < 1700))
       );
+      // Bars 1-2 of K. 581 II. Larghetto (2.18s..4.35s) are recorded pianissimo (raw RMS ~0.016 vs 0.085 later),
+      // so give those opening string bars gentle 0.80 chamber presence (-34 dBFS) so soft Mozart is unmistakably heard at 0.4s
+      const inPianissimoOpeningBars = (ma.currentTime || 0) < (Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC) + 2.25;
+      const soloOvertureVol = inPianissimoOpeningBars ? 0.80 : 0.34;
+
       const baseVol = !welcomeFilm.scoreEnabled || ma.paused
         ? 0
-        : (narrSpeaking ? 0.19 : (inFinalCoda ? 0.43 : (inOpeningOverture ? 0.26 : 0.36)));
+        : (narrSpeaking ? 0.20 : (inFinalCoda ? 0.43 : (inSoloOpeningOverture ? soloOvertureVol : 0.36)));
       const targetVol = baseVol * endFade;
-      const stepRate = inOpeningOverture ? 0.045 : (inFinalCoda ? 0.085 : 0.11);
+      const stepRate = inSoloOpeningOverture ? 0.28 : (inFinalCoda ? 0.085 : 0.12);
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
+        ma.volume = 1;
         const cur = welcomeFilm.mozartGainNode.gain.value;
         welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * stepRate));
       } else {
@@ -16802,8 +17133,16 @@
       ensureWelcomeStudioMasteringGraph();
       const ma = welcomeFilm.mozartAudio;
       if (!ma || !welcomeFilm.scoreEnabled) return;
-      if (!ma.src) ma.src = welcomeFilm.mozartUrl;
-      const initVol = opts.softFadeIn ? 0.015 : (welcomeFilm.voiceEnabled ? 0.19 : 0.36);
+      const desiredSrc = welcomeFilm.mozartResolvedUrl || welcomeFilm.mozartUrl;
+      if (!ma.src) ma.src = desiredSrc;
+      const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+      if (ma.readyState >= 1 && ma.currentTime < firstNote - 0.06) {
+        try { ma.currentTime = firstNote; } catch {}
+      }
+      const inPianissimo = (ma.currentTime || firstNote) < firstNote + 2.25;
+      const initVol = opts.silentPreRoll
+        ? 0
+        : (opts.softFadeIn ? (inPianissimo ? 0.36 : 0.16) : (welcomeFilm.voiceEnabled ? 0.20 : 0.36));
       welcomeFilm.mozartSoftEntryPerfMs = opts.softFadeIn ? performance.now() : 0;
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
         ma.volume = 1;
@@ -16819,6 +17158,8 @@
         clearTimeout(welcomeFilm.musicDelayTimer);
         welcomeFilm.musicDelayTimer = 0;
       }
+      welcomeFilm.mozartEntryPerfMs = 0;
+      welcomeFilm.mozartAudiblePerfMs = 0;
       const ma = welcomeFilm.mozartAudio;
       if (ma) {
         try { ma.pause(); } catch {}
@@ -16868,6 +17209,7 @@
 
     async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false, seekFrac = 0) {
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
+      if (welcomeFilm.awaitingMozartBeforeVoice || welcomeFilm.voiceGateMuted) return;
       if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt || mvtIdx === welcomeFilm.voiceScheduledMvt)) return;
       ensureWelcomeStudioMasteringGraph();
       const na = welcomeFilm.narrAudio;
@@ -16958,11 +17300,19 @@
         syncAudioToLiveFrac();
       }
 
+      if (welcomeFilm.awaitingMozartBeforeVoice || welcomeFilm.voiceGateMuted) {
+        welcomeFilm.narrLoadingMvt = -1;
+        return;
+      }
+      setWelcomeVoiceHardwareMute(false);
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.activeNarrMvt = mvtIdx;
       if (welcomeFilm.narrEndedMvt === mvtIdx) return;
       try {
         await na.play();
+        window.__welcomeAudioTiming = Object.assign(window.__welcomeAudioTiming || {}, {
+          voicePlayResolvedMs: Math.round(performance.now() - (welcomeFilm.playTapPerfMs || 0)),
+        });
         if (tok === welcomeFilm.sessionToken) {
           // Verify post-play currentTime wasn't reset to 0 by the browser media pipeline
           const fNow = computeLiveFrac();
@@ -17906,6 +18256,8 @@
       const pos = computeWelcomeSeekPosition(targetT);
       welcomeFilm.t = pos.clampedT;
       welcomeFilm.stagingHoldUntilMs = 0;
+      welcomeFilm.mozartEntryPerfMs = 0;
+      welcomeFilm.awaitingMozartBeforeVoice = false;
       if (welcomeFilm.voiceDelayTimer) {
         clearTimeout(welcomeFilm.voiceDelayTimer);
         welcomeFilm.voiceDelayTimer = 0;
@@ -17913,9 +18265,9 @@
       welcomeFilm.voiceScheduledMvt = -1;
       welcomeFilm.sessionToken += 1;
 
-      if (welcomeFilm.mozartAudio && Number.isFinite(welcomeFilm.mozartAudio.duration) && welcomeFilm.mozartAudio.duration > 1) {
+      if (welcomeFilm.mozartAudio && welcomeFilm.mozartAudio.readyState >= 1) {
         try {
-          welcomeFilm.mozartAudio.currentTime = pos.clampedT % welcomeFilm.mozartAudio.duration;
+          welcomeFilm.mozartAudio.currentTime = getMozartTrackOffsetForFilmTime(pos.clampedT, welcomeFilm.mozartAudio);
         } catch {}
       }
       if (welcomeFilm.playing && welcomeFilm.scoreEnabled && welcomeFilm.mozartAudio && welcomeFilm.mozartAudio.paused) {
@@ -17942,6 +18294,7 @@
         welcomeFilm.narrEndedMvt = pos.mvtIdx;
         welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
       } else {
+        setWelcomeVoiceHardwareMute(false);
         welcomeFilm.seekSettled = false;
         welcomeFilm.seekAnchorT = pos.clampedT;
         welcomeFilm.seekAnchorPerfMs = performance.now();
@@ -17955,7 +18308,7 @@
       if (!welcomeFilm.lastFrameMs) welcomeFilm.lastFrameMs = nowMs;
       const dt = Math.min(0.1, Math.max(0, (nowMs - welcomeFilm.lastFrameMs) / 1000));
       welcomeFilm.lastFrameMs = nowMs;
-      updateMozartDuckingVolume();
+      updateMozartDuckingVolume(nowMs);
 
       // While user is actively dragging the blue scrubber thumb, never mutate t automatically
       if (welcomeFilm.isScrubbing) {
@@ -17980,9 +18333,9 @@
       const tailSpanSec = curMvt === WELCOME_MAX_MVT ? WELCOME_MOZART_CODA_SEC : 1.15;
       const speechSpanSec = Math.max(2, curMvtLen - tailSpanSec);
 
-      if (nowMs < welcomeFilm.stagingHoldUntilMs) {
+      if (welcomeFilm.awaitingMozartBeforeVoice || nowMs < welcomeFilm.stagingHoldUntilMs) {
         const holdBase = Number(welcomeFilm.stagingHoldBaseT) || mvtStart;
-        welcomeFilm.t = Math.min(Math.max(holdBase, mvtStart) + 0.45, welcomeFilm.t + dt * 0.15);
+        welcomeFilm.t = Math.min(Math.max(holdBase, mvtStart) + 0.35, welcomeFilm.t + dt * 0.12);
       } else if (welcomeFilm.voiceEnabled) {
         if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt && welcomeFilm.voiceScheduledMvt !== curMvt) {
           const resumeFrac = Math.max(0, Math.min(0.99, (welcomeFilm.t - mvtStart) / speechSpanSec));
@@ -18041,60 +18394,140 @@
     function playWelcomeFilm() {
       ensureWelcomeStudioMasteringGraph();
       clearWelcomeStagingTimers();
+      stopWelcomeVoice();
+      setWelcomeVoiceHardwareMute(true);
+
       if (welcomeFilm.t >= WELCOME_FILM_DURATION - 0.15) {
         welcomeFilm.t = 0;
-        if (welcomeFilm.mozartAudio) {
-          try { welcomeFilm.mozartAudio.currentTime = 0; } catch {}
-        }
-      }
-      if (welcomeFilm.mozartAudio) {
-        try { welcomeFilm.mozartAudio.pause(); } catch {}
-      }
-      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
-        welcomeFilm.mozartGainNode.gain.value = 0;
       }
       welcomeFilm.sessionToken += 1;
       const tok = welcomeFilm.sessionToken;
       welcomeFilm.playing = true;
       const nowPerf = performance.now();
+      welcomeFilm.playTapPerfMs = nowPerf;
       welcomeFilm.lastFrameMs = nowPerf;
+      window.__welcomeAudioTiming = { tapPerfMs: Math.round(nowPerf) };
 
       const pos = computeWelcomeSeekPosition(welcomeFilm.t);
       const startingFromBeginning = pos.clampedT <= 0.25;
 
-      // Exact theatrical staging when Play is hit:
-      // 0.4s (400ms) until Mozart enters softly, then +1.5s (1500ms) later (1900ms total) until voice enters
-      const musicDelayMs = welcomeFilm.scoreEnabled ? 400 : 0;
-      const voiceDelayMs = pos.inTail ? 0 : (musicDelayMs + 1500);
-      welcomeFilm.stagingHoldBaseT = pos.clampedT;
-      welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled && !pos.inTail ? voiceDelayMs : musicDelayMs);
-
-      if (welcomeFilm.scoreEnabled) {
-        welcomeFilm.musicDelayTimer = setTimeout(() => {
-          welcomeFilm.musicDelayTimer = 0;
-          if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
-          startWelcomeChamberScore({ softFadeIn: true });
-        }, musicDelayMs);
+      // Unlock narrAudio synchronously on first user tap for iOS/macOS Safari while muted at 0.000 gain
+      const na = welcomeFilm.narrAudio;
+      if (na && !welcomeFilm.narrUnlockedOnce && na.src) {
+        welcomeFilm.narrUnlockedOnce = true;
+        try {
+          const unlockP = na.play();
+          na.pause();
+          try { na.currentTime = 0; } catch {}
+          if (unlockP && unlockP.catch) unlockP.catch(() => {});
+        } catch {}
       }
 
-      if (pos.inTail) {
-        stopWelcomeVoice();
-        welcomeFilm.seekSettled = true;
-        welcomeFilm.seekAnchorT = -1;
-        welcomeFilm.activeNarrMvt = pos.mvtIdx;
-        welcomeFilm.narrEndedMvt = pos.mvtIdx;
-        welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
-      } else if (welcomeFilm.voiceEnabled) {
-        if (!startingFromBeginning) {
-          // Keep seekSettled locked at pos.clampedT until the voice actually starts at +1.9s so it never snaps back!
-          welcomeFilm.seekSettled = false;
-          welcomeFilm.seekAnchorT = pos.clampedT;
-          welcomeFilm.seekAnchorPerfMs = nowPerf + voiceDelayMs;
+      // Preload target movement's narration blob immediately in RAM while keeping narrAudio strictly paused & hardware-muted
+      if (welcomeFilm.voiceEnabled && !pos.inTail) {
+        resolveWelcomeNarrationUrl(pos.mvtIdx).then((url) => {
+          if (!url || tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
+          if (na && na.paused && welcomeFilm.activeNarrMvt === -1 && na.getAttribute("data-preloaded-url") !== url) {
+            na.src = url;
+            na.setAttribute("data-preloaded-url", url);
+            try { na.load(); } catch {}
+          }
+        }).catch(() => {});
+      }
+
+      const ma = welcomeFilm.mozartAudio;
+      if (welcomeFilm.scoreEnabled && ma) {
+        // Exact staging: 0.40s (400ms) silence -> audible soft Mozart enters -> +1.50s (1500ms) solo Mozart -> voice enters
+        welcomeFilm.mozartEntryPerfMs = nowPerf + 400;
+        welcomeFilm.mozartAudiblePerfMs = 0;
+        welcomeFilm.stagingHoldBaseT = pos.clampedT;
+        welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled && !pos.inTail ? 5500 : 400);
+
+        if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
+          ma.volume = 1;
+          welcomeFilm.mozartGainNode.gain.value = 0;
         } else {
+          ma.volume = 0;
+        }
+
+        const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+        const desiredSrc = welcomeFilm.mozartResolvedUrl || welcomeFilm.mozartUrl;
+        if (!ma.src) ma.src = desiredSrc;
+
+        // Pre-roll 0.40s into the silent pre-attack window (1.78s -> 2.18s) so right at +0.40s the very first Mozart chord sounds!
+        const targetTrackSec = startingFromBeginning
+          ? Math.max(0, firstNote - 0.40)
+          : getMozartTrackOffsetForFilmTime(pos.clampedT, ma);
+        if (ma.readyState >= 1) {
+          try { ma.currentTime = targetTrackSec; } catch {}
+        } else {
+          const onMeta = () => {
+            ma.removeEventListener("loadedmetadata", onMeta);
+            if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
+            const elapsedSec = Math.max(0, (performance.now() - nowPerf) / 1000);
+            const dest = startingFromBeginning
+              ? Math.max(0, firstNote - Math.max(0, 0.40 - elapsedSec))
+              : getMozartTrackOffsetForFilmTime(pos.clampedT, ma);
+            try { ma.currentTime = dest; } catch {}
+          };
+          ma.addEventListener("loadedmetadata", onMeta, { once: true });
+        }
+        // Call ma.play() synchronously inside the tap gesture so iPhone/macOS Safari always authorizes playback
+        ma.play().catch(() => {});
+        if (!welcomeFilm.mozartResolvedUrl) {
+          resolveWelcomeMozartAudio().then((blobUrl) => {
+            if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.scoreEnabled) return;
+            if (ma.paused && blobUrl && ma.src !== blobUrl) {
+              ma.src = blobUrl;
+              ma.play().catch(() => {});
+            }
+          }).catch(() => {});
+        }
+
+        if (pos.inTail) {
+          welcomeFilm.awaitingMozartBeforeVoice = false;
           welcomeFilm.seekSettled = true;
           welcomeFilm.seekAnchorT = -1;
+          welcomeFilm.activeNarrMvt = pos.mvtIdx;
+          welcomeFilm.narrEndedMvt = pos.mvtIdx;
+          welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
+        } else if (welcomeFilm.voiceEnabled) {
+          welcomeFilm.awaitingMozartBeforeVoice = true;
+          welcomeFilm.pendingVoiceMvt = pos.mvtIdx;
+          welcomeFilm.pendingVoiceSeekFrac = startingFromBeginning ? 0 : pos.seekFrac;
+          welcomeFilm.pendingVoiceFromStart = startingFromBeginning;
+          if (!startingFromBeginning) {
+            welcomeFilm.seekSettled = false;
+            welcomeFilm.seekAnchorT = pos.clampedT;
+            welcomeFilm.seekAnchorPerfMs = nowPerf + 5500;
+          } else {
+            welcomeFilm.seekSettled = true;
+            welcomeFilm.seekAnchorT = -1;
+          }
         }
-        scheduleWelcomeVoiceAfterDelay(pos.mvtIdx, voiceDelayMs, startingFromBeginning ? 0 : pos.seekFrac);
+      } else {
+        // Mozart is muted by user: start voice directly after a brief 350ms breath
+        welcomeFilm.awaitingMozartBeforeVoice = false;
+        if (pos.inTail) {
+          welcomeFilm.seekSettled = true;
+          welcomeFilm.seekAnchorT = -1;
+          welcomeFilm.activeNarrMvt = pos.mvtIdx;
+          welcomeFilm.narrEndedMvt = pos.mvtIdx;
+          welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
+        } else if (welcomeFilm.voiceEnabled) {
+          setWelcomeVoiceHardwareMute(false);
+          if (!startingFromBeginning) {
+            welcomeFilm.seekSettled = false;
+            welcomeFilm.seekAnchorT = pos.clampedT;
+            welcomeFilm.seekAnchorPerfMs = nowPerf + 350;
+          } else {
+            welcomeFilm.seekSettled = true;
+            welcomeFilm.seekAnchorT = -1;
+          }
+          welcomeFilm.stagingHoldBaseT = pos.clampedT;
+          welcomeFilm.stagingHoldUntilMs = nowPerf + 350;
+          scheduleWelcomeVoiceAfterDelay(pos.mvtIdx, 350, startingFromBeginning ? 0 : pos.seekFrac);
+        }
       }
 
       syncWelcomeFilmUi();
@@ -18250,6 +18683,8 @@
           voiceBtn.classList.toggle("active", welcomeFilm.voiceEnabled);
           voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Narrator On" : "Narrator Muted";
           if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
+            setWelcomeVoiceHardwareMute(false);
+            welcomeFilm.awaitingMozartBeforeVoice = false;
             welcomeFilm.sessionToken += 1;
             scheduleWelcomeVoiceAfterDelay(getWelcomeMvtIndexAtTime(welcomeFilm.t), 500);
           } else {
@@ -18483,6 +18918,7 @@
       }
       prefetchWelcomeFilmAudio();
       syncWelcomeFilmUi();
+
     }
 
     function setAuthMode(mode, hostSetupNeeded = false) {
