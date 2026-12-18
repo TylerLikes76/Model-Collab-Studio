@@ -5838,27 +5838,27 @@
           <div class="welcome-film-viewport" id="welcomeFilmViewport">
             <canvas id="welcomeFilmCanvas" width="1280" height="720" aria-label="Animated Mozartian tour of Model Collab Studio"></canvas>
             <div class="welcome-film-poster" id="welcomeFilmPoster">
-              <span class="welcome-poster-overline">Allegretto · 1 Minute 10 Seconds</span>
+              <span class="welcome-poster-overline">Mozart K. 581 Larghetto · Studio AI Narrated</span>
               <h2 class="welcome-poster-title">How Model Collab Studio Works</h2>
-              <p class="welcome-poster-sub">An architectural tour of parallel multi-AI synthesis, contrarian red-teaming, and full-manuscript analysis.</p>
+              <p class="welcome-poster-sub">A narrated five-movement tour of parallel multi-AI synthesis, contrarian red-teaming, and full-manuscript analysis.</p>
               <button type="button" class="welcome-play-hero-btn" id="welcomeFilmHeroPlayBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
-                <span id="welcomeFilmHeroPlayLbl">Watch the 70-Second Film</span>
+                <span id="welcomeFilmHeroPlayLbl">Watch the Narrated Film</span>
               </button>
             </div>
           </div>
-          <div class="welcome-film-caption" id="welcomeFilmCaption">Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier models on the same prompt at once.</div>
+          <div class="welcome-film-caption" id="welcomeFilmCaption">Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.</div>
           <div class="welcome-film-controls">
             <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
               <svg id="welcomeFilmPlayIcon" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
               <span id="welcomeFilmPlayText">Play</span>
             </button>
             <div class="welcome-scrub-wrap">
-              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="70" step="0.1" value="0" aria-label="Film timeline" />
-              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 1:10</span>
+              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="90" step="0.1" value="0" aria-label="Film timeline" />
+              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 1:30</span>
             </div>
-            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="Toggle classical chamber score">Score On</button>
-            <button type="button" class="welcome-ctl-btn" id="welcomeFilmVoiceBtn" title="Toggle spoken narration">Voice Off</button>
+            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI warm female narrator (Nova)">Narrator On</button>
+            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), William McColl &amp; Philadelphia String Quartet">Mozart On</button>
             <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Fullscreen" aria-label="Fullscreen">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
@@ -5867,9 +5867,10 @@
             <button type="button" class="welcome-mvt-btn active" data-mvt="0" title="I. Beyond the Single Oracle">I. Ensemble</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Director &amp; Raw Dissents">II. Director</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Red-Teaming &amp; Triangulation">III. Red-Team</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Full Manuscripts &amp; Three Depths">IV. Folios</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Full Manuscripts &amp; Five Modes">IV. Folios</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Private Chambers &amp; Open Source">V. Privacy</button>
           </div>
+          <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Philadelphia String Quartet &amp; W. McColl · CC BY-SA 2.0) &nbsp;·&nbsp; Narrator: Studio AI</div>
         </div>
 
         <div class="auth-card welcome-access-card">
@@ -15263,43 +15264,44 @@
       }
     };
 
-    /* Mozartian 70-Second Welcome Film Engine (Canvas + Web Audio Chamber Score + Optional Voice) */
-    const WELCOME_FILM_DURATION = 70;
+    /* Mozartian Welcome Film Engine (Retina Canvas + Literal Mozart K. 581 Chamber Recording + Studio AI Nova Narrator) */
+    const WELCOME_MVT_LEN = 18;
+    const WELCOME_FILM_DURATION = WELCOME_MVT_LEN * 5;
     const WELCOME_FILM_MOVEMENTS = [
       {
         start: 0,
-        end: 14,
+        end: 18,
         roman: "I",
         title: "I. Beyond the Single Oracle",
-        caption: "Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier models on the same prompt at once.",
+        caption: "Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.",
       },
       {
-        start: 14,
-        end: 28,
+        start: 18,
+        end: 36,
         roman: "II",
-        title: "II. The Director & The Raw Dissents",
-        caption: "First, every selected model writes independently in parallel. Then your chosen Director composes one unified synthesis up top — while preserving every individual model's raw argument below.",
+        title: "II. Director Synthesis & Raw Dissents",
+        caption: "First, Claude, ChatGPT, and Gemini run in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo. Then your chosen Director composes one unified brief up top — while keeping every individual model's unedited reply card intact underneath.",
       },
       {
-        start: 28,
-        end: 42,
+        start: 36,
+        end: 54,
         roman: "III",
-        title: "III. Contrarian Red-Teaming & Live Sources",
-        caption: "Grok stress-tests consensus assumptions and social-media blind spots, Perplexity anchors live web citations, and comparing rival architectures exposes hallucinations immediately.",
+        title: "III. Contrarian Red-Teaming & Triangulation",
+        caption: "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures exposes hallucinations immediately.",
       },
       {
-        start: 42,
-        end: 56,
+        start: 54,
+        end: 72,
         roman: "IV",
-        title: "IV. Full Manuscripts & Three Depths",
-        caption: "Upload 200-page policy bills, archival PDFs, or full book manuscripts intact. Move from Brief takeaways to Exhaustive mode with zero time limits, and export formatted PDFs or listen aloud.",
+        title: "IV. Full-Book PDFs, Five Modes & Exhaustive Depth",
+        caption: "Upload two-hundred-plus page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation. Switch fluidly between Ask team, Debate, Review, Brainstorm, and Streamline across Brief, Auto, or Exhaustive depth — with zero time cutoffs for deep scholarly and strategic work.",
       },
       {
-        start: 56,
-        end: 70,
+        start: 72,
+        end: 90,
         roman: "V",
-        title: "V. Private Chambers & MIT Open Source",
-        caption: "Every guest works in an isolated private workspace — and the entire studio is free, MIT open-source software. Sign in with your invited email, or request a guest invitation on this page.",
+        title: "V. Private Chambers, Print PDFs & Open Source",
+        caption: "Each guest works in an isolated private workspace hidden from other guests, and can export formatted PDFs, email briefs directly, or listen aloud on iPhone, Android, Mac, or PC. Model Collab Studio is non-commercial, MIT open-source software — sign in with your invited email, or request a Guest invitation right on this page.",
       },
     ];
 
@@ -15309,14 +15311,39 @@
       lastFrameMs: 0,
       rafId: 0,
       scoreEnabled: true,
-      voiceEnabled: false,
-      lastSpokenMvt: -1,
-      audioCtx: null,
-      nextNoteTime: 0,
-      noteStep: 0,
-      scoreTimer: 0,
+      voiceEnabled: true,
+      activeNarrMvt: -1,
+      narrLoadingMvt: -1,
+      narrEndedMvt: -1,
+      postSpeechPauseSec: 0,
+      sessionToken: 0,
+      narrUrls: new Map(),
+      narrInflight: new Map(),
+      mozartUrl: "/api/welcome-mozart-chamber",
+      mozartAudio: null,
+      narrAudio: null,
       inited: false,
     };
+
+    function ensureWelcomeAudioElements() {
+      if (!welcomeFilm.mozartAudio) {
+        const ma = document.createElement("audio");
+        ma.preload = "auto";
+        ma.loop = true;
+        ma.setAttribute("playsinline", "");
+        ma.style.display = "none";
+        document.body.appendChild(ma);
+        welcomeFilm.mozartAudio = ma;
+      }
+      if (!welcomeFilm.narrAudio) {
+        const na = document.createElement("audio");
+        na.preload = "auto";
+        na.setAttribute("playsinline", "");
+        na.style.display = "none";
+        document.body.appendChild(na);
+        welcomeFilm.narrAudio = na;
+      }
+    }
 
     function getWelcomeThemePalette() {
       const cs = getComputedStyle(document.documentElement);
@@ -15336,92 +15363,136 @@
       };
     }
 
-    function startWelcomeChamberScore() {
-      if (!welcomeFilm.scoreEnabled) return;
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        if (!welcomeFilm.audioCtx) welcomeFilm.audioCtx = new AudioCtx();
-        if (welcomeFilm.audioCtx.state === "suspended") welcomeFilm.audioCtx.resume().catch(() => {});
-        welcomeFilm.nextNoteTime = Math.max(welcomeFilm.audioCtx.currentTime + 0.04, welcomeFilm.nextNoteTime || 0);
-        if (welcomeFilm.scoreTimer) clearInterval(welcomeFilm.scoreTimer);
-        // Mozartian C-major Alberti-bass chamber progression (I - IV - V7 - I - vi - ii - V7 - I)
-        const measures = [
-          [261.63, 392.00, 329.63, 392.00, 523.25, 392.00, 329.63, 392.00],
-          [293.66, 440.00, 349.23, 440.00, 587.33, 440.00, 349.23, 440.00],
-          [246.94, 392.00, 293.66, 392.00, 493.88, 392.00, 349.23, 392.00],
-          [261.63, 392.00, 329.63, 392.00, 523.25, 392.00, 329.63, 392.00],
-          [220.00, 329.63, 261.63, 329.63, 440.00, 329.63, 261.63, 329.63],
-          [293.66, 349.23, 440.00, 349.23, 587.33, 440.00, 349.23, 440.00],
-          [196.00, 392.00, 293.66, 392.00, 493.88, 392.00, 349.23, 392.00],
-          [261.63, 329.63, 392.00, 523.25, 659.25, 523.25, 392.00, 329.63],
-        ];
-        const stepDur = 0.31;
-        welcomeFilm.scoreTimer = setInterval(() => {
-          if (!welcomeFilm.playing || !welcomeFilm.scoreEnabled || !welcomeFilm.audioCtx) return;
-          const ctx = welcomeFilm.audioCtx;
-          while (welcomeFilm.nextNoteTime < ctx.currentTime + 0.35) {
-            const step = welcomeFilm.noteStep++;
-            const bar = measures[Math.floor(step / 8) % measures.length];
-            const freq = bar[step % 8];
-            const isDownbeat = (step % 4) === 0;
-            const t0 = welcomeFilm.nextNoteTime;
-            const osc = ctx.createOscillator();
-            const osc2 = ctx.createOscillator();
-            const filt = ctx.createBiquadFilter();
-            const gain = ctx.createGain();
-            osc.type = "triangle";
-            osc2.type = "sine";
-            osc.frequency.setValueAtTime(freq, t0);
-            osc2.frequency.setValueAtTime(freq * 2, t0);
-            filt.type = "lowpass";
-            filt.frequency.setValueAtTime(isDownbeat ? 1650 : 1280, t0);
-            const peak = isDownbeat ? 0.032 : 0.021;
-            gain.gain.setValueAtTime(0.0001, t0);
-            gain.gain.linearRampToValueAtTime(peak, t0 + 0.014);
-            gain.gain.exponentialRampToValueAtTime(0.0001, t0 + stepDur * 1.45);
-            osc.connect(filt);
-            osc2.connect(filt);
-            filt.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(t0);
-            osc2.start(t0);
-            osc.stop(t0 + stepDur * 1.5);
-            osc2.stop(t0 + stepDur * 1.5);
-            welcomeFilm.nextNoteTime += stepDur;
+    async function resolveWelcomeNarrationUrl(mvtIdx) {
+      if (welcomeFilm.narrUrls.has(mvtIdx)) return welcomeFilm.narrUrls.get(mvtIdx);
+      if (welcomeFilm.narrInflight.has(mvtIdx)) return welcomeFilm.narrInflight.get(mvtIdx);
+      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx];
+      if (!mvt) return "";
+      const job = (async () => {
+        try {
+          const r = await fetch(`/api/welcome-narration/${mvtIdx}`);
+          if (r.ok) {
+            const d = await r.json().catch(() => ({}));
+            if (d && d.url) {
+              welcomeFilm.narrUrls.set(mvtIdx, d.url);
+              return d.url;
+            }
           }
-        }, 120);
-      } catch {}
+        } catch {}
+        try {
+          const r2 = await fetch("/api/tts", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: mvt.caption, voice: "nova" }),
+          });
+          if (r2.ok) {
+            const d2 = await r2.json().catch(() => ({}));
+            if (d2 && d2.url) {
+              welcomeFilm.narrUrls.set(mvtIdx, d2.url);
+              return d2.url;
+            }
+          }
+        } catch {}
+        return "";
+      })().finally(() => {
+        welcomeFilm.narrInflight.delete(mvtIdx);
+      });
+      welcomeFilm.narrInflight.set(mvtIdx, job);
+      return job;
+    }
+
+    function prefetchWelcomeFilmAudio() {
+      ensureWelcomeAudioElements();
+      fetch("/api/welcome-mozart-chamber?meta=1").then(() => {
+        if (welcomeFilm.mozartAudio && !welcomeFilm.mozartAudio.src) {
+          welcomeFilm.mozartAudio.src = welcomeFilm.mozartUrl;
+        }
+      }).catch(() => {});
+      resolveWelcomeNarrationUrl(0).then(() => {
+        [1, 2, 3, 4].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
+      }).catch(() => {});
+    }
+
+    function updateMozartDuckingVolume() {
+      const ma = welcomeFilm.mozartAudio;
+      if (!ma) return;
+      const na = welcomeFilm.narrAudio;
+      const narrSpeaking = Boolean(welcomeFilm.voiceEnabled && welcomeFilm.playing && na && !na.paused && !na.ended);
+      const targetVol = !welcomeFilm.scoreEnabled ? 0 : (narrSpeaking ? 0.14 : 0.34);
+      ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * 0.16));
+    }
+
+    function startWelcomeChamberScore() {
+      ensureWelcomeAudioElements();
+      const ma = welcomeFilm.mozartAudio;
+      if (!ma || !welcomeFilm.scoreEnabled) return;
+      if (!ma.src) ma.src = welcomeFilm.mozartUrl;
+      ma.volume = welcomeFilm.voiceEnabled ? 0.15 : 0.34;
+      ma.play().catch(() => {});
     }
 
     function stopWelcomeChamberScore() {
-      if (welcomeFilm.scoreTimer) {
-        clearInterval(welcomeFilm.scoreTimer);
-        welcomeFilm.scoreTimer = 0;
+      const ma = welcomeFilm.mozartAudio;
+      if (ma) {
+        try { ma.pause(); } catch {}
       }
     }
 
-    function speakWelcomeMovementIfNeeded(mvtIdx) {
+    async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false) {
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
-      if (mvtIdx === welcomeFilm.lastSpokenMvt) return;
-      welcomeFilm.lastSpokenMvt = mvtIdx;
+      if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt)) return;
+      ensureWelcomeAudioElements();
+      const na = welcomeFilm.narrAudio;
+      if (!na) return;
+      try { na.pause(); } catch {}
+      welcomeFilm.narrLoadingMvt = mvtIdx;
+      welcomeFilm.activeNarrMvt = -1;
+      welcomeFilm.narrEndedMvt = -1;
+      welcomeFilm.postSpeechPauseSec = 0;
+      const tok = welcomeFilm.sessionToken;
+      const url = await resolveWelcomeNarrationUrl(mvtIdx);
+      if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled || tok !== welcomeFilm.sessionToken) {
+        welcomeFilm.narrLoadingMvt = -1;
+        return;
+      }
+      if (!url) {
+        welcomeFilm.narrLoadingMvt = -1;
+        welcomeFilm.activeNarrMvt = mvtIdx;
+        welcomeFilm.narrEndedMvt = mvtIdx;
+        return;
+      }
+      na.onended = () => {
+        if (tok !== welcomeFilm.sessionToken) return;
+        welcomeFilm.narrEndedMvt = mvtIdx;
+        welcomeFilm.postSpeechPauseSec = 0;
+      };
+      na.onerror = () => {
+        if (tok !== welcomeFilm.sessionToken) return;
+        welcomeFilm.narrEndedMvt = mvtIdx;
+      };
+      na.src = url;
+      na.currentTime = 0;
+      welcomeFilm.narrLoadingMvt = -1;
+      welcomeFilm.activeNarrMvt = mvtIdx;
       try {
-        if (!("speechSynthesis" in window)) return;
-        window.speechSynthesis.cancel();
-        const m = WELCOME_FILM_MOVEMENTS[mvtIdx];
-        if (!m) return;
-        const utt = new SpeechSynthesisUtterance(m.caption);
-        utt.rate = 1.02;
-        utt.pitch = 1.0;
-        window.speechSynthesis.speak(utt);
-      } catch {}
+        await na.play();
+      } catch {
+        welcomeFilm.narrEndedMvt = mvtIdx;
+      }
     }
 
     function stopWelcomeVoice() {
-      welcomeFilm.lastSpokenMvt = -1;
-      try {
-        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
-      } catch {}
+      welcomeFilm.activeNarrMvt = -1;
+      welcomeFilm.narrLoadingMvt = -1;
+      welcomeFilm.narrEndedMvt = -1;
+      welcomeFilm.postSpeechPauseSec = 0;
+      if (welcomeFilm.narrAudio) {
+        try {
+          welcomeFilm.narrAudio.onended = null;
+          welcomeFilm.narrAudio.onerror = null;
+          welcomeFilm.narrAudio.pause();
+        } catch {}
+      }
     }
 
     function drawWelcomeFilmFrame() {
@@ -15439,8 +15510,8 @@
       ctx.scale(dpr, dpr);
       const pal = getWelcomeThemePalette();
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(4, Math.floor(t / 14));
-      const localT = (t - mvtIdx * 14) / 14;
+      const mvtIdx = Math.min(4, Math.floor(t / WELCOME_MVT_LEN));
+      const localT = (t - mvtIdx * WELCOME_MVT_LEN) / WELCOME_MVT_LEN;
       const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
       // Archival rag paper background
@@ -15791,7 +15862,7 @@
 
     function syncWelcomeFilmUi() {
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(4, Math.floor(t / 14));
+      const mvtIdx = Math.min(4, Math.floor(t / WELCOME_MVT_LEN));
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
       const titleEl = document.getElementById("welcomeFilmMvtTitle");
       if (titleEl) titleEl.textContent = mvt.title;
@@ -15804,7 +15875,7 @@
         const s = Math.floor(t);
         const mm = Math.floor(s / 60);
         const ss = String(s % 60).padStart(2, "0");
-        timeEl.textContent = `${mm}:${ss} / 1:10`;
+        timeEl.textContent = `${mm}:${ss} / 1:30`;
       }
       document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
         btn.classList.toggle("active", Number(btn.dataset.mvt) === mvtIdx);
@@ -15827,38 +15898,81 @@
       if (!welcomeFilm.lastFrameMs) welcomeFilm.lastFrameMs = nowMs;
       const dt = Math.min(0.1, Math.max(0, (nowMs - welcomeFilm.lastFrameMs) / 1000));
       welcomeFilm.lastFrameMs = nowMs;
-      welcomeFilm.t += dt;
+      updateMozartDuckingVolume();
+
+      const curMvt = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+      const mvtStart = curMvt * WELCOME_MVT_LEN;
+      const mvtEnd = (curMvt + 1) * WELCOME_MVT_LEN;
+
+      if (welcomeFilm.voiceEnabled) {
+        if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt) {
+          speakWelcomeMovementIfNeeded(curMvt, true);
+        }
+        const na = welcomeFilm.narrAudio;
+        if (welcomeFilm.narrLoadingMvt === curMvt) {
+          welcomeFilm.t = Math.min(mvtStart + 0.8, welcomeFilm.t + dt * 0.25);
+        } else if (na && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
+          if (Number.isFinite(na.duration) && na.duration > 1) {
+            const prog = Math.max(0, Math.min(1, na.currentTime / na.duration));
+            welcomeFilm.t = mvtStart + prog * (WELCOME_MVT_LEN - 1.15);
+          } else {
+            welcomeFilm.t = Math.min(mvtEnd - 1.2, welcomeFilm.t + dt * 0.85);
+          }
+        } else if (welcomeFilm.narrEndedMvt === curMvt) {
+          welcomeFilm.postSpeechPauseSec += dt;
+          const breatheLen = curMvt === 4 ? 1.8 : 1.15;
+          const tailProg = Math.min(1, welcomeFilm.postSpeechPauseSec / breatheLen);
+          welcomeFilm.t = (mvtEnd - 1.15) + tailProg * 1.15;
+          if (welcomeFilm.postSpeechPauseSec >= breatheLen) {
+            if (curMvt >= 4) {
+              welcomeFilm.t = WELCOME_FILM_DURATION;
+            } else {
+              welcomeFilm.t = mvtEnd + 0.02;
+              speakWelcomeMovementIfNeeded(curMvt + 1, true);
+            }
+          }
+        }
+      } else {
+        welcomeFilm.t += dt;
+      }
+
       if (welcomeFilm.t >= WELCOME_FILM_DURATION) {
         welcomeFilm.t = WELCOME_FILM_DURATION;
         pauseWelcomeFilm();
         const poster = document.getElementById("welcomeFilmPoster");
         const lbl = document.getElementById("welcomeFilmHeroPlayLbl");
-        if (lbl) lbl.textContent = "Replay the 70-Second Film";
+        if (lbl) lbl.textContent = "Replay the Narrated Film";
         if (poster) poster.classList.remove("playing");
         syncWelcomeFilmUi();
         return;
       }
-      const mvtIdx = Math.min(4, Math.floor(welcomeFilm.t / 14));
-      speakWelcomeMovementIfNeeded(mvtIdx);
       syncWelcomeFilmUi();
       welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
     }
 
     function playWelcomeFilm() {
+      ensureWelcomeAudioElements();
       if (welcomeFilm.t >= WELCOME_FILM_DURATION - 0.15) {
         welcomeFilm.t = 0;
-        welcomeFilm.lastSpokenMvt = -1;
+        if (welcomeFilm.mozartAudio) {
+          try { welcomeFilm.mozartAudio.currentTime = 0; } catch {}
+        }
       }
+      welcomeFilm.sessionToken += 1;
       welcomeFilm.playing = true;
       welcomeFilm.lastFrameMs = performance.now();
+      const mvtIdx = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
       startWelcomeChamberScore();
-      speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+      if (welcomeFilm.voiceEnabled) {
+        speakWelcomeMovementIfNeeded(mvtIdx, true);
+      }
       syncWelcomeFilmUi();
       if (welcomeFilm.rafId) cancelAnimationFrame(welcomeFilm.rafId);
       welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
     }
 
     function pauseWelcomeFilm() {
+      welcomeFilm.sessionToken += 1;
       welcomeFilm.playing = false;
       welcomeFilm.lastFrameMs = 0;
       if (welcomeFilm.rafId) {
@@ -15891,9 +16005,14 @@
       if (canvas) canvas.onclick = togglePlay;
       if (scrub) {
         scrub.oninput = () => {
-          welcomeFilm.t = Number(scrub.value) || 0;
-          welcomeFilm.lastSpokenMvt = -1;
-          if (welcomeFilm.playing) speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+          const newT = Number(scrub.value) || 0;
+          const prevMvt = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+          const nextMvt = Math.min(4, Math.floor(newT / WELCOME_MVT_LEN));
+          welcomeFilm.t = newT;
+          if (welcomeFilm.playing && welcomeFilm.voiceEnabled && nextMvt !== prevMvt) {
+            welcomeFilm.sessionToken += 1;
+            speakWelcomeMovementIfNeeded(nextMvt, true);
+          }
           syncWelcomeFilmUi();
         };
       }
@@ -15901,7 +16020,7 @@
         scoreBtn.onclick = () => {
           welcomeFilm.scoreEnabled = !welcomeFilm.scoreEnabled;
           scoreBtn.classList.toggle("active", welcomeFilm.scoreEnabled);
-          scoreBtn.textContent = welcomeFilm.scoreEnabled ? "Score On" : "Score Muted";
+          scoreBtn.textContent = welcomeFilm.scoreEnabled ? "Mozart On" : "Mozart Muted";
           if (welcomeFilm.scoreEnabled && welcomeFilm.playing) startWelcomeChamberScore();
           else stopWelcomeChamberScore();
         };
@@ -15910,10 +16029,10 @@
         voiceBtn.onclick = () => {
           welcomeFilm.voiceEnabled = !welcomeFilm.voiceEnabled;
           voiceBtn.classList.toggle("active", welcomeFilm.voiceEnabled);
-          voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Voice On" : "Voice Off";
+          voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Narrator On" : "Narrator Muted";
           if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
-            welcomeFilm.lastSpokenMvt = -1;
-            speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / 14)));
+            welcomeFilm.sessionToken += 1;
+            speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), true);
           } else {
             stopWelcomeVoice();
           }
@@ -15930,9 +16049,11 @@
       document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
         btn.onclick = () => {
           const idx = Math.max(0, Math.min(4, Number(btn.dataset.mvt) || 0));
-          welcomeFilm.t = idx * 14 + 0.05;
-          welcomeFilm.lastSpokenMvt = -1;
-          if (welcomeFilm.playing) speakWelcomeMovementIfNeeded(idx);
+          welcomeFilm.t = idx * WELCOME_MVT_LEN + 0.05;
+          if (welcomeFilm.playing && welcomeFilm.voiceEnabled) {
+            welcomeFilm.sessionToken += 1;
+            speakWelcomeMovementIfNeeded(idx, true);
+          }
           syncWelcomeFilmUi();
         };
       });
@@ -15941,6 +16062,7 @@
           if (state.user || !state.cloudMode) closeAuthModal();
         };
       }
+      prefetchWelcomeFilmAudio();
       syncWelcomeFilmUi();
     }
 

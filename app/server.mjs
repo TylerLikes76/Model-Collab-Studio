@@ -8808,6 +8808,54 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    const welcomeNarrMatch = url.pathname.match(/^\/api\/welcome-narration\/([0-4])$/);
+    if (req.method === "GET" && welcomeNarrMatch) {
+      const segIdx = Number(welcomeNarrMatch[1]);
+      try {
+        const asset = await ensureWelcomeNarrationAsset(segIdx);
+        if (!asset || !asset.filePath || !fs.existsSync(asset.filePath)) {
+          sendJson(res, 502, { error: "Studio AI narrator audio unavailable." });
+          return;
+        }
+        if (url.searchParams.get("stream") === "1") {
+          streamAudioFileWithRanges(req, res, asset.filePath, asset.mime);
+          return;
+        }
+        sendJson(res, 200, {
+          ok: true,
+          idx: segIdx,
+          voice: "nova",
+          url: `/api/welcome-narration/${segIdx}?stream=1`,
+        });
+      } catch (err) {
+        sendJson(res, 502, { error: err instanceof Error ? err.message : "Could not generate welcome narration." });
+      }
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/welcome-mozart-chamber") {
+      try {
+        const asset = await ensureWelcomeMozartChamberAsset();
+        if (!asset || !asset.filePath || !fs.existsSync(asset.filePath)) {
+          sendJson(res, 502, { error: "Mozart chamber recording unavailable." });
+          return;
+        }
+        if (url.searchParams.get("meta") === "1") {
+          sendJson(res, 200, {
+            ok: true,
+            url: "/api/welcome-mozart-chamber",
+            work: "W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto)",
+            performers: "William McColl, clarinet & Philadelphia String Quartet",
+          });
+          return;
+        }
+        streamAudioFileWithRanges(req, res, asset.filePath, asset.mime);
+      } catch (err) {
+        sendJson(res, 502, { error: err instanceof Error ? err.message : "Could not stream Mozart chamber audio." });
+      }
+      return;
+    }
+
     const reqUser = getRequestUser(req);
     if (CLOUD_MODE && url.pathname.startsWith("/api/") && !reqUser) {
       sendJson(res, 401, { error: "Please sign in to continue.", authRequired: true });
@@ -11803,6 +11851,241 @@ function performRestart() {
   server.close(launchNext);
   setTimeout(launchNext, 600);
 }
+
+const WELCOME_FILM_NARRATION_SCRIPTS = [
+  "Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.",
+  "First, Claude, ChatGPT, and Gemini run in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo. Then your chosen Director composes one unified brief up top — while keeping every individual model's unedited reply card intact underneath.",
+  "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures exposes hallucinations immediately.",
+  "Upload two-hundred-plus page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation. Switch fluidly between Ask team, Debate, Review, Brainstorm, and Streamline across Brief, Auto, or Exhaustive depth — with zero time cutoffs for deep scholarly and strategic work.",
+  "Each guest works in an isolated private workspace hidden from other guests, and can export formatted PDFs, email briefs directly, or listen aloud on iPhone, Android, Mac, or PC. Model Collab Studio is non-commercial, MIT open-source software — sign in with your invited email, or request a Guest invitation right on this page.",
+];
+
+const welcomeNarrationInflight = new Map();
+let welcomeMozartInflight = null;
+
+function streamAudioFileWithRanges(req, res, filePath, mime = "audio/mpeg") {
+  const stat = fs.statSync(filePath);
+  const baseHeaders = {
+    "Content-Type": mime,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=86400",
+  };
+  const range = req.headers.range;
+  if (range) {
+    const m = String(range).match(/bytes=(\d*)-(\d*)/);
+    if (m) {
+      const start = m[1] ? Number(m[1]) : 0;
+      const end = m[2] ? Math.min(Number(m[2]), stat.size - 1) : stat.size - 1;
+      if (start <= end && start < stat.size) {
+        res.writeHead(206, {
+          ...baseHeaders,
+          "Content-Range": `bytes ${start}-${end}/${stat.size}`,
+          "Content-Length": end - start + 1,
+        });
+        fs.createReadStream(filePath, { start, end }).pipe(res);
+        return;
+      }
+    }
+  }
+  res.writeHead(200, { ...baseHeaders, "Content-Length": stat.size });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+async function ensureWelcomeNarrationAsset(segIdx) {
+  const idx = Number(segIdx);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= WELCOME_FILM_NARRATION_SCRIPTS.length) {
+    throw new Error("Invalid welcome narration segment.");
+  }
+  const scriptText = WELCOME_FILM_NARRATION_SCRIPTS[idx];
+  const voice = "nova";
+  const hash = crypto.createHash("sha256").update(`welcome_nova_v3|${voice}|${scriptText}`).digest("hex").slice(0, 20);
+  if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+  const mp3Path = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.mp3`);
+  const wavPath = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.wav`);
+  if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 1000) {
+    return { filePath: mp3Path, mime: "audio/mpeg" };
+  }
+  if (fs.existsSync(wavPath) && fs.statSync(wavPath).size > 1000) {
+    return { filePath: wavPath, mime: "audio/wav" };
+  }
+  if (welcomeNarrationInflight.has(idx)) {
+    return welcomeNarrationInflight.get(idx);
+  }
+  const job = (async () => {
+    const apiKey = String(loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
+    if (!apiKey) throw new Error("Host OpenRouter API key not configured for Studio AI narration.");
+    const headers = openrouterHeaders(apiKey);
+    let lastErr = "Studio AI Voice did not return audio.";
+
+    for (const ttsModel of ["openai/gpt-4o-mini-tts", "openai/tts-1"]) {
+      try {
+        const payload = {
+          model: ttsModel,
+          input: scriptText,
+          voice,
+          response_format: "mp3",
+          ...(ttsModel === "openai/gpt-4o-mini-tts"
+            ? { instructions: "Speak in a warm, poised, inviting female narrator voice with clear literary phrasing and unhurried classical grace." }
+            : {}),
+        };
+        const ttsResp = await fetch(`${OR_API_BASE}/audio/speech`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(90000),
+        });
+        if (!ttsResp.ok) {
+          const errTxt = await ttsResp.text().catch(() => "");
+          lastErr = `${ttsModel} HTTP ${ttsResp.status}${errTxt ? ": " + errTxt.slice(0, 120) : ""}`;
+          continue;
+        }
+        const ct = String(ttsResp.headers.get("content-type") || "").toLowerCase();
+        if (ct.includes("application/json")) {
+          const jd = await ttsResp.json().catch(() => null);
+          if (jd?.audio && typeof jd.audio === "string" && jd.audio.length > 400) {
+            const buf = Buffer.from(jd.audio, "base64");
+            fs.writeFileSync(mp3Path, buf);
+            return { filePath: mp3Path, mime: "audio/mpeg" };
+          }
+          continue;
+        }
+        const audioBuf = Buffer.from(await ttsResp.arrayBuffer());
+        if (audioBuf.length > 1000) {
+          fs.writeFileSync(mp3Path, audioBuf);
+          return { filePath: mp3Path, mime: "audio/mpeg" };
+        }
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+
+    const wrapPcmWav = (pcmBuf, sampleRate = 24000) => {
+      const header = Buffer.alloc(44);
+      header.write("RIFF", 0);
+      header.writeUInt32LE(36 + pcmBuf.length, 4);
+      header.write("WAVE", 8);
+      header.write("fmt ", 12);
+      header.writeUInt32LE(16, 16);
+      header.writeUInt16LE(1, 20);
+      header.writeUInt16LE(1, 22);
+      header.writeUInt32LE(sampleRate, 24);
+      header.writeUInt32LE(sampleRate * 2, 28);
+      header.writeUInt16LE(2, 32);
+      header.writeUInt16LE(16, 34);
+      header.write("data", 36);
+      header.writeUInt32LE(pcmBuf.length, 40);
+      return Buffer.concat([header, pcmBuf]);
+    };
+
+    for (const modelId of ["openai/gpt-audio-mini", "openai/gpt-audio", "openai/gpt-4o-mini-audio-preview"]) {
+      try {
+        const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            model: modelId,
+            stream: true,
+            modalities: ["text", "audio"],
+            audio: { voice, format: "pcm16" },
+            messages: [
+              {
+                role: "system",
+                content: "You are a warm, poised, articulate female documentary narrator. Read the user text aloud verbatim with inviting warmth and unhurried classical grace. Do not add any extra words, commentary, introduction, or closing remarks—read only the exact text provided.",
+              },
+              { role: "user", content: scriptText },
+            ],
+          }),
+          signal: AbortSignal.timeout(120000),
+        });
+        if (!resp.ok) continue;
+        const sseText = await resp.text();
+        const pcmParts = [];
+        for (const rawLine of sseText.split(/\r?\n/)) {
+          const line = rawLine.trim();
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload || payload === "[DONE]") continue;
+          try {
+            const obj = JSON.parse(payload);
+            const b64 = obj?.choices?.[0]?.delta?.audio?.data || obj?.choices?.[0]?.message?.audio?.data || "";
+            if (b64 && typeof b64 === "string") pcmParts.push(Buffer.from(b64, "base64"));
+          } catch {}
+        }
+        const pcmBuf = pcmParts.length ? Buffer.concat(pcmParts) : Buffer.alloc(0);
+        if (pcmBuf.length > 1000) {
+          fs.writeFileSync(wavPath, wrapPcmWav(pcmBuf, 24000));
+          return { filePath: wavPath, mime: "audio/wav" };
+        }
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+    throw new Error(lastErr);
+  })().finally(() => {
+    welcomeNarrationInflight.delete(idx);
+  });
+  welcomeNarrationInflight.set(idx, job);
+  return job;
+}
+
+async function ensureWelcomeMozartChamberAsset() {
+  if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
+  const mp3Path = path.join(GENERATED_DIR, "welcome_mozart_k581_larghetto.mp3");
+  if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 50000) {
+    return { filePath: mp3Path, mime: "audio/mpeg" };
+  }
+  if (welcomeMozartInflight) return welcomeMozartInflight;
+  welcomeMozartInflight = (async () => {
+    const ua = "ModelCollabStudio/4.2 (https://www.modelcollabstudio.com; MIT Open Source)";
+    const titles = [
+      "File:Wolfgang_Amadeus_Mozart_-_Clarinet_Quintet_-_2._Larghetto.ogg",
+      "File:Wolfgang_Amadeus_Mozart_-_Clarinet_Quintet_-_1._Allegro.ogg",
+      "File:Wolfgang_Amadeus_Mozart_-_Flute_Quartet_No._1_in_D_Major_-_3._Rondeau_-_Allegro.ogg",
+    ];
+    const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles.join("|"))}&prop=videoinfo&viprop=url|derivatives&format=json`;
+    const metaResp = await fetch(apiUrl, {
+      headers: { "User-Agent": ua },
+      signal: AbortSignal.timeout(25000),
+    });
+    if (!metaResp.ok) throw new Error(`Wikimedia API HTTP ${metaResp.status}`);
+    const metaJson = await metaResp.json();
+    const pages = Object.values(metaJson?.query?.pages || {});
+    pages.sort((a, b) => String(a?.title || "").indexOf("Larghetto") !== -1 ? -1 : (String(b?.title || "").indexOf("Larghetto") !== -1 ? 1 : 0));
+    let mp3Url = "";
+    for (const pg of pages) {
+      const vi = Array.isArray(pg?.videoinfo) ? pg.videoinfo[0] : null;
+      const derivs = Array.isArray(vi?.derivatives) ? vi.derivatives : [];
+      const mp3Deriv = derivs.find((d) => d && (String(d.type || "").includes("mpeg") || String(d.src || "").endsWith(".mp3")));
+      if (mp3Deriv && mp3Deriv.src) {
+        mp3Url = mp3Deriv.src;
+        break;
+      }
+    }
+    if (!mp3Url) throw new Error("Could not locate MP3 transcode for Mozart Clarinet Quintet K. 581.");
+    const dlResp = await fetch(mp3Url, {
+      headers: { "User-Agent": ua },
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!dlResp.ok) throw new Error(`Mozart MP3 download HTTP ${dlResp.status}`);
+    const buf = Buffer.from(await dlResp.arrayBuffer());
+    if (buf.length < 50000) throw new Error("Downloaded Mozart MP3 was unexpectedly small.");
+    const tmpPath = `${mp3Path}.tmp`;
+    fs.writeFileSync(tmpPath, buf);
+    fs.renameSync(tmpPath, mp3Path);
+    return { filePath: mp3Path, mime: "audio/mpeg" };
+  })().finally(() => {
+    welcomeMozartInflight = null;
+  });
+  return welcomeMozartInflight;
+}
+
+setTimeout(() => {
+  ensureWelcomeMozartChamberAsset().catch(() => {});
+  [0, 1, 2, 3, 4].reduce(
+    (chain, idx) => chain.then(() => ensureWelcomeNarrationAsset(idx).catch(() => {})),
+    Promise.resolve()
+  );
+}, 1200).unref?.();
 
 fs.watchFile(__filename, { interval: 1000 }, (curr, prev) => {
   if (restarting || curr.mtimeMs === prev.mtimeMs) return;
