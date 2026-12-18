@@ -8808,7 +8808,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    const welcomeNarrMatch = url.pathname.match(/^\/api\/welcome-narration\/([0-4])$/);
+    const welcomeNarrMatch = url.pathname.match(/^\/api\/welcome-narration\/([0-6])$/);
     if (req.method === "GET" && welcomeNarrMatch) {
       const segIdx = Number(welcomeNarrMatch[1]);
       try {
@@ -8824,7 +8824,8 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, {
           ok: true,
           idx: segIdx,
-          voice: "nova",
+          voice: asset.voice || "marin",
+          model: asset.model || "openai/gpt-audio",
           url: `/api/welcome-narration/${segIdx}?stream=1`,
         });
       } catch (err) {
@@ -8845,7 +8846,7 @@ const server = http.createServer(async (req, res) => {
             ok: true,
             url: "/api/welcome-mozart-chamber",
             work: "W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto)",
-            performers: "William McColl, clarinet & Philadelphia String Quartet",
+            performers: "Vlad Weverbergh (Stadler basset clarinet) & Terra Nova Collective",
           });
           return;
         }
@@ -10323,9 +10324,9 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { error: "No text provided to narrate." });
         return;
       }
-      const allowedVoices = ["alloy", "ash", "ballad", "coral", "echo", "fable", "onyx", "nova", "sage", "shimmer", "verse"];
-      const reqVoice = String(body.voice || "alloy").toLowerCase().trim();
-      const voice = allowedVoices.includes(reqVoice) ? reqVoice : "alloy";
+      const allowedVoices = ["alloy", "ash", "ballad", "cedar", "coral", "echo", "fable", "marin", "onyx", "nova", "sage", "shimmer", "verse"];
+      const reqVoice = String(body.voice || "marin").toLowerCase().trim();
+      const voice = allowedVoices.includes(reqVoice) ? reqVoice : "marin";
       const runAuthCtx = resolveAuthRunContext(reqUser);
       if (!runAuthCtx.ok) {
         sendJson(res, runAuthCtx.status || 403, { error: runAuthCtx.error || "Not authorized for AI Voice narration." });
@@ -10432,7 +10433,7 @@ const server = http.createServer(async (req, res) => {
 
       const lineup = await getLineupAudioModels(apiKey).catch(() => []);
       const candidateIds = [];
-      for (const fb of ["openai/gpt-audio-mini", "openai/gpt-audio", "openai/gpt-4o-mini-audio-preview"]) {
+      for (const fb of ["openai/gpt-audio", "openai/gpt-4o-audio-preview", "openai/gpt-audio-mini"]) {
         if (!candidateIds.includes(fb)) candidateIds.push(fb);
       }
       for (const m of lineup) {
@@ -11854,10 +11855,12 @@ function performRestart() {
 
 const WELCOME_FILM_NARRATION_SCRIPTS = [
   "Many Voices, One Score. Ask a single AI a hard question, and it smooths uncertainty into polite conventional wisdom. Model Collab Studio convenes rival frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — with one unified Director synthesis above, and every model's raw, unedited dissent preserved below.",
-  "First, Claude, ChatGPT, and Gemini run in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo. Then your chosen Director composes one unified brief up top — while keeping every individual model's unedited reply card intact underneath.",
-  "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures exposes hallucinations immediately.",
+  "Three fixed Primary Models — Claude, ChatGPT, and Gemini — anchor the Studio and serve as your Directors. Around them sit six built-in Secondary specialists — DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo — and Secondary models are infinitely customizable: add Qwen, Llama, Gemma, Cohere, Phi, Nemotron, or hundreds of OpenRouter models anytime.",
+  "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures side by side exposes hallucinations immediately.",
   "Upload two-hundred-plus page policy bills, opposition packets, archival sources, or typeset book manuscripts without silent mid-document truncation. Switch fluidly between Ask team, Debate, Review, Brainstorm, and Streamline across Brief, Auto, or Exhaustive depth — with zero time cutoffs for deep scholarly and strategic work.",
-  "Each guest works in an isolated private workspace hidden from other guests, and can export formatted PDFs, email briefs directly, or listen aloud on iPhone, Android, Mac, or PC. Model Collab Studio is non-commercial, MIT open-source software — sign in with your invited email, or request a Guest invitation right on this page.",
+  "Model Collab Studio comes in two editions. The Cloud Version runs in any browser on iPhone, Android, Mac, or PC through one OpenRouter key, letting a Host invite Guests into isolated private workspaces. The Local Version runs directly on your own computer, driving your personal Claude, ChatGPT, and Gemini subscriptions alongside OpenRouter specialists — with optional Cloud Sync uniting both.",
+  "Apart from joining as an invited Guest, anyone can visit GitHub, download the open-source files, and become an independent Host with zero permission required. Launch your own Local Version on Mac or PC in minutes, or deploy your own Cloud Version on Render with your own OpenRouter key to invite your own circle of Guests.",
+  "Every Guest works inside an isolated private workspace with formatted print PDFs, direct email sharing, and studio read-aloud. Sign in or request a Guest invitation right on this page — or scroll down to our step-by-step GitHub guide to run Model Collab Studio independently on your own computer.",
 ];
 
 const welcomeNarrationInflight = new Map();
@@ -11897,16 +11900,16 @@ async function ensureWelcomeNarrationAsset(segIdx) {
     throw new Error("Invalid welcome narration segment.");
   }
   const scriptText = WELCOME_FILM_NARRATION_SCRIPTS[idx];
-  const voice = "nova";
-  const hash = crypto.createHash("sha256").update(`welcome_nova_v3|${voice}|${scriptText}`).digest("hex").slice(0, 20);
+  const preferredVoice = "marin";
+  const hash = crypto.createHash("sha256").update(`welcome_marin_hd_v5|${preferredVoice}|${scriptText}`).digest("hex").slice(0, 20);
   if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
-  const mp3Path = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.mp3`);
   const wavPath = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.wav`);
-  if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 1000) {
-    return { filePath: mp3Path, mime: "audio/mpeg" };
+  const mp3Path = path.join(GENERATED_DIR, `welcome_narr_${idx}_${hash}.mp3`);
+  if (fs.existsSync(wavPath) && fs.statSync(wavPath).size > 2000) {
+    return { filePath: wavPath, mime: "audio/wav", voice: preferredVoice, model: "openai/gpt-audio" };
   }
-  if (fs.existsSync(wavPath) && fs.statSync(wavPath).size > 1000) {
-    return { filePath: wavPath, mime: "audio/wav" };
+  if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 2000) {
+    return { filePath: mp3Path, mime: "audio/mpeg", voice: preferredVoice, model: "openai/gpt-4o-mini-tts" };
   }
   if (welcomeNarrationInflight.has(idx)) {
     return welcomeNarrationInflight.get(idx);
@@ -11916,48 +11919,6 @@ async function ensureWelcomeNarrationAsset(segIdx) {
     if (!apiKey) throw new Error("Host OpenRouter API key not configured for Studio AI narration.");
     const headers = openrouterHeaders(apiKey);
     let lastErr = "Studio AI Voice did not return audio.";
-
-    for (const ttsModel of ["openai/gpt-4o-mini-tts", "openai/tts-1"]) {
-      try {
-        const payload = {
-          model: ttsModel,
-          input: scriptText,
-          voice,
-          response_format: "mp3",
-          ...(ttsModel === "openai/gpt-4o-mini-tts"
-            ? { instructions: "Speak in a warm, poised, inviting female narrator voice with clear literary phrasing and unhurried classical grace." }
-            : {}),
-        };
-        const ttsResp = await fetch(`${OR_API_BASE}/audio/speech`, {
-          method: "POST",
-          headers,
-          body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(90000),
-        });
-        if (!ttsResp.ok) {
-          const errTxt = await ttsResp.text().catch(() => "");
-          lastErr = `${ttsModel} HTTP ${ttsResp.status}${errTxt ? ": " + errTxt.slice(0, 120) : ""}`;
-          continue;
-        }
-        const ct = String(ttsResp.headers.get("content-type") || "").toLowerCase();
-        if (ct.includes("application/json")) {
-          const jd = await ttsResp.json().catch(() => null);
-          if (jd?.audio && typeof jd.audio === "string" && jd.audio.length > 400) {
-            const buf = Buffer.from(jd.audio, "base64");
-            fs.writeFileSync(mp3Path, buf);
-            return { filePath: mp3Path, mime: "audio/mpeg" };
-          }
-          continue;
-        }
-        const audioBuf = Buffer.from(await ttsResp.arrayBuffer());
-        if (audioBuf.length > 1000) {
-          fs.writeFileSync(mp3Path, audioBuf);
-          return { filePath: mp3Path, mime: "audio/mpeg" };
-        }
-      } catch (e) {
-        lastErr = e instanceof Error ? e.message : String(e);
-      }
-    }
 
     const wrapPcmWav = (pcmBuf, sampleRate = 24000) => {
       const header = Buffer.alloc(44);
@@ -11977,7 +11938,16 @@ async function ensureWelcomeNarrationAsset(segIdx) {
       return Buffer.concat([header, pcmBuf]);
     };
 
-    for (const modelId of ["openai/gpt-audio-mini", "openai/gpt-audio", "openai/gpt-4o-mini-audio-preview"]) {
+    // Primary Tier: Full Flagship OpenAI Audio Model (openai/gpt-audio -> gpt-4o-audio-preview) with flagship natural female voice (marin -> coral)
+    const flagshipAttempts = [
+      { modelId: "openai/gpt-audio", voice: "marin" },
+      { modelId: "openai/gpt-audio", voice: "coral" },
+      { modelId: "openai/gpt-4o-audio-preview", voice: "coral" },
+      { modelId: "openai/gpt-audio-mini", voice: "marin" },
+      { modelId: "openai/gpt-audio-mini", voice: "coral" },
+    ];
+
+    for (const { modelId, voice } of flagshipAttempts) {
       try {
         const resp = await fetch(`${OR_API_BASE}/chat/completions`, {
           method: "POST",
@@ -11990,14 +11960,18 @@ async function ensureWelcomeNarrationAsset(segIdx) {
             messages: [
               {
                 role: "system",
-                content: "You are a warm, poised, articulate female documentary narrator. Read the user text aloud verbatim with inviting warmth and unhurried classical grace. Do not add any extra words, commentary, introduction, or closing remarks—read only the exact text provided.",
+                content: "You are an intimate, warm, cultured female documentary narrator recorded on a studio ribbon microphone for a classical arts and scholarship film. Read the user passage aloud verbatim with resonant chest warmth, natural breathing room at em-dashes and periods, and poised, unhurried musicality. Pronounce 'Qwen' as 'Kwen' and 'OpenRouter' clearly. Never add any extra words, greetings, commentary, or closing remarks—speak only the exact passage provided.",
               },
               { role: "user", content: scriptText },
             ],
           }),
           signal: AbortSignal.timeout(120000),
         });
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          const errTxt = await resp.text().catch(() => "");
+          lastErr = `${modelId} (${voice}) HTTP ${resp.status}${errTxt ? ": " + errTxt.slice(0, 120) : ""}`;
+          continue;
+        }
         const sseText = await resp.text();
         const pcmParts = [];
         for (const rawLine of sseText.split(/\r?\n/)) {
@@ -12012,9 +11986,40 @@ async function ensureWelcomeNarrationAsset(segIdx) {
           } catch {}
         }
         const pcmBuf = pcmParts.length ? Buffer.concat(pcmParts) : Buffer.alloc(0);
-        if (pcmBuf.length > 1000) {
-          fs.writeFileSync(wavPath, wrapPcmWav(pcmBuf, 24000));
-          return { filePath: wavPath, mime: "audio/wav" };
+        if (pcmBuf.length > 2000) {
+          const tmpWav = `${wavPath}.tmp`;
+          fs.writeFileSync(tmpWav, wrapPcmWav(pcmBuf, 24000));
+          fs.renameSync(tmpWav, wavPath);
+          return { filePath: wavPath, mime: "audio/wav", voice, model: modelId };
+        }
+      } catch (e) {
+        lastErr = e instanceof Error ? e.message : String(e);
+      }
+    }
+
+    // Secondary Fallback Tier: Dedicated /audio/speech endpoint if exposed
+    for (const ttsModel of ["openai/gpt-4o-mini-tts", "openai/tts-1-hd", "openai/tts-1"]) {
+      try {
+        const payload = {
+          model: ttsModel,
+          input: scriptText,
+          voice: ttsModel === "openai/gpt-4o-mini-tts" ? "marin" : "nova",
+          response_format: "mp3",
+          ...(ttsModel === "openai/gpt-4o-mini-tts"
+            ? { instructions: "Speak in an intimate, warm, cultured female documentary voice with rich chest resonance, natural breath pauses, and unhurried classical grace." }
+            : {}),
+        };
+        const ttsResp = await fetch(`${OR_API_BASE}/audio/speech`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(90000),
+        });
+        if (!ttsResp.ok) continue;
+        const audioBuf = Buffer.from(await ttsResp.arrayBuffer());
+        if (audioBuf.length > 2000) {
+          fs.writeFileSync(mp3Path, audioBuf);
+          return { filePath: mp3Path, mime: "audio/mpeg", voice: payload.voice, model: ttsModel };
         }
       } catch (e) {
         lastErr = e instanceof Error ? e.message : String(e);
@@ -12030,19 +12035,20 @@ async function ensureWelcomeNarrationAsset(segIdx) {
 
 async function ensureWelcomeMozartChamberAsset() {
   if (!fs.existsSync(GENERATED_DIR)) fs.mkdirSync(GENERATED_DIR, { recursive: true });
-  const mp3Path = path.join(GENERATED_DIR, "welcome_mozart_k581_larghetto.mp3");
+  const mp3Path = path.join(GENERATED_DIR, "welcome_mozart_k581_basset_larghetto_v2.mp3");
   if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).size > 50000) {
     return { filePath: mp3Path, mime: "audio/mpeg" };
   }
   if (welcomeMozartInflight) return welcomeMozartInflight;
   welcomeMozartInflight = (async () => {
     const ua = "ModelCollabStudio/4.2 (https://www.modelcollabstudio.com; MIT Open Source)";
-    const titles = [
-      "File:Wolfgang_Amadeus_Mozart_-_Clarinet_Quintet_-_2._Larghetto.ogg",
-      "File:Wolfgang_Amadeus_Mozart_-_Clarinet_Quintet_-_1._Allegro.ogg",
-      "File:Wolfgang_Amadeus_Mozart_-_Flute_Quartet_No._1_in_D_Major_-_3._Rondeau_-_Allegro.ogg",
+    // Prioritize Vlad Weverbergh & Terra Nova Collective's modern digital studio recording on authentic Stadler Basset Clarinet (CC BY-SA 4.0)
+    const orderedTitles = [
+      "File:Mozart Quintett Bassettklarinette Larghetto.ogg",
+      "File:Mozart Quintett Bassettklarinette Allegro.ogg",
+      "File:Wolfgang Amadeus Mozart - Clarinet Quintet - 2. Larghetto.ogg",
     ];
-    const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(titles.join("|"))}&prop=videoinfo&viprop=url|derivatives&format=json`;
+    const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(orderedTitles.join("|"))}&prop=videoinfo&viprop=url|derivatives&format=json`;
     const metaResp = await fetch(apiUrl, {
       headers: { "User-Agent": ua },
       signal: AbortSignal.timeout(25000),
@@ -12050,14 +12056,21 @@ async function ensureWelcomeMozartChamberAsset() {
     if (!metaResp.ok) throw new Error(`Wikimedia API HTTP ${metaResp.status}`);
     const metaJson = await metaResp.json();
     const pages = Object.values(metaJson?.query?.pages || {});
-    pages.sort((a, b) => String(a?.title || "").indexOf("Larghetto") !== -1 ? -1 : (String(b?.title || "").indexOf("Larghetto") !== -1 ? 1 : 0));
+    const rankPage = (pg) => {
+      const t = String(pg?.title || "").replace(/_/g, " ");
+      const idx = orderedTitles.findIndex((ot) => ot.replace(/_/g, " ") === t);
+      return idx === -1 ? 99 : idx;
+    };
+    pages.sort((a, b) => rankPage(a) - rankPage(b));
     let mp3Url = "";
     for (const pg of pages) {
       const vi = Array.isArray(pg?.videoinfo) ? pg.videoinfo[0] : null;
       const derivs = Array.isArray(vi?.derivatives) ? vi.derivatives : [];
-      const mp3Deriv = derivs.find((d) => d && (String(d.type || "").includes("mpeg") || String(d.src || "").endsWith(".mp3")));
-      if (mp3Deriv && mp3Deriv.src) {
-        mp3Url = mp3Deriv.src;
+      const mp3Derivs = derivs
+        .filter((d) => d && d.src && (String(d.type || "").includes("mpeg") || String(d.src || "").endsWith(".mp3")))
+        .sort((a, b) => Number(b.bandwidth || 0) - Number(a.bandwidth || 0));
+      if (mp3Derivs.length && mp3Derivs[0].src) {
+        mp3Url = mp3Derivs[0].src;
         break;
       }
     }
@@ -12081,7 +12094,7 @@ async function ensureWelcomeMozartChamberAsset() {
 
 setTimeout(() => {
   ensureWelcomeMozartChamberAsset().catch(() => {});
-  [0, 1, 2, 3, 4].reduce(
+  [0, 1, 2, 3, 4, 5, 6].reduce(
     (chain, idx) => chain.then(() => ensureWelcomeNarrationAsset(idx).catch(() => {})),
     Promise.resolve()
   );

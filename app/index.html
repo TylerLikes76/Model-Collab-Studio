@@ -3722,8 +3722,8 @@
     }
     .welcome-movements-bar {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 5px;
     }
     .welcome-mvt-btn {
       padding: 5px 6px;
@@ -3863,6 +3863,145 @@
       line-height: 1.54;
       color: var(--muted);
     }
+    .welcome-jump-link {
+      display: inline-block;
+      margin-top: 6px;
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .welcome-jump-link:hover { text-decoration: underline; }
+    .welcome-diptych-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .welcome-diptych-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 20px 20px 19px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .welcome-diptych-kicker {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .welcome-diptych-title {
+      margin: 0;
+      font-family: var(--font-reading);
+      font-size: 20px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: var(--text);
+    }
+    .welcome-diptych-desc {
+      margin: 0;
+      font-size: 13.2px;
+      line-height: 1.56;
+      color: var(--muted);
+    }
+    .welcome-chip-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-top: 2px;
+    }
+    .welcome-chip-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3.5px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .welcome-chip-pill.primary-pill {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--card);
+    }
+    .welcome-chip-pill.custom-pill {
+      border-style: dashed;
+      color: var(--muted);
+    }
+    .welcome-step-list {
+      list-style: none;
+      margin: 2px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .welcome-step-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13px;
+      line-height: 1.52;
+      color: var(--muted);
+    }
+    .welcome-step-item strong { color: var(--text); }
+    .welcome-step-num {
+      flex-shrink: 0;
+      width: 22px;
+      height: 22px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-family: var(--font-reading);
+      font-style: italic;
+      font-weight: 600;
+      font-size: 12.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+      background: var(--bg);
+    }
+    .welcome-code-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11.5px;
+      padding: 1.5px 6px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+    }
+    .welcome-gh-banner {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .welcome-gh-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 15px;
+      border-radius: 999px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+    .welcome-gh-btn:hover { opacity: 0.9; }
     .welcome-colophon {
       text-align: center;
       padding-top: 12px;
@@ -3893,11 +4032,15 @@
       margin-left: auto;
     }
     @media (max-width: 960px) {
-      .welcome-stage-grid {
+      .welcome-stage-grid,
+      .welcome-diptych-grid {
         grid-template-columns: 1fr;
       }
       .welcome-folio-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .welcome-movements-bar {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
     @media (max-width: 620px) {
@@ -3909,11 +4052,11 @@
         grid-template-columns: 1fr;
       }
       .welcome-movements-bar {
-        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-columns: repeat(2, minmax(0, 1fr));
       }
       .welcome-mvt-btn {
         font-size: 11px;
-        padding: 5px 2px;
+        padding: 5px 4px;
       }
     }
 
@@ -5832,15 +5975,15 @@
       <section class="welcome-stage-grid">
         <div class="welcome-film-card">
           <div class="welcome-film-head">
-            <span class="welcome-film-label">Studio Overview Film · Five Movements</span>
+            <span class="welcome-film-label">Studio Overview Film · Seven Movements</span>
             <span class="welcome-film-movement-title" id="welcomeFilmMvtTitle">I. Beyond the Single Oracle</span>
           </div>
           <div class="welcome-film-viewport" id="welcomeFilmViewport">
             <canvas id="welcomeFilmCanvas" width="1280" height="720" aria-label="Animated Mozartian tour of Model Collab Studio"></canvas>
             <div class="welcome-film-poster" id="welcomeFilmPoster">
-              <span class="welcome-poster-overline">Mozart K. 581 Larghetto · Studio AI Narrated</span>
+              <span class="welcome-poster-overline">Mozart K. 581 Basset Clarinet Quintet · Flagship AI Narrated</span>
               <h2 class="welcome-poster-title">How Model Collab Studio Works</h2>
-              <p class="welcome-poster-sub">A narrated five-movement tour of parallel multi-AI synthesis, contrarian red-teaming, and full-manuscript analysis.</p>
+              <p class="welcome-poster-sub">A narrated seven-movement tour of parallel multi-AI synthesis, customizable Secondary models, Cloud vs. Local editions, and self-hosting from GitHub.</p>
               <button type="button" class="welcome-play-hero-btn" id="welcomeFilmHeroPlayBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><polygon points="6,4 20,12 6,20"/></svg>
                 <span id="welcomeFilmHeroPlayLbl">Watch the Narrated Film</span>
@@ -5854,23 +5997,25 @@
               <span id="welcomeFilmPlayText">Play</span>
             </button>
             <div class="welcome-scrub-wrap">
-              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="90" step="0.1" value="0" aria-label="Film timeline" />
-              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 1:30</span>
+              <input type="range" class="welcome-scrub" id="welcomeFilmScrub" min="0" max="126" step="0.1" value="0" aria-label="Film timeline" />
+              <span class="welcome-timecode" id="welcomeFilmTime">0:00 / 2:06</span>
             </div>
-            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI warm female narrator (Nova)">Narrator On</button>
-            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), William McColl &amp; Philadelphia String Quartet">Mozart On</button>
+            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmVoiceBtn" title="Toggle Studio AI flagship warm female narrator (Marin HD)">Narrator On</button>
+            <button type="button" class="welcome-ctl-btn active" id="welcomeFilmScoreBtn" title="W. A. Mozart — Clarinet Quintet in A major, K. 581 (II. Larghetto), Vlad Weverbergh (Stadler basset clarinet) &amp; Terra Nova Collective">Mozart On</button>
             <button type="button" class="welcome-ctl-btn" id="welcomeFilmFsBtn" title="Fullscreen" aria-label="Fullscreen">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
           </div>
           <div class="welcome-movements-bar" id="welcomeMovementsBar">
             <button type="button" class="welcome-mvt-btn active" data-mvt="0" title="I. Beyond the Single Oracle">I. Ensemble</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Director &amp; Raw Dissents">II. Director</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Red-Teaming &amp; Triangulation">III. Red-Team</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Primary Directors &amp; Infinite Secondary Models">II. Models</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Contrarian Red-Teaming &amp; Triangulation">III. Red-Team</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Full Manuscripts &amp; Five Modes">IV. Folios</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Private Chambers &amp; Open Source">V. Privacy</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Cloud Version vs. Local Version">V. Editions</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="5" title="VI. Download from GitHub &amp; Become Your Own Host">VI. Self-Host</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="6" title="VII. Private Chambers &amp; Two Ways to Begin">VII. Enter</button>
           </div>
-          <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Philadelphia String Quartet &amp; W. McColl · CC BY-SA 2.0) &nbsp;·&nbsp; Narrator: Studio AI</div>
+          <div style="font-size:11px; color:var(--muted); text-align:center; padding-top:1px; font-family:var(--font-reading); font-style:italic;">Music: W. A. Mozart, Clarinet Quintet in A major, K. 581 — II. Larghetto (Vlad Weverbergh, Stadler basset clarinet &amp; Terra Nova Collective · CC BY-SA 4.0) &nbsp;·&nbsp; Narrator: Studio AI Flagship Voice (Marin HD)</div>
         </div>
 
         <div class="auth-card welcome-access-card">
@@ -5909,7 +6054,8 @@
             </form>
           </div>
           <div class="welcome-access-foot" id="authFooterNote">
-            Invited already? Choose <strong>Create Account</strong> on your first visit to set your password. Forgot your password? Ask your Host to click <strong>Reset Password</strong>, then set a new one under <strong>Create Account</strong>.
+            Invited already? Choose <strong>Create Account</strong> on your first visit to set your password. Forgot your password? Ask your Host to click <strong>Reset Password</strong>, then set a new one under <strong>Create Account</strong>.<br />
+            <a href="#welcomeSelfHostSection" class="welcome-jump-link">Want to run your own independent Host copy instead? See GitHub &amp; Self-Hosting Guide ↓</a>
           </div>
         </div>
       </section>
@@ -5965,6 +6111,86 @@
             <h3 class="welcome-folio-title">Every Device · 100% Free &amp; Open Source</h3>
             <p class="welcome-folio-desc">Runs in any browser on iPhone, Android, Mac, or PC using Host credits or your own OpenRouter API key — or download the MIT-licensed code on GitHub to host your own independent Cloud Version or Local Version.</p>
           </article>
+        </div>
+      </section>
+
+      <section class="welcome-folio-section" aria-label="Primary Directors versus Customizable Secondary Models">
+        <div class="welcome-section-divider"><span>✦ &nbsp; Primary Directors vs. Infinite Custom Secondary Models &nbsp; ✦</span></div>
+        <div class="welcome-diptych-grid">
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Fixed Ensemble Core · The Only Directors</span>
+            <h3 class="welcome-diptych-title">Three Primary Models Anchor Every Session</h3>
+            <p class="welcome-diptych-desc"><strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> form the permanent triad at the heart of Model Collab Studio. They are the only models eligible to serve as the <strong>Phase 2 Director</strong> — composing the unified synthesis brief above while automatic Director and submodel failover seamlessly steps down to the next tier if any flagship model times out. In the <strong>Local Version</strong>, all three can also run directly through your personal CLI subscriptions.</p>
+            <div class="welcome-chip-cloud" aria-label="Primary Director Models">
+              <span class="welcome-chip-pill primary-pill">Claude (Default Director)</span>
+              <span class="welcome-chip-pill primary-pill">ChatGPT (Primary &amp; Director)</span>
+              <span class="welcome-chip-pill primary-pill">Gemini (Primary &amp; Director)</span>
+            </div>
+          </article>
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Infinitely Customizable Specialists · 300+ OpenRouter Models</span>
+            <h3 class="welcome-diptych-title">Six Built-In Secondary Models — Plus Any Model You Choose</h3>
+            <p class="welcome-diptych-desc">Because Secondary models contribute parallel Phase 1 perspectives and dissents without replacing the Director, they are <strong>infinitely customizable</strong> inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>. Toggle the six built-in specialists on or off per prompt, swap submodels, or add <strong>Qwen</strong>, <strong>Meta Llama</strong>, <strong>Google Gemma</strong>, <strong>Cohere Command</strong>, <strong>Microsoft Phi</strong>, <strong>NVIDIA Nemotron</strong>, and hundreds of specialized OpenRouter architectures in seconds.</p>
+            <div class="welcome-chip-cloud" aria-label="Built-in and Custom Secondary Models">
+              <span class="welcome-chip-pill">DeepSeek</span>
+              <span class="welcome-chip-pill">Grok</span>
+              <span class="welcome-chip-pill">Perplexity</span>
+              <span class="welcome-chip-pill">Mistral</span>
+              <span class="welcome-chip-pill">Kimi</span>
+              <span class="welcome-chip-pill">Amazon Ergo</span>
+              <span class="welcome-chip-pill custom-pill">+ Alibaba Qwen</span>
+              <span class="welcome-chip-pill custom-pill">+ Meta Llama</span>
+              <span class="welcome-chip-pill custom-pill">+ Gemma · Cohere · Phi · 300+ More</span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="welcome-folio-section" id="welcomeSelfHostSection" aria-label="Cloud Version versus Local Version and GitHub Self-Hosting Tutorial">
+        <div class="welcome-section-divider"><span>✦ &nbsp; Cloud Version vs. Local Version &amp; Become Your Own Host &nbsp; ✦</span></div>
+        <div class="welcome-diptych-grid">
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Edition I · Any Browser on Phone, Tablet, or Computer</span>
+            <h3 class="welcome-diptych-title">The Cloud Version</h3>
+            <p class="welcome-diptych-desc">Runs 24/7 at a web address on iPhone, iPad, Android, Mac, or PC with zero installation. A single <strong>OpenRouter API key</strong> powers all Primary and Secondary models alike, and one <strong>Host</strong> can invite colleagues or friends into strictly isolated <strong>Guest</strong> and <strong>Sub-Guest</strong> chambers (each using either a daily Host credit allowance or the Guest’s own OpenRouter key).</p>
+          </article>
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Edition II · Runs Privately on Your Own Computer</span>
+            <h3 class="welcome-diptych-title">The Local Version (+ Optional Cloud Sync)</h3>
+            <p class="welcome-diptych-desc">Runs directly on your own Mac, Windows PC, or Linux desktop at <span class="welcome-code-pill">http://localhost:3847</span>. Drives your existing personal <strong>Claude</strong>, <strong>ChatGPT</strong>, and <strong>Gemini</strong> CLI subscriptions directly for Primary Directors while using OpenRouter for Secondary specialists like <strong>DeepSeek</strong>, <strong>Grok</strong>, or <strong>Qwen</strong> — with one-click <strong>Cloud Sync</strong> to merge projects and Archive across both editions under the same email.</p>
+          </article>
+        </div>
+
+        <div class="welcome-diptych-grid">
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Self-Host Tutorial · Track A</span>
+            <h3 class="welcome-diptych-title">Run It Locally on Your Own Computer</h3>
+            <ol class="welcome-step-list">
+              <li class="welcome-step-item"><span class="welcome-step-num">1</span><span><strong>Download from GitHub:</strong> Visit <a href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600;text-decoration:none;">github.com/TylerLikes76/Model-Collab-Studio</a>, click the green <strong>Code</strong> button, choose <strong>Download ZIP</strong> (or <span class="welcome-code-pill">git clone</span>), and unzip the folder onto your computer.</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">2</span><span><strong>Install Node.js &amp; Connect Models:</strong> Install free <strong>Node.js 20+</strong>, then either sign in once to your <span class="welcome-code-pill">claude</span>, <span class="welcome-code-pill">codex</span>, and <span class="welcome-code-pill">agy</span> subscription CLIs or paste an <strong>OpenRouter API key</strong> inside <strong>Host Control Panel</strong>.</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Open as Your Own Local Host:</strong> On Mac, double-click <span class="welcome-code-pill">Open Model Collab App.command</span> (or run <span class="welcome-code-pill">node app/server.mjs</span> on Mac, Windows, or Linux). Your browser opens <span class="welcome-code-pill">localhost:3847</span> immediately — completely independent and private.</span></li>
+            </ol>
+          </article>
+          <article class="welcome-diptych-card">
+            <span class="welcome-diptych-kicker">Self-Host Tutorial · Track B</span>
+            <h3 class="welcome-diptych-title">Deploy Your Own Cloud Version &amp; Invite Guests</h3>
+            <ol class="welcome-step-list">
+              <li class="welcome-step-item"><span class="welcome-step-num">1</span><span><strong>Fork the Repository &amp; Connect Render:</strong> Fork the GitHub repository to your own free GitHub account and connect it to a Web Service on <strong>Render</strong> using the included <span class="welcome-code-pill">render.yaml</span>, <span class="welcome-code-pill">Dockerfile</span>, and plain-English <span class="welcome-code-pill">DEPLOY_GUIDE.txt</span> (attach a <span class="welcome-code-pill">/data</span> disk and optional custom domain).</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">2</span><span><strong>Add Your API &amp; Email Keys:</strong> Add your own <span class="welcome-code-pill">OPENROUTER_API_KEY</span> in Render (or inside <strong>Host Control Panel</strong>), plus an optional <strong>Resend</strong> key if you want automatic invitation emails and one-click emailed briefs.</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Become the Host &amp; Invite Your Circle:</strong> Open your new URL and register via <strong>Create Account</strong> — the first account automatically becomes the <strong>Host</strong>, ready to customize Secondary models (like <strong>Qwen</strong> or <strong>Llama</strong>) and invite your own Guests.</span></li>
+            </ol>
+          </article>
+        </div>
+
+        <div class="welcome-gh-banner">
+          <div style="font-size:13px; color:var(--muted); line-height:1.5;">
+            <strong style="color:var(--text); font-family:var(--font-reading); font-size:15.5px;">100% Open Source (MIT License) · Zero Lock-In</strong><br />
+            Join right above if a Host invited you — or download the complete source code, launcher scripts, and <span class="welcome-code-pill">DEPLOY_GUIDE.txt</span> on GitHub to run your own independent studio.
+          </div>
+          <a class="welcome-gh-btn" href="https://github.com/TylerLikes76/Model-Collab-Studio" target="_blank" rel="noopener">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg>
+            <span>Download or Fork on GitHub</span>
+          </a>
         </div>
       </section>
 
@@ -15264,9 +15490,8 @@
       }
     };
 
-    /* Mozartian Welcome Film Engine (Retina Canvas + Literal Mozart K. 581 Chamber Recording + Studio AI Nova Narrator) */
+    /* Mozartian Welcome Film Engine (Retina Canvas + Mozart K. 581 Stadler Basset Clarinet Studio Recording + Flagship Marin HD Narrator) */
     const WELCOME_MVT_LEN = 18;
-    const WELCOME_FILM_DURATION = WELCOME_MVT_LEN * 5;
     const WELCOME_FILM_MOVEMENTS = [
       {
         start: 0,
@@ -15279,15 +15504,15 @@
         start: 18,
         end: 36,
         roman: "II",
-        title: "II. Director Synthesis & Raw Dissents",
-        caption: "First, Claude, ChatGPT, and Gemini run in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo. Then your chosen Director composes one unified brief up top — while keeping every individual model's unedited reply card intact underneath.",
+        title: "II. Primary Directors & Infinite Custom Secondary Models",
+        caption: "Three fixed Primary Models — Claude, ChatGPT, and Gemini — anchor the Studio and serve as your Directors. Around them sit six built-in Secondary specialists — DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo — and Secondary models are infinitely customizable: add Qwen, Llama, Gemma, Cohere, Phi, Nemotron, or hundreds of OpenRouter models anytime.",
       },
       {
         start: 36,
         end: 54,
         roman: "III",
         title: "III. Contrarian Red-Teaming & Triangulation",
-        caption: "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures exposes hallucinations immediately.",
+        caption: "Grok pressure-tests consensus blind spots and social-media counterarguments, with a subtle toggle whenever you want its natural voice. Perplexity grounds claims in live web sources, and comparing rival architectures side by side exposes hallucinations immediately.",
       },
       {
         start: 54,
@@ -15300,10 +15525,26 @@
         start: 72,
         end: 90,
         roman: "V",
-        title: "V. Private Chambers, Print PDFs & Open Source",
-        caption: "Each guest works in an isolated private workspace hidden from other guests, and can export formatted PDFs, email briefs directly, or listen aloud on iPhone, Android, Mac, or PC. Model Collab Studio is non-commercial, MIT open-source software — sign in with your invited email, or request a Guest invitation right on this page.",
+        title: "V. Cloud Version vs. Local Version",
+        caption: "Model Collab Studio comes in two editions. The Cloud Version runs in any browser on iPhone, Android, Mac, or PC through one OpenRouter key, letting a Host invite Guests into isolated private workspaces. The Local Version runs directly on your own computer, driving your personal Claude, ChatGPT, and Gemini subscriptions alongside OpenRouter specialists — with optional Cloud Sync uniting both.",
+      },
+      {
+        start: 90,
+        end: 108,
+        roman: "VI",
+        title: "VI. Download from GitHub & Become Your Own Host",
+        caption: "Apart from joining as an invited Guest, anyone can visit GitHub, download the open-source files, and become an independent Host with zero permission required. Launch your own Local Version on Mac or PC in minutes, or deploy your own Cloud Version on Render with your own OpenRouter key to invite your own circle of Guests.",
+      },
+      {
+        start: 108,
+        end: 126,
+        roman: "VII",
+        title: "VII. Private Chambers & Two Ways to Begin",
+        caption: "Every Guest works inside an isolated private workspace with formatted print PDFs, direct email sharing, and studio read-aloud. Sign in or request a Guest invitation right on this page — or scroll down to our step-by-step GitHub guide to run Model Collab Studio independently on your own computer.",
       },
     ];
+    const WELCOME_FILM_DURATION = WELCOME_MVT_LEN * WELCOME_FILM_MOVEMENTS.length;
+    const WELCOME_MAX_MVT = WELCOME_FILM_MOVEMENTS.length - 1;
 
     const welcomeFilm = {
       playing: false,
@@ -15322,6 +15563,10 @@
       mozartUrl: "/api/welcome-mozart-chamber",
       mozartAudio: null,
       narrAudio: null,
+      audioCtx: null,
+      mozartGainNode: null,
+      narrGainNode: null,
+      masteringReady: false,
       inited: false,
     };
 
@@ -15342,6 +15587,88 @@
         na.style.display = "none";
         document.body.appendChild(na);
         welcomeFilm.narrAudio = na;
+      }
+    }
+
+    function ensureWelcomeStudioMasteringGraph() {
+      ensureWelcomeAudioElements();
+      if (welcomeFilm.masteringReady) {
+        if (welcomeFilm.audioCtx && welcomeFilm.audioCtx.state === "suspended") {
+          welcomeFilm.audioCtx.resume().catch(() => {});
+        }
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || !welcomeFilm.mozartAudio || !welcomeFilm.narrAudio) return;
+      try {
+        const ctx = new AC();
+        // Narrator warm ribbon-microphone broadcast chain
+        const narrSrc = ctx.createMediaElementSource(welcomeFilm.narrAudio);
+        const narrHp = ctx.createBiquadFilter();
+        narrHp.type = "highpass";
+        narrHp.frequency.value = 75;
+        const narrWarmth = ctx.createBiquadFilter();
+        narrWarmth.type = "lowshelf";
+        narrWarmth.frequency.value = 185;
+        narrWarmth.gain.value = 2.4;
+        const narrPresence = ctx.createBiquadFilter();
+        narrPresence.type = "peaking";
+        narrPresence.frequency.value = 3300;
+        narrPresence.Q.value = 0.9;
+        narrPresence.gain.value = 1.5;
+        const narrSilk = ctx.createBiquadFilter();
+        narrSilk.type = "peaking";
+        narrSilk.frequency.value = 6700;
+        narrSilk.Q.value = 1.35;
+        narrSilk.gain.value = -1.5;
+        const narrComp = ctx.createDynamicsCompressor();
+        narrComp.threshold.value = -19;
+        narrComp.knee.value = 18;
+        narrComp.ratio.value = 2.3;
+        narrComp.attack.value = 0.014;
+        narrComp.release.value = 0.20;
+        const narrGain = ctx.createGain();
+        narrGain.gain.value = 1.22;
+        narrSrc.connect(narrHp);
+        narrHp.connect(narrWarmth);
+        narrWarmth.connect(narrPresence);
+        narrPresence.connect(narrSilk);
+        narrSilk.connect(narrComp);
+        narrComp.connect(narrGain);
+        narrGain.connect(ctx.destination);
+
+        // Mozart string quartet warm chamber-hall chain with subtle 2.8kHz vocal pocket
+        const mozSrc = ctx.createMediaElementSource(welcomeFilm.mozartAudio);
+        const mozCello = ctx.createBiquadFilter();
+        mozCello.type = "lowshelf";
+        mozCello.frequency.value = 145;
+        mozCello.gain.value = 2.1;
+        const mozPocket = ctx.createBiquadFilter();
+        mozPocket.type = "peaking";
+        mozPocket.frequency.value = 2800;
+        mozPocket.Q.value = 0.85;
+        mozPocket.gain.value = -1.7;
+        const mozAir = ctx.createBiquadFilter();
+        mozAir.type = "highshelf";
+        mozAir.frequency.value = 9500;
+        mozAir.gain.value = 1.4;
+        const mozGain = ctx.createGain();
+        mozGain.gain.value = welcomeFilm.voiceEnabled ? 0.19 : 0.42;
+        mozSrc.connect(mozCello);
+        mozCello.connect(mozPocket);
+        mozPocket.connect(mozAir);
+        mozAir.connect(mozGain);
+        mozGain.connect(ctx.destination);
+
+        welcomeFilm.mozartAudio.volume = 1;
+        welcomeFilm.narrAudio.volume = 1;
+        welcomeFilm.audioCtx = ctx;
+        welcomeFilm.mozartGainNode = mozGain;
+        welcomeFilm.narrGainNode = narrGain;
+        welcomeFilm.masteringReady = true;
+        if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      } catch {
+        welcomeFilm.masteringReady = false;
       }
     }
 
@@ -15383,7 +15710,7 @@
           const r2 = await fetch("/api/tts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: mvt.caption, voice: "nova" }),
+            body: JSON.stringify({ text: mvt.caption, voice: "marin" }),
           });
           if (r2.ok) {
             const d2 = await r2.json().catch(() => ({}));
@@ -15409,7 +15736,7 @@
         }
       }).catch(() => {});
       resolveWelcomeNarrationUrl(0).then(() => {
-        [1, 2, 3, 4].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
+        [1, 2, 3, 4, 5, 6].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
       }).catch(() => {});
     }
 
@@ -15418,16 +15745,27 @@
       if (!ma) return;
       const na = welcomeFilm.narrAudio;
       const narrSpeaking = Boolean(welcomeFilm.voiceEnabled && welcomeFilm.playing && na && !na.paused && !na.ended);
-      const targetVol = !welcomeFilm.scoreEnabled ? 0 : (narrSpeaking ? 0.14 : 0.34);
-      ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * 0.16));
+      const targetVol = !welcomeFilm.scoreEnabled ? 0 : (narrSpeaking ? 0.19 : 0.42);
+      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
+        const cur = welcomeFilm.mozartGainNode.gain.value;
+        welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * 0.14));
+      } else {
+        ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * 0.14));
+      }
     }
 
     function startWelcomeChamberScore() {
-      ensureWelcomeAudioElements();
+      ensureWelcomeStudioMasteringGraph();
       const ma = welcomeFilm.mozartAudio;
       if (!ma || !welcomeFilm.scoreEnabled) return;
       if (!ma.src) ma.src = welcomeFilm.mozartUrl;
-      ma.volume = welcomeFilm.voiceEnabled ? 0.15 : 0.34;
+      const initVol = welcomeFilm.voiceEnabled ? 0.19 : 0.42;
+      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
+        ma.volume = 1;
+        welcomeFilm.mozartGainNode.gain.value = initVol;
+      } else {
+        ma.volume = initVol;
+      }
       ma.play().catch(() => {});
     }
 
@@ -15441,7 +15779,7 @@
     async function speakWelcomeMovementIfNeeded(mvtIdx, forceRestart = false) {
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
       if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt)) return;
-      ensureWelcomeAudioElements();
+      ensureWelcomeStudioMasteringGraph();
       const na = welcomeFilm.narrAudio;
       if (!na) return;
       try { na.pause(); } catch {}
@@ -15510,7 +15848,7 @@
       ctx.scale(dpr, dpr);
       const pal = getWelcomeThemePalette();
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(4, Math.floor(t / WELCOME_MVT_LEN));
+      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(t / WELCOME_MVT_LEN));
       const localT = (t - mvtIdx * WELCOME_MVT_LEN) / WELCOME_MVT_LEN;
       const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
@@ -15563,7 +15901,7 @@
       ctx.fillStyle = pal.muted;
       ctx.font = "600 13px 'Plus Jakarta Sans', -apple-system, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`MODEL COLLAB STUDIO   ·   MOVEMENT ${mvt.roman} OF V`, cx, 58);
+      ctx.fillText(`MODEL COLLAB STUDIO   ·   MOVEMENT ${mvt.roman} OF VII`, cx, 58);
       ctx.globalAlpha = 1;
       ctx.fillStyle = pal.ink;
       ctx.font = "italic 500 28px 'Newsreader', Georgia, serif";
@@ -15647,75 +15985,99 @@
           ctx.fillText(p.name, nx, ny + 4);
         });
       } else if (mvtIdx === 1) {
-        // Movement II: Phase 1 Parallel Ensemble -> Phase 2 Director Synthesis + Preserved Raw Cards
-        const p1 = Math.max(0.92, ease(localT * 7.0));
-        const p2 = Math.max(0.88, ease((localT - 0.06) * 6.0));
-        // Top Unified Synthesis Folio
-        ctx.globalAlpha = p2;
+        // Movement II: 3 Fixed Primary Directors vs. 6 Built-In + Infinite Custom Secondary Models
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        // Tier 1: Fixed Primary Models & Directors
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.accent;
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(250, 138, 780, 210, 16); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(140, 136, 1000, 165, 15); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
         ctx.fillStyle = pal.accent;
         ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.textAlign = "left";
-        ctx.fillText("PHASE 2 · UNIFIED DIRECTOR SYNTHESIS   (CLAUDE · CHATGPT · GEMINI)", 282, 172);
-        ctx.fillStyle = pal.ink;
-        ctx.font = "500 23px 'Newsreader', Georgia, serif";
-        ctx.fillText("Where the Ensemble Converges — and Where It Divides", 282, 206);
-        // Simulated typeset lines
-        ctx.fillStyle = pal.muted;
-        for (let ln = 0; ln < 4; ln++) {
-          const w = (ln === 3 ? 420 : 710) * Math.max(0.35, ease((localT - 0.04 - ln * 0.04) * 5.0));
-          if (w > 4) {
-            ctx.globalAlpha = 0.26;
-            ctx.fillRect(282, 226 + ln * 22, w, 9);
-          }
-        }
-        ctx.globalAlpha = 1;
-        // Connecting counterpoint streams from bottom cards up to synthesis
-        const cols = ["Claude", "ChatGPT", "Gemini", "Grok", "DeepSeek", "Perplexity"];
-        cols.forEach((name, i) => {
-          const bx = 135 + i * 172;
-          const by = 450;
-          ctx.strokeStyle = i < 3 ? pal.accent : pal.muted;
-          ctx.globalAlpha = 0.32 * p1;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(bx + 72, by);
-          ctx.bezierCurveTo(bx + 72, 390, cx, 390, cx, 348);
-          ctx.stroke();
-
-          ctx.globalAlpha = 0.95 * p1;
-          ctx.fillStyle = pal.card;
-          ctx.strokeStyle = i < 3 ? pal.accent : pal.border;
-          ctx.lineWidth = i < 3 ? 1.6 : 1.2;
-          ctx.beginPath(); ctx.roundRect(bx, by, 148, 175, 12); ctx.fill(); ctx.stroke();
+        ctx.fillText("TIER I  ·  THREE FIXED PRIMARY MODELS   (PERMANENT ENSEMBLE CORE & THE ONLY DIRECTORS)", cx, 168);
+        const primaries = [
+          { name: "Claude", sub: "Default Director · CLI or API" },
+          { name: "ChatGPT", sub: "Primary & Failover Director" },
+          { name: "Gemini", sub: "Primary & Failover Director" },
+        ];
+        primaries.forEach((pm, idx) => {
+          const px = 176 + idx * 316;
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(px, 188, 296, 92, 12); ctx.fill(); ctx.stroke();
           ctx.fillStyle = pal.ink;
-          ctx.textAlign = "left";
-          ctx.font = "700 13px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(name, bx + 14, by + 28);
-          ctx.fillStyle = i === 3 ? pal.warn : (i < 3 ? pal.accent : pal.muted);
-          ctx.font = "italic 12px 'Newsreader', Georgia, serif";
-          ctx.fillText(i < 3 ? "Primary Reply" : (i === 3 ? "Raw Dissent" : "Specialist Note"), bx + 14, by + 47);
+          ctx.font = "600 22px 'Newsreader', Georgia, serif";
+          ctx.fillText(pm.name, px + 148, 226);
           ctx.fillStyle = pal.muted;
-          ctx.globalAlpha = 0.24 * p1;
-          for (let r = 0; r < 5; r++) {
-            ctx.fillRect(bx + 14, by + 66 + r * 18, r === 4 ? 84 : 118, 7);
-          }
+          ctx.font = "13px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(pm.sub, px + 148, 254);
         });
-        ctx.textAlign = "center";
-        ctx.globalAlpha = 0.85;
+
+        // Connecting harmonic vertical lines
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.28 * p;
+        ctx.lineWidth = 1.4;
+        for (let c = 0; c < 6; c++) {
+          const lx = 215 + c * 170;
+          ctx.beginPath(); ctx.moveTo(lx, 301); ctx.lineTo(lx, 344); ctx.stroke();
+        }
+
+        // Tier 2: Infinitely Customizable Secondary Specialists
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(110, 344, 1060, 296, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ink;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER II  ·  INFINITELY CUSTOMIZABLE SECONDARY MODELS   (6 BUILT-IN + 300+ VIA OPENROUTER)", cx, 376);
+
+        const builtIns = ["DeepSeek", "Grok", "Perplexity", "Mistral", "Kimi", "Amazon Ergo"];
+        builtIns.forEach((nm, idx) => {
+          const bx = 138 + idx * 169;
+          ctx.fillStyle = pal.bg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(bx, 396, 156, 62, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "700 14px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(nm, bx + 78, 424);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "italic 12px 'Newsreader', Georgia, serif";
+          ctx.fillText("Built-In Specialist", bx + 78, 444);
+        });
+
+        ctx.fillStyle = pal.accent;
+        ctx.font = "italic 500 17px 'Newsreader', Georgia, serif";
+        ctx.fillText("Add, Swap, Rename, or Toggle Any OpenRouter Model in Host or Guest Control Panel:", cx, 496);
+
+        const customModels = ["+ Alibaba Qwen", "+ Meta Llama", "+ Google Gemma", "+ Cohere Command", "+ Microsoft Phi", "+ NVIDIA Nemotron"];
+        customModels.forEach((cm, idx) => {
+          const mx = 138 + idx * 169;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(mx, 516, 156, 56, 28); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = pal.accent;
+          ctx.font = "700 12.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(cm, mx + 78, 549);
+        });
         ctx.fillStyle = pal.muted;
         ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("PHASE 1 · EVERY INDIVIDUAL MODEL'S RAW REPLY REMAINS INSPECTABLE BELOW", cx, 656);
+        ctx.fillText("SECONDARY MODELS NEVER REPLACE THE DIRECTOR — TAILOR SPECIALIST ENSEMBLES AT WILL", cx, 614);
       } else if (mvtIdx === 2) {
         // Movement III: Contrarian Red-Teaming & Source Triangulation
         const p = Math.max(0.90, ease(localT * 7.0));
         const tri = [
           { x: 330, y: 265, title: "Consensus Thesis", sub: "Claude · ChatGPT · Gemini", col: pal.accent, desc: "Maps structural core & shared reasoning" },
           { x: 950, y: 265, title: "Contrarian Stress-Test", sub: "Grok · Red-Team Lens", col: pal.warn, desc: "Attacks weak assumptions & social blind spots" },
-          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · DeepSeek · Mistral · Kimi", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
+          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · DeepSeek · Qwen · Kimi", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
         ];
         // Intersecting triangle chords
         ctx.strokeStyle = pal.ink;
@@ -15818,11 +16180,135 @@
           ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
           ctx.fillText(lbl, ex + 84, 530);
         });
+      } else if (mvtIdx === 4) {
+        // Movement V: Cloud Version vs. Local Version Symmetrical Diptych + Cloud Sync
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        const cards = [
+          {
+            x: 105,
+            kicker: "EDITION I  ·  ANY BROWSER ON PHONE, TABLET & DESKTOP",
+            title: "The Cloud Version",
+            col: pal.accent,
+            rows: [
+              "Runs 24/7 on iPhone, Android, iPad, Mac & Windows PC",
+              "Powered by 1 OpenRouter API key (Primary + Secondary)",
+              "1 Host + unlimited isolated Guest & Sub-Guest chambers",
+              "Daily Host credit allowance or Guest's own API key",
+            ],
+          },
+          {
+            x: 715,
+            kicker: "EDITION II  ·  RUNS DIRECTLY ON YOUR OWN COMPUTER",
+            title: "The Local Version",
+            col: pal.ink,
+            rows: [
+              "Runs privately on Mac, Windows, or Linux (localhost:3847)",
+              "Drives personal Claude, ChatGPT & Gemini CLI subscriptions",
+              "Adds DeepSeek, Grok, Qwen & 300+ models via OpenRouter",
+              "Complete local file ownership with zero external server",
+            ],
+          },
+        ];
+        cards.forEach((c) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = c.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(c.x, 178, 460, 380, 16); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.fillStyle = c.col;
+          ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(c.kicker, c.x + 28, 218);
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 26px 'Newsreader', Georgia, serif";
+          ctx.fillText(c.title, c.x + 28, 256);
+          c.rows.forEach((rw, rIdx) => {
+            const ry = 306 + rIdx * 62;
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(c.x + 24, ry - 22, 412, 44, 10); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "500 13.5px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(`✦  ${rw}`, c.x + 38, ry + 5);
+          });
+        });
+        // Bidirectional Cloud Sync medallion in center
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.roundRect(575, 330, 130, 74, 37); ctx.fill();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("CLOUD SYNC", 640, 363);
+        ctx.font = "italic 13px 'Newsreader', Georgia, serif";
+        ctx.fillText("⇄  Same Email", 640, 383);
+      } else if (mvtIdx === 5) {
+        // Movement VI: Download from GitHub & Become Your Own Independent Host
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        const steps = [
+          {
+            x: 92,
+            num: "STEP I",
+            title: "Download on GitHub",
+            sub: "100% Free MIT Open Source",
+            lines: ["github.com/TylerLikes76/", "Model-Collab-Studio", "Click Code → Download ZIP", "or Fork to your GitHub"],
+            col: pal.ink,
+          },
+          {
+            x: 472,
+            num: "STEP II · PATH A",
+            title: "Run Local Host",
+            sub: "On Your Own Mac or PC",
+            lines: ["Install free Node.js 20+", "Double-click launcher or", "run node app/server.mjs", "Opens localhost:3847"],
+            col: pal.accent,
+          },
+          {
+            x: 852,
+            num: "STEP II · PATH B",
+            title: "Deploy Cloud Host",
+            sub: "Invite Your Own Guests",
+            lines: ["Connect repo to Render via", "render.yaml + DEPLOY_GUIDE", "Add your OpenRouter key", "Invite your own circle!"],
+            col: pal.ok,
+          },
+        ];
+        // Connecting arrows
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(428, 368); ctx.lineTo(468, 368);
+        ctx.moveTo(808, 368); ctx.lineTo(848, 368);
+        ctx.stroke();
+
+        steps.forEach((st) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = st.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(st.x, 192, 336, 352, 16); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = st.col;
+          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(st.num, st.x + 168, 232);
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 24px 'Newsreader', Georgia, serif";
+          ctx.fillText(st.title, st.x + 168, 268);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "italic 14.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(st.sub, st.x + 168, 294);
+          st.lines.forEach((ln, idx) => {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(st.x + 24, 322 + idx * 48, 288, 36, 9); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 13.5px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(ln, st.x + 168, 345 + idx * 48);
+          });
+        });
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("ZERO PERMISSION NEEDED  ·  BECOME YOUR OWN INDEPENDENT HOST ANYTIME", cx, 608);
       } else {
-        // Movement V: Private Chambers & MIT Open-Source Coda
+        // Movement VII: Private Chambers & Two Ways to Begin
         const p = Math.max(0.90, ease(localT * 7.0));
         ctx.globalAlpha = p;
-        // Concentric Mozartian Star & Medallion
         ctx.save();
         ctx.translate(cx, 372);
         ctx.rotate(-t * 0.06);
@@ -15833,7 +16319,7 @@
           ctx.beginPath();
           for (let i = 0; i <= 8; i++) {
             const a = (i * 3 * Math.PI * 2) / 8 + step * (Math.PI / 8);
-            const px = 155 * Math.cos(a), py = 155 * Math.sin(a);
+            const px = 175 * Math.cos(a), py = 175 * Math.sin(a);
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           }
           ctx.stroke();
@@ -15844,17 +16330,31 @@
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.accent;
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(cx - 290, 290, 580, 168, 18); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(cx - 360, 250, 720, 246, 18); ctx.fill(); ctx.stroke();
         ctx.textAlign = "center";
         ctx.fillStyle = pal.accent;
         ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("ISOLATED PRIVATE GUEST WORKSPACES  ·  MIT OPEN SOURCE", cx, 334);
+        ctx.fillText("ISOLATED PRIVATE GUEST WORKSPACES  ·  MIT OPEN SOURCE", cx, 292);
         ctx.fillStyle = pal.ink;
         ctx.font = "500 28px 'Newsreader', Georgia, serif";
-        ctx.fillText("Sign In, Activate Your Invite, or Request Access", cx, 376);
-        ctx.fillStyle = pal.muted;
-        ctx.font = "italic 16px 'Newsreader', Georgia, serif";
-        ctx.fillText("Phone, Tablet & Desktop  ·  Zero Subscriptions  ·  Zero Lock-In", cx, 414);
+        ctx.fillText("Two Ways to Enter Model Collab Studio", cx, 334);
+        // Two balanced Mozartian doorway pills
+        const doors = [
+          { x: cx - 324, lbl: "1. Join Here as an Invited Guest", sub: "Sign In · Create Account · Request Invite" },
+          { x: cx + 14, lbl: "2. Become Your Own Host on GitHub", sub: "Run Locally on Mac/PC or Deploy to Cloud" },
+        ];
+        doors.forEach((d) => {
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(d.x, 362, 310, 96, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "700 14.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(d.lbl, d.x + 155, 400);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "italic 13.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(d.sub, d.x + 155, 430);
+        });
       }
 
       ctx.restore();
@@ -15862,7 +16362,7 @@
 
     function syncWelcomeFilmUi() {
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
-      const mvtIdx = Math.min(4, Math.floor(t / WELCOME_MVT_LEN));
+      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(t / WELCOME_MVT_LEN));
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
       const titleEl = document.getElementById("welcomeFilmMvtTitle");
       if (titleEl) titleEl.textContent = mvt.title;
@@ -15875,7 +16375,10 @@
         const s = Math.floor(t);
         const mm = Math.floor(s / 60);
         const ss = String(s % 60).padStart(2, "0");
-        timeEl.textContent = `${mm}:${ss} / 1:30`;
+        const totS = Math.floor(WELCOME_FILM_DURATION);
+        const totMm = Math.floor(totS / 60);
+        const totSs = String(totS % 60).padStart(2, "0");
+        timeEl.textContent = `${mm}:${ss} / ${totMm}:${totSs}`;
       }
       document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
         btn.classList.toggle("active", Number(btn.dataset.mvt) === mvtIdx);
@@ -15900,7 +16403,7 @@
       welcomeFilm.lastFrameMs = nowMs;
       updateMozartDuckingVolume();
 
-      const curMvt = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+      const curMvt = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
       const mvtStart = curMvt * WELCOME_MVT_LEN;
       const mvtEnd = (curMvt + 1) * WELCOME_MVT_LEN;
 
@@ -15920,11 +16423,11 @@
           }
         } else if (welcomeFilm.narrEndedMvt === curMvt) {
           welcomeFilm.postSpeechPauseSec += dt;
-          const breatheLen = curMvt === 4 ? 1.8 : 1.15;
+          const breatheLen = curMvt === WELCOME_MAX_MVT ? 1.8 : 1.15;
           const tailProg = Math.min(1, welcomeFilm.postSpeechPauseSec / breatheLen);
           welcomeFilm.t = (mvtEnd - 1.15) + tailProg * 1.15;
           if (welcomeFilm.postSpeechPauseSec >= breatheLen) {
-            if (curMvt >= 4) {
+            if (curMvt >= WELCOME_MAX_MVT) {
               welcomeFilm.t = WELCOME_FILM_DURATION;
             } else {
               welcomeFilm.t = mvtEnd + 0.02;
@@ -15961,7 +16464,7 @@
       welcomeFilm.sessionToken += 1;
       welcomeFilm.playing = true;
       welcomeFilm.lastFrameMs = performance.now();
-      const mvtIdx = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+      const mvtIdx = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
       startWelcomeChamberScore();
       if (welcomeFilm.voiceEnabled) {
         speakWelcomeMovementIfNeeded(mvtIdx, true);
@@ -16006,8 +16509,8 @@
       if (scrub) {
         scrub.oninput = () => {
           const newT = Number(scrub.value) || 0;
-          const prevMvt = Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
-          const nextMvt = Math.min(4, Math.floor(newT / WELCOME_MVT_LEN));
+          const prevMvt = Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN));
+          const nextMvt = Math.min(WELCOME_MAX_MVT, Math.floor(newT / WELCOME_MVT_LEN));
           welcomeFilm.t = newT;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled && nextMvt !== prevMvt) {
             welcomeFilm.sessionToken += 1;
@@ -16032,7 +16535,7 @@
           voiceBtn.textContent = welcomeFilm.voiceEnabled ? "Narrator On" : "Narrator Muted";
           if (welcomeFilm.voiceEnabled && welcomeFilm.playing) {
             welcomeFilm.sessionToken += 1;
-            speakWelcomeMovementIfNeeded(Math.min(4, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), true);
+            speakWelcomeMovementIfNeeded(Math.min(WELCOME_MAX_MVT, Math.floor(welcomeFilm.t / WELCOME_MVT_LEN)), true);
           } else {
             stopWelcomeVoice();
           }
@@ -16048,13 +16551,22 @@
       }
       document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
         btn.onclick = () => {
-          const idx = Math.max(0, Math.min(4, Number(btn.dataset.mvt) || 0));
+          const idx = Math.max(0, Math.min(WELCOME_MAX_MVT, Number(btn.dataset.mvt) || 0));
           welcomeFilm.t = idx * WELCOME_MVT_LEN + 0.05;
           if (welcomeFilm.playing && welcomeFilm.voiceEnabled) {
             welcomeFilm.sessionToken += 1;
             speakWelcomeMovementIfNeeded(idx, true);
           }
           syncWelcomeFilmUi();
+        };
+      });
+      document.querySelectorAll(".welcome-jump-link").forEach((lnk) => {
+        lnk.onclick = (ev) => {
+          const target = document.getElementById("welcomeSelfHostSection");
+          if (target) {
+            ev.preventDefault();
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
         };
       });
       if (closePrevBtn) {
