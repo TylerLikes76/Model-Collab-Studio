@@ -16028,7 +16028,7 @@
         start: 132,
         end: 160,
         roman: "VIII",
-        title: "VIII. Private Chambers & Mozart Chamber Coda",
+        title: "VIII. Private Chambers & Two Ways to Begin",
         caption: "Every Host and Guest works inside a private chamber where conversations, archives, and exports remain completely isolated by default. Visitors can sign in or request a Guest invitation right on this page, explore the full sample essay below, or follow the step-by-step GitHub guide to launch an independent studio.",
       },
     ];
@@ -16400,397 +16400,6 @@
       }
     }
 
-    function wfRoundRect(ctx, x, y, w, h, r) {
-      const rr = Math.max(0, Math.min(r, Math.min(w, h) / 2));
-      ctx.beginPath();
-      ctx.moveTo(x + rr, y);
-      ctx.arcTo(x + w, y, x + w, y + h, rr);
-      ctx.arcTo(x + w, y + h, x, y + h, rr);
-      ctx.arcTo(x, y + h, x, y, rr);
-      ctx.arcTo(x, y, x + w, y, rr);
-      ctx.closePath();
-    }
-
-    function wfPill(ctx, x, y, w, h, fill, stroke, text, textColor, font, align = "center") {
-      wfRoundRect(ctx, x, y, w, h, h / 2);
-      if (fill) {
-        ctx.fillStyle = fill;
-        ctx.fill();
-      }
-      if (stroke) {
-        ctx.strokeStyle = stroke;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      if (text) {
-        ctx.fillStyle = textColor;
-        ctx.font = font;
-        ctx.textAlign = align;
-        ctx.textBaseline = "middle";
-        const tx = align === "left" ? x + 10 : (align === "right" ? x + w - 10 : x + w / 2);
-        ctx.fillText(text, tx, y + h / 2 + 0.5);
-      }
-    }
-
-    function drawActualAppWindowFrame(ctx, pal, opts = {}) {
-      const x = opts.x ?? 56;
-      const y = opts.y ?? 58;
-      const w = opts.w ?? 1168;
-      const h = opts.h ?? 596;
-      const compact = Boolean(opts.compact);
-      const sidebarW = opts.hideSidebar ? 0 : (compact ? 156 : 228);
-      const topBarH = compact ? 36 : 44;
-      const composerH = opts.hideComposer ? 0 : (compact ? 64 : 84);
-      const activeDirector = opts.director || "gemini"; // claude | codex | gemini
-      const activeMode = opts.mode || "Ask team";
-      const activeDepth = opts.depth || "Exhaustive";
-      const activeChatTitle = opts.chatTitle || "Dismantling the Now";
-      const contrarianOn = opts.contrarianOn !== false;
-      const badgeLabel = opts.windowBadge || "";
-
-      // Drop shadow + outer window shell
-      ctx.save();
-      ctx.shadowColor = pal.dark ? "rgba(0,0,0,0.52)" : "rgba(24,22,18,0.16)";
-      ctx.shadowBlur = compact ? 20 : 30;
-      ctx.shadowOffsetY = compact ? 8 : 12;
-      wfRoundRect(ctx, x, y, w, h, compact ? 12 : 15);
-      ctx.fillStyle = pal.card;
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      wfRoundRect(ctx, x, y, w, h, compact ? 12 : 15);
-      ctx.clip();
-
-      // Sidebar background
-      if (sidebarW > 0) {
-        ctx.fillStyle = pal.mutedBg;
-        ctx.fillRect(x, y, sidebarW, h);
-        ctx.strokeStyle = pal.border;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(x + sidebarW + 0.5, y);
-        ctx.lineTo(x + sidebarW + 0.5, y + h);
-        ctx.stroke();
-
-        // macOS window lights + Brand title
-        const dotY = y + (compact ? 15 : 18);
-        ["#e06c60", "#e4b353", "#52b36d"].forEach((c, idx) => {
-          ctx.beginPath();
-          ctx.arc(x + 16 + idx * 14, dotY, compact ? 4.2 : 5, 0, Math.PI * 2);
-          ctx.fillStyle = c;
-          ctx.fill();
-        });
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = `600 ${compact ? 12.5 : 15.5}px "Newsreader", "Iowan Old Style", Georgia, serif`;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText("Model Collab Studio", x + 14, y + (compact ? 36 : 44));
-
-        // + Chat / + Project buttons
-        const btnY = y + (compact ? 50 : 62);
-        const btnW = (sidebarW - 34) / 2;
-        wfRoundRect(ctx, x + 14, btnY, btnW, compact ? 22 : 26, 6);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-        ctx.fillStyle = pal.ink;
-        ctx.font = `600 ${compact ? 9.5 : 11}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-        ctx.textAlign = "center";
-        ctx.fillText("+ Chat", x + 14 + btnW / 2, btnY + (compact ? 11.5 : 13.5));
-
-        wfRoundRect(ctx, x + 20 + btnW, btnY, btnW, compact ? 22 : 26, 6);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-        ctx.fillStyle = pal.muted;
-        ctx.fillText("+ Project", x + 20 + btnW + btnW / 2, btnY + (compact ? 11.5 : 13.5));
-
-        // CHATS section
-        let sy = btnY + (compact ? 34 : 42);
-        ctx.fillStyle = pal.muted;
-        ctx.font = `700 ${compact ? 8 : 9}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-        ctx.textAlign = "left";
-        ctx.fillText("CHATS", x + 14, sy);
-        sy += compact ? 10 : 12;
-
-        const chats = compact
-          ? [
-              { t: activeChatTitle, active: true },
-              { t: "↳ Derrida & Différance", sub: true },
-              { t: "Shentong vs. Rangtong", active: false },
-            ]
-          : [
-              { t: activeChatTitle, active: true },
-              { t: "↳ Husserl, Kant & Time", sub: true },
-              { t: "↳ Kyoto School Critique", sub: true },
-              { t: "Shentong vs. Rangtong", active: false },
-              { t: "214-pp Archival Packet", active: false },
-            ];
-        chats.forEach((c) => {
-          const rowH = compact ? 19 : 23;
-          if (c.active) {
-            wfRoundRect(ctx, x + 10, sy, sidebarW - 20, rowH, 6);
-            ctx.fillStyle = pal.dark ? "rgba(76,139,245,0.18)" : "rgba(37,87,167,0.11)";
-            ctx.fill();
-          }
-          ctx.fillStyle = c.active ? pal.accent : (c.sub ? pal.muted : pal.ink);
-          ctx.font = `${c.active ? "600" : "500"} ${compact ? 9.2 : 10.8}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-          ctx.textAlign = "left";
-          const maxCh = compact ? 19 : 25;
-          const lbl = c.t.length > maxCh ? c.t.slice(0, maxCh - 1) + "…" : c.t;
-          ctx.fillText(lbl, x + (c.sub ? 20 : 15), sy + rowH / 2 + 0.5);
-          sy += rowH + 2;
-        });
-
-        // PRIMARY MODELS section
-        sy += compact ? 8 : 12;
-        ctx.fillStyle = pal.muted;
-        ctx.font = `700 ${compact ? 8 : 9}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-        ctx.fillText("PRIMARY MODELS", x + 14, sy);
-        sy += compact ? 11 : 14;
-
-        const primaries = [
-          { id: "claude", name: compact ? "Claude · Fable" : "Claude · Fable 5.2" },
-          { id: "codex", name: compact ? "ChatGPT · Astra" : "ChatGPT · 6.3 Astra" },
-          { id: "gemini", name: compact ? "Gemini · Carbon" : "Gemini · Carbon" },
-        ];
-        primaries.forEach((pm) => {
-          const rowH = compact ? 18 : 22;
-          const isDir = pm.id === activeDirector;
-          if (isDir) {
-            wfRoundRect(ctx, x + 10, sy - 1, sidebarW - 20, rowH, 5);
-            ctx.fillStyle = pal.card;
-            ctx.fill();
-          }
-          ctx.beginPath();
-          ctx.arc(x + 18, sy + rowH / 2, 3.6, 0, Math.PI * 2);
-          ctx.fillStyle = pal.ok;
-          ctx.fill();
-          ctx.fillStyle = pal.ink;
-          ctx.font = `${isDir ? "600" : "500"} ${compact ? 9 : 10.6}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-          ctx.fillText(pm.name, x + 27, sy + rowH / 2 + 0.5);
-          if (isDir && !compact) {
-            wfPill(ctx, x + sidebarW - 62, sy + 3, 48, 15, pal.dark ? "rgba(76,139,245,0.22)" : "rgba(37,87,167,0.12)", null, "Director", pal.accent, "700 8.5px -apple-system, sans-serif");
-          }
-          sy += rowH + 2;
-        });
-
-        // SECONDARY MODELS section
-        sy += compact ? 7 : 11;
-        ctx.fillStyle = pal.muted;
-        ctx.font = `700 ${compact ? 8 : 9}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-        ctx.textAlign = "left";
-        ctx.fillText("SECONDARY MODELS", x + 14, sy);
-        if (!compact) {
-          wfPill(ctx, x + sidebarW - 72, sy - 7, 58, 15, pal.card, pal.border, "Customize", pal.accent, "600 8.5px -apple-system, sans-serif");
-        }
-        sy += compact ? 10 : 13;
-
-        const secondaries = compact
-          ? ["DeepSeek V4", "Grok 4.7", "Perplexity", "Mistral Large"]
-          : ["DeepSeek V4 Pro", "Grok 4.7", "Perplexity Sonar", "Mistral Large", "Kimi K2.5", "Amazon Ergo"];
-        secondaries.forEach((sm) => {
-          if (sy + 18 > y + h - 8) return;
-          const rowH = compact ? 16.5 : 20;
-          ctx.beginPath();
-          ctx.arc(x + 18, sy + rowH / 2, 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = pal.ok;
-          ctx.fill();
-          ctx.fillStyle = pal.ink;
-          ctx.font = `500 ${compact ? 8.6 : 10.2}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-          ctx.textAlign = "left";
-          ctx.fillText(sm, x + 27, sy + rowH / 2 + 0.5);
-          if (sm.startsWith("Grok") && !compact) {
-            wfPill(
-              ctx,
-              x + sidebarW - 36,
-              sy + 2.5,
-              22,
-              15,
-              contrarianOn ? (pal.dark ? "rgba(229,169,60,0.24)" : "rgba(166,108,26,0.16)") : pal.card,
-              contrarianOn ? pal.warn : pal.border,
-              "?",
-              contrarianOn ? pal.warn : pal.muted,
-              "700 9.5px -apple-system, sans-serif"
-            );
-          }
-          sy += rowH + 1.5;
-        });
-      }
-
-      // Main Workspace Pane (right of sidebar)
-      const mx = x + sidebarW;
-      const mw = w - sidebarW;
-      ctx.fillStyle = pal.bg;
-      ctx.fillRect(mx, y, mw, h);
-
-      // Top Header Bar
-      ctx.fillStyle = pal.card;
-      ctx.fillRect(mx, y, mw, topBarH);
-      ctx.strokeStyle = pal.border;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(mx, y + topBarH + 0.5);
-      ctx.lineTo(mx + mw, y + topBarH + 0.5);
-      ctx.stroke();
-
-      if (sidebarW === 0) {
-        ["#e06c60", "#e4b353", "#52b36d"].forEach((c, idx) => {
-          ctx.beginPath();
-          ctx.arc(mx + 16 + idx * 14, y + topBarH / 2, 4.5, 0, Math.PI * 2);
-          ctx.fillStyle = c;
-          ctx.fill();
-        });
-      }
-
-      let hx = mx + (sidebarW === 0 ? 64 : 14);
-      const pillH = compact ? 22 : 26;
-      const pillY = y + (topBarH - pillH) / 2;
-      wfPill(ctx, hx, pillY, compact ? 64 : 78, pillH, pal.mutedBg, pal.border, "Primary +", pal.ink, `600 ${compact ? 9 : 10.5}px -apple-system, sans-serif`);
-      hx += compact ? 70 : 86;
-
-      const dirTabs = [
-        { id: "claude", lbl: compact ? "✳ Claude" : "✳ Claude directs" },
-        { id: "codex", lbl: compact ? "ChatGPT" : "ChatGPT directs" },
-        { id: "gemini", lbl: compact ? "✦ Gemini" : "✦ Gemini directs" },
-      ];
-      dirTabs.forEach((dt) => {
-        const tw = compact ? 66 : 114;
-        const on = dt.id === activeDirector;
-        wfPill(
-          ctx,
-          hx,
-          pillY,
-          tw,
-          pillH,
-          on ? pal.accent : pal.card,
-          on ? pal.accent : pal.border,
-          dt.lbl,
-          on ? "#ffffff" : pal.muted,
-          `${on ? "600" : "500"} ${compact ? 8.8 : 10.5}px -apple-system, sans-serif`
-        );
-        hx += tw + (compact ? 5 : 7);
-      });
-
-      if (badgeLabel) {
-        wfPill(ctx, mx + mw - (compact ? 132 : 178), pillY, compact ? 120 : 164, pillH, pal.dark ? "rgba(37,133,84,0.22)" : "rgba(37,133,84,0.12)", pal.ok, badgeLabel, pal.ok, `700 ${compact ? 8.8 : 10}px -apple-system, sans-serif`);
-      } else if (!compact) {
-        let rx = mx + mw - 236;
-        ["Archive", "PDF", "Email", "Host Panel"].forEach((act, idx) => {
-          const aw = idx === 3 ? 74 : 48;
-          wfPill(ctx, rx, pillY, aw, pillH, idx === 3 ? pal.mutedBg : pal.card, pal.border, act, idx === 3 ? pal.ink : pal.muted, "600 9.8px -apple-system, sans-serif");
-          rx += aw + 5;
-        });
-      }
-
-      // Bottom Composer Bar
-      if (composerH > 0) {
-        const cy = y + h - composerH;
-        ctx.fillStyle = pal.card;
-        ctx.fillRect(mx, cy, mw, composerH);
-        ctx.strokeStyle = pal.border;
-        ctx.beginPath();
-        ctx.moveTo(mx, cy + 0.5);
-        ctx.lineTo(mx + mw, cy + 0.5);
-        ctx.stroke();
-
-        // Mode pills row
-        const modes = compact
-          ? ["Ask team", "Debate", "Review", "⚡ Streamline"]
-          : ["Ask team", "Debate", "Review", "Brainstorm", "⚡ Streamline"];
-        let mpx = mx + 14;
-        const mpy = cy + (compact ? 7 : 9);
-        const mph = compact ? 18 : 22;
-        modes.forEach((m) => {
-          const on = m === activeMode;
-          const pw = Math.max(compact ? 52 : 66, m.length * (compact ? 5.6 : 6.7) + 16);
-          wfPill(
-            ctx,
-            mpx,
-            mpy,
-            pw,
-            mph,
-            on ? (pal.dark ? "rgba(76,139,245,0.24)" : "rgba(37,87,167,0.13)") : pal.mutedBg,
-            on ? pal.accent : pal.border,
-            m,
-            on ? pal.accent : pal.muted,
-            `${on ? "700" : "500"} ${compact ? 8.5 : 9.8}px -apple-system, sans-serif`
-          );
-          mpx += pw + 5;
-        });
-
-        // Depth pills on right
-        if (!compact) {
-          let dpx = mx + mw - 196;
-          ["Brief", "Auto", "Exhaustive"].forEach((d) => {
-            const on = d === activeDepth;
-            const dw = d === "Exhaustive" ? 72 : 52;
-            wfPill(
-              ctx,
-              dpx,
-              mpy,
-              dw,
-              mph,
-              on ? pal.ink : pal.card,
-              on ? pal.ink : pal.border,
-              d,
-              on ? pal.card : pal.muted,
-              `${on ? "700" : "500"} 9.5px -apple-system, sans-serif`
-            );
-            dpx += dw + 5;
-          });
-        }
-
-        // Input box + Send button
-        const inY = cy + (compact ? 30 : 38);
-        const inH = compact ? 26 : 34;
-        const sendW = compact ? 54 : 72;
-        wfRoundRect(ctx, mx + 14, inY, mw - 36 - sendW, inH, 8);
-        ctx.fillStyle = pal.bg;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = opts.composerText ? pal.ink : pal.muted;
-        ctx.font = `400 ${compact ? 9.5 : 11.2}px -apple-system, BlinkMacSystemFont, "Inter", sans-serif`;
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        const promptPreview = opts.composerText || "Ask all 9 frontier models simultaneously, attach a 200+ page PDF, or launch a Debate…";
-        ctx.fillText(promptPreview, mx + 24, inY + inH / 2 + 0.5);
-
-        wfRoundRect(ctx, mx + mw - 14 - sendW, inY, sendW, inH, 8);
-        ctx.fillStyle = pal.accent;
-        ctx.fill();
-        ctx.fillStyle = "#ffffff";
-        ctx.font = `600 ${compact ? 10 : 11.5}px -apple-system, sans-serif`;
-        ctx.textAlign = "center";
-        ctx.fillText("Send", mx + mw - 14 - sendW / 2, inY + inH / 2 + 0.5);
-      }
-
-      ctx.restore();
-
-      // Outer subtle border
-      wfRoundRect(ctx, x, y, w, h, compact ? 12 : 15);
-      ctx.strokeStyle = pal.border;
-      ctx.lineWidth = 1.2;
-      ctx.stroke();
-
-      return {
-        bodyX: mx,
-        bodyY: y + topBarH,
-        bodyW: mw,
-        bodyH: h - topBarH - composerH,
-        winX: x,
-        winY: y,
-        winW: w,
-        winH: h,
-      };
-    }
-
     function drawWelcomeFilmFrame() {
       const canvas = document.getElementById("welcomeFilmCanvas");
       if (!canvas) return;
@@ -16804,1255 +16413,856 @@
       if (!ctx) return;
       ctx.save();
       ctx.scale(dpr, dpr);
-
       const pal = getWelcomeThemePalette();
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
       const mvtIdx = getWelcomeMvtIndexAtTime(t);
       const mvtSpanObj = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
-      const localT = Math.max(0, Math.min(1, (t - mvtSpanObj.start) / Math.max(1, mvtSpanObj.end - mvtSpanObj.start)));
+      const localT = (t - mvtSpanObj.start) / Math.max(1, mvtSpanObj.end - mvtSpanObj.start);
+      const ease = (x) => { const c = Math.max(0, Math.min(1, x)); return c * c * (3 - 2 * c); };
 
-      // Soft studio backdrop
-      const bgGrad = ctx.createLinearGradient(0, 0, cw, ch);
-      bgGrad.addColorStop(0, pal.bg);
-      bgGrad.addColorStop(1, pal.mutedBg);
-      ctx.fillStyle = bgGrad;
+      // Archival rag paper background
+      ctx.fillStyle = pal.bg;
       ctx.fillRect(0, 0, cw, ch);
 
-      // Subtle top studio overture bar (Roman numeral + movement title + live app view indicator)
-      ctx.fillStyle = pal.muted;
-      ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
+      // Subtle Mozartian engraving grid & double border rules
+      ctx.strokeStyle = pal.ink;
+      ctx.globalAlpha = pal.dark ? 0.10 : 0.08;
+      ctx.lineWidth = 1;
+      for (let gx = 80; gx < cw; gx += 160) {
+        ctx.beginPath(); ctx.moveTo(gx, 24); ctx.lineTo(gx, ch - 24); ctx.stroke();
+      }
+      for (let gy = 60; gy < ch; gy += 150) {
+        ctx.beginPath(); ctx.moveTo(24, gy); ctx.lineTo(cw - 24, gy); ctx.stroke();
+      }
+      ctx.globalAlpha = pal.dark ? 0.28 : 0.22;
+      ctx.strokeRect(18, 18, cw - 36, ch - 36);
+      ctx.lineWidth = 0.8;
+      ctx.strokeRect(25, 25, cw - 50, ch - 50);
+      // Corner compass rosettes
+      for (const [rx, ry] of [[25, 25], [cw - 25, 25], [25, ch - 25], [cw - 25, ch - 25]]) {
+        ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      // Rotating background guilloche / rhodonea sacred geometry
+      const cx = cw / 2, cy = ch / 2 + 6;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(t * 0.045);
+      ctx.globalAlpha = pal.dark ? 0.14 : 0.11;
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i <= 360; i++) {
+        const ang = (i / 360) * Math.PI * 2;
+        const r = 240 + 26 * Math.cos(8 * ang) + 12 * Math.cos(16 * ang);
+        const px = r * Math.cos(ang), py = r * Math.sin(ang);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 285, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 188, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // Top movement header inside engraving (brand name rendered in exact app --font-brand)
+      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const inMozartCodaTop = mvtIdx === WELCOME_MAX_MVT && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
+      const brandTxt = "Model Collab Studio";
+      const subMvtTxt = inMozartCodaTop ? "   ·   MOZART K. 581 CHAMBER CODA" : `   ·   MOVEMENT ${mvt.roman} OF VIII`;
+      ctx.font = "800 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      const bw = ctx.measureText(brandTxt).width;
+      ctx.font = "600 12.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      const sw = ctx.measureText(subMvtTxt).width;
+      const startX = cx - (bw + sw) / 2;
       ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(mvtSpanObj.title.toUpperCase(), 58, 30);
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = pal.ink;
+      ctx.font = "800 14.5px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+      ctx.fillText(brandTxt, startX, 58);
+      ctx.globalAlpha = 0.72;
+      ctx.fillStyle = pal.muted;
+      ctx.font = "600 12.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
+      ctx.fillText(subMvtTxt, startX + bw, 58);
+      ctx.textAlign = "center";
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = pal.ink;
+      ctx.font = "italic 500 28px 'Newsreader', Georgia, serif";
+      ctx.fillText(inMozartCodaTop ? "Clarinet Quintet in A major, K. 581 · II. Larghetto" : mvt.title.replace(/^[IVX]+\.\s*/, ""), cx, 94);
 
-      const inMozartCoda = mvtIdx === 7 && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
-      wfPill(
-        ctx,
-        cw - 294,
-        17,
-        238,
-        25,
-        pal.card,
-        pal.border,
-        inMozartCoda ? "♫ Mozart K. 581 · II. Larghetto Coda" : "● Live Model Collab Studio Interface",
-        inMozartCoda ? pal.accent : pal.muted,
-        '600 10px -apple-system, BlinkMacSystemFont, "Inter", sans-serif'
-      );
+      const providers = [
+        { name: "Claude", role: "Director", primary: true },
+        { name: "ChatGPT", role: "Primary", primary: true },
+        { name: "Gemini", role: "Primary", primary: true },
+        { name: "Grok", role: "Contrarian", warn: true },
+        { name: "DeepSeek", role: "Reasoning" },
+        { name: "Perplexity", role: "Live Web", ok: true },
+        { name: "Mistral", role: "Specialist" },
+        { name: "Kimi", role: "Long-Context" },
+        { name: "Amazon Ergo", role: "Specialist" },
+      ];
 
-      // ---------------- MOVEMENT I: LIVE 9-MODEL PARALLEL CONSULTATION IN THE APP ----------------
       if (mvtIdx === 0) {
-        const directors = ["gemini", "claude", "codex"];
-        const curDir = directors[Math.floor(localT * 3) % 3];
-        const pane = drawActualAppWindowFrame(ctx, pal, {
-          director: curDir,
-          mode: "Ask team",
-          depth: "Exhaustive",
-          chatTitle: "Dismantling the Now",
-        });
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(pane.bodyX, pane.bodyY, pane.bodyW, pane.bodyH);
-        ctx.clip();
-
-        const px = pane.bodyX + 26;
-        let py = pane.bodyY + 18;
-        const pw = pane.bodyW - 52;
-
-        // User Prompt Bubble (right-aligned, authentic app style)
-        wfRoundRect(ctx, px + 140, py, pw - 140, 52, 12);
-        ctx.fillStyle = pal.dark ? "rgba(76,139,245,0.18)" : "rgba(37,87,167,0.10)";
-        ctx.fill();
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = pal.ink;
-        ctx.font = '500 12.2px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("“Explain Heidegger’s ‘destruction’ of Western metaphysics as the ‘metaphysics of presence’,”", px + 156, py + 19);
-        ctx.fillText("“and trace this idea through Derrida and postwar Continental and non-Western thought.”", px + 156, py + 37);
-        py += 66;
-
-        // Live 9-Model Parallel Consultation Progress Card inside workspace
-        wfRoundRect(ctx, px, py, pw, 134, 11);
+        // Movement I: Lone oracle flattening vs 9-model harmonic constellation
+        const splitP = Math.max(0.90, ease(localT * 7.0));
+        const leftX = 300, rightX = 855, midY = 395;
+        // Left: Single Chatbot box
+        ctx.globalAlpha = 0.92;
         ctx.fillStyle = pal.card;
-        ctx.fill();
         ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 10.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.fillText("9 FRONTIER ARCHITECTURES CONSULTED IN PARALLEL · ZERO SILENT OMISSIONS", px + 16, py + 19);
-
-        const nineModels = [
-          { n: "Claude · Fable 5.2", s: "Done · 99s", p: 1 },
-          { n: "ChatGPT · 6.3 Astra", s: "Done · 291s", p: 1 },
-          { n: "Gemini · Carbon", s: "Director", p: 1 },
-          { n: "DeepSeek V4 Pro", s: "Done · 44s", p: 1 },
-          { n: "Grok 4.7 (? Red-Team)", s: "Done · 48s", p: 1 },
-          { n: "Perplexity Sonar Pro", s: "6 Web Citations", p: 1 },
-          { n: "Mistral Large", s: "Continental Lineage", p: Math.min(1, 0.55 + localT * 0.8) },
-          { n: "Kimi K2.5", s: "Long-Context Check", p: Math.min(1, 0.45 + localT * 0.85) },
-          { n: "Amazon Ergo", s: "Structural Audit", p: Math.min(1, 0.50 + localT * 0.82) },
-        ];
-        const colW = (pw - 44) / 3;
-        nineModels.forEach((m, i) => {
-          const col = i % 3;
-          const row = Math.floor(i / 3);
-          const mx0 = px + 14 + col * (colW + 8);
-          const my0 = py + 34 + row * 31;
-          wfRoundRect(ctx, mx0, my0, colW, 25, 6);
-          ctx.fillStyle = pal.mutedBg;
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(mx0 + 11, my0 + 12.5, 3.5, 0, Math.PI * 2);
-          ctx.fillStyle = m.p >= 0.99 ? pal.ok : pal.accent;
-          ctx.fill();
-          ctx.fillStyle = pal.ink;
-          ctx.font = '600 10.2px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText(m.n, mx0 + 20, my0 + 12.5);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '500 9.2px -apple-system, sans-serif';
-          ctx.textAlign = "right";
-          ctx.fillText(m.s, mx0 + colW - 8, my0 + 12.5);
-        });
-        py += 148;
-
-        // Unified Director Synthesis Card Preview below
-        const synthH = pane.bodyY + pane.bodyH - py - 14;
-        wfRoundRect(ctx, px, py, pw, synthH, 12);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        wfPill(ctx, px + 16, py + 14, 174, 21, pal.dark ? "rgba(76,139,245,0.20)" : "rgba(37,87,167,0.11)", null, "✦ Gemini · Carbon (Director)", pal.accent, "700 9.8px -apple-system, sans-serif");
-        wfPill(ctx, px + pw - 246, py + 14, 230, 21, pal.mutedBg, pal.border, "Raw Individual Replies Preserved Below ▾", pal.muted, "600 9.5px -apple-system, sans-serif");
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = '600 22px "Newsreader", Georgia, serif';
-        ctx.textAlign = "left";
-        ctx.fillText("Dismantling the Now", px + 18, py + 54);
-
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(110, 235, 380, 310, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.muted;
-        ctx.font = 'italic 13.5px "Newsreader", Georgia, serif';
-        ctx.fillText("Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife", px + 18, py + 76);
-
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SINGLE CHATBOT", leftX, 274);
         ctx.fillStyle = pal.ink;
-        ctx.font = '400 12.8px "Newsreader", Georgia, serif';
-        const previewLines = [
-          "One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western",
-          "philosophical tradition rests on an unexamined prejudice: the equation of Being with presence — initiated by",
-          "Martin Heidegger in Being and Time (§6) and radicalized by Jacques Derrida into différance, trace, and iterability.",
-        ];
-        previewLines.forEach((ln, idx) => {
-          ctx.fillText(ln, px + 18, py + 104 + idx * 20);
-        });
-
-        ctx.restore();
-      }
-
-      // ---------------- MOVEMENT II: PRIMARY DIRECTORS & OPENROUTER SECONDARY CUSTOMIZER ----------------
-      else if (mvtIdx === 1) {
-        const dirCycle = ["claude", "codex", "gemini"][Math.floor(localT * 3) % 3];
-        const pane = drawActualAppWindowFrame(ctx, pal, {
-          director: dirCycle,
-          mode: "Ask team",
-          depth: "Exhaustive",
-          chatTitle: "Dismantling the Now",
-        });
-
-        ctx.save();
+        ctx.font = "italic 21px 'Newsreader', Georgia, serif";
+        ctx.fillText("One Smoothed-Out Voice", leftX, 306);
+        // Flattening wave
+        ctx.strokeStyle = pal.muted;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.rect(pane.bodyX, pane.bodyY, pane.bodyW, pane.bodyH);
-        ctx.clip();
-
-        // Background dim of active essay while Customizer modal is open inside workspace
-        const bx = pane.bodyX + 24;
-        const by = pane.bodyY + 16;
-        const bw = pane.bodyW - 48;
-
-        // Top callout banner showing the 3 Fixed Primary Directors
-        wfRoundRect(ctx, bx, by, bw, 74, 11);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 10px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("THREE FIXED PRIMARY DIRECTORS · ONE-CLICK DIRECTOR HANDOFF", bx + 16, by + 18);
-
-        const dirCards = [
-          { id: "claude", t: "✳ Claude · Fable 5.2", d: "Nuanced synthesis & philological rigor" },
-          { id: "codex", t: "ChatGPT · 6.3 Astra", d: "Architectural structure & analytical precision" },
-          { id: "gemini", t: "✦ Gemini · Carbon", d: "200+ page synthesis & cross-lineage scope" },
-        ];
-        const dcW = (bw - 44) / 3;
-        dirCards.forEach((dc, idx) => {
-          const cx0 = bx + 14 + idx * (dcW + 8);
-          const on = dc.id === dirCycle;
-          wfRoundRect(ctx, cx0, by + 28, dcW, 38, 8);
-          ctx.fillStyle = on ? (pal.dark ? "rgba(76,139,245,0.22)" : "rgba(37,87,167,0.12)") : pal.mutedBg;
-          ctx.fill();
-          if (on) {
-            ctx.strokeStyle = pal.accent;
-            ctx.stroke();
-          }
-          ctx.fillStyle = on ? pal.accent : pal.ink;
-          ctx.font = '700 10.8px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText(dc.t, cx0 + 10, by + 41);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '400 9.4px -apple-system, sans-serif';
-          ctx.fillText(dc.d, cx0 + 10, by + 56);
-        });
-
-        // Authentic In-App "Customize Secondary Models (OpenRouter)" Modal Dialog
-        const modX = bx + 18;
-        const modY = by + 88;
-        const modW = bw - 36;
-        const modH = pane.bodyH - 118;
-
-        ctx.save();
-        ctx.shadowColor = pal.dark ? "rgba(0,0,0,0.5)" : "rgba(20,18,14,0.16)";
-        ctx.shadowBlur = 22;
-        ctx.shadowOffsetY = 8;
-        wfRoundRect(ctx, modX, modY, modW, modH, 13);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.restore();
-        wfRoundRect(ctx, modX, modY, modW, modH, 13);
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 13.5px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("Customize Secondary Specialist Roster · OpenRouter Catalog", modX + 18, modY + 23);
-        wfPill(ctx, modX + modW - 186, modY + 11, 168, 22, pal.dark ? "rgba(37,133,84,0.20)" : "rgba(37,133,84,0.11)", pal.ok, "300+ Models Available Live", pal.ok, "700 9.5px -apple-system, sans-serif");
-
-        // Search input inside modal
-        wfRoundRect(ctx, modX + 18, modY + 40, modW - 36, 28, 7);
-        ctx.fillStyle = pal.bg;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-        ctx.fillStyle = pal.muted;
-        ctx.font = '400 10.8px -apple-system, sans-serif';
-        ctx.fillText("🔍  Search OpenRouter models: qwen/qwen3-235b, meta-llama/llama-4-maverick, google/gemma-3-27b, cohere/command-a…", modX + 28, modY + 54.5);
-
-        // Two columns: Built-In 6 Specialists vs Custom OpenRouter Additions
-        const halfW = (modW - 48) / 2;
-        const listY = modY + 80;
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 9.2px -apple-system, sans-serif';
-        ctx.fillText("BUILT-IN SECONDARY SPECIALISTS (6 ACTIVE)", modX + 18, listY);
-        ctx.fillText("ONE-CLICK OPENROUTER ADDITIONS (INFINITELY EXTENSIBLE)", modX + 30 + halfW, listY);
-
-        const builtIns = [
-          { n: "DeepSeek · DeepSeek V4 Pro", tag: "Formal & Non-Western Reasoning", on: true },
-          { n: "Grok · Grok 4.7", tag: "Contrarian ? Red-Team Toggle", on: true },
-          { n: "Perplexity · Sonar Pro", tag: "Live Web Grounding & Citations", on: true },
-          { n: "Mistral · Mistral Large", tag: "European Multilingual Precision", on: true },
-          { n: "Kimi · Kimi K2.5", tag: "Ultra-Long Archival Context", on: true },
-          { n: "Amazon · Ergo", tag: "Enterprise & Policy Synthesis", on: true },
-        ];
-        const extras = [
-          { n: "Qwen · Qwen 3 235B Instruct", tag: "qwen/qwen3-235b-a22b", on: true },
-          { n: "Meta · Llama 4 Maverick", tag: "meta-llama/llama-4-maverick", on: true },
-          { n: "Google · Gemma 3 27B", tag: "google/gemma-3-27b-it", on: localT > 0.28 },
-          { n: "Cohere · Command A", tag: "cohere/command-a-03-2025", on: localT > 0.48 },
-          { n: "Microsoft · Phi-4 Reasoning+", tag: "microsoft/phi-4-reasoning-plus", on: localT > 0.66 },
-          { n: "NVIDIA · Nemotron Ultra 253B", tag: "nvidia/llama-3.1-nemotron-ultra", on: localT > 0.82 },
-        ];
-
-        const drawRosterRow = (item, rx0, ry0, rw0) => {
-          wfRoundRect(ctx, rx0, ry0, rw0, 31, 7);
-          ctx.fillStyle = item.on ? pal.mutedBg : pal.bg;
-          ctx.fill();
-          ctx.strokeStyle = item.on ? pal.accent : pal.border;
-          ctx.lineWidth = item.on ? 1 : 0.8;
-          ctx.stroke();
-
-          ctx.fillStyle = pal.ink;
-          ctx.font = '600 10.3px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText(item.n, rx0 + 10, ry0 + 11.5);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '400 8.9px -apple-system, sans-serif';
-          ctx.fillText(item.tag, rx0 + 10, ry0 + 23.5);
-
-          // Toggle switch
-          const swX = rx0 + rw0 - 38;
-          const swY = ry0 + 8.5;
-          wfRoundRect(ctx, swX, swY, 28, 14, 7);
-          ctx.fillStyle = item.on ? pal.ok : pal.border;
-          ctx.fill();
-          ctx.beginPath();
-          ctx.arc(item.on ? swX + 21 : swX + 7, swY + 7, 5, 0, Math.PI * 2);
-          ctx.fillStyle = "#ffffff";
-          ctx.fill();
-        };
-
-        builtIns.forEach((b, i) => drawRosterRow(b, modX + 18, listY + 10 + i * 35, halfW));
-        extras.forEach((ex, i) => drawRosterRow(ex, modX + 30 + halfW, listY + 10 + i * 35, halfW));
-
-        ctx.restore();
-      }
-
-      // ---------------- MOVEMENT III: GROK CONTRARIAN (?) & PERPLEXITY LIVE CITATIONS IN THE APP ----------------
-      else if (mvtIdx === 2) {
-        const contrarianActive = localT < 0.72 || localT > 0.88;
-        const pane = drawActualAppWindowFrame(ctx, pal, {
-          director: "gemini",
-          mode: "Debate",
-          depth: "Exhaustive",
-          chatTitle: "Dismantling the Now",
-          contrarianOn: contrarianActive,
-        });
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(pane.bodyX, pane.bodyY, pane.bodyW, pane.bodyH);
-        ctx.clip();
-
-        const bx = pane.bodyX + 22;
-        const by = pane.bodyY + 16;
-        const bw = pane.bodyW - 44;
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 10px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("INDIVIDUAL SPECIALIST INSPECTION · CONTRARIAN RED-TEAMING & EMPIRICAL TRIANGULATION", bx, by + 8);
-
-        const colW = (bw - 16) / 2;
-        const cardY = by + 22;
-        const cardH = pane.bodyH - 122;
-
-        // Left Live App Drawer: Grok 4.7 with Contrarian (?) Toggle
-        wfRoundRect(ctx, bx, cardY, colW, cardH, 12);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = contrarianActive ? pal.warn : pal.border;
-        ctx.lineWidth = contrarianActive ? 1.4 : 1;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 12.8px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("▾  Grok · Grok 4.7", bx + 14, cardY + 22);
-        wfPill(
-          ctx,
-          bx + colW - 168,
-          cardY + 10,
-          154,
-          23,
-          contrarianActive ? (pal.dark ? "rgba(229,169,60,0.24)" : "rgba(166,108,26,0.14)") : pal.mutedBg,
-          contrarianActive ? pal.warn : pal.border,
-          contrarianActive ? "? Contrarian Role: ON" : "? Natural Voice: OFF",
-          contrarianActive ? pal.warn : pal.muted,
-          "700 9.8px -apple-system, sans-serif"
-        );
-
-        ctx.strokeStyle = pal.border;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(bx, cardY + 42);
-        ctx.lineTo(bx + colW, cardY + 42);
-        ctx.stroke();
-
-        const grokLines = contrarianActive
-          ? [
-              "Adversarial Stress-Test of Consensus Narrative:",
-              "1. Against Flattering Baton-Pass History: Standard",
-              "   textbooks narrate Heidegger → Derrida as a clean",
-              "   progressive liberation from ‘presence.’ In practice,",
-              "   academic deconstruction hardened into a predictable",
-              "   seminar machine with its own orthodoxies.",
-              "2. Over-Homogenizing 2,400 Years: Lumping Plotinus,",
-              "   Aquinas’s actus essendi, and Hegel into one static",
-              "   ‘presence’ caricature flattens fierce internal",
-              "   anti-substantialist traditions.",
-              "3. Political Shadow (Black Notebooks): Refuses to",
-              "   quarantine Heidegger’s attack on modern publicness",
-              "   from his longing for Geschick and rootedness.",
-            ]
-          : [
-              "Natural Voice Mode (One-Click Toggle Off):",
-              "Grok steps out of its designated adversarial",
-              "red-team posture and contributes direct analytical",
-              "commentary alongside the rest of the specialist",
-              "ensemble whenever standard synthesis is preferred.",
-            ];
-        grokLines.forEach((ln, idx) => {
-          ctx.fillStyle = idx === 0 ? pal.warn : pal.ink;
-          ctx.font = idx === 0 ? '700 11.5px -apple-system, sans-serif' : '400 11.6px "Newsreader", Georgia, serif';
-          ctx.fillText(ln, bx + 16, cardY + 64 + idx * 19.5);
-        });
-
-        // Right Live App Drawer: Perplexity Sonar Pro with Verified Live Web Citations
-        const rx = bx + colW + 16;
-        wfRoundRect(ctx, rx, cardY, colW, cardH, 12);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 12.8px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("▾  Perplexity · Sonar Pro", rx + 14, cardY + 22);
-        wfPill(ctx, rx + colW - 156, cardY + 10, 142, 23, pal.dark ? "rgba(76,139,245,0.22)" : "rgba(37,87,167,0.12)", pal.accent, "Live Web Citations (6)", pal.accent, "700 9.8px -apple-system, sans-serif");
-
-        ctx.strokeStyle = pal.border;
-        ctx.beginPath();
-        ctx.moveTo(rx, cardY + 42);
-        ctx.lineTo(rx + colW, cardY + 42);
-        ctx.stroke();
-
-        const perpLines = [
-          "Primary-Source & Live Bibliographic Grounding:",
-          "• Heidegger coins Destruktion in Sein und Zeit §6",
-          "  (1927; GA 2) and Basic Problems of Phenomenology",
-          "  (GA 24), adapting Luther’s destructio of Scholasticism.",
-          "• Derrida translates Destruktion as déconstruction in",
-          "  De la grammatologie (1967) and ‘Différance’ (1968).",
-          "• Post-correlationist responses verified in Meillassoux’s",
-          "  After Finitude (2006) & Sellars’s ‘Myth of the Given.’",
-        ];
-        perpLines.forEach((ln, idx) => {
-          ctx.fillStyle = idx === 0 ? pal.accent : pal.ink;
-          ctx.font = idx === 0 ? '700 11.5px -apple-system, sans-serif' : '400 11.6px "Newsreader", Georgia, serif';
-          ctx.fillText(ln, rx + 16, cardY + 64 + idx * 20);
-        });
-
-        // Clickable citation chips inside Perplexity drawer
-        const cites = [
-          "[1] Sein und Zeit §6 (GA 2)",
-          "[2] Stanford Enc. Philosophy",
-          "[3] De la grammatologie (1967)",
-          "[4] Marges de la philosophie",
-        ];
-        cites.forEach((c, idx) => {
-          const cx0 = rx + 16 + (idx % 2) * ((colW - 40) / 2 + 8);
-          const cy0 = cardY + 236 + Math.floor(idx / 2) * 30;
-          wfPill(ctx, cx0, cy0, (colW - 40) / 2, 23, pal.mutedBg, pal.border, c, pal.accent, "600 9.5px -apple-system, sans-serif", "left");
-        });
-
-        // Bottom Triangulation Matrix strip inside workspace
-        const triY = cardY + cardH + 12;
-        wfRoundRect(ctx, bx, triY, bw, 68, 10);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.ok;
-        ctx.stroke();
-        ctx.fillStyle = pal.ok;
-        ctx.font = '700 10.2px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("✓ CROSS-ARCHITECTURE TRIANGULATION BAR · INSTANT HALLUCINATION & OMISSION DETECTION", bx + 16, triY + 20);
-        ctx.fillStyle = pal.ink;
-        ctx.font = '400 11.2px -apple-system, sans-serif';
-        ctx.fillText("9 independent training lineages compared side-by-side: unverified citations, conflated Greek/German terms, and consensus blind spots surface immediately.", bx + 16, triY + 44);
-
-        ctx.restore();
-      }
-
-      // ---------------- MOVEMENT IV: COMPLETE SCHOLARLY ESSAY LAYOUT ("DISMANTLING THE NOW" + CLICKABLE REPLIES) ----------------
-      else if (mvtIdx === 3) {
-        const pane = drawActualAppWindowFrame(ctx, pal, {
-          director: "gemini",
-          mode: "Ask team",
-          depth: "Exhaustive",
-          chatTitle: "Dismantling the Now",
-          hideComposer: true,
-        });
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(pane.bodyX, pane.bodyY, pane.bodyW, pane.bodyH);
-        ctx.clip();
-
-        // Smooth scroll from top Essayistic Title ("Dismantling the Now") down to Clickable Individual Model Responses
-        const docX = pane.bodyX + 26;
-        const docW = pane.bodyW - 242; // Leave right margin for live architectural layout callouts
-        const maxScroll = 640;
-        // Hold on the Essayistic Title at the start (0..0.16), scroll smoothly through Parts I & II, hold on Clickable Replies at end (0.86..1.0)
-        const scrollPhase = localT < 0.14 ? 0 : (localT > 0.88 ? 1 : (localT - 0.14) / 0.74);
-        const easeScroll = scrollPhase * scrollPhase * (3 - 2 * scrollPhase);
-        const scrollY = easeScroll * maxScroll;
-        const baseY = pane.bodyY + 18 - scrollY;
-
-        // Essay Document Sheet inside reading pane
-        wfRoundRect(ctx, docX, baseY, docW, 1145, 12);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        let ey = baseY + 24;
-        const ex = docX + 28;
-        const ew = docW - 56;
-
-        // Prompt & Director header pill
-        wfPill(ctx, ex, ey, 182, 21, pal.dark ? "rgba(76,139,245,0.20)" : "rgba(37,87,167,0.11)", null, "✦ Gemini · Carbon (Director)", pal.accent, "700 9.6px -apple-system, sans-serif");
-        wfPill(ctx, ex + 190, ey, 212, 21, pal.mutedBg, pal.border, "Unabridged Essay · 20,951 chars", pal.muted, "600 9.4px -apple-system, sans-serif");
-        ey += 42;
-
-        // ESSAYISTIC TITLE & SUBTITLE (at the very top of the essay!)
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 27px "Newsreader", "Iowan Old Style", Georgia, serif';
-        ctx.textAlign = "left";
-        ctx.fillText("Dismantling the Now", ex, ey);
-        ey += 26;
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = 'italic 14.5px "Newsreader", Georgia, serif';
-        ctx.fillText("Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife", ex, ey);
-        ey += 20;
-
-        ctx.strokeStyle = pal.border;
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(ex + ew, ey);
-        ctx.stroke();
-        ey += 22;
-
-        // Framing Thesis Paragraph
-        ctx.fillStyle = pal.ink;
-        ctx.font = '400 12.4px "Newsreader", Georgia, serif';
-        [
-          "One of the most consequential arguments in twentieth-century Continental philosophy is that the entire",
-          "Western philosophical tradition rests on an unexamined prejudice: the equation of Being with presence.",
-          "Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s, this critique",
-          "transformed ontology, linguistics, ethics, theology, and political theory.",
-        ].forEach((ln) => {
-          ctx.fillText(ln, ex, ey);
-          ey += 18.5;
-        });
-        ey += 12;
-
-        // PART I: CORE SYNTHESIS
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 14.5px "Newsreader", Georgia, serif';
-        ctx.fillText("Part I: Core Synthesis", ex, ey);
-        ey += 22;
-
-        const part1Sections = [
-          {
-            h: "1. What Heidegger Means by “Destruction” (Destruktion)",
-            p: [
-              "In Being and Time (§6, 1927), Destruktion is not nihilistic demolition (Zerstörung) but architectural",
-              "un-building (Abbau): peeling back hardened Greco-Latin strata (substantia, actualitas, res cogitans)",
-              "to recover the primordial temporal experience of Being from which those concepts sprang.",
-            ],
-          },
-          {
-            h: "2. Why Western Philosophy Is a “Metaphysics of Presence”",
-            p: [
-              "From Plato’s eidos and Aristotle’s ousia/energeia through Descartes, Kant, Hegel, and Husserl, entities",
-              "are measured by constant availability in the ‘now’ (Gegenwart) — suppressing ecstatic temporality,",
-              "readiness-to-hand (Zuhandenheit), and the simultaneous clearing/concealment of alētheia.",
-            ],
-          },
-          {
-            h: "3. Derrida’s Radicalization: Différance, Trace, Iterability & Postwar Lineage",
-            p: [
-              "Derrida exposes logocentrism and phonocentrism even in Heidegger’s nostalgia for originary proximity,",
-              "introducing différance, arche-writing, and the trace — refracting across Levinas, Gadamer, Deleuze,",
-              "Foucault, Irigaray, Butler, Nancy, Marion, Rorty, and Vattimo.",
-            ],
-          },
-        ];
-        part1Sections.forEach((sec) => {
-          ctx.fillStyle = pal.ink;
-          ctx.font = '700 12.8px "Newsreader", Georgia, serif';
-          ctx.fillText(sec.h, ex, ey);
-          ey += 18;
-          ctx.fillStyle = pal.ink;
-          ctx.font = '400 11.8px "Newsreader", Georgia, serif';
-          sec.p.forEach((ln) => {
-            ctx.fillText(ln, ex, ey);
-            ey += 17;
-          });
-          ey += 10;
-        });
-
-        // PART II: WHERE EACH PRIMARY AI STANDS
-        ey += 4;
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 14.5px "Newsreader", Georgia, serif';
-        ctx.fillText("Part II: Where Each Primary AI Stands", ex, ey);
-        ey += 20;
-
-        [
-          "• Gemini’s Take (Director): Artisanal poiēsis/technē roots of Greek presence & Speculative Realism’s mutiny.",
-          "• Claude’s Angle: Luther’s destructio, Adorno’s identity-critique, Sellars’s Myth of the Given & Caputo.",
-          "• ChatGPT’s Angle: Husserl’s A–B–C melody, Freud’s Nachträglichkeit & quasi-transcendental mechanics.",
-        ].forEach((b) => {
-          ctx.fillStyle = pal.ink;
-          ctx.font = '500 11.7px "Newsreader", Georgia, serif';
-          ctx.fillText(b, ex, ey);
-          ey += 19;
-        });
-        ey += 10;
-
-        // SPECIALIST PERSPECTIVES
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 14.5px "Newsreader", Georgia, serif';
-        ctx.fillText("Specialist Perspectives: Critical Horizons", ex, ey);
-        ey += 20;
-        [
-          "• The Non-Western Horizon (DeepSeek): Indo-European copula vs. Daoist yǒu/wú, Nāgārjuna’s śūnyatā & Nishitani.",
-          "• The Contrarian Critique (Grok): Academic domestication of deconstruction & political shadow of Geschick.",
-        ].forEach((b) => {
-          ctx.fillStyle = pal.ink;
-          ctx.font = '500 11.7px "Newsreader", Georgia, serif';
-          ctx.fillText(b, ex, ey);
-          ey += 19;
-        });
-        ey += 16;
-
-        // CLICKABLE INDIVIDUAL MODEL RESPONSES AT THE END OF THE ESSAY
-        ctx.strokeStyle = pal.border;
-        ctx.beginPath();
-        ctx.moveTo(ex, ey);
-        ctx.lineTo(ex + ew, ey);
-        ctx.stroke();
-        ey += 18;
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 10px -apple-system, sans-serif';
-        ctx.fillText("INDIVIDUAL MODEL RESPONSES (CLICK ANY MODEL TO READ ITS FULL UNEDITED ESSAY)", ex, ey);
-        ey += 12;
-
-        const openFirstPeer = localT > 0.80;
-        const peers = [
-          { n: "Claude · Fable 5.2", meta: "13,590 chars · 99s · Full Unedited Response", open: openFirstPeer },
-          { n: "ChatGPT · 6.3 Astra", meta: "66,450 chars · 291s · Full Unedited Response", open: false },
-          { n: "DeepSeek · DeepSeek V4 Pro 0813", meta: "1,437 chars · 44s · Non-Western Horizon", open: false },
-          { n: "Grok · Grok 4.7", meta: "2,107 chars · 48s · Contrarian Red-Team", open: false },
-        ];
-        peers.forEach((pr) => {
-          const cardH = pr.open ? 84 : 32;
-          wfRoundRect(ctx, ex, ey, ew, cardH, 8);
-          ctx.fillStyle = pr.open ? pal.card : pal.mutedBg;
-          ctx.fill();
-          ctx.strokeStyle = pr.open ? pal.accent : pal.border;
-          ctx.lineWidth = pr.open ? 1.3 : 1;
-          ctx.stroke();
-
-          ctx.fillStyle = pal.ink;
-          ctx.font = '600 11.2px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText(`${pr.open ? "▾" : "▸"}  ${pr.n}`, ex + 12, ey + 16.5);
-
-          ctx.fillStyle = pal.accent;
-          ctx.font = '500 10px -apple-system, sans-serif';
-          ctx.textAlign = "right";
-          ctx.fillText(pr.meta, ex + ew - 12, ey + 16.5);
-
-          if (pr.open) {
-            ctx.textAlign = "left";
-            ctx.fillStyle = pal.muted;
-            ctx.font = '400 11px "Newsreader", Georgia, serif';
-            ctx.fillText("1. What “destruction” means — In §6 of Being and Time (1927), Heidegger announces “the task of Destroying", ex + 14, ey + 42);
-            ctx.fillText("the history of ontology” (die Aufgabe einer Destruktion der Geschichte der Ontologie), adapting Luther’s…", ex + 14, ey + 60);
-          }
-          ey += cardH + 7;
-        });
-
-        // Right-hand Sticky Architectural Map inside the reading pane
-        const mapX = docX + docW + 14;
-        const mapY = pane.bodyY + 22;
-        const mapW = 192;
-        wfRoundRect(ctx, mapX, mapY, mapW, pane.bodyH - 44, 11);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 9.2px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("ESSAY ARCHITECTURE", mapX + 14, mapY + 20);
-
-        const stages = [
-          { t: "1. Essayistic Title & Thesis", sub: "“Dismantling the Now”", active: localT < 0.24 },
-          { t: "2. Part I · Core Synthesis", sub: "Numbered scholarly sections", active: localT >= 0.24 && localT < 0.52 },
-          { t: "3. Part II · Primary Divergence", sub: "Gemini · Claude · ChatGPT", active: localT >= 0.52 && localT < 0.70 },
-          { t: "4. Specialist Critiques", sub: "DeepSeek & Grok horizons", active: localT >= 0.70 && localT < 0.82 },
-          { t: "5. Clickable Raw Replies", sub: "4 full unedited essays below", active: localT >= 0.82 },
-        ];
-        stages.forEach((st, idx) => {
-          const sy0 = mapY + 38 + idx * 78;
-          wfRoundRect(ctx, mapX + 10, sy0, mapW - 20, 66, 8);
-          ctx.fillStyle = st.active ? (pal.dark ? "rgba(76,139,245,0.22)" : "rgba(37,87,167,0.12)") : pal.mutedBg;
-          ctx.fill();
-          if (st.active) {
-            ctx.strokeStyle = pal.accent;
-            ctx.stroke();
-          }
-          ctx.fillStyle = st.active ? pal.accent : pal.ink;
-          ctx.font = '700 10.2px -apple-system, sans-serif';
-          ctx.fillText(st.t, mapX + 18, sy0 + 24);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '400 9.4px -apple-system, sans-serif';
-          ctx.fillText(st.sub, mapX + 18, sy0 + 44);
-        });
-
-        ctx.restore();
-      }
-
-      // ---------------- MOVEMENT V: 200+ PAGE PDF PACKETS, 5 MODES, PDF PREVIEW & STUDIO READ-ALOUD ----------------
-      else if (mvtIdx === 4) {
-        const modeList = ["Ask team", "Debate", "Review", "Brainstorm", "⚡ Streamline"];
-        const activeM = modeList[Math.floor(localT * modeList.length) % modeList.length];
-        const pane = drawActualAppWindowFrame(ctx, pal, {
-          director: "claude",
-          mode: activeM,
-          depth: "Exhaustive",
-          chatTitle: "214-pp Archival Packet",
-          composerText: "📎 Being_and_Time_Archival_Manuscript_214pp.pdf (214 pages · 100% indexed) — Cross-examine every chapter…",
-        });
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(pane.bodyX, pane.bodyY, pane.bodyW, pane.bodyH);
-        ctx.clip();
-
-        const bx = pane.bodyX + 22;
-        const by = pane.bodyY + 16;
-        const bw = pane.bodyW - 44;
-
-        // Top Floating Studio AI Read-Aloud Player + Attachment Ingestion Bar
-        wfRoundRect(ctx, bx, by, bw, 58, 11);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.accent;
-        ctx.stroke();
-
-        wfPill(ctx, bx + 14, by + 16, 294, 26, pal.dark ? "rgba(37,133,84,0.20)" : "rgba(37,133,84,0.12)", pal.ok, "📄 214-Page PDF Packet · Zero Mid-Book Truncation", pal.ok, "700 10px -apple-system, sans-serif");
-
-        // Studio Read-Aloud waveform bar on right
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 10.5px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("🔊 Studio Read-Aloud · Marin HD", bx + 328, by + 29);
-        for (let i = 0; i < 24; i++) {
-          const barH = 6 + Math.abs(Math.sin(t * 5.2 + i * 0.55)) * 16;
-          ctx.fillStyle = pal.accent;
-          wfRoundRect(ctx, bx + 520 + i * 8, by + 29 - barH / 2, 4.5, barH, 2);
-          ctx.fill();
+        for (let x = 0; x <= 280; x += 4) {
+          const damp = Math.max(0.06, 1 - x / 220);
+          const y = 398 + Math.sin(x * 0.08 + t * 3) * 38 * damp;
+          if (x === 0) ctx.moveTo(160 + x, y); else ctx.lineTo(160 + x, y);
         }
-        wfPill(ctx, bx + bw - 168, by + 16, 74, 26, pal.mutedBg, pal.border, "Print PDF", pal.ink, "600 9.8px -apple-system, sans-serif");
-        wfPill(ctx, bx + bw - 88, by + 16, 74, 26, pal.mutedBg, pal.border, "Email Send", pal.ink, "600 9.8px -apple-system, sans-serif");
-
-        // Split Workspace Body: Left = Five Modes & Depth Matrix in Action, Right = Live Formatted PDF Print Sheet Preview
-        const leftW = Math.floor(bw * 0.54);
-        const rightW = bw - leftW - 16;
-        const contentY = by + 72;
-        const contentH = pane.bodyH - 102;
-
-        wfRoundRect(ctx, bx, contentY, leftW, contentH, 11);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
         ctx.stroke();
-
         ctx.fillStyle = pal.muted;
-        ctx.font = '700 9.5px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("FIVE COLLABORATION MODES × THREE DEPTH LEVELS", bx + 16, contentY + 20);
+        ctx.font = "14px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Nuance & minority dissents sanded flat", leftX, 495);
 
-        const modeDescs = [
-          { m: "Ask team", d: "Full 9-model parallel research & unified Director essay" },
-          { m: "Debate", d: "Structured multi-round adversarial clash across models" },
-          { m: "Review", d: "Line-by-line manuscript, legal, or peer-review audit" },
-          { m: "Brainstorm", d: "Divergent creative & strategic hypothesis generation" },
-          { m: "⚡ Streamline", d: "Rapid Primary-trio synthesis for fast iteration" },
-        ];
-        modeDescs.forEach((md, idx) => {
-          const ry = contentY + 34 + idx * 54;
-          const on = md.m === activeM;
-          wfRoundRect(ctx, bx + 14, ry, leftW - 28, 46, 8);
-          ctx.fillStyle = on ? (pal.dark ? "rgba(76,139,245,0.22)" : "rgba(37,87,167,0.11)") : pal.mutedBg;
-          ctx.fill();
-          if (on) {
-            ctx.strokeStyle = pal.accent;
-            ctx.stroke();
-          }
-          ctx.fillStyle = on ? pal.accent : pal.ink;
-          ctx.font = '700 11.2px -apple-system, sans-serif';
-          ctx.fillText(md.m, bx + 26, ry + 17);
-          ctx.fillStyle = pal.muted;
-          ctx.font = '400 10px -apple-system, sans-serif';
-          ctx.fillText(md.d, bx + 26, ry + 34);
-        });
-
-        // Right: Live In-App Typeset PDF Export Preview Sheet
-        const px2 = bx + leftW + 16;
-        wfRoundRect(ctx, px2, contentY, rightW, contentH, 11);
-        ctx.fillStyle = pal.mutedBg;
-        ctx.fill();
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 9.5px -apple-system, sans-serif';
-        ctx.fillText("IN-APP TYPESET PDF & EMAIL EXPORT PREVIEW", px2 + 16, contentY + 20);
-
-        // White paper page inside preview
-        const pgX = px2 + 24;
-        const pgY = contentY + 34;
-        const pgW = rightW - 48;
-        const pgH = contentH - 48;
-        wfRoundRect(ctx, pgX, pgY, pgW, pgH, 6);
+        // Right: 9-Model Constellation
+        ctx.globalAlpha = splitP;
+        const rad = 162 + 6 * Math.sin(t * 0.9);
+        // Chords
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.15;
+        ctx.globalAlpha = 0.28;
+        for (let i = 0; i < providers.length; i++) {
+          const a1 = -Math.PI / 2 + (i * Math.PI * 2) / providers.length + t * 0.08;
+          const x1 = rightX + rad * Math.cos(a1), y1 = midY + rad * Math.sin(a1);
+          ctx.beginPath(); ctx.moveTo(rightX, midY); ctx.lineTo(x1, y1); ctx.stroke();
+          const a2 = -Math.PI / 2 + (((i + 3) % providers.length) * Math.PI * 2) / providers.length + t * 0.08;
+          ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(rightX + rad * Math.cos(a2), midY + rad * Math.sin(a2)); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.arc(rightX, midY, 38, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.fill();
-        ctx.strokeStyle = "#d8d3c8";
-        ctx.stroke();
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("9 MODELS", rightX, midY - 3);
+        ctx.font = "italic 12px 'Newsreader', Georgia, serif";
+        ctx.fillText("in parallel", rightX, midY + 14);
 
-        ctx.fillStyle = "#2557a7";
-        ctx.font = '700 8.5px -apple-system, sans-serif';
-        ctx.fillText("MODEL COLLAB STUDIO · SEMINAR MONOGRAPH EXPORT", pgX + 18, pgY + 22);
-        ctx.fillStyle = "#1c1b18";
-        ctx.font = '700 17px "Newsreader", Georgia, serif';
-        ctx.fillText("Dismantling the Now", pgX + 18, pgY + 46);
-        ctx.fillStyle = "#656159";
-        ctx.font = 'italic 10.8px "Newsreader", Georgia, serif';
-        ctx.fillText("Heidegger’s Destruktion, the Metaphysics of Presence & Derrida", pgX + 18, pgY + 63);
-
-        for (let ln = 0; ln < 11; ln++) {
-          const ly = pgY + 84 + ln * 16;
-          if (ly > pgY + pgH - 22) break;
-          ctx.fillStyle = ln === 0 || ln === 5 ? "#1c1b18" : "#8b867c";
-          const lw = ln === 0 || ln === 5 ? pgW * 0.52 : (ln % 4 === 3 ? pgW * 0.68 : pgW - 36);
-          ctx.fillRect(pgX + 18, ly, lw, ln === 0 || ln === 5 ? 4.5 : 3);
-        }
-
-        ctx.restore();
-      }
-
-      // ---------------- MOVEMENT VI: SIDE-BY-SIDE LOCAL VERSION & CLOUD VERSION WITH SAME-EMAIL SYNC ----------------
-      else if (mvtIdx === 5) {
-        // Left live app window: Local Version (Mac/PC)
-        const leftPane = drawActualAppWindowFrame(ctx, pal, {
-          x: 42,
-          y: 66,
-          w: 544,
-          h: 576,
-          compact: true,
-          director: "claude",
-          mode: "Ask team",
-          chatTitle: "Dismantling the Now",
-          windowBadge: "Local Version · Mac/PC",
-          composerText: "Local CLI + OpenRouter · ⇄ Cloud Sync ON",
-        });
-
-        // Right live app window: Cloud Version (Browser Anywhere)
-        const rightPane = drawActualAppWindowFrame(ctx, pal, {
-          x: 694,
-          y: 66,
-          w: 544,
-          h: 576,
-          compact: true,
-          director: "gemini",
-          mode: "Ask team",
-          chatTitle: "Dismantling the Now",
-          windowBadge: "Cloud Version · Web",
-          composerText: "Any Browser · Mac, PC, iPad & iPhone",
-        });
-
-        // Populate Left Window (Local Version connection status & synced ledger)
-        const drawEditionBody = (pane, isLocal) => {
-          const bx = pane.bodyX + 14;
-          let by = pane.bodyY + 14;
-          const bw = pane.bodyW - 28;
-
-          wfRoundRect(ctx, bx, by, bw, 118, 9);
+        providers.forEach((p, idx) => {
+          const ang = -Math.PI / 2 + (idx * Math.PI * 2) / providers.length + t * 0.08;
+          const nx = rightX + rad * Math.cos(ang);
+          const ny = midY + rad * Math.sin(ang);
           ctx.fillStyle = pal.card;
-          ctx.fill();
-          ctx.strokeStyle = isLocal ? pal.ok : pal.accent;
-          ctx.stroke();
-
-          ctx.fillStyle = isLocal ? pal.ok : pal.accent;
-          ctx.font = '700 9.5px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText(isLocal ? "LOCAL VERSION · DIRECT CLI SUBSCRIPTIONS" : "CLOUD VERSION · ANY BROWSER & GUEST CHAMBERS", bx + 12, by + 18);
-
-          const rows = isLocal
-            ? [
-                "✓ Claude Subscription CLI — Connected locally",
-                "✓ ChatGPT Codex CLI — Connected locally",
-                "✓ Gemini CLI — Connected locally",
-                "✓ OpenRouter Key — 6 Secondary Specialists",
-              ]
-            : [
-                "✓ Single OpenRouter Key powers all 9+ models",
-                "✓ Instant browser access on Phone, Tablet & Desktop",
-                "✓ Host invites Guests with isolated private chambers",
-                "✓ Zero terminal or local CLI installation required",
-              ];
-          rows.forEach((r, idx) => {
-            ctx.fillStyle = pal.ink;
-            ctx.font = '500 10px -apple-system, sans-serif';
-            ctx.fillText(r, bx + 12, by + 40 + idx * 19);
-          });
-          by += 132;
-
-          // Synced Conversations & Same-Email Invitations Card
-          wfRoundRect(ctx, bx, by, bw, pane.bodyH - 160, 9);
-          ctx.fillStyle = pal.card;
-          ctx.fill();
-          ctx.strokeStyle = pal.border;
-          ctx.stroke();
-
-          ctx.fillStyle = pal.accent;
-          ctx.font = '700 9.3px -apple-system, sans-serif';
-          ctx.fillText("CONSOLIDATED UNDER SAME LOGIN EMAIL:", bx + 12, by + 18);
-
-          const syncedItems = [
-            "• Seminar: “Dismantling the Now” (20,951 chars + 4 replies)",
-            "• Seminar: “Shentong vs. Rangtong in Tibetan Madhyamaka”",
-            "• Projects & Archival PDFs synced losslessly",
-            "• Guest Invitations & Access Requests synced live",
-            "• Informational Page Invitations bottom ledger synced",
-          ];
-          syncedItems.forEach((si, idx) => {
-            ctx.fillStyle = pal.ink;
-            ctx.font = '400 9.8px -apple-system, sans-serif';
-            ctx.fillText(si, bx + 12, by + 40 + idx * 22);
-          });
-
-          wfPill(ctx, bx + 12, by + pane.bodyH - 196, bw - 24, 24, pal.dark ? "rgba(76,139,245,0.18)" : "rgba(37,87,167,0.10)", pal.accent, "⇄  Bidirectional Same-Email Cloud Sync Verified", pal.accent, "700 9.4px -apple-system, sans-serif");
-        };
-
-        drawEditionBody(leftPane, true);
-        drawEditionBody(rightPane, false);
-
-        // Center Cloud Sync Bridge between the two live windows
-        const midX = 640;
-        const midY = 354;
+          ctx.strokeStyle = p.primary ? pal.accent : pal.ink;
+          ctx.lineWidth = p.primary ? 2 : 1.2;
+          ctx.beginPath(); ctx.roundRect(nx - 48, ny - 18, 96, 36, 18); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = `${p.primary ? "700" : "600"} 12.5px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillText(p.name, nx, ny + 4);
+        });
+      } else if (mvtIdx === 1) {
+        // Movement II: 3 Fixed Primary Directors vs. 6 Built-In + Infinite Custom Secondary Models
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        // Tier 1: Fixed Primary Models & Directors
+        ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.accent;
         ctx.lineWidth = 2;
-        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.roundRect(140, 136, 1000, 165, 15); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER I  ·  THREE FIXED PRIMARY MODELS   (PERMANENT ENSEMBLE CORE & THE ONLY DIRECTORS)", cx, 168);
+        const primaries = [
+          { name: "Claude", sub: "Default Director · CLI or API" },
+          { name: "ChatGPT", sub: "Primary & Failover Director" },
+          { name: "Gemini", sub: "Primary & Failover Director" },
+        ];
+        primaries.forEach((pm, idx) => {
+          const px = 176 + idx * 316;
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(px, 188, 296, 92, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 22px 'Newsreader', Georgia, serif";
+          ctx.fillText(pm.name, px + 148, 226);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "13px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(pm.sub, px + 148, 254);
+        });
+
+        // Connecting harmonic vertical lines
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.28 * p;
+        ctx.lineWidth = 1.4;
+        for (let c = 0; c < 6; c++) {
+          const lx = 215 + c * 170;
+          ctx.beginPath(); ctx.moveTo(lx, 301); ctx.lineTo(lx, 344); ctx.stroke();
+        }
+
+        // Tier 2: Infinitely Customizable Secondary Specialists
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.roundRect(110, 344, 1060, 296, 15); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ink;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER II  ·  INFINITELY CUSTOMIZABLE SECONDARY MODELS   (6 BUILT-IN + 300+ VIA OPENROUTER)", cx, 376);
+
+        const builtIns = ["DeepSeek", "Grok", "Perplexity", "Mistral", "Kimi", "Amazon Ergo"];
+        builtIns.forEach((nm, idx) => {
+          const bx = 138 + idx * 169;
+          ctx.fillStyle = pal.bg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(bx, 396, 156, 62, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "700 14px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(nm, bx + 78, 424);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "italic 12px 'Newsreader', Georgia, serif";
+          ctx.fillText("Built-In Specialist", bx + 78, 444);
+        });
+
+        ctx.fillStyle = pal.accent;
+        ctx.font = "italic 500 17px 'Newsreader', Georgia, serif";
+        ctx.fillText("Add, Swap, Rename, or Toggle Any OpenRouter Model in Host or Guest Control Panel:", cx, 496);
+
+        const customModels = ["+ Alibaba Qwen", "+ Meta Llama", "+ Google Gemma", "+ Cohere Command", "+ Microsoft Phi", "+ NVIDIA Nemotron"];
+        customModels.forEach((cm, idx) => {
+          const mx = 138 + idx * 169;
+          ctx.save();
+          ctx.setLineDash([5, 4]);
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(mx, 516, 156, 56, 28); ctx.fill(); ctx.stroke();
+          ctx.restore();
+          ctx.fillStyle = pal.accent;
+          ctx.font = "700 12.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(cm, mx + 78, 549);
+        });
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SECONDARY MODELS NEVER REPLACE THE DIRECTOR — TAILOR SPECIALIST ENSEMBLES AT WILL", cx, 614);
+      } else if (mvtIdx === 2) {
+        // Movement III: Contrarian Red-Teaming & Source Triangulation
+        const p = Math.max(0.90, ease(localT * 7.0));
+        const tri = [
+          { x: 330, y: 265, title: "Consensus Thesis", sub: "Claude · ChatGPT · Gemini", col: pal.accent, desc: "Maps structural core & shared reasoning" },
+          { x: 950, y: 265, title: "Contrarian Stress-Test", sub: "Grok · Red-Team Lens", col: pal.warn, desc: "Attacks weak assumptions & social blind spots" },
+          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · DeepSeek · Qwen · Kimi", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
+        ];
+        // Intersecting triangle chords
+        ctx.strokeStyle = pal.ink;
+        ctx.globalAlpha = 0.25 * p;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 6]);
         ctx.beginPath();
-        ctx.moveTo(588, midY);
-        ctx.lineTo(692, midY);
-        ctx.stroke();
+        ctx.moveTo(tri[0].x, tri[0].y); ctx.lineTo(tri[1].x, tri[1].y);
+        ctx.lineTo(tri[2].x, tri[2].y); ctx.closePath(); ctx.stroke();
         ctx.setLineDash([]);
 
-        // Animated sync packet dot
-        const pulsePos = 592 + ((localT * 2.4) % 1) * 96;
-        ctx.beginPath();
-        ctx.arc(pulsePos, midY, 5, 0, Math.PI * 2);
-        ctx.fillStyle = pal.ok;
-        ctx.fill();
-
-        wfRoundRect(ctx, midX - 46, midY - 44, 92, 32, 10);
+        // Center Fault-Line Medallion
+        ctx.globalAlpha = p;
         ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.3;
-        ctx.stroke();
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 10px -apple-system, sans-serif';
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(640, 365, 58, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ink;
         ctx.textAlign = "center";
-        ctx.fillText("⇄ Cloud Sync", midX, midY - 28);
-      }
+        ctx.font = "italic 600 16px 'Newsreader', Georgia, serif";
+        ctx.fillText("Truth via", 640, 360);
+        ctx.fillText("Counterpoint", 640, 381);
 
-      // ---------------- MOVEMENT VII: MIT OPEN-SOURCE ON GITHUB & INDEPENDENT SELF-HOSTING ----------------
-      else if (mvtIdx === 6) {
-        // Left: Clean MIT Open-Source GitHub Repo Card
-        const gx = 52, gy = 66, gw = 470, gh = 580;
-        ctx.save();
-        ctx.shadowColor = pal.dark ? "rgba(0,0,0,0.48)" : "rgba(24,22,18,0.14)";
-        ctx.shadowBlur = 24;
-        ctx.shadowOffsetY = 10;
-        wfRoundRect(ctx, gx, gy, gw, gh, 14);
-        ctx.fillStyle = pal.card;
-        ctx.fill();
-        ctx.restore();
-        wfRoundRect(ctx, gx, gy, gw, gh, 14);
-        ctx.strokeStyle = pal.border;
-        ctx.stroke();
-
-        ctx.fillStyle = pal.mutedBg;
-        ctx.fillRect(gx + 1, gy + 1, gw - 2, 42);
-        ctx.fillStyle = pal.ink;
-        ctx.font = '700 12px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("GitHub · TylerLikes76 / Model-Collab-Studio", gx + 18, gy + 23);
-        wfPill(ctx, gx + gw - 108, gy + 11, 92, 21, pal.dark ? "rgba(37,133,84,0.22)" : "rgba(37,133,84,0.12)", pal.ok, "MIT License", pal.ok, "700 9.5px -apple-system, sans-serif");
-
-        let ry = gy + 64;
-        ctx.fillStyle = pal.accent;
-        ctx.font = '700 10px -apple-system, sans-serif';
-        ctx.fillText("COMPLETE SOURCE REPOSITORY · ZERO PROPRIETARY LOCK-IN", gx + 20, ry);
-        ry += 22;
-
-        const repoFiles = [
-          { f: "📁 app/index.html", d: "Complete Studio UI, Welcome Film & Reader" },
-          { f: "📁 app/server.mjs", d: "9-Model Orchestrator, Auth & Sync Server" },
-          { f: "📄 render.yaml", d: "1-Click Cloud Version Blueprint on Render" },
-          { f: "📄 LICENSE", d: "Permissive MIT Open-Source License" },
-        ];
-        repoFiles.forEach((rf) => {
-          wfRoundRect(ctx, gx + 18, ry, gw - 36, 44, 8);
-          ctx.fillStyle = pal.mutedBg;
-          ctx.fill();
-          ctx.strokeStyle = pal.border;
-          ctx.stroke();
+        tri.forEach((node) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = node.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(node.x - 195, node.y - 64, 390, 128, 14); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = node.col;
+          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(node.sub.toUpperCase(), node.x, node.y - 28);
           ctx.fillStyle = pal.ink;
-          ctx.font = '600 10.8px "SF Mono", Menlo, monospace';
-          ctx.fillText(rf.f, gx + 30, ry + 16);
+          ctx.font = "500 22px 'Newsreader', Georgia, serif";
+          ctx.fillText(node.title, node.x, node.y + 4);
           ctx.fillStyle = pal.muted;
-          ctx.font = '400 9.8px -apple-system, sans-serif';
-          ctx.fillText(rf.d, gx + 30, ry + 32);
-          ry += 52;
+          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(node.desc, node.x, node.y + 34);
         });
+      } else if (mvtIdx === 3) {
+        // Movement IV: Anatomy & Layout of a Complete Synthesis Essay — Heidegger's Destruktion
+        const p = Math.max(0.92, ease(localT * 7.5));
+        ctx.globalAlpha = p;
+        // Hold longer on the opening essayistic title (first 14% of movement) before smoothly scrolling
+        const scrollRaw = localT <= 0.14 ? 0 : (localT >= 0.90 ? 1 : (localT - 0.14) / 0.76);
+        const scrollProg = ease(scrollRaw);
 
-        ry += 10;
-        ctx.fillStyle = pal.muted;
-        ctx.font = '700 9.8px -apple-system, sans-serif';
-        ctx.fillText("TWO TURNKEY SELF-HOSTING PATHS:", gx + 20, ry);
-        ry += 14;
-
-        [
-          { t: "Path A · Run Your Own Local Version (Mac or PC)", s: "Clone or download ZIP → node app/server.mjs → connect local CLIs + OpenRouter." },
-          { t: "Path B · Deploy Your Own Cloud Version (Render)", s: "Connect GitHub repo on Render → paste OPENROUTER_API_KEY → invite your own Guests." },
-        ].forEach((pt) => {
-          wfRoundRect(ctx, gx + 18, ry, gw - 36, 78, 9);
-          ctx.fillStyle = pal.bg;
-          ctx.fill();
-          ctx.strokeStyle = pal.accent;
-          ctx.stroke();
-          ctx.fillStyle = pal.accent;
-          ctx.font = '700 11px -apple-system, sans-serif';
-          ctx.fillText(pt.t, gx + 30, ry + 24);
-          ctx.fillStyle = pal.ink;
-          ctx.font = '400 10px -apple-system, sans-serif';
-          ctx.fillText(pt.s, gx + 30, ry + 48);
-          ry += 90;
-        });
-
-        // Right: Live Self-Hosted Model Collab Studio Window running independently!
-        const rightPane = drawActualAppWindowFrame(ctx, pal, {
-          x: 544,
-          y: 66,
-          w: 684,
-          h: 580,
-          compact: true,
-          director: "gemini",
-          mode: "Ask team",
-          chatTitle: "Your Independent Studio",
-          windowBadge: "Self-Hosted · Ready",
-          composerText: "Your own private Host instance — ready for seminars & Guest invites…",
-        });
-
-        const sbx = rightPane.bodyX + 18;
-        const sby = rightPane.bodyY + 18;
-        const sbw = rightPane.bodyW - 36;
-        wfRoundRect(ctx, sbx, sby, sbw, rightPane.bodyH - 36, 11);
+        // Left Sidebar: How Every Essay Is Laid Out (6-Layer Architectural Map + Raw Panelists Below)
+        const lx = 54, lw = 286;
         ctx.fillStyle = pal.card;
-        ctx.fill();
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.roundRect(lx, 120, lw, 92, 13); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SAMPLE PROMPT  ·  ASK TEAM", lx + 16, 143);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "italic 600 14.2px 'Newsreader', Georgia, serif";
+        ctx.fillText("“Explain Heidegger’s ‘destruction’ of", lx + 16, 165);
+        ctx.fillText("the metaphysics of presence…”", lx + 16, 183);
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Gemini Directs  ·  20,951-char Essay", lx + 16, 201);
+
+        // Layout Map Card
+        ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(lx, 222, lw, 294, 13); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.muted;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("HOW EVERY ESSAY IS LAID OUT", lx + 16, 246);
+        const layoutStages = [
+          { label: "1. Essayistic Title & Framing Thesis", at: 0.00 },
+          { label: "2. Part I · Unified Core Synthesis", at: 0.12 },
+          { label: "3. Numbered Sections & Lineage", at: 0.30 },
+          { label: "4. Enduring Critical Objections", at: 0.50 },
+          { label: "5. Part II · Each Primary AI’s Angle", at: 0.62 },
+          { label: "6. Specialist & Contrarian Horizons", at: 0.82 },
+          { label: "7. Raw Unedited Model Cards Below", at: 0.94 },
+        ];
+        let activeStage = 0;
+        for (let i = 0; i < layoutStages.length; i++) {
+          if (scrollProg >= layoutStages[i].at - 0.02) activeStage = i;
+        }
+        layoutStages.forEach((st, idx) => {
+          const sy = 264 + idx * 35;
+          const isAct = idx === activeStage;
+          if (isAct) {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.strokeStyle = pal.accent;
+            ctx.lineWidth = 1.3;
+            ctx.beginPath(); ctx.roundRect(lx + 10, sy - 14, lw - 20, 28, 8); ctx.fill(); ctx.stroke();
+          }
+          ctx.fillStyle = isAct ? pal.accent : (idx < activeStage ? pal.ok : pal.muted);
+          ctx.beginPath(); ctx.arc(lx + 22, sy, isAct ? 4.5 : 3.2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = isAct ? pal.ink : pal.muted;
+          ctx.font = `${isAct ? "700" : "500"} 11.7px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillText(st.label, lx + 33, sy + 4);
+        });
+
+        // Bottom-left Raw Panelist Essays Preserved Card
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.roundRect(lx, 526, lw, 146, 13); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ok;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("RAW MODEL CARDS PRESERVED BELOW", lx + 16, 549);
+        const rawChips = [
+          ["Claude · 13.6k", "ChatGPT · 66.4k"],
+          ["Gemini · 20.9k", "Grok · 2.1k"],
+          ["DeepSeek · 1.4k", "Mistral · Panel"],
+          ["Perplexity · Web", "Kimi & Ergo"],
+        ];
+        rawChips.forEach((pair, rIdx) => {
+          pair.forEach((chip, cIdx) => {
+            const cxChip = lx + 14 + cIdx * 132;
+            const cyChip = 560 + rIdx * 26;
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(cxChip, cyChip, 126, 21, 6); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 10.8px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(chip, cxChip + 8, cyChip + 14.5);
+          });
+        });
+
+        // Right Manuscript Folio Sheet: Complete Scrolling Typeset Essay
+        const fx = 356, fy = 120, fw = 870, fh = 552;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(fx, fy, fw, fh, 14); ctx.fill(); ctx.stroke();
+
+        // Folio Top Running Header
+        ctx.fillStyle = pal.mutedBg;
+        ctx.beginPath(); ctx.roundRect(fx + 2, fy + 2, fw - 4, 38, [12, 12, 0, 0]); ctx.fill();
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(fx, fy + 40); ctx.lineTo(fx + fw, fy + 40); ctx.stroke();
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("DIRECTOR SYNTHESIS FOLIO  ·  ESSAY LAYOUT & ARCHITECTURE", fx + 20, fy + 25);
+        ctx.textAlign = "right";
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText(`Folio Scroll ${Math.round(scrollProg * 100)}%  ·  Click “Sample Essay” below to read in full`, fx + fw - 20, fy + 25);
+
+        // Clipped Scrolling Essay Viewport
+        const vx = fx + 28, vy = fy + 48, vw = fw - 60, vh = fh - 58;
+        const totalDocH = 2040;
+        const maxScroll = Math.max(0, totalDocH - vh);
+        const offsetY = vy - scrollProg * maxScroll;
+        const midFolioX = vx + (vw - 8) / 2;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(fx + 6, vy - 4, fw - 20, vh + 6);
+        ctx.clip();
+
+        let dy = offsetY + 20;
+
+        // Prominent Essayistic Title Masthead at the Very Top of the Essay
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.fillText("ESSAY  ·  CONTINENTAL METAPHYSICS & POSTWAR LINEAGE", midFolioX, dy);
+        }
+        dy += 30;
+        ctx.fillStyle = pal.ink;
+        ctx.font = "600 27px 'Newsreader', Georgia, serif";
+        if (dy > vy - 35 && dy < vy + vh + 35) {
+          ctx.fillText("Dismantling the Now", midFolioX, dy);
+        }
+        dy += 25;
+        ctx.fillStyle = pal.muted;
+        ctx.font = "italic 15.5px 'Newsreader', Georgia, serif";
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.fillText("Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife", midFolioX, dy);
+        }
+        dy += 18;
+        if (dy > vy - 30 && dy < vy + vh + 30) {
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath(); ctx.moveTo(midFolioX - 155, dy); ctx.lineTo(midFolioX - 14, dy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(midFolioX + 14, dy); ctx.lineTo(midFolioX + 155, dy); ctx.stroke();
+          ctx.fillStyle = pal.accent;
+          ctx.font = "12px 'Newsreader', Georgia, serif";
+          ctx.fillText("✦", midFolioX, dy + 4);
+        }
+        dy += 24;
+
+        ctx.textAlign = "left";
+        const drawPara = (lines, fontStr, colStr, lineH = 20, gapAfter = 10) => {
+          ctx.font = fontStr;
+          ctx.fillStyle = colStr;
+          for (const ln of lines) {
+            if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(ln, vx, dy);
+            dy += lineH;
+          }
+          dy += gapAfter;
+        };
+        const drawPartBanner = (kicker, title) => {
+          dy += 8;
+          if (dy + 42 > vy - 35 && dy < vy + vh + 35) {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.strokeStyle = pal.border;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath(); ctx.roundRect(vx, dy - 16, vw - 10, 42, 8); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = pal.accent;
+            ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(kicker, vx + 12, dy - 1);
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 16.5px 'Newsreader', Georgia, serif";
+            ctx.fillText(title, vx + 12, dy + 18);
+          }
+          dy += 44;
+        };
+        const drawSubhead = (txt) => {
+          dy += 4;
+          ctx.font = "600 15.5px 'Newsreader', Georgia, serif";
+          ctx.fillStyle = pal.accent;
+          if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(txt, vx, dy);
+          dy += 21;
+        };
+
+        // Framing Thesis Paragraph
+        drawPara([
+          "One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western",
+          "philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation",
+          "of Being with presence. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s,",
+          "this critique transformed ontology, linguistics, ethics, theology, and political theory by showing that what",
+          "philosophy treats as immediate and foundational is actually the product of concealed temporal and historical relations.",
+        ], "14.3px 'Newsreader', Georgia, serif", pal.ink, 20, 10);
+
+        // Part I
+        drawPartBanner("PART I  ·  SHARED ARCHITECTURE ACROSS THE ENSEMBLE", "Core Synthesis and Consensus");
+
+        drawSubhead("1. What Heidegger Means by Destruktion (Critical Retrieval, Not Demolition)");
+        drawPara([
+          "In §6 of Being and Time (1927), Heidegger adapts Luther’s theological destructio and German Abbau (“un-building”) to",
+          "loosen hardened concepts—substance, subject, essence, actuality—and recover the lived experiences they concealed.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("2. The Diagnosis: Being as Constant Presence (Ousia & Ecstatic Temporality)");
+        drawPara([
+          "• Greek Clue: Ousia meant disposable homestead or estate—modeled on parousia / Anwesenheit (“constant presence”).",
+          "• Vulgar Time vs. Dasein: Metaphysics reduces time to a string of self-contained “nows” (and eternity to nunc stans),",
+          "  missing readiness-to-hand (Zuhandenheit), ecstatic temporality, being-toward-death, and truth as alētheia.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("3. The Later Heidegger: Onto-Theology, Enframing (Gestell), and Ereignis");
+        drawPara([
+          "After the 1930s Kehre, metaphysics appears as onto-theology culminating in modern technology’s Gestell—reducing",
+          "nature and humanity to standing-reserve (Bestand)—requiring convalescent Verwindung and Being thought as Ereignis.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("4. Derrida: From Destruktion to Deconstruction (Logocentrism & Différance)");
+        drawPara([
+          "• Voice vs. Writing: Across his 1967 trio, Derrida dismantles phonocentrism via Husserl’s retention and protention.",
+          "• Différance & Iterability: Every present sign relies on traces and repeatability—making pure self-presence impossible.",
+          "• Turning Heidegger Against Himself: Exposes Heidegger’s nostalgia for Greek origins, yielding hauntology & justice to come.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
+
+        drawSubhead("5. Postwar Trajectories & Key Objections to the Thesis");
+        drawPara([
+          "• Trajectories: Levinas (diachrony of the Other), Gadamer (fusion of horizons), Deleuze (affirmative difference),",
+          "  Foucault, Butler (performative iterability), Irigaray (phallogocentrism), Nancy, Marion (God Without Being), Vattimo.",
+          "• Objections: Over-homogenizing Plotinus, Aquinas (esse as act), and Hegel; Habermas on performative contradiction.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
+
+        // Part II
+        drawPartBanner("PART II  ·  INTERPRETIVE DIVERGENCE AMONG DIRECTORS", "Where Each Primary AI Stands");
+        drawPara([
+          "• Gemini (Artisanal Poiēsis & Speculative Realism): Traces Greek presence to artisanal production (technē/eidos),",
+          "  contrasts Heidegger’s poetic Gelassenheit with Derrida’s forensic play, and maps Meillassoux & Harman’s 21st-c. mutiny.",
+          "• Claude (Philology & Analytic Cousins): Bridges Continental critique to Adorno’s attack on identity thinking,",
+          "  Wilfrid Sellars’s analytic demolition of the “Myth of the Given,” and Marion vs. Caputo in post-metaphysical theology.",
+          "• ChatGPT (Quasi-Transcendental Mechanics): Unpacks the broken hammer, Husserl’s A–B–C melody, Freud’s Nachträglichkeit,",
+          "  and Derrida’s signature formula—where conditions of possibility are simultaneously conditions of impossibility.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
+
+        // Part III: Specialist Horizons
+        drawPartBanner("SPECIALIST PERSPECTIVES  ·  OUTSIDE THE STANDARD SEMINAR FRAME", "Critical Horizons (DeepSeek & Grok)");
+        drawPara([
+          "• Non-Western Horizon (DeepSeek): Is “metaphysics of presence” an artifact of the Indo-European copula? Contrasts",
+          "  Daoist yǒu/wú polarity, Nāgārjuna’s śūnyatā, and Keiji Nishitani’s Kyoto School critique of relative nothingness.",
+          "• Contrarian Critique (Grok): Rejects a smooth Heidegger-to-Derrida baton-pass, notes how universities routinized",
+          "  deconstruction into a classroom formula, and confronts the political shadow of the Black Notebooks and Geschick.",
+        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 12);
+
+        if (dy > vy - 30 && dy < vy + vh + 35) {
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(vx, dy - 10, vw - 12, 34, 9); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.accent;
+          ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText("✦  DIRECTLY BELOW THIS UNIFIED ESSAY: EVERY INDIVIDUAL MODEL’S RAW, UNEDITED RESPONSE CARD  ✦", vx + (vw - 12) / 2, dy + 11);
+        }
+        ctx.restore();
+
+        // Right-margin Folio Scrollbar Track & Thumb
+        const sbX = fx + fw - 14, sbY = vy, sbH = vh - 6;
+        ctx.fillStyle = pal.mutedBg;
+        ctx.beginPath(); ctx.roundRect(sbX, sbY, 6, sbH, 3); ctx.fill();
+        const thumbH = Math.max(44, sbH * (vh / totalDocH));
+        const thumbY = sbY + scrollProg * (sbH - thumbH);
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.roundRect(sbX, thumbY, 6, thumbH, 3); ctx.fill();
+      } else if (mvtIdx === 4) {
+        // Movement V: Full-Book Folio & Three Tempo Depths
+        const p = Math.max(0.90, ease(localT * 7.0));
+        // Left: Open Engraved Book Folio
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ink;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(115, 185, 470, 360, 14); ctx.fill(); ctx.stroke();
+        // Spine line
+        ctx.strokeStyle = pal.border;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(350, 198); ctx.lineTo(350, 532); ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.textAlign = "center";
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TYPESET PDFs & MONOGRAPHS", 232, 232);
+        ctx.fillText("750,000-CHAR CAPACITY", 468, 232);
+        ctx.fillStyle = pal.ink;
+        ctx.font = "italic 20px 'Newsreader', Georgia, serif";
+        ctx.fillText("200+ Page Folio", 232, 264);
+        ctx.fillText("Intact & Uncut", 468, 264);
+        ctx.fillStyle = pal.muted;
+        ctx.globalAlpha = 0.25 * p;
+        for (let r = 0; r < 9; r++) {
+          ctx.fillRect(148, 294 + r * 22, 168, 7);
+          ctx.fillRect(382, 294 + r * 22, 168, 7);
+        }
+        // Right: Three Depth Tempos + Export Pills
+        ctx.globalAlpha = p;
+        const depths = [
+          { name: "Brief", tempo: "Allegro", desc: "Rapid executive takeaways & crisp cross-checks" },
+          { name: "Auto", tempo: "Moderato", desc: "Balanced multi-AI synthesis with submodel failover" },
+          { name: "Exhaustive", tempo: "Senza Misura", desc: "Zero time cutoffs & 16x continuation for full books", hi: true },
+        ];
+        depths.forEach((d, idx) => {
+          const dy = 185 + idx * 104;
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = d.hi ? pal.accent : pal.border;
+          ctx.lineWidth = d.hi ? 2 : 1.4;
+          ctx.beginPath(); ctx.roundRect(640, dy, 525, 88, 13); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 20px 'Newsreader', Georgia, serif";
+          ctx.fillText(d.name, 666, dy + 35);
+          ctx.fillStyle = pal.accent;
+          ctx.font = "italic 14px 'Newsreader', Georgia, serif";
+          ctx.fillText(`·  ${d.tempo}`, 775, dy + 35);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(d.desc, 666, dy + 63);
+        });
+        // Export Trio
+        ["Exact-Screen PDF", "Spoken Audio", "Direct Email Share"].forEach((lbl, idx) => {
+          const ex = 640 + idx * 178;
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.roundRect(ex, 505, 168, 40, 20); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(lbl, ex + 84, 530);
+        });
+      } else if (mvtIdx === 5) {
+        // Movement VI: Cloud Version vs. Local Version Symmetrical Diptych + Cloud Sync
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        const cards = [
+          {
+            x: 105,
+            kicker: "EDITION I  ·  ANY BROWSER ON PHONE, TABLET & DESKTOP",
+            title: "The Cloud Version",
+            col: pal.accent,
+            rows: [
+              "Runs 24/7 on iPhone, Android, iPad, Mac & Windows PC",
+              "Powered by 1 OpenRouter API key (Primary + Secondary)",
+              "1 Host + unlimited isolated Guest & Sub-Guest chambers",
+              "Daily Host credit allowance or Guest's own API key",
+            ],
+          },
+          {
+            x: 715,
+            kicker: "EDITION II  ·  RUNS DIRECTLY ON YOUR OWN COMPUTER",
+            title: "The Local Version",
+            col: pal.ink,
+            rows: [
+              "Runs privately on Mac, Windows, or Linux (localhost:3847)",
+              "Drives personal Claude, ChatGPT & Gemini CLI subscriptions",
+              "Adds DeepSeek, Grok, Qwen & 300+ models via OpenRouter",
+              "Complete local file ownership with zero external server",
+            ],
+          },
+        ];
+        cards.forEach((c) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = c.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(c.x, 178, 460, 380, 16); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "left";
+          ctx.fillStyle = c.col;
+          ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(c.kicker, c.x + 28, 218);
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 26px 'Newsreader', Georgia, serif";
+          ctx.fillText(c.title, c.x + 28, 256);
+          c.rows.forEach((rw, rIdx) => {
+            const ry = 306 + rIdx * 62;
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(c.x + 24, ry - 22, 412, 44, 10); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "500 13.5px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(`✦  ${rw}`, c.x + 38, ry + 5);
+          });
+        });
+        // Bidirectional Cloud Sync medallion in center
+        ctx.fillStyle = pal.accent;
+        ctx.beginPath(); ctx.roundRect(575, 330, 130, 74, 37); ctx.fill();
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("CLOUD SYNC", 640, 363);
+        ctx.font = "italic 13px 'Newsreader', Georgia, serif";
+        ctx.fillText("⇄  Same Email", 640, 383);
+      } else if (mvtIdx === 6) {
+        // Movement VII: Download from GitHub & Become Your Own Independent Host
+        const p = Math.max(0.92, ease(localT * 7.0));
+        ctx.globalAlpha = p;
+        const steps = [
+          {
+            x: 92,
+            num: "STEP I",
+            title: "Download on GitHub",
+            sub: "100% Free MIT Open Source",
+            lines: ["github.com/TylerLikes76/", "Model-Collab-Studio", "Click Code → Download ZIP", "or Fork to your GitHub"],
+            col: pal.ink,
+          },
+          {
+            x: 472,
+            num: "STEP II · PATH A",
+            title: "Run Local Host",
+            sub: "On Your Own Mac or PC",
+            lines: ["Install free Node.js 20+", "Double-click launcher or", "run node app/server.mjs", "Opens localhost:3847"],
+            col: pal.accent,
+          },
+          {
+            x: 852,
+            num: "STEP II · PATH B",
+            title: "Deploy Cloud Host",
+            sub: "Invite Your Own Guests",
+            lines: ["Connect repo to Render via", "render.yaml + DEPLOY_GUIDE", "Add your OpenRouter key", "Invite your own circle!"],
+            col: pal.ok,
+          },
+        ];
+        // Connecting arrows
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(428, 368); ctx.lineTo(468, 368);
+        ctx.moveTo(808, 368); ctx.lineTo(848, 368);
         ctx.stroke();
 
-        ctx.fillStyle = pal.ok;
-        ctx.font = '700 10.2px -apple-system, sans-serif';
-        ctx.textAlign = "left";
-        ctx.fillText("✓ INDEPENDENT STUDIO INSTANCE LIVE · HOST SETUP COMPLETE", sbx + 18, sby + 24);
-
-        ctx.fillStyle = pal.ink;
-        ctx.font = '600 18px "Newsreader", Georgia, serif';
-        ctx.fillText("Your Own Private Research Ensemble", sbx + 18, sby + 54);
-
-        const checks = [
-          "✓ Host account created with isolated encrypted password hash",
-          "✓ OpenRouter API key connected — all 9+ frontier models online",
-          "✓ Optional Claude, ChatGPT & Gemini local CLIs auto-detected",
-          "✓ Host Control Panel unlocked to invite your own circle of Guests",
-          "✓ Step-by-step plain-English setup tutorial right below this film",
-        ];
-        checks.forEach((ck, idx) => {
-          wfRoundRect(ctx, sbx + 18, sby + 76 + idx * 48, sbw - 36, 38, 8);
-          ctx.fillStyle = pal.mutedBg;
-          ctx.fill();
+        steps.forEach((st) => {
+          ctx.fillStyle = pal.card;
+          ctx.strokeStyle = st.col;
+          ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.roundRect(st.x, 192, 336, 352, 16); ctx.fill(); ctx.stroke();
+          ctx.textAlign = "center";
+          ctx.fillStyle = st.col;
+          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(st.num, st.x + 168, 232);
           ctx.fillStyle = pal.ink;
-          ctx.font = '500 10.8px -apple-system, sans-serif';
-          ctx.fillText(ck, sbx + 30, sby + 96 + idx * 48);
+          ctx.font = "600 24px 'Newsreader', Georgia, serif";
+          ctx.fillText(st.title, st.x + 168, 268);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "italic 14.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(st.sub, st.x + 168, 294);
+          st.lines.forEach((ln, idx) => {
+            ctx.fillStyle = pal.mutedBg;
+            ctx.beginPath(); ctx.roundRect(st.x + 24, 322 + idx * 48, 288, 36, 9); ctx.fill();
+            ctx.fillStyle = pal.ink;
+            ctx.font = "600 13.5px 'Plus Jakarta Sans', sans-serif";
+            ctx.fillText(ln, st.x + 168, 345 + idx * 48);
+          });
         });
-      }
-
-      // ---------------- MOVEMENT VIII: HOST CONTROL PANEL / PRIVATE CHAMBERS -> 10s PURE MOZART CODA ----------------
-      else {
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.muted;
+        ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("ZERO PERMISSION NEEDED  ·  BECOME YOUR OWN INDEPENDENT HOST ANYTIME", cx, 608);
+      } else {
+        // Movement VIII: Private Chambers & Two Ways to Begin -> 10s Pure Mozart Chamber Coda
         const codaStartSec = WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC;
         const codaAlpha = t <= codaStartSec ? 0 : Math.max(0, Math.min(1, (t - codaStartSec) / 1.6));
 
-        // Scene A (132..150s): Live App with Host Control Panel & Private Chambers + Flat Info-Page Ledger
         if (codaAlpha < 1) {
           ctx.save();
-          ctx.globalAlpha = 1 - codaAlpha;
-          const pane = drawActualAppWindowFrame(ctx, pal, {
-            director: "gemini",
-            mode: "Ask team",
-            depth: "Exhaustive",
-            chatTitle: "Dismantling the Now",
-          });
+          const origAlphaScale = 1 - codaAlpha;
 
-          const bx = pane.bodyX + 26;
-          const by = pane.bodyY + 18;
-          const bw = pane.bodyW - 52;
-          const bh = pane.bodyH - 36;
-
-          // Host Control Panel Modal inside the live app
-          wfRoundRect(ctx, bx, by, bw, bh, 13);
-          ctx.fillStyle = pal.card;
-          ctx.fill();
-          ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
-
-          ctx.fillStyle = pal.ink;
-          ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText("Host Control Panel · Guests, Access Requests & Private Chambers", bx + 20, by + 25);
-          wfPill(ctx, bx + bw - 238, by + 13, 218, 23, pal.dark ? "rgba(37,133,84,0.22)" : "rgba(37,133,84,0.12)", pal.ok, "🔒 Strict Per-User Chamber Isolation", pal.ok, "700 9.6px -apple-system, sans-serif");
-
-          // Live Notification Banner for Info-Page Guest Request
-          const ny = by + 48;
-          wfRoundRect(ctx, bx + 20, ny, bw - 40, 54, 9);
-          ctx.fillStyle = pal.dark ? "rgba(229,169,60,0.16)" : "rgba(166,108,26,0.10)";
-          ctx.fill();
-          ctx.strokeStyle = pal.warn;
-          ctx.stroke();
-          ctx.fillStyle = pal.warn;
-          ctx.font = '700 10px -apple-system, sans-serif';
-          ctx.fillText("● NEW GUEST ACCESS REQUEST FROM INFORMATIONAL PAGE", bx + 34, ny + 18);
-          ctx.fillStyle = pal.ink;
-          ctx.font = '500 11px -apple-system, sans-serif';
-          ctx.fillText("Dr. Elena Vance (elena.vance@oxford.ac.uk) — “Studying Continental metaphysics & archival PDFs”", bx + 34, ny + 38);
-          wfPill(ctx, bx + bw - 166, ny + 15, 130, 25, pal.accent, pal.accent, "Invite as Guest", "#ffffff", "700 10px -apple-system, sans-serif");
-
-          // Active Guest Chambers Cards
-          const gy0 = ny + 68;
-          ctx.fillStyle = pal.muted;
-          ctx.font = '700 9.5px -apple-system, sans-serif';
-          ctx.textAlign = "left";
-          ctx.fillText("ISOLATED GUEST WORKSPACES (PRIVATE CHATS, PROJECTS & ARCHIVES BY DEFAULT)", bx + 20, gy0);
-
-          const guests = [
-            { n: "Prof. Marcus Sterling", e: "m.sterling@uchicago.edu", st: "Active Chamber · 14 Seminars · Private" },
-            { n: "Clara Mendelssohn", e: "clara@mendelssohn-studio.org", st: "Active Chamber · 9 Seminars · Private" },
-          ];
-          const gColW = (bw - 52) / 2;
-          guests.forEach((g, idx) => {
-            const gx0 = bx + 20 + idx * (gColW + 12);
-            wfRoundRect(ctx, gx0, gy0 + 12, gColW, 68, 9);
-            ctx.fillStyle = pal.mutedBg;
-            ctx.fill();
-            ctx.strokeStyle = pal.border;
-            ctx.stroke();
-            ctx.fillStyle = pal.ink;
-            ctx.font = '700 11.2px -apple-system, sans-serif';
-            ctx.fillText(g.n, gx0 + 14, gy0 + 32);
-            ctx.fillStyle = pal.muted;
-            ctx.font = '400 10px -apple-system, sans-serif';
-            ctx.fillText(g.e, gx0 + 14, gy0 + 49);
-            ctx.fillStyle = pal.ok;
-            ctx.font = '600 9.6px -apple-system, sans-serif';
-            ctx.fillText(g.st, gx0 + 14, gy0 + 66);
-          });
-
-          // Flat Single-Line Informational Page Invitations Ledger at Bottom (never bubbles!)
-          const ly0 = gy0 + 98;
-          ctx.strokeStyle = pal.border;
+        const p = Math.max(0.90, ease(localT * 7.0)) * origAlphaScale;
+        ctx.globalAlpha = p;
+        ctx.save();
+        ctx.translate(cx, 372);
+        ctx.rotate(-t * 0.06);
+        ctx.strokeStyle = pal.accent;
+        ctx.globalAlpha = 0.35 * p;
+        ctx.lineWidth = 1.4;
+        for (let step = 0; step < 2; step++) {
           ctx.beginPath();
-          ctx.moveTo(bx + 20, ly0);
-          ctx.lineTo(bx + bw - 20, ly0);
+          for (let i = 0; i <= 8; i++) {
+            const a = (i * 3 * Math.PI * 2) / 8 + step * (Math.PI / 8);
+            const px = 175 * Math.cos(a), py = 175 * Math.sin(a);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          }
           ctx.stroke();
+        }
+        ctx.restore();
 
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.roundRect(cx - 360, 250, 720, 246, 18); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("ISOLATED PRIVATE GUEST WORKSPACES  ·  MIT OPEN SOURCE", cx, 292);
+        ctx.fillStyle = pal.ink;
+        const leadEnter = "Two Ways to Enter ";
+        const brandEnter = "Model Collab Studio";
+        ctx.font = "500 27px 'Newsreader', Georgia, serif";
+        const lw = ctx.measureText(leadEnter).width;
+        ctx.font = "800 25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        const mw = ctx.measureText(brandEnter).width;
+        const enterStartX = cx - (lw + mw) / 2;
+        ctx.textAlign = "left";
+        ctx.font = "500 27px 'Newsreader', Georgia, serif";
+        ctx.fillText(leadEnter, enterStartX, 334);
+        ctx.font = "800 25px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+        ctx.fillText(brandEnter, enterStartX + lw, 334);
+        ctx.textAlign = "center";
+        // Two balanced Mozartian doorway pills
+        const doors = [
+          { x: cx - 324, lbl: "1. Join Here as an Invited Guest", sub: "Sign In · Create Account · Request Invite" },
+          { x: cx + 14, lbl: "2. Become Your Own Host on GitHub", sub: "Run Locally on Mac/PC or Deploy to Cloud" },
+        ];
+        doors.forEach((d) => {
+          ctx.fillStyle = pal.mutedBg;
+          ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(d.x, 362, 310, 96, 12); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "700 14.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(d.lbl, d.x + 155, 400);
           ctx.fillStyle = pal.muted;
-          ctx.font = '700 9.3px -apple-system, sans-serif';
-          ctx.fillText("INFORMATIONAL PAGE INVITATIONS (SYNCED ACROSS CLOUD & LOCAL UNDER SAME EMAIL)", bx + 20, ly0 + 18);
-
-          const infoLines = [
-            "Julian Mercer  ·  julian.mercer@yale.edu  ·  Sent Dec 18, 2026  ·  Welcome Page Link",
-            "Prof. Hannah Lindqvist  ·  h.lindqvist@uppsala.se  ·  Sent Dec 17, 2026  ·  Welcome Page Link",
-            "David Chen  ·  dchen@stanford.edu  ·  Sent Dec 16, 2026  ·  Welcome Page Link",
-          ];
-          infoLines.forEach((ln, idx) => {
-            const ry = ly0 + 38 + idx * 24;
-            ctx.fillStyle = pal.ink;
-            ctx.font = '400 10.6px -apple-system, sans-serif';
-            ctx.fillText(ln, bx + 20, ry);
-            if (idx < infoLines.length - 1) {
-              ctx.strokeStyle = pal.border;
-              ctx.globalAlpha = (1 - codaAlpha) * 0.55;
-              ctx.beginPath();
-              ctx.moveTo(bx + 20, ry + 11);
-              ctx.lineTo(bx + bw - 20, ry + 11);
-              ctx.stroke();
-              ctx.globalAlpha = 1 - codaAlpha;
-            }
-          });
+          ctx.font = "italic 13.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(d.sub, d.x + 155, 430);
+        });
 
           ctx.restore();
         }
 
-        // Scene B (150..160s): TEN SECONDS OF PURE MOZART CHAMBER CODA AFTER NARRATION ENDS
         if (codaAlpha > 0) {
           ctx.save();
           ctx.globalAlpha = codaAlpha;
-
           const codaElapsed = Math.max(0, t - codaStartSec);
           const endFadeVisual = t > WELCOME_FILM_DURATION - 1.8 ? Math.max(0.25, (WELCOME_FILM_DURATION - t) / 1.8) : 1;
 
-          // Warm luminous concert chamber frame
-          wfRoundRect(ctx, 76, 68, 1128, 580, 18);
           ctx.fillStyle = pal.card;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.roundRect(cx - 420, 134, 840, 488, 18);
           ctx.fill();
-          ctx.strokeStyle = pal.border;
-          ctx.lineWidth = 1.4;
           ctx.stroke();
 
-          // Subtle concentric acoustic rings breathing gently with Mozart's Larghetto
-          const cx = cw / 2;
-          const cy = 342;
-          for (let r = 0; r < 4; r++) {
-            const rad = 110 + r * 58 + Math.sin(t * 1.35 + r * 0.7) * 6;
-            ctx.beginPath();
-            ctx.arc(cx, cy, rad, 0, Math.PI * 2);
-            ctx.strokeStyle = pal.dark ? "rgba(76,139,245,0.11)" : "rgba(37,87,167,0.08)";
-            ctx.lineWidth = 1.1;
-            ctx.stroke();
-          }
-
-          // Exact App Brand Wordmark ("Model Collab Studio")
-          ctx.fillStyle = pal.accent;
-          ctx.font = '700 11px -apple-system, BlinkMacSystemFont, "Inter", sans-serif';
           ctx.textAlign = "center";
-          ctx.fillText("MANY VOICES, ONE SCORE", cx, 152);
+          ctx.fillStyle = pal.accent;
+          ctx.font = "700 11.5px 'Plus Jakarta Sans', -apple-system, sans-serif";
+          ctx.fillText("MANY VOICES, ONE SCORE", cx, 182);
 
           ctx.fillStyle = pal.ink;
-          ctx.font = '600 50px "Newsreader", "Iowan Old Style", Georgia, serif';
-          ctx.fillText("Model Collab Studio", cx, 214);
+          ctx.font = "800 42px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+          ctx.fillText("Model Collab Studio", cx, 234);
 
           ctx.fillStyle = pal.muted;
-          ctx.font = 'italic 18px "Newsreader", Georgia, serif';
-          ctx.fillText("Nine Frontier AI Minds in Counterpoint · Open Source (MIT) · Cloud & Local Editions", cx, 254);
+          ctx.font = "italic 17px 'Newsreader', Georgia, serif";
+          ctx.fillText("Nine Frontier AI Minds in Counterpoint · Open Source (MIT) · Cloud & Local Editions", cx, 268);
 
-          // 5-line musical staff with gentle Larghetto chamber wave bars
-          const staffX = 270;
-          const staffW = 740;
-          const staffY = 322;
+          const staffX = cx - 330;
+          const staffW = 660;
+          const staffY = 326;
           ctx.strokeStyle = pal.border;
           ctx.lineWidth = 1;
           for (let s = 0; s < 5; s++) {
@@ -18062,8 +17272,7 @@
             ctx.stroke();
           }
 
-          // Gentle expressive basset-clarinet & string quartet resonance bars across the staff
-          const barCount = 46;
+          const barCount = 44;
           for (let b = 0; b < barCount; b++) {
             const norm = b / (barCount - 1);
             const env = Math.sin(norm * Math.PI);
@@ -18071,37 +17280,38 @@
               Math.sin(t * 2.3 + b * 0.34) * 0.5 +
               Math.cos(t * 1.55 - b * 0.21) * 0.35 +
               0.55;
-            const bh = Math.max(5, env * wave * 54 * endFadeVisual);
-            const bx0 = staffX + 24 + b * ((staffW - 48) / barCount);
-            wfRoundRect(ctx, bx0, staffY + 26 - bh / 2, 6, bh, 3);
+            const bh = Math.max(5, env * wave * 52 * endFadeVisual);
+            const bx0 = staffX + 22 + b * ((staffW - 44) / barCount);
+            ctx.beginPath();
+            ctx.roundRect(bx0, staffY + 26 - bh / 2, 6, bh, 3);
             ctx.fillStyle = b % 3 === 0 ? pal.accent : (pal.dark ? "rgba(180,198,232,0.55)" : "rgba(37,87,167,0.42)");
             ctx.fill();
           }
 
-          // Mozart K. 581 · II. Larghetto Credit Plaque
-          wfRoundRect(ctx, cx - 320, 444, 640, 92, 12);
           ctx.fillStyle = pal.mutedBg;
-          ctx.fill();
           ctx.strokeStyle = pal.border;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.roundRect(cx - 310, 438, 620, 96, 12);
+          ctx.fill();
           ctx.stroke();
 
           ctx.fillStyle = pal.ink;
-          ctx.font = '600 15.5px "Newsreader", Georgia, serif';
-          ctx.fillText("W. A. Mozart — Clarinet Quintet in A major, K. 581 · II. Larghetto", cx, 474);
+          ctx.font = "600 16px 'Newsreader', Georgia, serif";
+          ctx.fillText("W. A. Mozart — Clarinet Quintet in A major, K. 581 · II. Larghetto", cx, 469);
 
           ctx.fillStyle = pal.muted;
-          ctx.font = '400 13px "Newsreader", Georgia, serif';
-          ctx.fillText("Vlad Weverbergh (Stadler basset clarinet) & Terra Nova Collective", cx, 498);
+          ctx.font = "italic 14px 'Newsreader', Georgia, serif";
+          ctx.fillText("Vlad Weverbergh (Stadler basset clarinet) & Terra Nova Collective", cx, 494);
 
           const remCoda = Math.max(0, WELCOME_MOZART_CODA_SEC - codaElapsed);
           ctx.fillStyle = pal.accent;
-          ctx.font = '600 10.5px -apple-system, sans-serif';
-          ctx.fillText(`♫  Chamber Coda · ${remCoda.toFixed(0)}s of Pure Mozart`, cx, 520);
+          ctx.font = "700 11px 'Plus Jakarta Sans', -apple-system, sans-serif";
+          ctx.fillText(`♫  CHAMBER CODA  ·  ${remCoda.toFixed(0)}S OF PURE MOZART`, cx, 518);
 
-          // Action invitations at foot of frame
           ctx.fillStyle = pal.muted;
-          ctx.font = '500 12px -apple-system, sans-serif';
-          ctx.fillText("Read the Full Unabridged Heidegger Essay Below  ·  Sign In or Request a Guest Invite  ·  Clone on GitHub", cx, 594);
+          ctx.font = "600 12px 'Plus Jakarta Sans', -apple-system, sans-serif";
+          ctx.fillText("EXPLORE THE FULL SAMPLE ESSAY BELOW  ·  JOIN AS GUEST  ·  SELF-HOST ON GITHUB", cx, 584);
 
           ctx.restore();
         }
@@ -18114,8 +17324,9 @@
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
       const mvtIdx = getWelcomeMvtIndexAtTime(t);
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
+      const inMozartCodaUi = mvtIdx === WELCOME_MAX_MVT && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
       const titleEl = document.getElementById("welcomeFilmMvtTitle");
-      if (titleEl) titleEl.textContent = mvt.title;
+      if (titleEl) titleEl.textContent = inMozartCodaUi ? "VIII. Chamber Coda — Mozart K. 581 · II. Larghetto" : mvt.title;
       const capEl = document.getElementById("welcomeFilmCaption");
       if (capEl) {
         const inMozartCoda = mvtIdx === WELCOME_MAX_MVT && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
