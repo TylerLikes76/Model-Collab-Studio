@@ -3961,11 +3961,13 @@
       pointer-events: none;
       box-shadow: none !important;
     }
-    /* iPhone Chamber Theater Spotlight (dims & immobilizes surrounding page in-place without layout shift) */
+    /* iPhone Chamber Theater Spotlight (dims & immobilizes surrounding page in-place in portrait; centers full movie in landscape) */
     .welcome-iphone-theater-veil {
       position: fixed;
       inset: 0;
       z-index: 940;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      box-sizing: border-box;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -3976,7 +3978,16 @@
       );
       backdrop-filter: blur(2px) saturate(0.52);
       -webkit-backdrop-filter: blur(2px) saturate(0.52);
-      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease;
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.24s ease, background 0.24s ease;
+    }
+    #authModal.welcome-overlay.is-iphone-theater.is-iphone-theater-landscape .welcome-iphone-theater-veil {
+      background: radial-gradient(
+        ellipse 95% 85% at 50% 50%,
+        rgba(22, 20, 17, 0.82) 0%,
+        rgba(11, 10, 9, 0.93) 100%
+      );
+      backdrop-filter: blur(3px) saturate(0.45);
+      -webkit-backdrop-filter: blur(3px) saturate(0.45);
     }
     #authModal.welcome-overlay.is-iphone-theater {
       overflow: hidden !important;
@@ -4056,6 +4067,41 @@
       visibility: visible;
       pointer-events: auto;
       transform: translateY(0);
+    }
+    #authModal.welcome-overlay.is-iphone-theater.is-iphone-theater-landscape #welcomeFilmViewport {
+      position: fixed;
+      z-index: 952;
+      margin: 0 !important;
+      aspect-ratio: auto;
+      box-shadow:
+        0 0 0 1.5px rgba(247, 243, 234, 0.52),
+        0 20px 54px rgba(0, 0, 0, 0.62);
+    }
+    #authModal.welcome-overlay.is-iphone-theater.is-iphone-theater-landscape .welcome-film-transport-row {
+      position: fixed;
+      z-index: 952;
+      margin: 0 !important;
+      padding: 0 8px;
+      box-sizing: border-box;
+      border-radius: 9px;
+      background: var(--card);
+      box-shadow:
+        0 0 0 1px rgba(247, 243, 234, 0.36),
+        0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+    #authModal.welcome-overlay.is-iphone-theater.is-iphone-theater-landscape .welcome-film-transport-row .welcome-ctl-btn {
+      height: 24px;
+      width: 78px;
+      min-width: 78px;
+      font-size: 11.3px;
+      border-radius: 6px;
+    }
+    #authModal.welcome-overlay.is-iphone-theater.is-iphone-theater-landscape .welcome-iphone-exit-fs-btn {
+      top: max(8px, calc(env(safe-area-inset-top, 0px) + 6px));
+      right: max(10px, calc(env(safe-area-inset-right, 0px) + 10px));
+      height: 30px;
+      padding: 0 11px;
+      font-size: 11.5px;
     }
     .welcome-scrub-wrap {
       flex: 1 1 auto;
@@ -18850,9 +18896,14 @@
       }
 
       const filmCard = document.getElementById("welcomeFilmCard");
+      const filmViewportEl = document.getElementById("welcomeFilmViewport");
+      const filmTransportRowEl = filmCard ? filmCard.querySelector(".welcome-film-transport-row") : null;
       const authOverlayEl = document.getElementById("authModal");
+      const iphoneTheaterVeilEl = document.getElementById("welcomeIphoneTheaterVeil");
       const iphoneExitFsBtn = document.getElementById("welcomeIphoneExitFsBtn");
       let iphoneTheaterLockedScrollTop = 0;
+      let iphoneTheaterPortraitScrollTop = 0;
+      let iphoneOrientationTimers = [];
 
       const isIphoneWelcomeDevice = () => {
         try {
@@ -18862,7 +18913,7 @@
         if (/\biPhone\b|\biPod\b/i.test(ua)) return true;
         const touchPts = Number((navigator && navigator.maxTouchPoints) || 0);
         const shortSide = Math.min(Number(window.screen && window.screen.width) || 9999, Number(window.screen && window.screen.height) || 9999);
-        return touchPts > 1 && shortSide > 0 && shortSide <= 450;
+        return touchPts > 1 && shortSide > 0 && shortSide <= 460;
       };
       if (isIphoneWelcomeDevice()) {
         document.documentElement.classList.add("is-iphone-device");
@@ -18878,12 +18929,101 @@
         (filmCard && filmCard.classList.contains("is-fullscreen"))
       );
 
+      const clearIphoneLandscapeStageStyles = () => {
+        if (authOverlayEl) authOverlayEl.classList.remove("is-iphone-theater-landscape");
+        if (filmCard) filmCard.style.minHeight = "";
+        if (filmViewportEl) {
+          filmViewportEl.style.top = "";
+          filmViewportEl.style.left = "";
+          filmViewportEl.style.width = "";
+          filmViewportEl.style.height = "";
+        }
+        if (filmTransportRowEl) {
+          filmTransportRowEl.style.top = "";
+          filmTransportRowEl.style.left = "";
+          filmTransportRowEl.style.width = "";
+          filmTransportRowEl.style.height = "";
+        }
+      };
+
+      const syncIphoneTheaterLayout = () => {
+        if (!isIphoneTheaterActive() || !authOverlayEl) {
+          clearIphoneLandscapeStageStyles();
+          return;
+        }
+        const vv = window.visualViewport;
+        const vw = Number(vv && vv.width) || window.innerWidth || 0;
+        const vh = Number(vv && vv.height) || window.innerHeight || 0;
+        const vTop = Number(vv && vv.offsetTop) || 0;
+        const vLeft = Number(vv && vv.offsetLeft) || 0;
+        const isLandscape = vw > vh && vw > 0 && vh > 0;
+
+        if (!isLandscape) {
+          const wasLandscape = authOverlayEl.classList.contains("is-iphone-theater-landscape");
+          clearIphoneLandscapeStageStyles();
+          if (wasLandscape) {
+            iphoneTheaterLockedScrollTop = iphoneTheaterPortraitScrollTop;
+            authOverlayEl.scrollTop = iphoneTheaterPortraitScrollTop;
+          }
+          return;
+        }
+
+        if (!authOverlayEl.classList.contains("is-iphone-theater-landscape")) {
+          if (filmCard) filmCard.style.minHeight = `${Math.round(filmCard.offsetHeight)}px`;
+          authOverlayEl.classList.add("is-iphone-theater-landscape");
+        }
+
+        let safeTop = 0, safeRight = 0, safeBottom = 0, safeLeft = 0;
+        if (iphoneTheaterVeilEl && window.getComputedStyle) {
+          const cs = window.getComputedStyle(iphoneTheaterVeilEl);
+          safeTop = parseFloat(cs.paddingTop) || 0;
+          safeRight = parseFloat(cs.paddingRight) || 0;
+          safeBottom = parseFloat(cs.paddingBottom) || 0;
+          safeLeft = parseFloat(cs.paddingLeft) || 0;
+        }
+
+        const topPad = Math.max(8, Math.round(safeTop) + 6);
+        const bottomPad = Math.max(8, Math.min(20, Math.round(safeBottom * 0.65) + 6));
+        const sidePad = Math.max(14, Math.round(Math.max(safeLeft, safeRight)) + 10);
+        const transportH = 30;
+        const gap = 7;
+
+        const availW = Math.max(220, vw - sidePad * 2);
+        const availH = Math.max(125, vh - topPad - bottomPad - transportH - gap);
+        const videoW = Math.round(Math.min(availW, availH * (16 / 9)));
+        const videoH = Math.round(videoW * (9 / 16));
+        const totalStageH = videoH + gap + transportH;
+
+        const centerY = vTop + topPad + (vh - topPad - bottomPad) / 2;
+        const stageTop = Math.max(Math.round(vTop + topPad), Math.round(centerY - totalStageH / 2));
+        const stageLeft = Math.round(vLeft + (vw - videoW) / 2);
+
+        if (filmViewportEl) {
+          filmViewportEl.style.top = `${stageTop}px`;
+          filmViewportEl.style.left = `${stageLeft}px`;
+          filmViewportEl.style.width = `${videoW}px`;
+          filmViewportEl.style.height = `${videoH}px`;
+        }
+        if (filmTransportRowEl) {
+          filmTransportRowEl.style.top = `${stageTop + videoH + gap}px`;
+          filmTransportRowEl.style.left = `${stageLeft}px`;
+          filmTransportRowEl.style.width = `${videoW}px`;
+          filmTransportRowEl.style.height = `${transportH}px`;
+        }
+      };
+
+      const scheduleIphoneTheaterReflow = () => {
+        if (!isIphoneTheaterActive()) return;
+        syncIphoneTheaterLayout();
+        iphoneOrientationTimers.forEach((id) => clearTimeout(id));
+        iphoneOrientationTimers = [60, 180, 360].map((ms) => setTimeout(syncIphoneTheaterLayout, ms));
+      };
+
       // Immobilize all page scrolling/rubber-banding while iPhone theater spotlight is active, except scrubbing #welcomeFilmScrub
       const blockIphoneTheaterTouchMove = (ev) => {
         if (!isIphoneTheaterActive()) return;
         const onScrubber = welcomeFilm.isScrubbing || Boolean(ev.target && ev.target.closest && ev.target.closest("#welcomeFilmScrub"));
         if (onScrubber) {
-          // If PointerEvent is not driving scrubbing (older fallback), allow horizontal scrub updates while still blocking vertical page scroll
           if (!window.PointerEvent && ev.touches && ev.touches[0] && scrub) {
             const rect = scrub.getBoundingClientRect();
             if (rect.width > 0) {
@@ -18902,12 +19042,19 @@
       };
       const pinIphoneTheaterScroll = () => {
         if (!isIphoneTheaterActive() || !authOverlayEl) return;
+        if (authOverlayEl.classList.contains("is-iphone-theater-landscape")) return;
         if (authOverlayEl.scrollTop !== iphoneTheaterLockedScrollTop) {
           authOverlayEl.scrollTop = iphoneTheaterLockedScrollTop;
         }
       };
       window.addEventListener("touchmove", blockIphoneTheaterTouchMove, { passive: false, capture: true });
       window.addEventListener("wheel", blockIphoneTheaterWheel, { passive: false, capture: true });
+      window.addEventListener("resize", scheduleIphoneTheaterReflow, { passive: true });
+      window.addEventListener("orientationchange", scheduleIphoneTheaterReflow, { passive: true });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("resize", syncIphoneTheaterLayout, { passive: true });
+        window.visualViewport.addEventListener("scroll", syncIphoneTheaterLayout, { passive: true });
+      }
       if (authOverlayEl) authOverlayEl.addEventListener("scroll", pinIphoneTheaterScroll, { passive: true });
 
       const syncFilmFsButtons = () => {
@@ -18927,7 +19074,14 @@
         }
       };
       const exitWelcomeFilmFullscreen = async () => {
-        if (authOverlayEl) authOverlayEl.classList.remove("is-iphone-theater");
+        iphoneOrientationTimers.forEach((id) => clearTimeout(id));
+        iphoneOrientationTimers = [];
+        const wasLandscape = Boolean(authOverlayEl && authOverlayEl.classList.contains("is-iphone-theater-landscape"));
+        clearIphoneLandscapeStageStyles();
+        if (authOverlayEl) {
+          authOverlayEl.classList.remove("is-iphone-theater");
+          if (wasLandscape) authOverlayEl.scrollTop = iphoneTheaterPortraitScrollTop;
+        }
         if (filmCard) filmCard.classList.remove("is-fullscreen");
         if (document.fullscreenElement && document.exitFullscreen) {
           await document.exitFullscreen().catch(() => {});
@@ -18940,7 +19094,9 @@
         if (isIphoneWelcomeDevice()) {
           if (authOverlayEl) {
             iphoneTheaterLockedScrollTop = authOverlayEl.scrollTop;
+            iphoneTheaterPortraitScrollTop = authOverlayEl.scrollTop;
             authOverlayEl.classList.add("is-iphone-theater");
+            syncIphoneTheaterLayout();
           }
           syncFilmFsButtons();
           return;
