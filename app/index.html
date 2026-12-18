@@ -16579,8 +16579,187 @@
       return job;
     }
 
+    const WELCOME_REAL_ESSAY_FALLBACK = {"essayTitle":"Dismantling the Now","essaySubtitle":"Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife","directorLabel":"Gemini · Carbon (Director)","text":"One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation of *Being* with *presence*. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s, the critique of the \"metaphysics of presence\" transformed ontology, linguistics, ethics, theology, and political theory by showing that what philosophy treats as self-evident, immediate, and foundational is actually the product of concealed temporal, linguistic, and historical relations.\n\n---\n\n## Part I: Core Synthesis and Consensus\n\n### 1. What Heidegger Means by *Destruktion*\nIn §6 of *Being and Time* (1927), Heidegger announces the task of a \"destruction\" (*Destruktion*) of the history of ontology. The English translation is notoriously misleading. Heidegger explicitly rejects the idea of demolishing the philosophical past or proving earlier thinkers simply wrong. Drawing partly on Martin Luther’s theological *destructio* (which sought to strip away scholastic accretions to recover original Christian experience) and using the parallel German term *Abbau* (\"dismantling\" or \"un-building\"), Heidegger proposes a **critical retrieval**.\n\nOver centuries, foundational concepts like *substance*, *subject*, *essence*, *actuality*, and *objectivity* have hardened into self-evident truisms. Because we think inside this inherited vocabulary, the tradition simultaneously transmits philosophy and blocks access to the primordial lived experiences from which those concepts were originally drawn. *Destruktion* loosens this conceptual sediment, working backward through history to uncover both what the tradition made intelligible and what it systematically closed off.\n\n### 2. The Diagnosis: Being as Constant Presence\nHeidegger’s central thesis is that Western philosophy suffers from a **forgetting of Being** (*Seinsvergessenheit*) rooted in a failure to honor the **ontological difference**—the distinction between particular entities (*Seiende*, beings) and *Sein* (Being itself, the horizon or event through which entities show up as intelligible in the first place). \n\nInstead of asking how Being happens, Western metaphysics repeatedly defines Being by pointing to a supreme property of beings—and secretly models that property on a single mode of time: **the present**. \n\n* **The Greek Clue:** Heidegger points to the Greek word for substance or essence, *ousia*. In ordinary Greek, *ousia* meant one’s homestead, property, or disposable estate—that which lies stably available at hand. Philosophically, *ousia* is bound up with *parousia*, which Heidegger renders as *Anwesenheit* (\"presence\") or *beständige Anwesenheit* (\"constant presence\"). From Plato’s eternal Forms (*eidos*) and Aristotle’s enduring substance to Descartes’s self-certain *cogito* and Hegel’s Absolute Spirit, to *truly be* means to stand forth stably, enduringly, and immediately before an inspecting gaze.\n* **The Vulgar Concept of Time:** Within this framework, time is reduced to a linear sequence of self-contained \"nows.\" The past is merely a \"now\" that is no longer; the future is a \"now\" that is not yet. Even Christian eternity is conceived as a *nunc stans*—a permanent, frozen present.\n* **Presence-at-Hand vs. Ecstatic Temporality:** Treating Being as constant presence privileges **presence-at-hand** (*Vorhandenheit*)—the detached, theoretical inspection of isolated objects—over **readiness-to-hand** (*Zuhandenheit*), our primary, practical immersion in a web of tools, projects, and worldly relations. Worse, it completely misconstrues human existence (**Dasein**). Dasein is never a static substance contained in an instant; it exists through **ecstatic temporality**, perpetually standing \"outside itself\"—thrown into an inherited past, engaged in a situation, and projecting ahead toward future possibilities, bounded by the unmasterable horizon of **being-toward-death**.\n* **Truth as Unconcealment:** When Being is reduced to presence, truth shrinks into propositional correctness—matching a statement to a present state of affairs. Heidegger argues that correctness presupposes a deeper truth: *alētheia* (unconcealment), an opening or clearing in which beings come into view only as other possibilities withdraw into concealment.\n\n### 3. The Later Heidegger: Onto-Theology, Technology, and *Ereignis*\nAfter the *Kehre* (\"turn\") of the 1930s, Heidegger shifts from analyzing Dasein to narrating the **history of Being** (*Seinsgeschichte*). Forgetting Being is no longer treated as a philosophical mistake by Plato or Descartes, but as Being’s own structural self-withdrawal as it grants different historical epochs of intelligibility.\n\nHeidegger identifies the architecture of Western metaphysics as **onto-theology**: it simultaneously defines the most universal trait of all beings (ontology) and grounds reality in a supreme, self-caused entity (theology—whether Aristotle’s Unmoved Mover, the scholastic *causa sui*, or Nietzsche’s Will to Power). \n\nThis trajectory culminates in **modern technology**. Through a mode of revealing Heidegger calls **enframing** (*Gestell*), constant presence mutates into constant availability. Nature, culture, and human beings are stripped even of their status as distinct objects and reduced to **standing-reserve** (*Bestand*)—resources sitting on call for calculation, extraction, and optimization. Because any willful attempt to \"conquer\" metaphysics repeats this technological drive for mastery, the later Heidegger abandons aggressive \"overcoming\" in favor of *Verwindung* (a convalescent \"getting over\" or twisting free) and thinks Being as *Ereignis*—the dynamic event of appropriation in which presencing and withdrawal belong inextricably together.\n\n### 4. Derrida: From *Destruktion* to Deconstruction\nNote on terminology: While the diagnosis is Heidegger’s, the exact label **\"metaphysics of presence\"** was coined and systematized by Jacques Derrida. Derrida forged the word **deconstruction** (*déconstruction*) directly as a translation and transformation of Heidegger’s *Destruktion* and *Abbau* across his landmark 1967 trio of books (*Of Grammatology*, *Speech and Phenomena*, and *Writing and Difference*).","fullCharCount":20951};
+
+    let welcomeRealEssayPromise = null;
+    function ensureWelcomeRealSampleEssayLoaded() {
+      if (welcomeFilm.realSampleEssayData) return Promise.resolve(welcomeFilm.realSampleEssayData);
+      if (welcomeRealEssayPromise) return welcomeRealEssayPromise;
+      welcomeRealEssayPromise = fetch("/api/welcome-sample-essay")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data && data.text) {
+            welcomeFilm.realSampleEssayData = data;
+            welcomeFilm.realEssayLayoutCache = null;
+            if (!welcomeFilm.playing) {
+              try { drawWelcomeFilmFrame(); } catch {}
+            }
+          }
+          return welcomeFilm.realSampleEssayData;
+        })
+        .catch(() => null)
+        .finally(() => {
+          welcomeRealEssayPromise = null;
+        });
+      return welcomeRealEssayPromise;
+    }
+
+    function tokenizeInlineMarkdownRuns(rawLine) {
+      // Parses **bold** and *italic* spans cleanly into [{ text, bold, italic }]
+      const runs = [];
+      const tokenRe = /\*\*([^*]+)\*\*|\*([^*]+)\*/g;
+      let last = 0;
+      let m;
+      while ((m = tokenRe.exec(rawLine)) !== null) {
+        if (m.index > last) {
+          runs.push({ text: rawLine.slice(last, m.index), bold: false, italic: false });
+        }
+        if (m[1] !== undefined) {
+          runs.push({ text: m[1], bold: true, italic: false });
+        } else if (m[2] !== undefined) {
+          runs.push({ text: m[2], bold: false, italic: true });
+        }
+        last = tokenRe.lastIndex;
+      }
+      if (last < rawLine.length) {
+        runs.push({ text: rawLine.slice(last), bold: false, italic: false });
+      }
+      const words = [];
+      for (const r of runs) {
+        const parts = r.text.split(/(\s+)/);
+        for (const p of parts) {
+          if (!p) continue;
+          if (/^\s+$/.test(p)) {
+            words.push({ text: " ", space: true, bold: r.bold, italic: r.italic });
+          } else {
+            words.push({ text: p, space: false, bold: r.bold, italic: r.italic });
+          }
+        }
+      }
+      return words;
+    }
+
+    function getRealSampleEssayCanvasLayout(ctx, contentW) {
+      const srcObj = welcomeFilm.realSampleEssayData || WELCOME_REAL_ESSAY_FALLBACK;
+      const mdText = String(srcObj.text || WELCOME_REAL_ESSAY_FALLBACK.text || "");
+      const cacheKey = Math.round(contentW) + "|" + mdText.length;
+      if (welcomeFilm.realEssayLayoutCache && welcomeFilm.realEssayLayoutCache.key === cacheKey) {
+        return welcomeFilm.realEssayLayoutCache;
+      }
+
+      const items = [];
+      let y = 18;
+      const midX = contentW / 2;
+
+      // Top authentic masthead (matches the real Sample Essay reader)
+      items.push({
+        type: "centerText",
+        y,
+        text: "UNABRIDGED SYNTHESIS ESSAY  ·  " + String(srcObj.directorLabel || "GEMINI · CARBON (DIRECTOR)").toUpperCase(),
+        font: "700 10px 'Plus Jakarta Sans', -apple-system, sans-serif",
+        role: "accent",
+      });
+      y += 28;
+
+      items.push({
+        type: "centerText",
+        y,
+        text: String(srcObj.essayTitle || "Dismantling the Now"),
+        font: "600 26px 'Newsreader', Georgia, serif",
+        role: "ink",
+      });
+      y += 24;
+
+      items.push({
+        type: "centerText",
+        y,
+        text: String(srcObj.essaySubtitle || "Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife").replace(/\*/g, ""),
+        font: "italic 14.8px 'Newsreader', Georgia, serif",
+        role: "muted",
+      });
+      y += 18;
+
+      items.push({ type: "hr", y });
+      y += 22;
+
+      const wrapRichLine = (rawStr, baseSize, lineH, indentX = 0, forceWeight = "", role = "ink") => {
+        const tokens = tokenizeInlineMarkdownRuns(rawStr);
+        const fontFor = (tk) => {
+          const style = tk.italic ? "italic " : "";
+          const weight = forceWeight || (tk.bold ? "700 " : "400 ");
+          return `${style}${weight}${baseSize}px 'Newsreader', Georgia, serif`;
+        };
+        let lineSegs = [];
+        let curX = indentX;
+        for (const tk of tokens) {
+          if (tk.space && curX === indentX) continue;
+          ctx.font = fontFor(tk);
+          const w = ctx.measureText(tk.text).width;
+          if (!tk.space && curX + w > contentW && lineSegs.length > 0) {
+            items.push({ type: "richLine", y, segs: lineSegs, role });
+            y += lineH;
+            lineSegs = [];
+            curX = indentX;
+          }
+          if (tk.space && curX === indentX) continue;
+          lineSegs.push({ text: tk.text, x: curX, font: fontFor(tk), bold: tk.bold });
+          curX += w;
+        }
+        if (lineSegs.length > 0) {
+          items.push({ type: "richLine", y, segs: lineSegs, role });
+          y += lineH;
+        }
+      };
+
+      const rawBlocks = mdText.replace(/\r\n/g, "\n").split("\n");
+      for (let i = 0; i < rawBlocks.length; i++) {
+        const ln = rawBlocks[i].trim();
+        if (!ln) {
+          y += 7;
+          continue;
+        }
+        if (/^---+$/.test(ln)) {
+          y += 4;
+          items.push({ type: "hr", y });
+          y += 18;
+          continue;
+        }
+        if (ln.startsWith("## ")) {
+          y += 8;
+          wrapRichLine(ln.slice(3).trim(), 19.5, 25, 0, "600 ", "ink");
+          y += 6;
+          continue;
+        }
+        if (ln.startsWith("### ")) {
+          y += 6;
+          wrapRichLine(ln.slice(4).trim(), 16, 22, 0, "600 ", "ink");
+          y += 4;
+          continue;
+        }
+        if (ln.startsWith("* ") || ln.startsWith("- ")) {
+          items.push({ type: "bulletDot", y: y - 4, x: 5 });
+          wrapRichLine(ln.slice(2).trim(), 14.2, 20.5, 17, "", "ink");
+          y += 4;
+          continue;
+        }
+        wrapRichLine(ln, 14.4, 21, 0, "", "ink");
+        y += 5;
+      }
+
+      const layout = {
+        key: cacheKey,
+        items,
+        totalH: y + 36,
+        isFullEssay: Boolean(welcomeFilm.realSampleEssayData),
+        midX,
+      };
+      welcomeFilm.realEssayLayoutCache = layout;
+      return layout;
+    }
+
     function prefetchWelcomeFilmAudio() {
       ensureWelcomeAudioElements();
+      ensureWelcomeRealSampleEssayLoaded();
       fetch("/api/welcome-mozart-chamber?meta=1").then(() => {
         if (welcomeFilm.mozartAudio && !welcomeFilm.mozartAudio.src) {
           welcomeFilm.mozartAudio.src = welcomeFilm.mozartUrl;
@@ -16600,9 +16779,17 @@
       const remSec = Math.max(0, WELCOME_FILM_DURATION - welcomeFilm.t);
       const endFade = remSec < 2.1 ? Math.max(0, Math.min(1, remSec / 2.1)) : 1;
       const inFinalCoda = welcomeFilm.t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.15 && !narrSpeaking;
-      const baseVol = !welcomeFilm.scoreEnabled || ma.paused ? 0 : (narrSpeaking ? 0.19 : (inFinalCoda ? 0.43 : 0.38));
+      const inOpeningOverture = Boolean(
+        welcomeFilm.mozartSoftEntryPerfMs &&
+        (performance.now() - welcomeFilm.mozartSoftEntryPerfMs) < 1650 &&
+        !narrSpeaking &&
+        !inFinalCoda
+      );
+      const baseVol = !welcomeFilm.scoreEnabled || ma.paused
+        ? 0
+        : (narrSpeaking ? 0.19 : (inFinalCoda ? 0.43 : (inOpeningOverture ? 0.26 : 0.36)));
       const targetVol = baseVol * endFade;
-      const stepRate = inFinalCoda ? 0.085 : 0.12;
+      const stepRate = inOpeningOverture ? 0.045 : (inFinalCoda ? 0.085 : 0.11);
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
         const cur = welcomeFilm.mozartGainNode.gain.value;
         welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * stepRate));
@@ -16616,7 +16803,8 @@
       const ma = welcomeFilm.mozartAudio;
       if (!ma || !welcomeFilm.scoreEnabled) return;
       if (!ma.src) ma.src = welcomeFilm.mozartUrl;
-      const initVol = opts.softFadeIn ? 0.03 : (welcomeFilm.voiceEnabled ? 0.19 : 0.38);
+      const initVol = opts.softFadeIn ? 0.015 : (welcomeFilm.voiceEnabled ? 0.19 : 0.36);
+      welcomeFilm.mozartSoftEntryPerfMs = opts.softFadeIn ? performance.now() : 0;
       if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
         ma.volume = 1;
         welcomeFilm.mozartGainNode.gain.value = initVol;
@@ -17110,14 +17298,18 @@
           ctx.fillText(node.desc, node.x, node.y + 34);
         });
       } else if (mvtIdx === 3) {
-        // Movement IV: Anatomy & Layout of a Complete Synthesis Essay — Heidegger's Destruktion
+        // Movement IV: Anatomy & Layout of a Complete Synthesis Essay — Real Verbatim Heidegger Essay, Gentle Downward Scroll
         const p = Math.max(0.92, ease(localT * 7.5));
         ctx.globalAlpha = p;
-        // Hold longer on the opening essayistic title (first 14% of movement) before smoothly scrolling
-        const scrollRaw = localT <= 0.14 ? 0 : (localT >= 0.90 ? 1 : (localT - 0.14) / 0.76);
-        const scrollProg = ease(scrollRaw);
 
-        // Left Sidebar: How Every Essay Is Laid Out (6-Layer Architectural Map + Raw Panelists Below)
+        // Hold calmly at the very top on the essayistic title & opening framing thesis (first 18% ≈ 4.3s),
+        // then glide gently downward at a natural reading speed (~540px over ~19.7s — never rushing to the bottom!)
+        const gentleRaw = localT <= 0.18 ? 0 : Math.min(1, (localT - 0.18) / 0.82);
+        const gentleEase = gentleRaw * gentleRaw * (3 - 2 * gentleRaw);
+        const GENTLE_SCROLL_PX = 540;
+        const scrollPx = gentleEase * GENTLE_SCROLL_PX;
+
+        // Left Sidebar: Objective Architectural Walkthrough (tracks narrator's explanation across localT)
         const lx = 54, lw = 286;
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.accent;
@@ -17135,7 +17327,7 @@
         ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText("Gemini Directs  ·  20,951-char Essay", lx + 16, 201);
 
-        // Layout Map Card
+        // Architectural Map Card (advances smoothly with narrator's explanation across localT)
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.border;
         ctx.lineWidth = 1.4;
@@ -17145,16 +17337,16 @@
         ctx.fillText("HOW EVERY ESSAY IS LAID OUT", lx + 16, 246);
         const layoutStages = [
           { label: "1. Essayistic Title & Framing Thesis", at: 0.00 },
-          { label: "2. Part I · Unified Core Synthesis", at: 0.12 },
-          { label: "3. Numbered Sections & Lineage", at: 0.30 },
+          { label: "2. Part I · Unified Core Synthesis", at: 0.20 },
+          { label: "3. Numbered Sections & Lineage", at: 0.36 },
           { label: "4. Enduring Critical Objections", at: 0.50 },
-          { label: "5. Part II · Each Primary AI’s Angle", at: 0.62 },
-          { label: "6. Specialist & Contrarian Horizons", at: 0.82 },
-          { label: "7. Raw Unedited Model Cards Below", at: 0.94 },
+          { label: "5. Part II · Each Primary AI’s Angle", at: 0.64 },
+          { label: "6. Specialist & Contrarian Horizons", at: 0.78 },
+          { label: "7. Clickable Individual Replies Below", at: 0.90 },
         ];
         let activeStage = 0;
         for (let i = 0; i < layoutStages.length; i++) {
-          if (scrollProg >= layoutStages[i].at - 0.02) activeStage = i;
+          if (localT >= layoutStages[i].at) activeStage = i;
         }
         layoutStages.forEach((st, idx) => {
           const sy = 264 + idx * 35;
@@ -17179,7 +17371,7 @@
         ctx.beginPath(); ctx.roundRect(lx, 526, lw, 146, 13); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.ok;
         ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("RAW MODEL CARDS PRESERVED BELOW", lx + 16, 549);
+        ctx.fillText("CLICKABLE INDIVIDUAL REPLIES AT END", lx + 16, 549);
         const rawChips = [
           ["Claude · 13.6k", "ChatGPT · 66.4k"],
           ["Gemini · 20.9k", "Grok · 2.1k"],
@@ -17198,7 +17390,7 @@
           });
         });
 
-        // Right Manuscript Folio Sheet: Complete Scrolling Typeset Essay
+        // Right Manuscript Folio Sheet: The REAL Unabridged Verbatim Heidegger Essay
         const fx = 356, fy = 120, fw = 870, fh = 552;
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.ink;
@@ -17213,199 +17405,84 @@
         ctx.beginPath(); ctx.moveTo(fx, fy + 40); ctx.lineTo(fx + fw, fy + 40); ctx.stroke();
         ctx.textAlign = "left";
         ctx.fillStyle = pal.accent;
-        ctx.font = "700 11px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("DIRECTOR SYNTHESIS FOLIO  ·  ESSAY LAYOUT & ARCHITECTURE", fx + 20, fy + 25);
+        ctx.font = "700 10.8px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("UNABRIDGED SAMPLE ESSAY (20,951 CHARS)", fx + 20, fy + 25);
         ctx.textAlign = "right";
         ctx.fillStyle = pal.muted;
-        ctx.font = "600 11px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText(`Folio Scroll ${Math.round(scrollProg * 100)}%  ·  Click “Sample Essay” below to read in full`, fx + fw - 20, fy + 25);
+        ctx.font = "600 10.8px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("Click “Sample Essay” below to read in full & open individual model replies", fx + fw - 20, fy + 25);
 
-        // Clipped Scrolling Essay Viewport
-        const vx = fx + 28, vy = fy + 48, vw = fw - 60, vh = fh - 58;
-        const totalDocH = 1255;
-        const maxScroll = Math.max(0, totalDocH - vh);
-        const offsetY = vy - scrollProg * maxScroll;
-        const midFolioX = vx + (vw - 8) / 2;
+        // Clipped Real Essay Viewport
+        const vx = fx + 30, vy = fy + 48, vw = fw - 66, vh = fh - 58;
+        const layout = getRealSampleEssayCanvasLayout(ctx, vw);
+        const trueFullDocH = layout.isFullEssay ? layout.totalH : Math.max(layout.totalH, 5200);
+        const clampedScrollPx = Math.max(0, Math.min(Math.max(0, layout.totalH - vh), scrollPx));
 
         ctx.save();
         ctx.beginPath();
-        ctx.rect(fx + 6, vy - 4, fw - 20, vh + 6);
+        ctx.rect(fx + 6, vy - 2, fw - 22, vh + 2);
         ctx.clip();
 
-        let dy = offsetY + 20;
+        for (let k = 0; k < layout.items.length; k++) {
+          const it = layout.items[k];
+          const drawY = vy + it.y - clampedScrollPx;
+          if (drawY < vy - 34 || drawY > vy + vh + 30) continue;
 
-        // Prominent Essayistic Title Masthead at the Very Top of the Essay
-        ctx.textAlign = "center";
-        ctx.fillStyle = pal.accent;
-        ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
-        if (dy > vy - 30 && dy < vy + vh + 30) {
-          ctx.fillText("ESSAY  ·  CONTINENTAL METAPHYSICS & POSTWAR LINEAGE", midFolioX, dy);
-        }
-        dy += 30;
-        ctx.fillStyle = pal.ink;
-        ctx.font = "600 27px 'Newsreader', Georgia, serif";
-        if (dy > vy - 35 && dy < vy + vh + 35) {
-          ctx.fillText("Dismantling the Now", midFolioX, dy);
-        }
-        dy += 25;
-        ctx.fillStyle = pal.muted;
-        ctx.font = "italic 15.5px 'Newsreader', Georgia, serif";
-        if (dy > vy - 30 && dy < vy + vh + 30) {
-          ctx.fillText("Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife", midFolioX, dy);
-        }
-        dy += 18;
-        if (dy > vy - 30 && dy < vy + vh + 30) {
-          ctx.strokeStyle = pal.border;
-          ctx.lineWidth = 1.1;
-          ctx.beginPath(); ctx.moveTo(midFolioX - 155, dy); ctx.lineTo(midFolioX - 14, dy); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(midFolioX + 14, dy); ctx.lineTo(midFolioX + 155, dy); ctx.stroke();
-          ctx.fillStyle = pal.accent;
-          ctx.font = "12px 'Newsreader', Georgia, serif";
-          ctx.fillText("✦", midFolioX, dy + 4);
-        }
-        dy += 24;
-
-        ctx.textAlign = "left";
-        const drawPara = (lines, fontStr, colStr, lineH = 20, gapAfter = 10) => {
-          ctx.font = fontStr;
-          ctx.fillStyle = colStr;
-          for (const ln of lines) {
-            if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(ln, vx, dy);
-            dy += lineH;
-          }
-          dy += gapAfter;
-        };
-        const drawPartBanner = (kicker, title) => {
-          dy += 8;
-          if (dy + 42 > vy - 35 && dy < vy + vh + 35) {
-            ctx.fillStyle = pal.mutedBg;
+          if (it.type === "centerText") {
+            ctx.textAlign = "center";
+            ctx.font = it.font;
+            ctx.fillStyle = it.role === "accent" ? pal.accent : (it.role === "muted" ? pal.muted : pal.ink);
+            ctx.fillText(it.text, vx + layout.midX, drawY);
+          } else if (it.type === "hr") {
             ctx.strokeStyle = pal.border;
-            ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.roundRect(vx, dy - 16, vw - 10, 42, 8); ctx.fill(); ctx.stroke();
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(vx, drawY - 5);
+            ctx.lineTo(vx + vw, drawY - 5);
+            ctx.stroke();
+          } else if (it.type === "bulletDot") {
             ctx.fillStyle = pal.accent;
-            ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText(kicker, vx + 12, dy - 1);
-            ctx.fillStyle = pal.ink;
-            ctx.font = "600 16.5px 'Newsreader', Georgia, serif";
-            ctx.fillText(title, vx + 12, dy + 18);
-          }
-          dy += 44;
-        };
-        const drawSubhead = (txt) => {
-          dy += 4;
-          ctx.font = "600 15.5px 'Newsreader', Georgia, serif";
-          ctx.fillStyle = pal.accent;
-          if (dy > vy - 28 && dy < vy + vh + 28) ctx.fillText(txt, vx, dy);
-          dy += 21;
-        };
-
-        // Framing Thesis Paragraph
-        drawPara([
-          "One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western",
-          "philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation",
-          "of Being with presence. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s,",
-          "this critique transformed ontology, linguistics, ethics, theology, and political theory by showing that what",
-          "philosophy treats as immediate and foundational is actually the product of concealed temporal and historical relations.",
-        ], "14.3px 'Newsreader', Georgia, serif", pal.ink, 20, 10);
-
-        // Part I
-        drawPartBanner("PART I  ·  SHARED ARCHITECTURE ACROSS THE ENSEMBLE", "Core Synthesis and Consensus");
-
-        drawSubhead("1. What Heidegger Means by Destruktion (Critical Retrieval, Not Demolition)");
-        drawPara([
-          "In §6 of Being and Time (1927), Heidegger adapts Luther’s theological destructio and German Abbau (“un-building”) to",
-          "loosen hardened concepts—substance, subject, essence, actuality—and recover the lived experiences they concealed.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
-
-        drawSubhead("2. The Diagnosis: Being as Constant Presence (Ousia & Ecstatic Temporality)");
-        drawPara([
-          "• Greek Clue: Ousia meant disposable homestead or estate—modeled on parousia / Anwesenheit (“constant presence”).",
-          "• Vulgar Time vs. Dasein: Metaphysics reduces time to a string of self-contained “nows” (and eternity to nunc stans),",
-          "  missing readiness-to-hand (Zuhandenheit), ecstatic temporality, being-toward-death, and truth as alētheia.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
-
-        drawSubhead("3. The Later Heidegger: Onto-Theology, Enframing (Gestell), and Ereignis");
-        drawPara([
-          "After the 1930s Kehre, metaphysics appears as onto-theology culminating in modern technology’s Gestell—reducing",
-          "nature and humanity to standing-reserve (Bestand)—requiring convalescent Verwindung and Being thought as Ereignis.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
-
-        drawSubhead("4. Derrida: From Destruktion to Deconstruction (Logocentrism & Différance)");
-        drawPara([
-          "• Voice vs. Writing: Across his 1967 trio, Derrida dismantles phonocentrism via Husserl’s retention and protention.",
-          "• Différance & Iterability: Every present sign relies on traces and repeatability—making pure self-presence impossible.",
-          "• Turning Heidegger Against Himself: Exposes Heidegger’s nostalgia for Greek origins, yielding hauntology & justice to come.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 8);
-
-        drawSubhead("5. Postwar Trajectories & Key Objections to the Thesis");
-        drawPara([
-          "• Trajectories: Levinas (diachrony of the Other), Gadamer (fusion of horizons), Deleuze (affirmative difference),",
-          "  Foucault, Butler (performative iterability), Irigaray (phallogocentrism), Nancy, Marion (God Without Being), Vattimo.",
-          "• Objections: Over-homogenizing Plotinus, Aquinas (esse as act), and Hegel; Habermas on performative contradiction.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
-
-        // Part II
-        drawPartBanner("PART II  ·  INTERPRETIVE DIVERGENCE AMONG DIRECTORS", "Where Each Primary AI Stands");
-        drawPara([
-          "• Gemini (Artisanal Poiēsis & Speculative Realism): Traces Greek presence to artisanal production (technē/eidos),",
-          "  contrasts Heidegger’s poetic Gelassenheit with Derrida’s forensic play, and maps Meillassoux & Harman’s 21st-c. mutiny.",
-          "• Claude (Philology & Analytic Cousins): Bridges Continental critique to Adorno’s attack on identity thinking,",
-          "  Wilfrid Sellars’s analytic demolition of the “Myth of the Given,” and Marion vs. Caputo in post-metaphysical theology.",
-          "• ChatGPT (Quasi-Transcendental Mechanics): Unpacks the broken hammer, Husserl’s A–B–C melody, Freud’s Nachträglichkeit,",
-          "  and Derrida’s signature formula—where conditions of possibility are simultaneously conditions of impossibility.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 10);
-
-        // Part III: Specialist Horizons
-        drawPartBanner("SPECIALIST PERSPECTIVES  ·  OUTSIDE THE STANDARD SEMINAR FRAME", "Critical Horizons (DeepSeek & Grok)");
-        drawPara([
-          "• Non-Western Horizon (DeepSeek): Is “metaphysics of presence” an artifact of the Indo-European copula? Contrasts",
-          "  Daoist yǒu/wú polarity, Nāgārjuna’s śūnyatā, and Keiji Nishitani’s Kyoto School critique of relative nothingness.",
-          "• Contrarian Critique (Grok): Rejects a smooth Heidegger-to-Derrida baton-pass, notes how universities routinized",
-          "  deconstruction into a classroom formula, and confronts the political shadow of the Black Notebooks and Geschick.",
-        ], "14px 'Newsreader', Georgia, serif", pal.ink, 19.5, 12);
-
-        if (dy > vy - 30 && dy < vy + vh + 35) {
-          ctx.fillStyle = pal.mutedBg;
-          ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1.3;
-          ctx.beginPath(); ctx.roundRect(vx, dy - 10, vw - 12, 34, 9); ctx.fill(); ctx.stroke();
-          ctx.textAlign = "center";
-          ctx.fillStyle = pal.accent;
-          ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText("✦  DIRECTLY BELOW THIS UNIFIED ESSAY: EVERY INDIVIDUAL MODEL’S RAW, UNEDITED RESPONSE CARD  ✦", vx + (vw - 12) / 2, dy + 11);
-        }
-        dy += 36;
-        const folioPeers = [
-          ["▸  Claude · Fable 5.2", "13,590 chars · 99s · Click to read full response"],
-          ["▸  ChatGPT · 6.3 Astra", "66,450 chars · 291s · Click to read full response"],
-          ["▸  DeepSeek · DeepSeek V4 Pro 0813", "1,437 chars · 44s · Click to read full response"],
-          ["▸  Grok · Grok 4.7", "2,107 chars · 48s · Click to read full response"],
-        ];
-        folioPeers.forEach(([pName, pMeta]) => {
-          if (dy + 34 > vy - 30 && dy < vy + vh + 35) {
-            ctx.fillStyle = pal.bg;
-            ctx.strokeStyle = pal.border;
-            ctx.lineWidth = 1.1;
-            ctx.beginPath(); ctx.roundRect(vx, dy, vw - 12, 32, 8); ctx.fill(); ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(vx + it.x, drawY, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (it.type === "richLine") {
             ctx.textAlign = "left";
-            ctx.fillStyle = pal.ink;
-            ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText(pName, vx + 12, dy + 20);
-            ctx.textAlign = "right";
-            ctx.fillStyle = pal.muted;
-            ctx.font = "500 11px 'Plus Jakarta Sans', sans-serif";
-            ctx.fillText(pMeta, vx + vw - 24, dy + 20);
+            ctx.fillStyle = it.role === "accent" ? pal.accent : pal.ink;
+            for (let sIdx = 0; sIdx < it.segs.length; sIdx++) {
+              const seg = it.segs[sIdx];
+              ctx.font = seg.font;
+              ctx.fillText(seg.text, vx + seg.x, drawY);
+            }
           }
-          dy += 38;
-        });
+        }
+
+        // Soft top paper fade when gently scrolled down from masthead
+        if (clampedScrollPx > 4) {
+          const topFadeH = 18;
+          const topGrad = ctx.createLinearGradient(0, vy - 2, 0, vy + topFadeH);
+          topGrad.addColorStop(0, pal.card);
+          topGrad.addColorStop(1, pal.dark ? "rgba(29,34,43,0)" : "rgba(255,255,255,0)");
+          ctx.fillStyle = topGrad;
+          ctx.fillRect(fx + 6, vy - 2, fw - 24, topFadeH);
+        }
+
+        // Soft bottom paper fade inside viewport to invite reading the full essay via "Sample Essay"
+        const fadeH = 26;
+        const botGrad = ctx.createLinearGradient(0, vy + vh - fadeH, 0, vy + vh);
+        botGrad.addColorStop(0, pal.dark ? "rgba(29,34,43,0)" : "rgba(255,255,255,0)");
+        botGrad.addColorStop(1, pal.card);
+        ctx.fillStyle = botGrad;
+        ctx.fillRect(fx + 6, vy + vh - fadeH, fw - 24, fadeH + 2);
+
         ctx.restore();
 
-        // Right-margin Folio Scrollbar Track & Thumb
+        // Right-margin Folio Scrollbar Track & True-Scale Thumb (shows gentle drift down the top ~12% of the full monograph)
         const sbX = fx + fw - 14, sbY = vy, sbH = vh - 6;
         ctx.fillStyle = pal.mutedBg;
         ctx.beginPath(); ctx.roundRect(sbX, sbY, 6, sbH, 3); ctx.fill();
-        const thumbH = Math.max(44, sbH * (vh / totalDocH));
-        const thumbY = sbY + scrollProg * (sbH - thumbH);
+        const thumbH = Math.max(36, sbH * (vh / Math.max(vh + 1, trueFullDocH)));
+        const maxTrueScroll = Math.max(1, trueFullDocH - vh);
+        const thumbY = sbY + Math.min(1, clampedScrollPx / maxTrueScroll) * (sbH - thumbH);
         ctx.fillStyle = pal.accent;
         ctx.beginPath(); ctx.roundRect(sbX, thumbY, 6, thumbH, 3); ctx.fill();
       } else if (mvtIdx === 4) {
@@ -17886,9 +17963,9 @@
         return;
       }
 
-      // While an audio seek is loading/settling, advance smoothly along wall-clock time from seekAnchorT so t never snaps back!
+      // While an audio seek (or mid-film Play staging delay) is settling, hold/advance cleanly from seekAnchorT so t never snaps back!
       if (!welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
-        const elapsedSec = Math.max(0, (nowMs - welcomeFilm.seekAnchorPerfMs) / 1000);
+        const elapsedSec = nowMs > welcomeFilm.seekAnchorPerfMs ? (nowMs - welcomeFilm.seekAnchorPerfMs) / 1000 : 0;
         welcomeFilm.t = Math.min(WELCOME_FILM_DURATION, welcomeFilm.seekAnchorT + elapsedSec);
         syncWelcomeFilmUi();
         welcomeFilm.rafId = requestAnimationFrame(stepWelcomeFilm);
@@ -17904,7 +17981,8 @@
       const speechSpanSec = Math.max(2, curMvtLen - tailSpanSec);
 
       if (nowMs < welcomeFilm.stagingHoldUntilMs) {
-        welcomeFilm.t = Math.min(mvtStart + 0.45, welcomeFilm.t + dt * 0.16);
+        const holdBase = Number(welcomeFilm.stagingHoldBaseT) || mvtStart;
+        welcomeFilm.t = Math.min(Math.max(holdBase, mvtStart) + 0.45, welcomeFilm.t + dt * 0.15);
       } else if (welcomeFilm.voiceEnabled) {
         if (welcomeFilm.activeNarrMvt !== curMvt && welcomeFilm.narrLoadingMvt !== curMvt && welcomeFilm.voiceScheduledMvt !== curMvt) {
           const resumeFrac = Math.max(0, Math.min(0.99, (welcomeFilm.t - mvtStart) / speechSpanSec));
@@ -17984,20 +18062,19 @@
       const pos = computeWelcomeSeekPosition(welcomeFilm.t);
       const startingFromBeginning = pos.clampedT <= 0.25;
 
-      const musicDelayMs = startingFromBeginning ? (welcomeFilm.scoreEnabled ? 500 : 0) : 0;
-      const voiceDelayMs = startingFromBeginning ? (welcomeFilm.scoreEnabled ? 1000 : 500) : 0;
-      welcomeFilm.stagingHoldUntilMs = startingFromBeginning ? (nowPerf + (welcomeFilm.voiceEnabled ? voiceDelayMs : musicDelayMs)) : 0;
+      // Exact theatrical staging when Play is hit:
+      // 0.4s (400ms) until Mozart enters softly, then +1.5s (1500ms) later (1900ms total) until voice enters
+      const musicDelayMs = welcomeFilm.scoreEnabled ? 400 : 0;
+      const voiceDelayMs = pos.inTail ? 0 : (musicDelayMs + 1500);
+      welcomeFilm.stagingHoldBaseT = pos.clampedT;
+      welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled && !pos.inTail ? voiceDelayMs : musicDelayMs);
 
       if (welcomeFilm.scoreEnabled) {
-        if (musicDelayMs > 0) {
-          welcomeFilm.musicDelayTimer = setTimeout(() => {
-            welcomeFilm.musicDelayTimer = 0;
-            if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
-            startWelcomeChamberScore({ softFadeIn: true });
-          }, musicDelayMs);
-        } else {
+        welcomeFilm.musicDelayTimer = setTimeout(() => {
+          welcomeFilm.musicDelayTimer = 0;
+          if (!welcomeFilm.playing || tok !== welcomeFilm.sessionToken || !welcomeFilm.scoreEnabled) return;
           startWelcomeChamberScore({ softFadeIn: true });
-        }
+        }, musicDelayMs);
       }
 
       if (pos.inTail) {
@@ -18009,9 +18086,10 @@
         welcomeFilm.postSpeechPauseSec = pos.tailElapsed;
       } else if (welcomeFilm.voiceEnabled) {
         if (!startingFromBeginning) {
+          // Keep seekSettled locked at pos.clampedT until the voice actually starts at +1.9s so it never snaps back!
           welcomeFilm.seekSettled = false;
           welcomeFilm.seekAnchorT = pos.clampedT;
-          welcomeFilm.seekAnchorPerfMs = nowPerf;
+          welcomeFilm.seekAnchorPerfMs = nowPerf + voiceDelayMs;
         } else {
           welcomeFilm.seekSettled = true;
           welcomeFilm.seekAnchorT = -1;
@@ -18321,9 +18399,12 @@
         if (body.getAttribute("data-populated") === "1") return;
         body.innerHTML = '<div style="padding:28px 12px; text-align:center; color:var(--muted); font-family:var(--font-ui); font-size:13.5px;">Loading full unabridged seminar essay and individual model responses&hellip;</div>';
         try {
-          const resp = await fetch("/api/welcome-sample-essay");
-          if (!resp.ok) throw new Error("HTTP " + resp.status);
-          const data = await resp.json();
+          let data = await ensureWelcomeRealSampleEssayLoaded();
+          if (!data) {
+            const resp = await fetch("/api/welcome-sample-essay");
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            data = await resp.json();
+          }
           const titleStr = escapeHtml(data.essayTitle || "Dismantling the Now");
           const subtitleHtml = renderMarkdown(data.essaySubtitleMd || data.essaySubtitle || "")
             .replace(/^<p>|<\/p>$/g, "");
