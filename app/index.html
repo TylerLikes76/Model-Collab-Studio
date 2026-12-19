@@ -16737,6 +16737,11 @@
       mozartEntryPerfMs: 0,
       mozartAudiblePerfMs: 0,
       mozartSoftEntryPerfMs: 0,
+      mozartFadeInStartPerfMs: 0,
+      mozartFadeInDurationMs: 1700,
+      mozartDynamicTarget: 0.36,
+      mozartLastGainPerfMs: 0,
+      mozartPauseTimer: 0,
       awaitingMozartBeforeVoice: false,
       pendingVoiceMvt: -1,
       pendingVoiceSeekFrac: 0,
@@ -16813,8 +16818,9 @@
         ma.style.display = "none";
         ma.addEventListener("timeupdate", () => {
           const fn = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
-          if (welcomeFilm.playing && !welcomeFilm.mozartEntryPerfMs && ma.currentTime < fn - 0.15) {
-            try { ma.currentTime = fn; } catch {}
+          // Only skip leading track silence when the 5.5-minute recording loops back to 0.00s — never re-seek during opening pre-roll
+          if (welcomeFilm.playing && !welcomeFilm.mozartEntryPerfMs && ma.currentTime < 0.35 && fn > 0.6) {
+            try { ma.currentTime = Math.max(0, fn - 0.12); } catch {}
           }
         });
         document.body.appendChild(ma);
@@ -17174,7 +17180,7 @@
             const blobUrl = URL.createObjectURL(new Blob([ab], { type: "audio/mpeg" }));
             welcomeFilm.mozartResolvedUrl = blobUrl;
             const ma = welcomeFilm.mozartAudio;
-            if (ma && (!welcomeFilm.playing || ma.paused)) {
+            if (ma && !welcomeFilm.playing && ma.paused) {
               ma.src = blobUrl;
               try { ma.load(); } catch {}
             }
@@ -17198,7 +17204,7 @@
                   }
                   const rms = Math.sqrt(sum / cnt);
                   if (rms >= 0.0075) {
-                    welcomeFilm.mozartFirstNoteSec = Math.max(0, (s / sr) - 0.02);
+                    welcomeFilm.mozartFirstNoteSec = Math.max(0, (s / sr) - 0.12);
                     break;
                   }
                 }
@@ -17227,16 +17233,50 @@
       }).catch(() => {});
     }
 
+    function setMozartHardwareGainImmediate(val) {
+      const clamped = Math.max(0, Math.min(1, Number(val) || 0));
+      const ma = welcomeFilm.mozartAudio;
+      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
+        if (ma) ma.volume = 1;
+        const g = welcomeFilm.mozartGainNode.gain;
+        const ct = welcomeFilm.audioCtx.currentTime;
+        try {
+          g.cancelScheduledValues(ct);
+          g.setValueAtTime(clamped, ct);
+        } catch {
+          g.value = clamped;
+        }
+      } else if (ma) {
+        ma.volume = clamped;
+      }
+    }
+
+    function smoothMozartHardwareGain(desiredVol, tauSec = 0.045) {
+      const clamped = Math.max(0, Math.min(1, Number(desiredVol) || 0));
+      const ma = welcomeFilm.mozartAudio;
+      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
+        if (ma) ma.volume = 1;
+        const g = welcomeFilm.mozartGainNode.gain;
+        const ct = welcomeFilm.audioCtx.currentTime;
+        try {
+          g.setTargetAtTime(clamped, ct, Math.max(0.015, tauSec));
+        } catch {
+          g.value = clamped;
+        }
+      } else if (ma) {
+        ma.volume = clamped;
+      }
+    }
+
     function triggerPendingWelcomeVoiceAfterMozart(nowMs) {
       if (!welcomeFilm.awaitingMozartBeforeVoice) return;
       if (welcomeFilm.voiceDelayTimer) return;
       const tok = welcomeFilm.sessionToken;
       const mvtIdx = welcomeFilm.pendingVoiceMvt >= 0 ? welcomeFilm.pendingVoiceMvt : getWelcomeMvtIndexAtTime(welcomeFilm.t);
       const seekFrac = welcomeFilm.pendingVoiceSeekFrac || 0;
-      // 1.50s (1500ms) total audible solo Mozart window before the voice speaks
-      // (1360ms timer + ~140ms natural TTS initial breath in Marin HD = 1500ms exact spoken entrance)
-      const voiceHoldMs = 1500;
-      const voiceFireMs = seekFrac > 0.01 ? 1460 : 1360;
+      // Let the silky Mozart fade-in bloom smoothly for ~1.60s before the narrator enters
+      const voiceHoldMs = 1620;
+      const voiceFireMs = seekFrac > 0.01 ? 1560 : 1480;
       welcomeFilm.stagingHoldUntilMs = nowMs + voiceHoldMs;
       if (!welcomeFilm.pendingVoiceFromStart && !welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
         welcomeFilm.seekAnchorPerfMs = nowMs + voiceHoldMs;
@@ -17266,30 +17306,25 @@
       if (!ma) return;
       const nowPerf = typeof nowPerfArg === "number" && nowPerfArg > 0 ? nowPerfArg : performance.now();
 
-      // Hold Mozart strictly at 0.000 gain during the exact 0.40s (400ms) pre-music breath after Play is tapped
+      // Hold Mozart strictly at 0.000 gain during the silent pre-roll warmup after Play is tapped
       if (welcomeFilm.playing && welcomeFilm.mozartEntryPerfMs > 0 && nowPerf < welcomeFilm.mozartEntryPerfMs) {
-        if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
-          ma.volume = 1;
-          welcomeFilm.mozartGainNode.gain.value = 0;
-        } else {
-          ma.volume = 0;
-        }
+        setMozartHardwareGainImmediate(0);
+        welcomeFilm.mozartLastGainPerfMs = nowPerf;
         return;
       }
 
       if (welcomeFilm.playing && welcomeFilm.scoreEnabled && welcomeFilm.mozartEntryPerfMs > 0 && nowPerf >= welcomeFilm.mozartEntryPerfMs) {
-        const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
-        if (ma.readyState >= 1 && ma.currentTime < firstNote - 0.06) {
-          try { ma.currentTime = firstNote; } catch {}
-        }
         if (ma.paused) {
           ma.play().catch(() => {});
         }
-        const mozartPlayingAudibly = Boolean(!ma.paused && ma.readyState >= 2 && ma.currentTime >= firstNote - 0.08);
+        // Do NOT re-seek ma.currentTime here — re-seeking an active MP3 stream flushes the decoder buffer and causes an audible jerk!
+        const mozartReadyAndFlowing = Boolean(!ma.paused && ma.readyState >= 2);
         const timedOutWaiting = (nowPerf - (welcomeFilm.playTapPerfMs || nowPerf)) > 3600;
-        if (!welcomeFilm.mozartAudiblePerfMs && (mozartPlayingAudibly || timedOutWaiting)) {
+        if (!welcomeFilm.mozartAudiblePerfMs && (mozartReadyAndFlowing || timedOutWaiting)) {
           welcomeFilm.mozartAudiblePerfMs = nowPerf;
           welcomeFilm.mozartSoftEntryPerfMs = nowPerf;
+          welcomeFilm.mozartFadeInStartPerfMs = nowPerf;
+          welcomeFilm.mozartLastGainPerfMs = nowPerf;
           window.__welcomeAudioTiming = {
             mozartAudibleMs: Math.round(nowPerf - (welcomeFilm.playTapPerfMs || nowPerf)),
             mozartTrackSec: +(ma.currentTime || 0).toFixed(2),
@@ -17297,6 +17332,11 @@
           if (welcomeFilm.awaitingMozartBeforeVoice) {
             triggerPendingWelcomeVoiceAfterMozart(nowPerf);
           }
+        }
+        // Keep gain at 0 until the decoder actually starts flowing so the fade-in always begins smoothly from 0.000
+        if (!welcomeFilm.mozartAudiblePerfMs) {
+          setMozartHardwareGainImmediate(0);
+          return;
         }
       }
 
@@ -17311,56 +17351,70 @@
         !na.ended
       );
       const remSec = Math.max(0, WELCOME_FILM_DURATION - welcomeFilm.t);
-      const endFade = remSec < 2.1 ? Math.max(0, Math.min(1, remSec / 2.1)) : 1;
+      const endFade = remSec < 2.2 ? (0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, remSec / 2.2)))) : 1;
       const inFinalCoda = welcomeFilm.t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.15 && !narrSpeaking;
-      const inSoloOpeningOverture = Boolean(
-        welcomeFilm.playing &&
-        welcomeFilm.scoreEnabled &&
-        !narrSpeaking &&
-        !inFinalCoda &&
-        (welcomeFilm.awaitingMozartBeforeVoice ||
-          (welcomeFilm.mozartSoftEntryPerfMs && (nowPerf - welcomeFilm.mozartSoftEntryPerfMs) < 1700))
-      );
-      // Bars 1-2 of K. 581 II. Larghetto (2.18s..4.35s) are recorded pianissimo (raw RMS ~0.016 vs 0.085 later),
-      // so give those opening string bars gentle 0.80 chamber presence (-34 dBFS) so soft Mozart is unmistakably heard at 0.4s
-      const inPianissimoOpeningBars = (ma.currentTime || 0) < (Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC) + 2.25;
-      const soloOvertureVol = inPianissimoOpeningBars ? 0.80 : 0.34;
 
-      const baseVol = !welcomeFilm.scoreEnabled || ma.paused
+      // Continuous, cliff-free cosine blend across the soft pianissimo opening bars of K. 581 II. Larghetto
+      const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+      const trackElapsed = Math.max(0, (ma.currentTime || firstNote) - firstNote);
+      const openingBlend = trackElapsed < 4.4 ? 0.5 * (1 + Math.cos(Math.PI * (trackElapsed / 4.4))) : 0;
+      const soloChamberVol = 0.36 + 0.20 * openingBlend;
+
+      const steadyTarget = !welcomeFilm.scoreEnabled || ma.paused
         ? 0
-        : (narrSpeaking ? 0.20 : (inFinalCoda ? 0.43 : (inSoloOpeningOverture ? soloOvertureVol : 0.36)));
-      const targetVol = baseVol * endFade;
-      const stepRate = inSoloOpeningOverture ? 0.28 : (inFinalCoda ? 0.085 : 0.12);
-      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode && welcomeFilm.audioCtx) {
-        ma.volume = 1;
-        const cur = welcomeFilm.mozartGainNode.gain.value;
-        welcomeFilm.mozartGainNode.gain.value = Math.max(0, Math.min(1, cur + (targetVol - cur) * stepRate));
+        : (narrSpeaking ? 0.20 : (inFinalCoda ? 0.43 : soloChamberVol));
+
+      const dtSec = welcomeFilm.mozartLastGainPerfMs > 0
+        ? Math.min(0.12, Math.max(0.001, (nowPerf - welcomeFilm.mozartLastGainPerfMs) / 1000))
+        : 0.016;
+      welcomeFilm.mozartLastGainPerfMs = nowPerf;
+
+      if (!Number.isFinite(welcomeFilm.mozartDynamicTarget) || welcomeFilm.mozartDynamicTarget <= 0) {
+        welcomeFilm.mozartDynamicTarget = steadyTarget;
       } else {
-        ma.volume = Math.max(0, Math.min(1, ma.volume + (targetVol - ma.volume) * stepRate));
+        const tauDynamic = steadyTarget < welcomeFilm.mozartDynamicTarget ? 0.55 : (inFinalCoda ? 0.70 : 0.42);
+        const alpha = 1 - Math.exp(-dtSec / tauDynamic);
+        welcomeFilm.mozartDynamicTarget += (steadyTarget - welcomeFilm.mozartDynamicTarget) * alpha;
       }
+
+      // Silky raised-cosine S-curve fade-in from 0.000 -> 1.000 (zero slope at onset and crest so there is never an abrupt edge)
+      let fadeInEnv = 1;
+      if (welcomeFilm.mozartFadeInStartPerfMs > 0) {
+        const elapsedFade = Math.max(0, nowPerf - welcomeFilm.mozartFadeInStartPerfMs);
+        const durFade = Math.max(350, Number(welcomeFilm.mozartFadeInDurationMs) || 1700);
+        if (elapsedFade < durFade) {
+          const p = elapsedFade / durFade;
+          fadeInEnv = 0.5 - 0.5 * Math.cos(Math.PI * p);
+        }
+      }
+
+      const desiredGain = welcomeFilm.mozartDynamicTarget * fadeInEnv * endFade;
+      smoothMozartHardwareGain(desiredGain, 0.045);
     }
 
     function startWelcomeChamberScore(opts = {}) {
       ensureWelcomeStudioMasteringGraph();
+      if (welcomeFilm.mozartPauseTimer) {
+        clearTimeout(welcomeFilm.mozartPauseTimer);
+        welcomeFilm.mozartPauseTimer = 0;
+      }
       const ma = welcomeFilm.mozartAudio;
       if (!ma || !welcomeFilm.scoreEnabled) return;
       const desiredSrc = welcomeFilm.mozartResolvedUrl || welcomeFilm.mozartUrl;
       if (!ma.src) ma.src = desiredSrc;
       const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
-      if (ma.readyState >= 1 && ma.currentTime < firstNote - 0.06) {
-        try { ma.currentTime = firstNote; } catch {}
+      if (ma.paused && ma.readyState >= 1 && ma.currentTime < Math.max(0, firstNote - 0.30)) {
+        try { ma.currentTime = Math.max(0, firstNote - 0.14); } catch {}
       }
-      const inPianissimo = (ma.currentTime || firstNote) < firstNote + 2.25;
-      const initVol = opts.silentPreRoll
-        ? 0
-        : (opts.softFadeIn ? (inPianissimo ? 0.36 : 0.16) : (welcomeFilm.voiceEnabled ? 0.20 : 0.36));
-      welcomeFilm.mozartSoftEntryPerfMs = opts.softFadeIn ? performance.now() : 0;
-      if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
-        ma.volume = 1;
-        welcomeFilm.mozartGainNode.gain.value = initVol;
-      } else {
-        ma.volume = initVol;
-      }
+      const nowPerf = performance.now();
+      welcomeFilm.mozartEntryPerfMs = 0;
+      welcomeFilm.mozartAudiblePerfMs = nowPerf;
+      welcomeFilm.mozartSoftEntryPerfMs = nowPerf;
+      welcomeFilm.mozartFadeInStartPerfMs = nowPerf;
+      welcomeFilm.mozartFadeInDurationMs = Number(opts.durationMs) > 0 ? Number(opts.durationMs) : 1150;
+      welcomeFilm.mozartDynamicTarget = welcomeFilm.voiceEnabled ? 0.24 : 0.36;
+      welcomeFilm.mozartLastGainPerfMs = nowPerf;
+      setMozartHardwareGainImmediate(0);
       ma.play().catch(() => {});
     }
 
@@ -17369,11 +17423,25 @@
         clearTimeout(welcomeFilm.musicDelayTimer);
         welcomeFilm.musicDelayTimer = 0;
       }
+      if (welcomeFilm.mozartPauseTimer) {
+        clearTimeout(welcomeFilm.mozartPauseTimer);
+        welcomeFilm.mozartPauseTimer = 0;
+      }
       welcomeFilm.mozartEntryPerfMs = 0;
       welcomeFilm.mozartAudiblePerfMs = 0;
+      welcomeFilm.mozartFadeInStartPerfMs = 0;
       const ma = welcomeFilm.mozartAudio;
-      if (ma) {
-        try { ma.pause(); } catch {}
+      if (ma && !ma.paused) {
+        smoothMozartHardwareGain(0, 0.018);
+        const pauseTok = welcomeFilm.sessionToken;
+        welcomeFilm.mozartPauseTimer = setTimeout(() => {
+          welcomeFilm.mozartPauseTimer = 0;
+          if (welcomeFilm.playing && welcomeFilm.scoreEnabled && welcomeFilm.sessionToken === pauseTok) return;
+          try { ma.pause(); } catch {}
+          setMozartHardwareGainImmediate(0);
+        }, 65);
+      } else if (ma) {
+        setMozartHardwareGainImmediate(0);
       }
     }
 
@@ -18486,7 +18554,7 @@
           clearTimeout(welcomeFilm.musicDelayTimer);
           welcomeFilm.musicDelayTimer = 0;
         }
-        startWelcomeChamberScore({ softFadeIn: false });
+        startWelcomeChamberScore({ softFadeIn: true, durationMs: 950 });
       }
 
       if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
@@ -18648,26 +18716,30 @@
 
       const ma = welcomeFilm.mozartAudio;
       if (welcomeFilm.scoreEnabled && ma) {
-        // Exact staging: 0.40s (400ms) silence -> audible soft Mozart enters -> +1.50s (1500ms) solo Mozart -> voice enters
-        welcomeFilm.mozartEntryPerfMs = nowPerf + 400;
-        welcomeFilm.mozartAudiblePerfMs = 0;
-        welcomeFilm.stagingHoldBaseT = pos.clampedT;
-        welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled && !pos.inTail ? 5500 : 400);
-
-        if (welcomeFilm.masteringReady && welcomeFilm.mozartGainNode) {
-          ma.volume = 1;
-          welcomeFilm.mozartGainNode.gain.value = 0;
-        } else {
-          ma.volume = 0;
+        if (welcomeFilm.mozartPauseTimer) {
+          clearTimeout(welcomeFilm.mozartPauseTimer);
+          welcomeFilm.mozartPauseTimer = 0;
         }
+        // Smooth staging: 0.35s silent decoder warmup -> silky 1.70s S-curve Mozart fade-in -> voice enters smoothly after solo swell
+        const preRollMs = 350;
+        welcomeFilm.mozartEntryPerfMs = nowPerf + preRollMs;
+        welcomeFilm.mozartAudiblePerfMs = 0;
+        welcomeFilm.mozartFadeInStartPerfMs = 0;
+        welcomeFilm.mozartFadeInDurationMs = startingFromBeginning ? 1700 : 1150;
+        welcomeFilm.mozartDynamicTarget = startingFromBeginning ? 0.54 : 0.36;
+        welcomeFilm.mozartLastGainPerfMs = nowPerf;
+        welcomeFilm.stagingHoldBaseT = pos.clampedT;
+        welcomeFilm.stagingHoldUntilMs = nowPerf + (welcomeFilm.voiceEnabled && !pos.inTail ? 5500 : preRollMs);
+
+        setMozartHardwareGainImmediate(0);
 
         const firstNote = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
         const desiredSrc = welcomeFilm.mozartResolvedUrl || welcomeFilm.mozartUrl;
         if (!ma.src) ma.src = desiredSrc;
 
-        // Pre-roll 0.40s into the silent pre-attack window (1.78s -> 2.18s) so right at +0.40s the very first Mozart chord sounds!
+        // Seek ONCE while muted before ma.play() so the MP3 decoder flows continuously across firstNote with zero mid-play seek stutter
         const targetTrackSec = startingFromBeginning
-          ? Math.max(0, firstNote - 0.40)
+          ? Math.max(0, firstNote - 0.32)
           : getMozartTrackOffsetForFilmTime(pos.clampedT, ma);
         if (ma.readyState >= 1) {
           try { ma.currentTime = targetTrackSec; } catch {}
@@ -18677,7 +18749,7 @@
             if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
             const elapsedSec = Math.max(0, (performance.now() - nowPerf) / 1000);
             const dest = startingFromBeginning
-              ? Math.max(0, firstNote - Math.max(0, 0.40 - elapsedSec))
+              ? Math.max(0, firstNote - Math.max(0, 0.32 - elapsedSec))
               : getMozartTrackOffsetForFilmTime(pos.clampedT, ma);
             try { ma.currentTime = dest; } catch {}
           };
@@ -18688,8 +18760,14 @@
         if (!welcomeFilm.mozartResolvedUrl) {
           resolveWelcomeMozartAudio().then((blobUrl) => {
             if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.scoreEnabled) return;
-            if (ma.paused && blobUrl && ma.src !== blobUrl) {
+            if (!ma.src && blobUrl) {
+              setMozartHardwareGainImmediate(0);
               ma.src = blobUrl;
+              ma.addEventListener("loadedmetadata", () => {
+                if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
+                const fn = Number(welcomeFilm.mozartFirstNoteSec) || WELCOME_MOZART_DEFAULT_FIRST_NOTE_SEC;
+                try { ma.currentTime = startingFromBeginning ? Math.max(0, fn - 0.16) : getMozartTrackOffsetForFilmTime(pos.clampedT, ma); } catch {}
+              }, { once: true });
               ma.play().catch(() => {});
             }
           }).catch(() => {});
