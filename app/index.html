@@ -1865,25 +1865,26 @@
       animation: pulseDot 1.2s ease-in-out infinite;
     }
     .task-dot.waiting {
-      background: var(--warn);
-      animation: pulseDot 1.4s ease-in-out infinite;
+      background: var(--muted);
+      opacity: 0.55;
+      animation: pulseDot 1.8s ease-in-out infinite;
     }
-    .task-dot.done { background: var(--ok); }
-    .task-dot.error { background: var(--danger); }
+    .task-dot.done { background: var(--ok); opacity: 0.85; }
+    .task-dot.error { background: var(--muted); opacity: 0.7; }
     @keyframes pulseDot {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.35; transform: scale(0.85); }
+      0%, 100% { opacity: 0.75; transform: scale(1); }
+      50% { opacity: 0.28; transform: scale(0.88); }
     }
     .task-status-badge {
       font-size: 11.5px;
-      font-weight: 700;
+      font-weight: 600;
       white-space: nowrap;
       flex-shrink: 0;
     }
     .task-status-badge.active { color: var(--accent); }
-    .task-status-badge.waiting { color: var(--warn); }
+    .task-status-badge.waiting { color: var(--muted); }
     .task-status-badge.done { color: var(--ok); }
-    .task-status-badge.error { color: var(--danger); }
+    .task-status-badge.error { color: var(--muted); }
     .task-status-badge.dropped { color: var(--muted); font-weight: 600; }
     .task-dot.dropped { background: #9ca3af; }
     .task-model-row.is-dropped { opacity: 0.62; }
@@ -1931,17 +1932,18 @@
       color: var(--muted);
     }
     .task-action-btn {
-      border: 1px solid var(--danger-border);
-      background: var(--danger-bg);
-      color: var(--danger);
-      font-size: 12.5px;
-      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
       padding: 5px 12px;
       border-radius: 8px;
       cursor: pointer;
       flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
-    .task-action-btn:hover { background: rgba(168, 50, 50, 0.14); border-color: var(--danger); }
+    .task-action-btn:hover { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
     .task-action-btn.close-mode {
       border-color: var(--border);
       background: var(--muted-bg);
@@ -1969,23 +1971,20 @@
       gap: 10px;
       padding: 10px 14px;
       border-radius: 12px;
-      background: var(--warn-bg);
-      border: 1.5px solid var(--warn-border);
-      color: var(--warn);
-      font-size: 13px;
-      font-weight: 600;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
       max-width: 780px;
       width: calc(100% - 24px);
       margin: 0 auto 8px;
       flex-shrink: 0;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
     }
     .pause-banner.show {
       display: flex;
-      animation: lostFlash 1.8s ease-in-out infinite;
-    }
-    @keyframes lostFlash {
-      0%, 100% { border-color: var(--warn-border); box-shadow: 0 0 0 0 rgba(166, 108, 26, 0.28); }
-      50% { border-color: var(--danger); box-shadow: 0 0 0 4px rgba(168, 50, 50, 0.16); }
     }
     .lost-badge {
       display: inline-flex;
@@ -1993,10 +1992,11 @@
       gap: 5px;
       padding: 2px 7px;
       border-radius: 6px;
-      background: var(--danger);
-      color: #fff;
-      font-size: 11px;
-      font-weight: 800;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 10.5px;
+      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.04em;
       margin-right: 6px;
@@ -2010,10 +2010,10 @@
     }
     .resume-btn {
       border: none;
-      background: var(--warn);
+      background: var(--accent);
       color: #fff;
       font-size: 12.5px;
-      font-weight: 700;
+      font-weight: 600;
       padding: 6px 12px;
       border-radius: 8px;
       cursor: pointer;
@@ -2475,7 +2475,23 @@
       }
       .topbar-left::-webkit-scrollbar, .topbar-right::-webkit-scrollbar { display: none; }
       .topbar-left > *, .topbar-right > * { flex-shrink: 0; }
-      .task-history, .pause-banner, .or-limit-banner { width: calc(100% - 16px); padding: 9px 11px; }
+      .task-history, .pause-banner, .or-limit-banner { width: calc(100% - 16px); padding: 8px 11px; gap: 6px; border-radius: 11px; }
+      .task-history .task-meta-pills { gap: 4px; }
+      .task-history #taskModePill { display: none; }
+      .task-history .task-step-line { font-size: 12px; line-height: 1.35; }
+      .task-history .task-models { gap: 3px; max-height: 132px; }
+      .task-history .task-model-row { padding: 4px 7px; font-size: 12px; background: var(--muted-bg); border-color: transparent; border-radius: 7px; }
+      .task-history .task-role-tag, .task-history .task-role-tag.director { background: transparent; color: var(--muted); padding: 0; font-size: 10px; font-weight: 600; }
+      .task-history .task-dot.active { background: var(--accent); }
+      .task-history .task-dot.done { background: var(--ok); opacity: 0.7; }
+      .task-history .task-status-badge { font-size: 11px; font-weight: 600; }
+      .task-history .task-status-badge.active { color: var(--accent); }
+      .task-history .task-status-badge.waiting, .task-history .task-status-badge.error { color: var(--muted); }
+      .task-history .task-status-badge.done { color: var(--muted); }
+      .task-history .task-history-foot { padding-top: 5px; }
+      .task-history .task-summary-text { font-size: 11.5px; }
+      .pause-banner { font-size: 12px; gap: 8px; }
+      .pause-actions { width: 100%; justify-content: flex-end; }
       .project-select { padding: 5px 8px; font-size: 12px; max-width: 155px; }
       .segmented button { padding: 5px 8px; font-size: 12px; white-space: nowrap; }
       .messages { padding: 14px 10px; gap: 12px; -webkit-overflow-scrolling: touch; }
