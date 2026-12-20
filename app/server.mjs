@@ -9112,9 +9112,9 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
 
   const objects = [];
   const addObj = (body) => { objects.push(body); return objects.length; };
-  const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-  const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
-  const fontItalId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique >>");
+  const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>");
+  const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>");
+  const fontItalId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>");
   const pageIds = [];
   const pagesPlaceholderId = addObj("");
   for (const pLines of pages) {
@@ -9155,6 +9155,9 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
 }
 
 function findChromeBinary() {
+  if (process.env.CHROME_BIN) {
+    try { if (fs.existsSync(process.env.CHROME_BIN)) return process.env.CHROME_BIN; } catch {}
+  }
   const winPf = process.env.ProgramFiles || "C:\\Program Files";
   const winPf86 = process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)";
   const winLocal = process.env.LOCALAPPDATA || "";
@@ -9215,10 +9218,15 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
         chrome,
         [
           "--headless=new",
+          "--no-sandbox",
+          "--disable-setuid-sandbox",
+          "--disable-dev-shm-usage",
           `--user-data-dir=${tmpProfile}`,
           "--disable-gpu",
           "--no-first-run",
           "--no-default-browser-check",
+          "--run-all-compositor-stages-before-draw",
+          "--virtual-time-budget=2500",
           "--no-pdf-header-footer",
           `--print-to-pdf=${tmpPdf}`,
           htmlFileUrl,
@@ -12579,7 +12587,13 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 404, { error: "Response not found." });
           return;
         }
-        const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+        const emailStyleOpts = {
+          font: String((body.styleOpts && body.styleOpts.font) || "").trim(),
+          spacing: String((body.styleOpts && body.styleOpts.spacing) || "").trim(),
+          justify: String((body.styleOpts && body.styleOpts.justify) || "").trim(),
+          scale: String((body.styleOpts && body.styleOpts.scale) || "").trim(),
+        };
+        const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, emailStyleOpts);
         const rawFname = String(body.fileName || "").trim();
         const filename = found
           ? slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title)
