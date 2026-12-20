@@ -17911,19 +17911,31 @@
         ctx.fillText("Truth via", 640, 360);
         ctx.fillText("Counterpoint", 640, 381);
 
-        tri.forEach((node) => {
+        const fitBubbleFont = (weightAndStyle, startPx, family, textStr, maxInnerW) => {
+          let px = startPx;
+          ctx.font = `${weightAndStyle} ${px}px ${family}`;
+          const measured = ctx.measureText(textStr).width;
+          if (measured > maxInnerW && measured > 0) {
+            px = Math.max(11, Math.floor((px * (maxInnerW / measured)) * 10) / 10);
+            ctx.font = `${weightAndStyle} ${px}px ${family}`;
+          }
+        };
+        tri.forEach((node, idx) => {
+          const isBottomBubble = idx === 2;
+          const maxInnerW = isBottomBubble ? 320 : 336;
           ctx.fillStyle = pal.card;
           ctx.strokeStyle = node.col;
           ctx.lineWidth = 2;
           ctx.beginPath(); ctx.roundRect(node.x - 195, node.y - 64, 390, 128, 14); ctx.fill(); ctx.stroke();
           ctx.fillStyle = node.col;
-          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(node.sub.toUpperCase(), node.x, node.y - 28);
+          const subText = node.sub.toUpperCase();
+          fitBubbleFont("700", isBottomBubble ? 11.2 : 12, "'Plus Jakarta Sans', sans-serif", subText, maxInnerW);
+          ctx.fillText(subText, node.x, node.y - 28);
           ctx.fillStyle = pal.ink;
-          ctx.font = "500 22px 'Newsreader', Georgia, serif";
+          fitBubbleFont("500", isBottomBubble ? 17.5 : 22, "'Newsreader', Georgia, serif", node.title, maxInnerW);
           ctx.fillText(node.title, node.x, node.y + 4);
           ctx.fillStyle = pal.muted;
-          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
+          fitBubbleFont("400", isBottomBubble ? 12.4 : 13.5, "'Plus Jakarta Sans', sans-serif", node.desc, maxInnerW);
           ctx.fillText(node.desc, node.x, node.y + 34);
         });
       } else if (mvtIdx === 3) {
@@ -19395,7 +19407,7 @@
           body.innerHTML = `
             <div class="welcome-sample-prompt-box">
               <strong style="color:var(--accent); text-transform:uppercase; letter-spacing:0.06em; font-size:11px;">Seminar Prompt</strong><br/>
-              &ldquo;${promptStr}&rdquo;
+              ${promptStr}
             </div>
             <div style="text-align:center; padding:6px 0 18px; margin-bottom:20px; border-bottom:1px solid var(--border);">
               <div style="font-family:var(--font-ui); font-size:10.5px; font-weight:700; letter-spacing:0.13em; text-transform:uppercase; color:var(--accent); margin-bottom:8px;">Unabridged Synthesis Essay &middot; ${directorStr}</div>
