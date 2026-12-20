@@ -10696,6 +10696,14 @@
       return `/api/pdf?${params.toString()}`;
     }
 
+    function buildPrintDocUrl(msg, msgIndex, includePanelists, autoPrint = true, overrideChatId = "") {
+      const base = buildPdfUrl(msg, msgIndex, includePanelists, false).replace(/^\/api\/pdf\?/, "");
+      const params = new URLSearchParams(base);
+      if (overrideChatId) params.set("chatId", overrideChatId);
+      if (autoPrint) params.set("autoprint", "1");
+      return `/api/print-doc?${params.toString()}`;
+    }
+
     function findPromptMessageBefore(messages, msgIndex) {
       if (!Array.isArray(messages)) return null;
       for (let j = msgIndex - 1; j >= 0; j--) {
@@ -11184,17 +11192,22 @@
       const record = { file: null, blob: null, fileName, fullTitle, cachedUrls: null, promise: null };
       record.promise = (async () => {
         try {
-          const blob = await buildExactScreenPdfBlob({
-            title: fullTitle,
-            msg,
-            userMsg,
-            includePanelists: effInclude,
-            pdfUrl,
-          });
+          let blob = null;
+          if (isMobileTouchDevice() && pdfUrl) {
+            const resp = await fetch(pdfUrl, { credentials: "same-origin" });
+            if (resp.ok) blob = await resp.blob();
+          } else {
+            blob = await buildExactScreenPdfBlob({
+              title: fullTitle,
+              msg,
+              userMsg,
+              includePanelists: effInclude,
+              pdfUrl,
+            });
+          }
           if (!blob) { map.delete(key); return null; }
           record.blob = blob;
           record.file = new File([blob], fileName, { type: "application/pdf" });
-          uploadPdfToServerCache(blob, fileName).then((c) => { if (c) record.cachedUrls = c; }).catch(() => {});
           return record;
         } catch {
           map.delete(key);
@@ -11240,15 +11253,13 @@
       const pBtn = document.getElementById("pdfModalPrintNowBtn");
       const sBtn = document.getElementById("pdfModalShareBtn");
       const mobile = isMobileTouchDevice();
-      const ctx = currentPdfViewerCtx;
-      const ready = Boolean(!mobile || (ctx && ctx.cachedFile));
       if (pBtn) {
-        pBtn.disabled = !ready;
-        pBtn.textContent = ready ? "Print" : "Preparing…";
+        pBtn.disabled = false;
+        pBtn.textContent = "Print";
       }
       if (sBtn) {
-        sBtn.disabled = !ready;
-        sBtn.textContent = ready ? (mobile ? "Save PDF" : "Download PDF") : "Preparing…";
+        sBtn.disabled = false;
+        sBtn.textContent = mobile ? "Save PDF" : "Download PDF";
       }
     }
 
@@ -11296,13 +11307,20 @@
       }
     }
 
-    function sharePrewarmedEntryOnMobile(title, file, blob, fileName, fallbackDownloadUrl) {
+    function sharePrewarmedEntryOnMobile(title, file, blob, fileName, fallbackUrl) {
       if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ title, files: [file] }).catch(() => {});
+        navigator.share({ files: [file] }).catch((err) => {
+          if (!err || err.name !== "AbortError") {
+            if (fallbackUrl) window.location.assign(fallbackUrl);
+          }
+        });
         return true;
       }
-      if (triggerReliablePdfDownload(blob, fileName, fallbackDownloadUrl)) {
-        showToast("Downloading PDF…", 2600);
+      if (fallbackUrl) {
+        window.location.assign(fallbackUrl);
+        return true;
+      }
+      if (triggerReliablePdfDownload(blob, fileName, fallbackUrl)) {
         return true;
       }
       return false;
@@ -11317,9 +11335,9 @@
         if (sheet) triggerInstantVectorPrint(sheet.innerHTML);
         return;
       }
-      if (!ctx || !ctx.cachedFile) return;
-      const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
-      sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, makeSafePdfFileName(ctx.title), dlUrl);
+      if (!ctx) return;
+      if (ctx.chatId) { try { sessionStorage.setItem("mc_restore_chat", ctx.chatId); } catch {} }
+      window.location.assign(buildPrintDocUrl(ctx.msg, ctx.msgIndex, ctx.includePanelists, true, ctx.chatId));
     });
     document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
       if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
@@ -11348,9 +11366,8 @@
       const fileName = makeSafePdfFileName(ctx.title);
       const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
       if (isMobileTouchDevice()) {
-        if (ctx.cachedFile) {
-          sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, dlUrl);
-        }
+        const openOrDl = ctx.pdfUrl || dlUrl;
+        sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, openOrDl);
         return;
       }
       let blob = ctx.cachedBlob;
@@ -11385,7 +11402,7 @@
       const modal = document.getElementById("emailComposeModal");
       if (!modal) return;
       activeEmailModalCtx = ctx;
-      if (ctx && ctx.kind === "pdf" && ctx.msg && !ctx.cachedBlob && !ctx.prewarmPromise) {
+      if (!isMobileTouchDevice() && ctx && ctx.kind === "pdf" && ctx.msg && !ctx.cachedBlob && !ctx.prewarmPromise) {
         ctx.prewarmPromise = buildExactScreenPdfBlob({
           title: ctx.subject || getCurrentChatTitle(),
           msg: ctx.msg,
@@ -11707,7 +11724,7 @@
             justify: rootEl.getAttribute("data-justify") || "",
             scale: getComputedStyle(rootEl).getPropertyValue("--answer-scale").trim() || "",
           };
-          if (ctx.kind === "pdf" && ctx.msg) {
+          if (!isMobileTouchDevice() && ctx.kind === "pdf" && ctx.msg) {
             try {
               const pBlob = ctx.cachedBlob
                 || (ctx.prewarmPromise ? await ctx.prewarmPromise : null)
@@ -11795,21 +11812,16 @@
           triggerInstantVectorPrint(sheetHtml);
           return;
         }
-        const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
-        if (cached && cached.file) {
-          const dlUrl = (cached.cachedUrls && cached.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
-          sharePrewarmedEntryOnMobile(fullTitle, cached.file, cached.blob, fileName, dlUrl);
-        }
+        if (state.chatId) { try { sessionStorage.setItem("mc_restore_chat", state.chatId); } catch {} }
+        window.location.assign(buildPrintDocUrl(msg, msgIndex, effIncludePanelists, true, state.chatId || ""));
         return;
       }
 
       // Save / Download PDF
       if (mobile) {
+        if (state.chatId) { try { sessionStorage.setItem("mc_restore_chat", state.chatId); } catch {} }
         const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
-        if (cached && cached.file) {
-          const dlUrl = (cached.cachedUrls && cached.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
-          sharePrewarmedEntryOnMobile(fullTitle, cached.file, cached.blob, fileName, dlUrl);
-        }
+        sharePrewarmedEntryOnMobile(fullTitle, cached ? cached.file : null, cached ? cached.blob : null, fileName, pdfUrl || pdfDownloadFallbackUrl);
         return;
       }
 
@@ -11991,19 +12003,17 @@
       });
 
       const syncShareMenuPdfState = () => {
-        if (!mobileMenu) return;
-        const effInc = (m && m.isIndividualPeer) ? false : Boolean(includePanelists);
-        const ready = Boolean(getCachedStyledPdfEntry(m, effInc));
-        printItem.disabled = !ready;
-        saveItem.disabled = !ready;
-        printItem.style.opacity = ready ? "" : "0.55";
-        saveItem.style.opacity = ready ? "" : "0.55";
-        printItem.querySelector("span").textContent = ready ? "Print" : "Preparing…";
-        saveItem.querySelector("span").textContent = ready ? saveLabel : "Preparing…";
-        if (!ready) {
-          warmStyledPdfEntry(m, msgIndex, effInc).then(() => {
-            if (menu.classList.contains("open")) syncShareMenuPdfState();
-          });
+        printItem.disabled = false;
+        saveItem.disabled = false;
+        printItem.style.opacity = "";
+        saveItem.style.opacity = "";
+        printItem.querySelector("span").textContent = "Print";
+        saveItem.querySelector("span").textContent = saveLabel;
+        if (mobileMenu) {
+          const effInc = (m && m.isIndividualPeer) ? false : Boolean(includePanelists);
+          if (!getCachedStyledPdfEntry(m, effInc)) {
+            warmStyledPdfEntry(m, msgIndex, effInc).catch(() => {});
+          }
         }
       };
 

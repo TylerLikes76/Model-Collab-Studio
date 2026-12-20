@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2.2";
+const APP_VERSION = "4.2.3";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -8926,7 +8926,7 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
 </html>`;
 }
 
-function buildFallbackPdfBuffer(title, subtitle, markdownText) {
+function buildFallbackPdfBuffer(title, subtitle, markdownText, richCtx = null) {
   const sanitize = (s) =>
     String(s || "")
       .normalize("NFKD")
@@ -8935,31 +8935,72 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
       .replace(/[\u201C\u201D\u2033]/g, '"')
       .replace(/[\u2013\u2014]/g, " -- ")
       .replace(/\u2026/g, "...")
-      .replace(/[\u2022\u00B7]/g, "*")
+      .replace(/[\u2022\u00B7]/g, "-")
       .replace(/\u00A0/g, " ")
       .replace(/\u2192/g, "->")
       .replace(/\u2190/g, "<-")
       .replace(/[^\x20-\x7E\n]/g, " ");
   const escPdf = (s) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
 
-  // Parse inline markdown into styled runs: { text, font: "F1"|"F2"|"F3" }
+  const styleOpts = (richCtx && richCtx.styleOpts) || {};
+  const fontChoice = String(styleOpts.font || "editorial").trim().toLowerCase();
+  const isMono = fontChoice === "mono";
+  const isSans = fontChoice === "sans" || fontChoice === "humanist";
+  const baseFonts = isMono
+    ? { reg: "Courier", bold: "Courier-Bold", ital: "Courier-Oblique", boldItal: "Courier-BoldOblique" }
+    : isSans
+      ? { reg: "Helvetica", bold: "Helvetica-Bold", ital: "Helvetica-Oblique", boldItal: "Helvetica-BoldOblique" }
+      : { reg: "Times-Roman", bold: "Times-Bold", ital: "Times-Italic", boldItal: "Times-BoldItalic" };
+
+  const rawScale = parseFloat(styleOpts.scale);
+  const scale = Number.isFinite(rawScale) ? Math.min(1.35, Math.max(0.85, rawScale)) : 1;
+  const spacingMap = { tight: 1.34, standard: 1.50, relaxed: 1.68, double: 1.88 };
+  const lineMult = spacingMap[styleOpts.spacing] || 1.50;
+  const alignMode = styleOpts.justify === "center" ? "center" : "left";
+
+  const PAGE_W = 612;
+  const PAGE_H = 792;
+  const MARGIN_X = 56;
+  const CONTENT_W = PAGE_W - MARGIN_X * 2; // 500pt
+  const TOP_Y = PAGE_H - 56;
+  const BOTTOM_Y = 56;
+
+  // Approximate character width factor per pt for clean proportional wrapping & centering
+  const charWidthFactor = (ch, fontKey) => {
+    if (isMono) return 0.60;
+    if (ch === " ") return 0.27;
+    if ("ilIj.,:;|!'\`".includes(ch)) return 0.27;
+    if ("MW@%".includes(ch)) return 0.83;
+    if ("ABCDEFGHJKLNOPQRSTUVXYZ".includes(ch)) return fontKey === "F2" || fontKey === "F4" ? 0.67 : 0.63;
+    if ("mw".includes(ch)) return 0.72;
+    if ("frt()[]{}\"-".includes(ch)) return 0.35;
+    return fontKey === "F2" || fontKey === "F4" ? 0.50 : (isSans ? 0.51 : 0.47);
+  };
+  const measureTextPt = (str, size, fontKey = "F1") => {
+    let w = 0;
+    for (let i = 0; i < str.length; i++) w += charWidthFactor(str[i], fontKey) * size;
+    return w;
+  };
+  const measureRunsPt = (runs, size) => runs.reduce((acc, r) => acc + measureTextPt(r.text, size, r.font), 0);
+
   const parseInlineRuns = (rawLine, baseFont = "F1") => {
     const clean = sanitize(rawLine)
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, "")
       .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, "$1 ($2)")
       .replace(/`([^`]+)`/g, "$1");
     const runs = [];
-    const re = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*\s][^*]*?\*)/g;
+    const re = /(\*{3}[^*]+\*{3}|\*{2}[^*]+\*{2}|\*[^*\s][^*]*?\*)/g;
     let last = 0;
     let m;
     while ((m = re.exec(clean)) !== null) {
       if (m.index > last) runs.push({ text: clean.slice(last, m.index), font: baseFont });
       const tok = m[0];
       if (tok.startsWith("***") && tok.endsWith("***")) {
-        runs.push({ text: tok.slice(3, -3), font: "F2" });
+        runs.push({ text: tok.slice(3, -3), font: "F4" });
       } else if (tok.startsWith("**") && tok.endsWith("**")) {
         runs.push({ text: tok.slice(2, -2), font: "F2" });
       } else if (tok.startsWith("*") && tok.endsWith("*")) {
-        runs.push({ text: tok.slice(1, -1), font: "F3" });
+        runs.push({ text: tok.slice(1, -1), font: baseFont === "F2" ? "F4" : "F3" });
       } else {
         runs.push({ text: tok, font: baseFont });
       }
@@ -8969,29 +9010,53 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
     return runs.length ? runs : [{ text: "", font: baseFont }];
   };
 
-  // Word-wrap styled runs to maxChars per line
-  const wrapRuns = (runs, maxChars) => {
+  const wrapRunsPt = (runs, size, maxWidthPt) => {
     const tokens = [];
     for (const r of runs) {
       const parts = r.text.split(/(\s+)/);
       for (const p of parts) {
-        if (p) tokens.push({ text: p, font: r.font });
+        if (p) tokens.push({ text: p, font: r.font, w: measureTextPt(p, size, r.font) });
       }
     }
     const lines = [];
     let cur = [];
-    let curLen = 0;
+    let curW = 0;
     for (const tok of tokens) {
       const isSpace = /^\s+$/.test(tok.text);
-      if (isSpace && curLen === 0) continue;
-      if (!isSpace && curLen > 0 && curLen + tok.text.length > maxChars) {
+      if (isSpace && curW === 0) continue;
+      if (!isSpace && tok.w > maxWidthPt && tok.text.length > 12) {
+        // Hard-break very long URLs/tokens
+        let rem = tok.text;
+        while (rem.length) {
+          let take = 1;
+          while (take < rem.length && measureTextPt(rem.slice(0, take + 1), size, tok.font) <= (maxWidthPt - curW)) take++;
+          if (curW > 0 && take <= 2) {
+            while (cur.length && /^\s+$/.test(cur[cur.length - 1].text)) cur.pop();
+            if (cur.length) lines.push(cur);
+            cur = [];
+            curW = 0;
+            continue;
+          }
+          const chunk = rem.slice(0, take);
+          cur.push({ text: chunk, font: tok.font });
+          curW += measureTextPt(chunk, size, tok.font);
+          rem = rem.slice(take);
+          if (rem.length) {
+            lines.push(cur);
+            cur = [];
+            curW = 0;
+          }
+        }
+        continue;
+      }
+      if (!isSpace && curW > 0 && curW + tok.w > maxWidthPt) {
         while (cur.length && /^\s+$/.test(cur[cur.length - 1].text)) cur.pop();
         if (cur.length) lines.push(cur);
-        cur = [tok];
-        curLen = tok.text.length;
+        cur = [{ text: tok.text, font: tok.font }];
+        curW = tok.w;
       } else {
-        cur.push(tok);
-        curLen += tok.text.length;
+        cur.push({ text: tok.text, font: tok.font });
+        curW += tok.w;
       }
     }
     while (cur.length && /^\s+$/.test(cur[cur.length - 1].text)) cur.pop();
@@ -8999,143 +9064,331 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText) {
     return lines.length ? lines : [[{ text: "", font: "F1" }]];
   };
 
-  const allLines = [];
-  const wrappedTitle = wrapRuns(parseInlineRuns(title, "F2"), 52);
-  wrappedTitle.forEach((w, idx) => {
-    allLines.push({ runs: w, size: 16, x: 54, gapBefore: 0, gapAfter: idx === wrappedTitle.length - 1 ? 4 : 2 });
-  });
-  const wrappedSub = wrapRuns([{ text: sanitize(subtitle), font: "F3" }], 84);
-  wrappedSub.forEach((w, idx) => {
-    allLines.push({ runs: w, size: 9.5, x: 54, gapBefore: 0, gapAfter: idx === wrappedSub.length - 1 ? 8 : 2 });
-  });
-  allLines.push({ rule: true, x: 54, gapBefore: 2, gapAfter: 10 });
+  const blocks = [];
+  const chat = richCtx && richCtx.chat;
+  const msg = richCtx && richCtx.msg;
+  const userMsg = richCtx && richCtx.userMsg;
+  const includePanelists = Boolean(richCtx && richCtx.includePanelists);
 
-  const rawLines = String(markdownText || "").replace(/\r\n/g, "\n").split("\n");
-  let inCode = false;
-  for (let i = 0; i < rawLines.length; i++) {
-    const line = rawLines[i];
-    const trimmed = line.trim();
-    if (trimmed.startsWith("```")) {
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) {
-      for (const wrapped of wrapRuns([{ text: sanitize(line), font: "F1" }], 84)) {
-        allLines.push({ runs: wrapped, size: 9.5, x: 64, gapBefore: 0, gapAfter: 2 });
+  const dateObj = (msg && msg.timestamp) ? new Date(msg.timestamp) : new Date();
+  const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
+  const modeLabel = (msg && msg.mode) ? String(msg.mode).toUpperCase() : "ASK";
+  const depthLabel = (msg && msg.depth && msg.depth !== "auto") ? ` - ${String(msg.depth).toUpperCase()}` : "";
+  const metaLine = sanitize(`${(msg && msg.directorLabel) || subtitle || "AI Team"}  |  ${modeLabel}${depthLabel}`);
+
+  const isBrief = Boolean(msg && msg.depth === "brief");
+  let essayTitle = (!isBrief && msg && msg.essayTitle) ? String(msg.essayTitle).trim() : "";
+  let essaySubtitle = (!isBrief && msg && msg.essaySubtitle) ? String(msg.essaySubtitle).trim() : "";
+  let bodyMd = msg ? String(msg.text || "") : String(markdownText || "");
+
+  if (!isBrief && !essayTitle && bodyMd) {
+    const hm = bodyMd.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+    if (hm) {
+      const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+      const ci = fullT.indexOf(": ");
+      if (ci >= 3 && fullT.length - ci - 2 >= 3) {
+        essayTitle = fullT.slice(0, ci).trim();
+        essaySubtitle = fullT.slice(ci + 2).trim();
+      } else {
+        essayTitle = fullT;
       }
-      continue;
+      bodyMd = bodyMd.slice(hm[0].length).replace(/^\s+/, "");
     }
-    if (!trimmed) {
-      allLines.push({ blank: true, size: 7 });
-      continue;
-    }
-    if (/^([-*_])\1{2,}$/.test(trimmed)) {
-      allLines.push({ rule: true, x: 54, gapBefore: 4, gapAfter: 8 });
-      continue;
-    }
-    if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) {
-      continue; // skip markdown table divider line
-    }
-    if (/^\s*\|.+\|\s*$/.test(line)) {
-      const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
-      const joined = cells.join("   |   ");
-      for (const wrapped of wrapRuns(parseInlineRuns(joined, "F1"), 86)) {
-        allLines.push({ runs: wrapped, size: 9.5, x: 54, gapBefore: 0, gapAfter: 3 });
-      }
-      continue;
-    }
-    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
-    if (hMatch) {
-      const lvl = hMatch[1].length;
-      const size = lvl === 1 ? 14 : lvl === 2 ? 12.5 : 11;
-      const maxC = lvl === 1 ? 64 : lvl === 2 ? 72 : 80;
-      const wrapped = wrapRuns(parseInlineRuns(hMatch[2], "F2"), maxC);
-      wrapped.forEach((w, idx) => {
-        allLines.push({ runs: w, size, x: 54, gapBefore: idx === 0 ? 8 : 0, gapAfter: idx === wrapped.length - 1 ? 4 : 2 });
-      });
-      continue;
-    }
-    const qMatch = trimmed.match(/^>\s?(.*)$/);
-    if (qMatch) {
-      const wrapped = wrapRuns(parseInlineRuns(qMatch[1], "F3"), 78);
-      wrapped.forEach((w) => allLines.push({ runs: w, size: 10.5, x: 70, gapBefore: 0, gapAfter: 3 }));
-      continue;
-    }
-    const bMatch = line.match(/^(\s*)[-*+]\s+(.*)$/);
-    if (bMatch) {
-      const indent = bMatch[1].length >= 2 ? 82 : 68;
-      const wrapped = wrapRuns(parseInlineRuns(bMatch[2], "F1"), indent > 70 ? 74 : 80);
-      wrapped.forEach((w, idx) => {
-        const prefix = idx === 0 ? [{ text: "- ", font: "F2" }] : [];
-        allLines.push({ runs: [...prefix, ...w], size: 10.5, x: idx === 0 ? indent - 10 : indent, gapBefore: 0, gapAfter: 3 });
-      });
-      continue;
-    }
-    const nMatch = line.match(/^(\s*)(\d+\.)\s+(.*)$/);
-    if (nMatch) {
-      const wrapped = wrapRuns(parseInlineRuns(nMatch[3], "F1"), 78);
-      wrapped.forEach((w, idx) => {
-        const prefix = idx === 0 ? [{ text: `${nMatch[2]} `, font: "F2" }] : [];
-        allLines.push({ runs: [...prefix, ...w], size: 10.5, x: idx === 0 ? 58 : 72, gapBefore: 0, gapAfter: 3 });
-      });
-      continue;
-    }
-    const wrapped = wrapRuns(parseInlineRuns(trimmed, "F1"), 86);
-    wrapped.forEach((w) => allLines.push({ runs: w, size: 10.5, x: 54, gapBefore: 0, gapAfter: 3.5 }));
   }
 
+  // Top studio kicker + meta + rule
+  blocks.push({ kind: "text", runs: [{ text: sanitize(`MODEL COLLAB STUDIO  |  ${dateStr.toUpperCase()}`), font: "F5" }], size: 8.2, x: MARGIN_X, color: [0.37, 0.45, 0.56], gapBefore: 0, gapAfter: 3 });
+  if (!essayTitle) {
+    const fallbackH = wrapRunsPt(parseInlineRuns(title || "Model Collab Response", "F2"), 15.5, CONTENT_W);
+    fallbackH.forEach((w, idx) => {
+      blocks.push({ kind: "text", runs: w, size: 15.5, x: MARGIN_X, color: [0.07, 0.07, 0.07], gapBefore: 0, gapAfter: idx === fallbackH.length - 1 ? 3 : 2 });
+    });
+  }
+  blocks.push({ kind: "text", runs: [{ text: metaLine, font: "F5" }], size: 9.0, x: MARGIN_X, color: [0.40, 0.38, 0.35], gapBefore: 0, gapAfter: 6 });
+  blocks.push({ kind: "rule", x1: MARGIN_X, x2: PAGE_W - MARGIN_X, color: [0.88, 0.87, 0.84], width: 0.9, gapBefore: 1, gapAfter: 12 });
+
+  // Prompt callout box
+  const promptExcerpt = (userMsg && userMsg.text) ? formatPromptExcerptForPdf(userMsg.text) : "";
+  if (promptExcerpt) {
+    blocks.push({ kind: "calloutLabel", runs: [{ text: "PROMPT", font: "F5" }], size: 7.8, x: MARGIN_X + 11, color: [0.37, 0.45, 0.56], gapBefore: 0, gapAfter: 3 });
+    for (const pLine of promptExcerpt.split(/\r?\n/)) {
+      const cleanP = pLine.trim();
+      if (!cleanP) {
+        blocks.push({ kind: "blank", size: 4 });
+        continue;
+      }
+      const wrappedP = wrapRunsPt(parseInlineRuns(cleanP, "F1"), 10.0, CONTENT_W - 22);
+      wrappedP.forEach((w) => {
+        blocks.push({ kind: "calloutLine", runs: w, size: 10.0, x: MARGIN_X + 11, color: [0.15, 0.14, 0.13], gapBefore: 0, gapAfter: 3.5 });
+      });
+    }
+    blocks.push({ kind: "blank", size: 10 });
+  }
+
+  // Centered Editorial Essay Title + Italic Subtitle + Slate Divider (matches in-app presentation!)
+  if (essayTitle) {
+    const titleSize = Math.round(19.5 * scale * 10) / 10;
+    const wrappedET = wrapRunsPt(parseInlineRuns(essayTitle, "F2"), titleSize, CONTENT_W - 28);
+    wrappedET.forEach((w, idx) => {
+      blocks.push({
+        kind: "text",
+        runs: w,
+        size: titleSize,
+        align: "center",
+        color: [0.08, 0.08, 0.07],
+        gapBefore: idx === 0 ? 8 : 0,
+        gapAfter: idx === wrappedET.length - 1 ? (essaySubtitle ? 6 : 10) : 3.5,
+      });
+    });
+    if (essaySubtitle) {
+      const subSize = Math.round(12.0 * scale * 10) / 10;
+      const wrappedES = wrapRunsPt(parseInlineRuns(essaySubtitle, "F3"), subSize, CONTENT_W - 48);
+      wrappedES.forEach((w, idx) => {
+        blocks.push({
+          kind: "text",
+          runs: w,
+          size: subSize,
+          align: "center",
+          color: [0.40, 0.38, 0.35],
+          gapBefore: 0,
+          gapAfter: idx === wrappedES.length - 1 ? 10 : 3,
+        });
+      });
+    }
+    const midX = PAGE_W / 2;
+    blocks.push({ kind: "rule", x1: midX - 24, x2: midX + 24, color: [0.37, 0.45, 0.56], width: 1.3, gapBefore: 2, gapAfter: 16 });
+  }
+
+  const bodySize = Math.round(11.2 * scale * 10) / 10;
+  const lineGap = Math.max(2.5, Math.round((bodySize * (lineMult - 1)) * 10) / 10);
+
+  const appendMarkdownBody = (mdSource) => {
+    const rawLines = String(mdSource || "").replace(/\r\n/g, "\n").split("\n");
+    let inCode = false;
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i];
+      const trimmed = line.trim();
+      if (trimmed.startsWith("```")) {
+        inCode = !inCode;
+        blocks.push({ kind: "blank", size: 4 });
+        continue;
+      }
+      if (inCode) {
+        for (const w of wrapRunsPt([{ text: sanitize(line), font: "F6" }], 9.2, CONTENT_W - 20)) {
+          blocks.push({ kind: "codeLine", runs: w, size: 9.2, x: MARGIN_X + 10, color: [0.14, 0.14, 0.13], gapBefore: 0, gapAfter: 2.5 });
+        }
+        continue;
+      }
+      if (!trimmed) {
+        blocks.push({ kind: "blank", size: Math.round(6.5 * scale) });
+        continue;
+      }
+      if (/^([-*_])\1{2,}$/.test(trimmed)) {
+        blocks.push({ kind: "rule", x1: MARGIN_X, x2: PAGE_W - MARGIN_X, color: [0.86, 0.85, 0.81], width: 0.75, gapBefore: 6, gapAfter: 10 });
+        continue;
+      }
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue;
+      if (/^\s*\|.+\|\s*$/.test(line)) {
+        const cells = trimmed.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+        const isHeaderRow = (i + 1 < rawLines.length) && /^\s*\|[\s:|-]+\|\s*$/.test(rawLines[i + 1]);
+        const joined = cells.join("   |   ");
+        const tFont = isHeaderRow ? "F2" : "F1";
+        for (const w of wrapRunsPt(parseInlineRuns(joined, tFont), 9.6 * scale, CONTENT_W - 14)) {
+          blocks.push({ kind: isHeaderRow ? "tableHead" : "tableRow", runs: w, size: 9.6 * scale, x: MARGIN_X + 7, color: [0.11, 0.11, 0.10], gapBefore: 0, gapAfter: 3.5 });
+        }
+        continue;
+      }
+      const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const lvl = hMatch[1].length;
+        const hSize = (lvl === 1 ? 15.0 : lvl === 2 ? 13.2 : 11.8) * scale;
+        const cleanH = hMatch[2].replace(/^\*\*(.+)\*\*$/, "$1");
+        const wrappedH = wrapRunsPt(parseInlineRuns(cleanH, "F2"), hSize, CONTENT_W);
+        wrappedH.forEach((w, idx) => {
+          blocks.push({
+            kind: "heading",
+            runs: w,
+            size: hSize,
+            x: MARGIN_X,
+            color: [0.07, 0.07, 0.07],
+            keepWithNext: idx === wrappedH.length - 1,
+            gapBefore: idx === 0 ? 11 : 0,
+            gapAfter: idx === wrappedH.length - 1 ? 5 : 2.5,
+          });
+        });
+        continue;
+      }
+      const qMatch = trimmed.match(/^>\s?(.*)$/);
+      if (qMatch) {
+        const wrappedQ = wrapRunsPt(parseInlineRuns(qMatch[1], "F3"), bodySize * 0.96, CONTENT_W - 24);
+        wrappedQ.forEach((w) => {
+          blocks.push({ kind: "quoteLine", runs: w, size: bodySize * 0.96, x: MARGIN_X + 13, color: [0.23, 0.22, 0.19], gapBefore: 0, gapAfter: lineGap });
+        });
+        continue;
+      }
+      const bMatch = line.match(/^(\s*)[-*+]\s+(.*)$/);
+      if (bMatch) {
+        const indent = bMatch[1].length >= 2 ? MARGIN_X + 26 : MARGIN_X + 14;
+        const wrappedB = wrapRunsPt(parseInlineRuns(bMatch[2], "F1"), bodySize, PAGE_W - MARGIN_X - indent);
+        wrappedB.forEach((w, idx) => {
+          blocks.push({
+            kind: "bulletLine",
+            bulletX: idx === 0 ? indent - 10 : 0,
+            runs: w,
+            size: bodySize,
+            x: indent,
+            color: [0.11, 0.11, 0.09],
+            gapBefore: 0,
+            gapAfter: idx === wrappedB.length - 1 ? lineGap + 1.5 : lineGap * 0.85,
+          });
+        });
+        continue;
+      }
+      const nMatch = line.match(/^(\s*)(\d+\.)\s+(.*)$/);
+      if (nMatch) {
+        const indent = MARGIN_X + 18;
+        const wrappedN = wrapRunsPt(parseInlineRuns(nMatch[3], "F1"), bodySize, PAGE_W - MARGIN_X - indent);
+        wrappedN.forEach((w, idx) => {
+          blocks.push({
+            kind: "numLine",
+            numLabel: idx === 0 ? nMatch[2] : "",
+            numX: MARGIN_X,
+            runs: w,
+            size: bodySize,
+            x: indent,
+            color: [0.11, 0.11, 0.09],
+            gapBefore: 0,
+            gapAfter: idx === wrappedN.length - 1 ? lineGap + 1.5 : lineGap * 0.85,
+          });
+        });
+        continue;
+      }
+      const wrappedP = wrapRunsPt(parseInlineRuns(trimmed, "F1"), bodySize, CONTENT_W);
+      wrappedP.forEach((w, idx) => {
+        blocks.push({
+          kind: "text",
+          runs: w,
+          size: bodySize,
+          align: alignMode,
+          x: MARGIN_X,
+          color: [0.11, 0.11, 0.09],
+          gapBefore: 0,
+          gapAfter: idx === wrappedP.length - 1 ? lineGap + 3 : lineGap,
+        });
+      });
+    }
+  };
+
+  appendMarkdownBody(bodyMd);
+
+  if (includePanelists && msg && Array.isArray(msg.panelists) && msg.panelists.length) {
+    blocks.push({ kind: "rule", x1: MARGIN_X, x2: PAGE_W - MARGIN_X, color: [0.85, 0.84, 0.80], width: 1.0, gapBefore: 14, gapAfter: 8 });
+    blocks.push({ kind: "text", runs: [{ text: "INDIVIDUAL MODEL REPLIES", font: "F5" }], size: 8.8, x: MARGIN_X, color: [0.37, 0.45, 0.56], gapBefore: 0, gapAfter: 8 });
+    for (const p of msg.panelists) {
+      blocks.push({ kind: "heading", runs: [{ text: sanitize(p.label || "Model"), font: "F2" }], size: 12.2 * scale, x: MARGIN_X, color: [0.08, 0.08, 0.08], keepWithNext: true, gapBefore: 8, gapAfter: 4 });
+      appendMarkdownBody(p.text || "");
+    }
+  }
+
+  // Paginate cleanly (avoiding orphaned headings at bottom of page)
   const pages = [];
-  let y = 744;
+  let y = TOP_Y;
   let curPage = [];
-  for (const item of allLines) {
-    if (item.blank) {
-      y -= item.size;
+  for (let i = 0; i < blocks.length; i++) {
+    const item = blocks[i];
+    if (item.kind === "blank") {
+      if (curPage.length > 0) y -= item.size;
       continue;
     }
-    const needed = (item.gapBefore || 0) + (item.rule ? 6 : item.size + (item.gapAfter || 3));
-    if (y - needed < 54) {
+    const itemH = (item.gapBefore || 0) + (item.kind === "rule" ? 6 : item.size + (item.gapAfter || 3));
+    const orphanGuard = item.keepWithNext ? 28 : 0;
+    if (curPage.length > 0 && (y - itemH - orphanGuard) < BOTTOM_Y) {
       pages.push(curPage);
       curPage = [];
-      y = 744;
+      y = TOP_Y;
     }
     y -= item.gapBefore || 0;
-    if (item.rule) {
-      curPage.push({ rule: true, y: y - 2 });
+    if (item.kind === "rule") {
+      curPage.push({ ...item, y: y - 2 });
       y -= 4 + (item.gapAfter || 6);
     } else {
-      curPage.push({ runs: item.runs, size: item.size, x: item.x || 54, y });
-      y -= item.size + (item.gapAfter || 3.5);
+      curPage.push({ ...item, y });
+      y -= item.size + (item.gapAfter || 3);
     }
   }
   if (curPage.length) pages.push(curPage);
-  if (!pages.length) pages.push([{ runs: [{ text: "(Empty response)", font: "F1" }], size: 11, x: 54, y: 744 }]);
+  if (!pages.length) pages.push([{ kind: "text", runs: [{ text: "(Empty response)", font: "F1" }], size: 11, x: MARGIN_X, y: TOP_Y, color: [0.2, 0.2, 0.2] }]);
 
   const objects = [];
   const addObj = (body) => { objects.push(body); return objects.length; };
-  const fontRegId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman >>");
-  const fontBoldId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >>");
-  const fontItalId = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Times-Italic >>");
+  const f1Id = addObj(`<< /Type /Font /Subtype /Type1 /BaseFont /${baseFonts.reg} >>`);
+  const f2Id = addObj(`<< /Type /Font /Subtype /Type1 /BaseFont /${baseFonts.bold} >>`);
+  const f3Id = addObj(`<< /Type /Font /Subtype /Type1 /BaseFont /${baseFonts.ital} >>`);
+  const f4Id = addObj(`<< /Type /Font /Subtype /Type1 /BaseFont /${baseFonts.boldItal} >>`);
+  const f5Id = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
+  const f6Id = addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
+
   const pageIds = [];
   const pagesPlaceholderId = addObj("");
-  for (const pLines of pages) {
+  const totalPages = pages.length;
+
+  pages.forEach((pItems, pageIdx) => {
     const cmds = [];
-    for (const l of pLines) {
-      if (l.rule) {
-        cmds.push(`0.82 0.80 0.76 RG 0.75 w 54 ${l.y.toFixed(1)} m 558 ${l.y.toFixed(1)} l S 0 0 0 RG`);
+    for (const l of pItems) {
+      if (l.kind === "rule") {
+        const [r, g, b] = l.color || [0.82, 0.80, 0.76];
+        cmds.push(`${r.toFixed(2)} ${g.toFixed(2)} ${b.toFixed(2)} RG ${(l.width || 0.8).toFixed(2)} w ${l.x1.toFixed(1)} ${l.y.toFixed(1)} m ${l.x2.toFixed(1)} ${l.y.toFixed(1)} l S 0 0 0 RG`);
         continue;
       }
+      if (l.kind === "calloutLabel" || l.kind === "calloutLine") {
+        const bandTop = l.y + l.size * 0.88;
+        const bandH = l.size + (l.gapAfter || 3) + 1.2;
+        cmds.push(`0.969 0.965 0.949 rg ${MARGIN_X} ${(bandTop - bandH).toFixed(1)} ${CONTENT_W} ${bandH.toFixed(1)} re f`);
+        cmds.push(`0.373 0.455 0.557 rg ${MARGIN_X} ${(bandTop - bandH).toFixed(1)} 2.4 ${bandH.toFixed(1)} re f`);
+      } else if (l.kind === "quoteLine") {
+        const bandTop = l.y + l.size * 0.86;
+        const bandH = l.size + (l.gapAfter || 3) + 1.0;
+        cmds.push(`0.980 0.976 0.965 rg ${MARGIN_X + 2} ${(bandTop - bandH).toFixed(1)} ${CONTENT_W - 4} ${bandH.toFixed(1)} re f`);
+        cmds.push(`0.373 0.455 0.557 rg ${MARGIN_X + 2} ${(bandTop - bandH).toFixed(1)} 2.2 ${bandH.toFixed(1)} re f`);
+      } else if (l.kind === "codeLine" || l.kind === "tableHead" || l.kind === "tableRow") {
+        const bandTop = l.y + l.size * 0.86;
+        const bandH = l.size + (l.gapAfter || 2.5) + 1.2;
+        const fill = l.kind === "tableHead" ? "0.945 0.937 0.914" : "0.965 0.961 0.949";
+        cmds.push(`${fill} rg ${MARGIN_X} ${(bandTop - bandH).toFixed(1)} ${CONTENT_W} ${bandH.toFixed(1)} re f`);
+      }
+
+      const [cr, cg, cb] = l.color || [0.11, 0.11, 0.09];
+      let drawX = l.x || MARGIN_X;
+      if (l.align === "center") {
+        const lineW = measureRunsPt(l.runs, l.size);
+        drawX = Math.max(MARGIN_X, (PAGE_W - lineW) / 2);
+      }
+      if (l.bulletX) {
+        cmds.push(`0.37 0.45 0.56 rg BT /F2 ${l.size.toFixed(1)} Tf ${l.bulletX.toFixed(1)} ${l.y.toFixed(1)} Td (-) Tj ET`);
+      }
+      if (l.numLabel) {
+        cmds.push(`0.37 0.45 0.56 rg BT /F2 ${(l.size * 0.95).toFixed(1)} Tf ${l.numX.toFixed(1)} ${l.y.toFixed(1)} Td (${escPdf(l.numLabel)}) Tj ET`);
+      }
       const runCmds = l.runs
-        .map((r) => `/${r.font} ${l.size} Tf (${escPdf(r.text)}) Tj`)
+        .map((r) => `/${r.font} ${l.size.toFixed(1)} Tf (${escPdf(r.text)}) Tj`)
         .join(" ");
-      cmds.push(`BT ${l.x} ${l.y.toFixed(1)} Td ${runCmds} ET`);
+      cmds.push(`${cr.toFixed(2)} ${cg.toFixed(2)} ${cb.toFixed(2)} rg BT ${drawX.toFixed(1)} ${l.y.toFixed(1)} Td ${runCmds} ET 0 0 0 rg`);
     }
+
+    if (totalPages > 1) {
+      const pgLbl = `${pageIdx + 1} / ${totalPages}`;
+      const pgW = measureTextPt(pgLbl, 8.5, "F5");
+      cmds.push(`0.52 0.50 0.46 rg BT /F5 8.5 Tf ${((PAGE_W - pgW) / 2).toFixed(1)} 28.0 Td (${escPdf(pgLbl)}) Tj ET 0 0 0 rg`);
+    }
+
     const stream = cmds.join("\n");
     const contentId = addObj(`<< /Length ${Buffer.byteLength(stream, "utf8")} >>\nstream\n${stream}\nendstream`);
     const pageId = addObj(
-      `<< /Type /Page /Parent ${pagesPlaceholderId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${fontRegId} 0 R /F2 ${fontBoldId} 0 R /F3 ${fontItalId} 0 R >> >> /Contents ${contentId} 0 R >>`
+      `<< /Type /Page /Parent ${pagesPlaceholderId} 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${f1Id} 0 R /F2 ${f2Id} 0 R /F3 ${f3Id} 0 R /F4 ${f4Id} 0 R /F5 ${f5Id} 0 R /F6 ${f6Id} 0 R >> >> /Contents ${contentId} 0 R >>`
     );
     pageIds.push(pageId);
-  }
+  });
+
   objects[pagesPlaceholderId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
   const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesPlaceholderId} 0 R >>`);
 
@@ -9274,7 +9527,8 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
   return buildFallbackPdfBuffer(
     fallbackTitle,
     `${msg.directorLabel || "AI Team"} · Model Collab Studio`,
-    plainParts.join("\n")
+    plainParts.join("\n"),
+    { chat, msg, userMsg, includePanelists, styleOpts }
   );
 }
 
@@ -12292,6 +12546,101 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "private, max-age=600",
       });
       res.end(entry.buffer);
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/print-doc") {
+      const chatId = String(url.searchParams.get("chatId") || "").trim();
+      const msgId = String(url.searchParams.get("msgId") || "").trim();
+      const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
+      const peerIndex = url.searchParams.has("peerIndex") ? Number(url.searchParams.get("peerIndex")) : -1;
+      const includePanelists = peerIndex >= 0 ? false : (url.searchParams.get("panelists") === "1");
+      const autoPrint = url.searchParams.get("autoprint") === "1";
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1);
+      if (!found) {
+        res.writeHead(302, { Location: "/" });
+        res.end();
+        return;
+      }
+      const styleOpts = {
+        font: String(url.searchParams.get("font") || "").trim(),
+        spacing: String(url.searchParams.get("spacing") || "").trim(),
+        justify: String(url.searchParams.get("justify") || "").trim(),
+        scale: String(url.searchParams.get("scale") || "").trim(),
+      };
+      const pdfQuery = new URLSearchParams(url.searchParams);
+      pdfQuery.delete("autoprint");
+      const inlinePdfHref = `/api/pdf?${pdfQuery.toString()}`;
+      pdfQuery.set("download", "1");
+      const dlPdfHref = `/api/pdf?${pdfQuery.toString()}`;
+      const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
+      let docHtml = buildPdfHtml(found.chat, found.msg, found.userMsg, includePanelists, styleOpts);
+      const toolbarHtml = `
+        <style>
+          .mc-print-bar {
+            position: sticky; top: 0; z-index: 999;
+            display: flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: max(10px, env(safe-area-inset-top)) 14px 10px 14px;
+            margin: -12px -12px 20px -12px;
+            background: rgba(247, 246, 242, 0.96);
+            backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid #e2ded5;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+          }
+          .mc-pbtn {
+            appearance: none; border: 1px solid #d5d0c5; background: #ffffff; color: #1c1b18;
+            font-size: 13px; font-weight: 600; padding: 7px 13px; border-radius: 8px;
+            text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+          }
+          .mc-pbtn.primary { background: #2557a7; border-color: #2557a7; color: #ffffff; }
+          .mc-print-wrap { max-width: 760px; margin: 0 auto; padding: 12px 16px 48px; }
+          @media print { .mc-print-bar { display: none !important; } .mc-print-wrap { max-width: none; padding: 0; } }
+        </style>
+        <div class="mc-print-bar">
+          <button type="button" class="mc-pbtn" id="mcBackBtn">← Back</button>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="mc-pbtn primary" id="mcDoPrintBtn">Print</button>
+            <a class="mc-pbtn" id="mcSavePdfLink" href="${dlPdfHref}" download="${escapeHtmlServer(filename)}">Save PDF</a>
+          </div>
+        </div>`;
+      const helperScript = `<script>
+        (function(){
+          var pdfFile = null;
+          var fname = ${JSON.stringify(filename)};
+          var inlineUrl = ${JSON.stringify(inlinePdfHref)};
+          var dlUrl = ${JSON.stringify(dlPdfHref)};
+          fetch(inlineUrl, { credentials: "same-origin" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){
+            if (b) { try { pdfFile = new File([b], fname, { type: "application/pdf" }); } catch(e){} }
+          }).catch(function(){});
+          document.getElementById("mcBackBtn").onclick = function(){
+            if (window.history.length > 1) { window.history.back(); } else { window.location.href = "/"; }
+          };
+          function shareOrDownloadPdf(e) {
+            if (pdfFile && navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+              if (e) e.preventDefault();
+              navigator.share({ files: [pdfFile] }).catch(function(err){
+                if (!err || err.name !== "AbortError") window.location.href = dlUrl;
+              });
+              return true;
+            }
+            return false;
+          }
+          document.getElementById("mcSavePdfLink").onclick = function(e){ shareOrDownloadPdf(e); };
+          document.getElementById("mcDoPrintBtn").onclick = function(e){
+            if (window.navigator && window.navigator.standalone === true) {
+              if (!shareOrDownloadPdf(e)) window.location.href = dlUrl;
+              return;
+            }
+            window.print();
+          };
+          if (${autoPrint ? "true" : "false"} && !(window.navigator && window.navigator.standalone === true)) {
+            window.addEventListener("load", function(){ setTimeout(function(){ try { window.print(); } catch(e){} }, 350); });
+          }
+        })();
+      <\/script>`;
+      docHtml = docHtml.replace("<body>", `<body>${toolbarHtml}<div class="mc-print-wrap">`).replace("</body>", `</div>${helperScript}</body>`);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+      res.end(docHtml);
       return;
     }
 
