@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2";
+const APP_VERSION = "4.2.1";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";

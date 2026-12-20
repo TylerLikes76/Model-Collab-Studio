@@ -3330,11 +3330,13 @@
       border: 1px solid var(--border);
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
     }
-    @media (max-width: 640px) {
+    @media (max-width: 740px) {
       .archive-reader-sheet { padding: 18px 16px; border-radius: 11px; }
-      #archiveReaderModal .overlay-head { flex-wrap: wrap; row-gap: 8px; }
-      #archiveReaderModal .overlay-title { flex: 1 1 100%; }
-      #archiveReaderModal .overlay-head-actions { width: 100%; justify-content: flex-end; }
+      #archiveReaderModal .overlay-head, #pdfModal .overlay-head { flex-wrap: wrap; row-gap: 8px; padding: max(10px, calc(env(safe-area-inset-top) + 8px)) 12px 10px 12px; }
+      #archiveReaderModal .overlay-title, #pdfModal .host-brand-title { flex: 1 1 100%; max-width: 100%; }
+      #pdfModal .host-brand-title strong { font-size: 15.5px; }
+      #archiveReaderModal .overlay-head-actions, #pdfModal .overlay-head-actions { width: 100%; display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+      #pdfModal .overlay-head-actions .share-btn, #pdfModal .overlay-head-actions .send-btn { padding: 6px 10px !important; font-size: 12px !important; }
     }
     .archive-reader-kicker {
       font-size: 11.5px;
@@ -10755,15 +10757,16 @@
     }
 
     let pdfLibsPromise = null;
-    function loadExternalScriptOnce(src) {
+    function loadExternalScriptOnce(src, timeoutMs = 4500) {
       return new Promise((resolve, reject) => {
         let done = false;
         const timer = setTimeout(() => {
           if (!done) { done = true; reject(new Error(`Timed out loading ${src}`)); }
-        }, 8000);
+        }, timeoutMs);
         const s = document.createElement("script");
         s.src = src;
         s.async = true;
+        s.crossOrigin = "anonymous";
         s.onload = () => { if (!done) { done = true; clearTimeout(timer); resolve(); } };
         s.onerror = () => { if (!done) { done = true; clearTimeout(timer); reject(new Error(`Failed to load ${src}`)); } };
         document.head.appendChild(s);
@@ -10774,14 +10777,22 @@
       if (window.html2canvas && window.jspdf && window.jspdf.jsPDF) return true;
       if (!pdfLibsPromise) {
         pdfLibsPromise = (async () => {
+          const tasks = [];
           if (!window.html2canvas) {
-            await loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js")
-              .catch(() => loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"));
+            tasks.push(
+              loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js", 4000)
+                .catch(() => loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js", 4000))
+                .catch(() => loadExternalScriptOnce("https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js", 4500))
+            );
           }
           if (!(window.jspdf && window.jspdf.jsPDF)) {
-            await loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js")
-              .catch(() => loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"));
+            tasks.push(
+              loadExternalScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js", 4000)
+                .catch(() => loadExternalScriptOnce("https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js", 4000))
+                .catch(() => loadExternalScriptOnce("https://unpkg.com/jspdf@2.5.2/dist/jspdf.umd.min.js", 4500))
+            );
           }
+          await Promise.all(tasks);
           return Boolean(window.html2canvas && window.jspdf && window.jspdf.jsPDF);
         })().catch(() => {
           pdfLibsPromise = null;
@@ -10790,7 +10801,7 @@
       }
       return pdfLibsPromise;
     }
-    setTimeout(() => { try { ensurePdfRenderLibs().catch(() => {}); } catch {} }, 1800);
+    setTimeout(() => { try { ensurePdfRenderLibs().catch(() => {}); } catch {} }, 600);
 
     function isRowVisuallyBlank(imgData, width, rowIdx) {
       const rowOffset = rowIdx * width * 4;
@@ -10865,8 +10876,9 @@
           }
           const rootWidthAttr = document.documentElement.getAttribute("data-width") || "";
           const renderWidthPx = rootWidthAttr === "focused" ? 680 : (rootWidthAttr === "wide" ? 860 : 760);
+          const mobileRender = isMobileTouchDevice();
           stage = document.createElement("div");
-          stage.style.cssText = `position:fixed; left:-99999px; top:0; width:${renderWidthPx}px; background:#ffffff; color:#1c1b18; padding:0; margin:0; z-index:-1; pointer-events:none;`;
+          stage.style.cssText = `position:absolute; left:-9999px; top:0; width:${renderWidthPx}px; background:#ffffff; color:#1c1b18; padding:0; margin:0; z-index:-1; pointer-events:none;`;
           const sheet = document.createElement("div");
           sheet.className = "pdf-sheet";
           sheet.style.cssText = `max-width:${renderWidthPx}px; width:${renderWidthPx}px; margin:0; border:none; box-shadow:none; border-radius:0; padding:4px 6px 12px; background:#ffffff; color:#1c1b18; font-size:15px; line-height:1.6;`;
@@ -10881,8 +10893,8 @@
           });
 
           const totalCssH = Math.max(40, Math.ceil(sheet.scrollHeight || sheet.offsetHeight || 800));
-          const captureScale = 2;
-          const MAX_STRIP_CSS_H = 3600; // <= 7200 canvas px (~11MP), strictly below Safari 16.7MP & Chrome 32767px limits
+          const captureScale = mobileRender ? 1.65 : 2;
+          const MAX_STRIP_CSS_H = mobileRender ? 2200 : 3600;
 
           const { jsPDF } = window.jspdf;
           const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "letter", compress: true });
@@ -10967,8 +10979,10 @@
               sCtx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height);
               sCtx.drawImage(canvas, 0, localY, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
 
-              const imgDataUrl = sliceCanvas.toDataURL("image/jpeg", totalCssH > 9000 ? 0.84 : 0.90);
+              const imgDataUrl = sliceCanvas.toDataURL("image/jpeg", (mobileRender || totalCssH > 9000) ? 0.84 : 0.90);
               const renderedH = (sliceH / canvas.width) * usableW;
+              sliceCanvas.width = 0;
+              sliceCanvas.height = 0;
               if (pageCount > 0) pdf.addPage("letter", "portrait");
               pdf.addImage(imgDataUrl, "JPEG", marginX, marginY, usableW, renderedH, undefined, "FAST");
               pageCount++;
@@ -10976,8 +10990,10 @@
               localY = nextLocalY;
             }
 
-            if (isFinalStrip) break;
             const consumedCss = Math.max(100, Math.floor(localY / captureScale));
+            canvas.width = 0;
+            canvas.height = 0;
+            if (isFinalStrip) break;
             curCssY += consumedCss;
             await Promise.resolve();
           }
@@ -11018,6 +11034,19 @@
 
     function triggerReliablePdfDownload(blob, fileName, serverDownloadUrl = "") {
       const mobile = isMobileTouchDevice();
+      // On Desktop, download the in-memory Blob immediately (0ms, no Cloud upload delay!)
+      if (!mobile && blob) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = fileName || "Model-Collab-Response.pdf";
+        a.rel = "noopener";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => { try { URL.revokeObjectURL(url); } catch {} }, 60000);
+        return true;
+      }
       if (serverDownloadUrl) {
         if (mobile) {
           try {
@@ -11133,6 +11162,14 @@
       }
     }
 
+    function isGenuineMobileSafari() {
+      const ua = navigator.userAgent || "";
+      if (isIosStandalonePwa()) return false;
+      if (!/iPhone|iPad|iPod/i.test(ua) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return false;
+      if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram|Line/i.test(ua)) return false;
+      return /Safari/i.test(ua);
+    }
+
     async function ensureCtxStyledPdfReady(ctx) {
       if (!ctx || !ctx.msg) return null;
       const fileName = makeSafePdfFileName(ctx.title);
@@ -11150,9 +11187,12 @@
       if (!ctx.cachedFile) {
         ctx.cachedFile = new File([blob], fileName, { type: "application/pdf" });
       }
-      if (!ctx.cachedUrls) {
-        const cached = await uploadPdfToServerCache(blob, fileName);
-        if (cached) ctx.cachedUrls = cached;
+      // Fire-and-forget server cache upload in the background — never block Print, Save, or Share!
+      if (!ctx.cachedUrls && !ctx.cacheUploadStarted) {
+        ctx.cacheUploadStarted = true;
+        uploadPdfToServerCache(blob, fileName).then((cached) => {
+          if (cached) ctx.cachedUrls = cached;
+        }).catch(() => {});
       }
       return ctx.cachedFile;
     }
@@ -11225,26 +11265,15 @@
         return;
       }
 
-      if (!isIosStandalonePwa()) {
-        const printed = triggerInstantVectorPrint(sheetHtml);
-        if (printed) {
-          setTimeout(() => {
-            if (!lastBeforePrintAt) {
-              openPdfViewer(fullTitle, msg, userMsg, includePanelists, pdfUrl, {
-                chatId: chatId || state.chatId,
-                msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
-              });
-              if (currentPdfViewerCtx) shareStyledPdfOnMobile(currentPdfViewerCtx, "print");
-            }
-          }, 420);
-          return;
-        }
-      }
-
+      // On mobile, ALWAYS open PDF Preview immediately so Email PDF, Print, Share PDF, and Save PDF are right on screen!
       openPdfViewer(fullTitle, msg, userMsg, includePanelists, pdfUrl, {
         chatId: chatId || state.chatId,
         msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
       });
+      if (isGenuineMobileSafari()) {
+        triggerInstantVectorPrint(sheetHtml);
+        return;
+      }
       if (currentPdfViewerCtx) shareStyledPdfOnMobile(currentPdfViewerCtx, "print");
     }
 
@@ -11330,8 +11359,10 @@
             if (!blob) return null;
             ctxRef.cachedBlob = blob;
             ctxRef.cachedFile = new File([blob], prewarmFileName, { type: "application/pdf" });
-            const cached = await uploadPdfToServerCache(blob, prewarmFileName);
-            if (cached) ctxRef.cachedUrls = cached;
+            ctxRef.cacheUploadStarted = true;
+            uploadPdfToServerCache(blob, prewarmFileName).then((cached) => {
+              if (cached) ctxRef.cachedUrls = cached;
+            }).catch(() => {});
             return blob;
           } catch {
             return null;
@@ -11360,16 +11391,9 @@
           if (err && err.name === "AbortError") return;
         }
       }
-      if (!isIosStandalonePwa() && sheet) {
-        const printed = triggerInstantVectorPrint(sheet.innerHTML);
-        if (printed) {
-          setTimeout(() => {
-            if (!lastBeforePrintAt && currentPdfViewerCtx === ctx) {
-              shareStyledPdfOnMobile(ctx, "print");
-            }
-          }, 420);
-          return;
-        }
+      if (isGenuineMobileSafari() && sheet) {
+        triggerInstantVectorPrint(sheet.innerHTML);
+        return;
       }
       await shareStyledPdfOnMobile(ctx, "print");
     });
@@ -11894,6 +11918,12 @@
         return;
       }
 
+      if (target === "save" && isMobileTouchDevice()) {
+        openPdfViewer(fullTitle, msg, userMsg, effIncludePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
+        if (currentPdfViewerCtx) await shareStyledPdfOnMobile(currentPdfViewerCtx, "save");
+        return;
+      }
+
       showToast("Preparing PDF…", 3500);
       let blob = null;
       let file = null;
@@ -11908,7 +11938,9 @@
         });
         if (blob) {
           file = new File([blob], fileName, { type: "application/pdf" });
-          cached = await uploadPdfToServerCache(blob, fileName);
+          if (isMobileTouchDevice()) {
+            uploadPdfToServerCache(blob, fileName).catch(() => {});
+          }
         }
       } catch (err) {
         console.warn("PDF preparation error:", err);
