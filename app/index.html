@@ -6866,14 +6866,13 @@
     <div class="overlay-head host-head">
       <div class="host-brand-title">
         <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
-        <strong id="pdfModalTitle">PDF Preview</strong>
+        <strong id="pdfModalTitle">Document</strong>
       </div>
       <div class="overlay-head-actions">
-        <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email PDF</button>
-        <button type="button" class="share-btn" id="pdfModalPrintNowBtn" title="Print directly">Print</button>
-        <button type="button" class="share-btn" id="pdfModalTextBtn" title="Open in PDF tab or system share sheet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Open PDF</span></button>
+        <button type="button" class="share-btn" id="pdfModalPrintNowBtn" title="Print">Print</button>
         <button type="button" class="share-btn" id="pdfModalShareBtn">Save PDF</button>
-        <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
+        <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email</button>
+        <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close" title="Close">✕</button>
       </div>
     </div>
     <div class="pdf-body">
@@ -11125,14 +11124,12 @@
     }
 
     let directPrintLockUntil = 0;
-    let lastBeforePrintAt = 0;
 
     function triggerInstantVectorPrint(sheetHtml) {
       const area = document.getElementById("printArea");
       if (!area) return false;
       area.innerHTML = sheetHtml;
       directPrintLockUntil = Date.now() + 12000;
-      lastBeforePrintAt = 0;
       try {
         window.print();
         return true;
@@ -11141,144 +11138,71 @@
       }
     }
 
-    function resetPdfModalButtonLabels() {
-      const pBtn = document.getElementById("pdfModalPrintNowBtn");
-      if (pBtn) {
-        pBtn.textContent = "Print";
-        pBtn.style.background = "";
-        pBtn.style.color = "";
-        pBtn.style.borderColor = "";
-      }
-      const sBtn = document.getElementById("pdfModalShareBtn");
-      if (sBtn) {
-        sBtn.textContent = "Save PDF";
-        sBtn.style.background = "";
-        sBtn.style.color = "";
-        sBtn.style.borderColor = "";
-      }
-      const tBtnSpan = document.querySelector("#pdfModalTextBtn span");
-      if (tBtnSpan) {
-        tBtnSpan.textContent = isMobileTouchDevice() ? "Share PDF" : "Open PDF";
-      }
+    const styledPdfCacheByMsg = new WeakMap();
+
+    function getPdfStyleCacheKey(includePanelists) {
+      const r = document.documentElement;
+      return [
+        includePanelists ? "1" : "0",
+        r.getAttribute("data-output-font") || "",
+        r.getAttribute("data-line-spacing") || "",
+        r.getAttribute("data-justify") || "",
+        getComputedStyle(r).getPropertyValue("--answer-scale").trim() || "1",
+        r.getAttribute("data-width") || "",
+      ].join("|");
     }
 
-    function isGenuineMobileSafari() {
-      const ua = navigator.userAgent || "";
-      if (isIosStandalonePwa()) return false;
-      if (!/iPhone|iPad|iPod/i.test(ua) && !(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) return false;
-      if (/CriOS|FxiOS|EdgiOS|OPiOS|GSA|FBAN|FBAV|Instagram|Line/i.test(ua)) return false;
-      return /Safari/i.test(ua);
+    function getCachedStyledPdfEntry(msg, includePanelists) {
+      if (!msg || typeof msg !== "object") return null;
+      const map = styledPdfCacheByMsg.get(msg);
+      if (!map) return null;
+      const entry = map.get(getPdfStyleCacheKey(includePanelists));
+      return (entry && entry.file) ? entry : null;
     }
 
-    async function ensureCtxStyledPdfReady(ctx) {
-      if (!ctx || !ctx.msg) return null;
-      const fileName = makeSafePdfFileName(ctx.title);
-      const blob = ctx.cachedBlob
-        || (ctx.prewarmPromise ? await ctx.prewarmPromise : null)
-        || await buildExactScreenPdfBlob({
-          title: ctx.title,
-          msg: ctx.msg,
-          userMsg: ctx.userMsg,
-          includePanelists: ctx.includePanelists,
-          pdfUrl: ctx.pdfUrl,
-        });
-      if (!blob) return null;
-      ctx.cachedBlob = blob;
-      if (!ctx.cachedFile) {
-        ctx.cachedFile = new File([blob], fileName, { type: "application/pdf" });
+    function warmStyledPdfEntry(msg, msgIndex, includePanelists, overrideTitle = "", overrideUserMsg = null, overridePdfUrl = "") {
+      if (!msg || typeof msg !== "object") return Promise.resolve(null);
+      const effInclude = (msg && msg.isIndividualPeer) ? false : Boolean(includePanelists);
+      const key = getPdfStyleCacheKey(effInclude);
+      let map = styledPdfCacheByMsg.get(msg);
+      if (!map) {
+        map = new Map();
+        styledPdfCacheByMsg.set(msg, map);
       }
-      // Fire-and-forget server cache upload in the background — never block Print, Save, or Share!
-      if (!ctx.cachedUrls && !ctx.cacheUploadStarted) {
-        ctx.cacheUploadStarted = true;
-        uploadPdfToServerCache(blob, fileName).then((cached) => {
-          if (cached) ctx.cachedUrls = cached;
-        }).catch(() => {});
-      }
-      return ctx.cachedFile;
-    }
+      const existing = map.get(key);
+      if (existing && existing.file) return Promise.resolve(existing);
+      if (existing && existing.promise) return existing.promise;
 
-    async function shareStyledPdfOnMobile(ctx, mode = "save") {
-      if (!ctx || !ctx.msg) return;
-      const canShareFiles = Boolean(navigator.share && navigator.canShare);
-      const btnId = mode === "print" ? "pdfModalPrintNowBtn" : "pdfModalShareBtn";
-      const btnEl = document.getElementById(btnId);
+      const userMsg = overrideUserMsg || findPromptMessageBefore(state.messages, msgIndex);
+      const baseTitle = overrideTitle || getFullPrintTitle(getCurrentChatTitle(), userMsg);
+      const fullTitle = (msg.isIndividualPeer && msg.directorLabel && !baseTitle.includes(msg.directorLabel))
+        ? `${baseTitle} — ${msg.directorLabel}`
+        : baseTitle;
+      const fileName = makeSafePdfFileName(fullTitle);
+      const pdfUrl = overridePdfUrl || buildPdfUrl(msg, msgIndex, effInclude, false);
 
-      if (ctx.cachedFile && canShareFiles && navigator.canShare({ files: [ctx.cachedFile] })) {
-        resetPdfModalButtonLabels();
+      const record = { file: null, blob: null, fileName, fullTitle, cachedUrls: null, promise: null };
+      record.promise = (async () => {
         try {
-          await navigator.share({ title: ctx.title, files: [ctx.cachedFile] });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
+          const blob = await buildExactScreenPdfBlob({
+            title: fullTitle,
+            msg,
+            userMsg,
+            includePanelists: effInclude,
+            pdfUrl,
+          });
+          if (!blob) { map.delete(key); return null; }
+          record.blob = blob;
+          record.file = new File([blob], fileName, { type: "application/pdf" });
+          uploadPdfToServerCache(blob, fileName).then((c) => { if (c) record.cachedUrls = c; }).catch(() => {});
+          return record;
+        } catch {
+          map.delete(key);
+          return null;
         }
-      }
-
-      if (btnEl) btnEl.textContent = "Building PDF…";
-      showToast("Building styled PDF…", 2800);
-      try {
-        const file = await ensureCtxStyledPdfReady(ctx);
-        resetPdfModalButtonLabels();
-        if (!file) throw new Error("Empty PDF");
-        if (canShareFiles && navigator.canShare({ files: [file] })) {
-          try {
-            await navigator.share({ title: ctx.title, files: [file] });
-            return;
-          } catch (err) {
-            if (err && err.name === "AbortError") return;
-            if (btnEl) {
-              btnEl.textContent = mode === "print" ? "Tap to Print ↗" : "Tap to Save PDF ↗";
-              btnEl.style.background = "var(--accent)";
-              btnEl.style.color = "#ffffff";
-              btnEl.style.borderColor = "var(--accent)";
-            }
-            showInteractiveToast(
-              mode === "print" ? "PDF ready — tap to open Print / Share menu" : "PDF ready — tap to Save or Share",
-              mode === "print" ? "Print / Share" : "Save PDF",
-              async () => {
-                resetPdfModalButtonLabels();
-                try { await navigator.share({ title: ctx.title, files: [file] }); } catch {}
-              },
-              18000
-            );
-            return;
-          }
-        }
-        const bestDl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl)
-          || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
-        if (triggerReliablePdfDownload(ctx.cachedBlob, makeSafePdfFileName(ctx.title), bestDl)) {
-          showToast("Opening PDF…", 3000);
-          return;
-        }
-      } catch {
-        resetPdfModalButtonLabels();
-      }
-      showToast("Could not prepare PDF right now.", 3500);
-    }
-
-    function printOrShareResponseNow({ title, msg, userMsg, includePanelists, pdfUrl, chatId, msgIndex }) {
-      const fullTitle = (title && String(title).trim()) || getFullPrintTitle("Model Collab Response", userMsg);
-      const mobile = isMobileTouchDevice();
-      const sheetHtml = buildPdfSheetInnerHtml(fullTitle, msg, userMsg, includePanelists);
-
-      if (!mobile) {
-        triggerInstantVectorPrint(sheetHtml);
-        return;
-      }
-
-      // On mobile, ALWAYS open PDF Preview immediately so Email PDF, Print, Share PDF, and Save PDF are right on screen!
-      openPdfViewer(fullTitle, msg, userMsg, includePanelists, pdfUrl, {
-        chatId: chatId || state.chatId,
-        msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
-      });
-      if (isGenuineMobileSafari()) {
-        triggerInstantVectorPrint(sheetHtml);
-        return;
-      }
-      if (currentPdfViewerCtx) shareStyledPdfOnMobile(currentPdfViewerCtx, "print");
-    }
-
-    async function shareOrOpenPdfForPrint({ title, msg, userMsg, includePanelists, pdfUrl, chatId, msgIndex }) {
-      printOrShareResponseNow({ title, msg, userMsg, includePanelists, pdfUrl, chatId, msgIndex });
+      })();
+      map.set(key, record);
+      return record.promise;
     }
 
     async function copyFullChatText() {
@@ -11293,7 +11217,6 @@
     }
 
     window.addEventListener("beforeprint", () => {
-      lastBeforePrintAt = Date.now();
       const area = document.getElementById("printArea");
       const pdfModal = document.getElementById("pdfModal");
       if (pdfModal && pdfModal.classList.contains("open")) {
@@ -11313,8 +11236,23 @@
     let currentPdfViewerTitle = "Model Collab Response";
     let currentPdfViewerCtx = null;
 
+    function syncPdfModalButtonsReadyState() {
+      const pBtn = document.getElementById("pdfModalPrintNowBtn");
+      const sBtn = document.getElementById("pdfModalShareBtn");
+      const mobile = isMobileTouchDevice();
+      const ctx = currentPdfViewerCtx;
+      const ready = Boolean(!mobile || (ctx && ctx.cachedFile));
+      if (pBtn) {
+        pBtn.disabled = !ready;
+        pBtn.textContent = ready ? "Print" : "Preparing…";
+      }
+      if (sBtn) {
+        sBtn.disabled = !ready;
+        sBtn.textContent = ready ? (mobile ? "Save PDF" : "Download PDF") : "Preparing…";
+      }
+    }
+
     function closePdfViewer() {
-      resetPdfModalButtonLabels();
       const modal = document.getElementById("pdfModal");
       if (modal) modal.classList.remove("open");
     }
@@ -11325,8 +11263,7 @@
       currentPdfViewerTitle = (msg && msg.isIndividualPeer && msg.directorLabel && !baseT.includes(msg.directorLabel))
         ? `${baseT} — ${msg.directorLabel}`
         : baseT;
-      const initBlob = (meta && meta.cachedBlob) || null;
-      const prewarmFileName = makeSafePdfFileName(currentPdfViewerTitle);
+      const existing = getCachedStyledPdfEntry(msg, includePanelists);
       currentPdfViewerCtx = {
         chatId: (meta && meta.chatId) || state.chatId || "",
         msg,
@@ -11335,67 +11272,54 @@
         includePanelists: Boolean(includePanelists),
         title: currentPdfViewerTitle,
         pdfUrl,
-        cachedBlob: initBlob,
-        cachedFile: initBlob ? new File([initBlob], prewarmFileName, { type: "application/pdf" }) : null,
-        cachedUrls: (meta && meta.cachedUrls) || null,
+        cachedBlob: (existing && existing.blob) || (meta && meta.cachedBlob) || null,
+        cachedFile: (existing && existing.file) || null,
+        cachedUrls: (existing && existing.cachedUrls) || (meta && meta.cachedUrls) || null,
       };
       const ctxRef = currentPdfViewerCtx;
-      resetPdfModalButtonLabels();
       document.getElementById("pdfModalTitle").textContent = currentPdfViewerTitle;
       document.getElementById("pdfModalSheet").innerHTML = buildPdfSheetInnerHtml(currentPdfViewerTitle, msg, userMsg, includePanelists);
       document.getElementById("pdfModal").classList.add("open");
       document.querySelector("#pdfModal .pdf-body").scrollTop = 0;
+      syncPdfModalButtonsReadyState();
 
-      if (msg && !ctxRef.cachedBlob && !ctxRef.prewarmPromise) {
-        ctxRef.prewarmPromise = (async () => {
-          try {
-            const blob = await buildExactScreenPdfBlob({
-              title: ctxRef.title,
-              msg: ctxRef.msg,
-              userMsg: ctxRef.userMsg,
-              includePanelists: ctxRef.includePanelists,
-              pdfUrl: ctxRef.pdfUrl,
-            });
-            if (!blob) return null;
-            ctxRef.cachedBlob = blob;
-            ctxRef.cachedFile = new File([blob], prewarmFileName, { type: "application/pdf" });
-            ctxRef.cacheUploadStarted = true;
-            uploadPdfToServerCache(blob, prewarmFileName).then((cached) => {
-              if (cached) ctxRef.cachedUrls = cached;
-            }).catch(() => {});
-            return blob;
-          } catch {
-            return null;
+      if (msg && !ctxRef.cachedFile) {
+        ctxRef.prewarmPromise = warmStyledPdfEntry(msg, ctxRef.msgIndex, includePanelists, currentPdfViewerTitle, userMsg, pdfUrl).then((entry) => {
+          if (entry) {
+            ctxRef.cachedBlob = entry.blob;
+            ctxRef.cachedFile = entry.file;
+            ctxRef.cachedUrls = entry.cachedUrls;
           }
-        })();
+          if (currentPdfViewerCtx === ctxRef) syncPdfModalButtonsReadyState();
+          return entry ? entry.blob : null;
+        });
       }
+    }
+
+    function sharePrewarmedEntryOnMobile(title, file, blob, fileName, fallbackDownloadUrl) {
+      if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ title, files: [file] }).catch(() => {});
+        return true;
+      }
+      if (triggerReliablePdfDownload(blob, fileName, fallbackDownloadUrl)) {
+        showToast("Downloading PDF…", 2600);
+        return true;
+      }
+      return false;
     }
 
     document.getElementById("pdfTopCloseBtn").onclick = closePdfViewer;
     document.getElementById("pdfBottomCloseBtn").onclick = closePdfViewer;
-    document.getElementById("pdfModalPrintNowBtn")?.addEventListener("click", async () => {
+    document.getElementById("pdfModalPrintNowBtn")?.addEventListener("click", () => {
       const ctx = currentPdfViewerCtx;
       const sheet = document.getElementById("pdfModalSheet");
-      const mobile = isMobileTouchDevice();
-      if (!mobile) {
+      if (!isMobileTouchDevice()) {
         if (sheet) triggerInstantVectorPrint(sheet.innerHTML);
         return;
       }
-      const canShareFiles = Boolean(navigator.share && navigator.canShare);
-      if (ctx && ctx.cachedFile && canShareFiles && navigator.canShare({ files: [ctx.cachedFile] })) {
-        resetPdfModalButtonLabels();
-        try {
-          await navigator.share({ title: ctx.title, files: [ctx.cachedFile] });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-        }
-      }
-      if (isGenuineMobileSafari() && sheet) {
-        triggerInstantVectorPrint(sheet.innerHTML);
-        return;
-      }
-      await shareStyledPdfOnMobile(ctx, "print");
+      if (!ctx || !ctx.cachedFile) return;
+      const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
+      sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, makeSafePdfFileName(ctx.title), dlUrl);
     });
     document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
       if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
@@ -11418,62 +11342,28 @@
         prewarmPromise: ctx.prewarmPromise || null,
       });
     });
-    document.getElementById("pdfModalTextBtn")?.addEventListener("click", async () => {
-      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
-      const ctx = currentPdfViewerCtx;
-      if (isMobileTouchDevice()) {
-        await shareStyledPdfOnMobile(ctx, "save");
-        return;
-      }
-      const fileName = makeSafePdfFileName(ctx.title);
-      if (ctx.cachedUrls && ctx.cachedUrls.inlineUrl) {
-        const w = window.open(ctx.cachedUrls.inlineUrl, "_blank");
-        if (!w) triggerReliablePdfDownload(ctx.cachedBlob, fileName, ctx.cachedUrls.downloadUrl);
-        return;
-      }
-      let desktopWin = null;
-      try { desktopWin = window.open("", "_blank"); } catch { desktopWin = null; }
-      if (desktopWin && desktopWin.document) {
-        try {
-          desktopWin.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${escapeHtml(ctx.title)}</title><style>body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;background:#f7f6f2;color:#43403a;font-family:-apple-system,BlinkMacSystemFont,sans-serif;font-size:15px;font-weight:500;}</style></head><body>Rendering styled PDF…</body></html>`);
-          desktopWin.document.close();
-        } catch {}
-      }
-      try {
-        await ensureCtxStyledPdfReady(ctx);
-        const viewUrl = (ctx.cachedUrls && ctx.cachedUrls.inlineUrl) || (ctx.cachedBlob ? URL.createObjectURL(ctx.cachedBlob) : ctx.pdfUrl);
-        if (desktopWin && !desktopWin.closed && viewUrl) {
-          desktopWin.location.replace(viewUrl);
-          return;
-        }
-        if (viewUrl) {
-          triggerReliablePdfDownload(ctx.cachedBlob, fileName, (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || "");
-          showToast("PDF saved to Downloads.");
-          return;
-        }
-      } catch {}
-      if (desktopWin && !desktopWin.closed) { try { desktopWin.close(); } catch {} }
-      showToast("Could not open PDF right now.", 3500);
-    });
     document.getElementById("pdfModalShareBtn").onclick = async () => {
       if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
       const ctx = currentPdfViewerCtx;
+      const fileName = makeSafePdfFileName(ctx.title);
+      const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
       if (isMobileTouchDevice()) {
-        await shareStyledPdfOnMobile(ctx, "save");
+        if (ctx.cachedFile) {
+          sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, dlUrl);
+        }
         return;
       }
-      const fileName = makeSafePdfFileName(ctx.title);
-      showToast("Saving styled PDF…", 2600);
-      try {
-        await ensureCtxStyledPdfReady(ctx);
-        const bestDlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl)
-          || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
-        if (triggerReliablePdfDownload(ctx.cachedBlob, fileName, bestDlUrl)) {
-          showToast("PDF saved to Downloads.");
-          return;
-        }
-      } catch {}
-      showToast("Could not export PDF right now.");
+      let blob = ctx.cachedBlob;
+      if (!blob) {
+        showToast("Downloading PDF…", 2400);
+        const entry = await warmStyledPdfEntry(ctx.msg, ctx.msgIndex, ctx.includePanelists, ctx.title, ctx.userMsg, ctx.pdfUrl);
+        blob = entry ? entry.blob : null;
+      }
+      if (triggerReliablePdfDownload(blob, fileName, dlUrl)) {
+        showToast("PDF downloaded.", 2600);
+      } else {
+        showToast("Could not download PDF right now.");
+      }
     };
 
     function getSignedInUserEmail() {
@@ -11869,9 +11759,7 @@
     })();
 
     async function shareResponseAsPdf(msg, msgIndex, includePanelists, target) {
-      const isLocalMac = location.hostname === "localhost" || location.hostname === "127.0.0.1";
-      const isDesktopMac = !isMobileTouchDevice() && /Mac/i.test(navigator.platform || navigator.userAgent || "");
-      const isEmailTarget = target === "email" || target === "gmail";
+      const mobile = isMobileTouchDevice();
       const effIncludePanelists = (msg && msg.isIndividualPeer) ? false : Boolean(includePanelists);
       const pdfUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, false);
       const pdfDownloadFallbackUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, true);
@@ -11880,28 +11768,10 @@
       const fullTitle = (msg && msg.isIndividualPeer && msg.directorLabel)
         ? `${baseTitle} — ${msg.directorLabel}`
         : baseTitle;
-
-      if (target === "preview") {
-        openPdfViewer(fullTitle, msg, userMsg, effIncludePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
-        return;
-      }
-
-      if (target === "print" || target === "share_print") {
-        await shareOrOpenPdfForPrint({
-          title: fullTitle,
-          msg,
-          userMsg,
-          includePanelists: effIncludePanelists,
-          pdfUrl,
-          chatId: state.chatId,
-          msgIndex,
-        });
-        return;
-      }
-
       const fileName = makeSafePdfFileName(fullTitle);
 
-      if (isEmailTarget) {
+      if (target === "email" || target === "gmail") {
+        const existing = getCachedStyledPdfEntry(msg, effIncludePanelists);
         openEmailComposeModal({
           kind: "pdf",
           to: "",
@@ -11914,159 +11784,45 @@
           userMsg,
           msgIndex,
           includePanelists: effIncludePanelists,
+          cachedBlob: existing ? existing.blob : null,
         });
         return;
       }
 
-      if (target === "save" && isMobileTouchDevice()) {
-        openPdfViewer(fullTitle, msg, userMsg, effIncludePanelists, pdfUrl, { chatId: state.chatId, msgIndex });
-        if (currentPdfViewerCtx) await shareStyledPdfOnMobile(currentPdfViewerCtx, "save");
-        return;
-      }
-
-      showToast("Preparing PDF…", 3500);
-      let blob = null;
-      let file = null;
-      let cached = null;
-      try {
-        blob = await buildExactScreenPdfBlob({
-          title: fullTitle,
-          msg,
-          userMsg,
-          includePanelists: effIncludePanelists,
-          pdfUrl,
-        });
-        if (blob) {
-          file = new File([blob], fileName, { type: "application/pdf" });
-          if (isMobileTouchDevice()) {
-            uploadPdfToServerCache(blob, fileName).catch(() => {});
-          }
+      if (target === "print") {
+        if (!mobile) {
+          const sheetHtml = buildPdfSheetInnerHtml(fullTitle, msg, userMsg, effIncludePanelists);
+          triggerInstantVectorPrint(sheetHtml);
+          return;
         }
-      } catch (err) {
-        console.warn("PDF preparation error:", err);
-      }
-
-      const bestDownloadUrl = (cached && cached.downloadUrl) || (state.chatId ? pdfDownloadFallbackUrl : "");
-
-      if (target === "save") {
-        const mobile = isMobileTouchDevice();
-        if (mobile) {
-          if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-            try {
-              await navigator.share({ title: fullTitle, files: [file] });
-              return;
-            } catch (err) {
-              if (err && err.name === "AbortError") return;
-              showInteractiveToast("PDF ready to save", "Tap to Save PDF", async () => {
-                try {
-                  await navigator.share({ title: fullTitle, files: [file] });
-                } catch (e2) {
-                  if (!e2 || e2.name !== "AbortError") {
-                    if (bestDownloadUrl) window.location.assign(bestDownloadUrl);
-                  }
-                }
-              }, 15000);
-              return;
-            }
-          }
-          if (bestDownloadUrl) {
-            triggerReliablePdfDownload(blob, fileName, bestDownloadUrl);
-            showToast("Opening PDF download…", 3200);
-            return;
-          }
-        }
-        if (triggerReliablePdfDownload(blob, fileName, bestDownloadUrl)) {
-          showToast("PDF saved to Downloads.", 3400);
-        } else {
-          showToast("Could not save PDF right now.");
+        const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
+        if (cached && cached.file) {
+          const dlUrl = (cached.cachedUrls && cached.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
+          sharePrewarmedEntryOnMobile(fullTitle, cached.file, cached.blob, fileName, dlUrl);
         }
         return;
       }
 
-      if (file && isMobileTouchDevice() && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ title: fullTitle, files: [file] });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-          const destHint = target === "messages" ? "Messages" : "Share";
-          showInteractiveToast(`PDF ready for ${destHint}`, `Share to ${destHint}`, async () => {
-            try {
-              await navigator.share({ title: fullTitle, files: [file] });
-            } catch (e2) {
-              if (!e2 || e2.name !== "AbortError") {
-                triggerReliablePdfDownload(blob, fileName, bestDownloadUrl);
-                showToast("PDF saved to your device.");
-              }
-            }
-          });
-          return;
+      // Save / Download PDF
+      if (mobile) {
+        const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
+        if (cached && cached.file) {
+          const dlUrl = (cached.cachedUrls && cached.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
+          sharePrewarmedEntryOnMobile(fullTitle, cached.file, cached.blob, fileName, dlUrl);
         }
+        return;
       }
 
-      if (target === "messages" && (isLocalMac || isDesktopMac)) {
-        let pdfBase64 = "";
-        if (blob && blob.size <= 14 * 1024 * 1024) {
-          try { pdfBase64 = await blobToBase64(blob); } catch {}
-        }
-        const macShareEndpoint = isLocalMac ? "/api/share-mac" : "http://localhost:3847/api/share-mac";
-        const macRes = await fetch(macShareEndpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            chatId: state.chatId || "",
-            msgId: (msg && msg.id) || "",
-            msgIndex,
-            peerIndex: (msg && Number.isInteger(msg.peerIndex)) ? msg.peerIndex : -1,
-            includePanelists: effIncludePanelists,
-            fileName,
-            title: fullTitle,
-            target: "messages",
-            pdfBase64,
-          }),
-          signal: AbortSignal.timeout(4500),
-        }).catch(() => null);
-        if (macRes && macRes.ok) {
-          showToast("Messages opened — press Cmd+V in a conversation to paste the PDF (also saved to Downloads).", 6500);
-          return;
-        }
+      let entry = getCachedStyledPdfEntry(msg, effIncludePanelists);
+      if (!entry) {
+        showToast("Downloading PDF…", 2500);
+        entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, pdfUrl);
       }
-
-      if (file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
-        try {
-          await navigator.share({ title: fullTitle, files: [file] });
-          return;
-        } catch (err) {
-          if (err && err.name === "AbortError") return;
-          // Safari expired transient user activation during async PDF build: save immediately AND give a 1-click fresh-gesture Share button
-          triggerReliablePdfDownload(blob, fileName, bestDownloadUrl);
-          showInteractiveToast(
-            target === "messages" ? "PDF saved — click to send via Messages" : "PDF saved — click to open Share menu",
-            target === "messages" ? "Share to Messages" : "Open Share",
-            async () => {
-              try { await navigator.share({ title: fullTitle, files: [file] }); } catch {}
-            },
-            9000
-          );
-          return;
-        }
-      }
-
-      if (triggerReliablePdfDownload(blob, fileName, bestDownloadUrl)) {
-        if (target === "messages" && isDesktopMac) {
-          try {
-            const smsLink = document.createElement("a");
-            smsLink.href = "sms:";
-            document.body.appendChild(smsLink);
-            smsLink.click();
-            smsLink.remove();
-          } catch {}
-          showToast("Messages opened & PDF saved to Downloads — drag the PDF into a conversation.", 6000);
-        } else {
-          showToast("PDF saved to Downloads.");
-        }
+      const dlUrl = (entry && entry.cachedUrls && entry.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
+      if (triggerReliablePdfDownload(entry ? entry.blob : null, fileName, dlUrl)) {
+        showToast("PDF downloaded.", 2600);
       } else {
-        showToast("Could not create PDF right now.");
+        showToast("Could not download PDF right now.");
       }
     }
 
@@ -12217,42 +11973,69 @@
         return item;
       };
 
-      addAction(SHARE_MENU_ICONS.copy, "Copy answer", async () => {
+      const mobileMenu = isMobileTouchDevice();
+      addAction(SHARE_MENU_ICONS.copy, "Copy Text", async () => {
         const ok = await copyTextReliable(m.text || "");
-        showToast(ok ? "Answer copied to clipboard!" : "Could not copy text.", 2400);
+        showToast(ok ? "Copied to clipboard." : "Could not copy text.", 2200);
       });
 
-      addAction(SHARE_MENU_ICONS.print, "Print", () => {
+      const printItem = addAction(SHARE_MENU_ICONS.print, "Print", () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "print");
       });
-      addAction(SHARE_MENU_ICONS.file, "PDF Preview", () => {
-        shareResponseAsPdf(m, msgIndex, includePanelists, "preview");
-      });
-      addAction(SHARE_MENU_ICONS.file, "Save as PDF", () => {
+      const saveLabel = mobileMenu ? "Save PDF" : "Download PDF";
+      const saveItem = addAction(SHARE_MENU_ICONS.file, saveLabel, () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "save");
       });
-      addAction(SHARE_MENU_ICONS.mail, "Email as PDF", () => {
+      addAction(SHARE_MENU_ICONS.mail, "Email", () => {
         shareResponseAsPdf(m, msgIndex, includePanelists, "email");
       });
-      addAction(SHARE_MENU_ICONS.message, "Text as PDF", () => shareResponseAsPdf(m, msgIndex, includePanelists, "messages"));
+
+      const syncShareMenuPdfState = () => {
+        if (!mobileMenu) return;
+        const effInc = (m && m.isIndividualPeer) ? false : Boolean(includePanelists);
+        const ready = Boolean(getCachedStyledPdfEntry(m, effInc));
+        printItem.disabled = !ready;
+        saveItem.disabled = !ready;
+        printItem.style.opacity = ready ? "" : "0.55";
+        saveItem.style.opacity = ready ? "" : "0.55";
+        printItem.querySelector("span").textContent = ready ? "Print" : "Preparing…";
+        saveItem.querySelector("span").textContent = ready ? saveLabel : "Preparing…";
+        if (!ready) {
+          warmStyledPdfEntry(m, msgIndex, effInc).then(() => {
+            if (menu.classList.contains("open")) syncShareMenuPdfState();
+          });
+        }
+      };
 
       if (Array.isArray(m.panelists) && m.panelists.length) {
         const opt = document.createElement("label");
         opt.className = "share-opt";
         const cb = document.createElement("input");
         cb.type = "checkbox";
-        cb.onchange = (e) => { includePanelists = e.target.checked; };
+        cb.onchange = (e) => {
+          includePanelists = e.target.checked;
+          syncShareMenuPdfState();
+        };
         opt.onclick = (e) => e.stopPropagation();
         opt.appendChild(cb);
         opt.appendChild(document.createTextNode("Include individual AI replies"));
         menu.appendChild(opt);
       }
 
+      if (mobileMenu && !m.isIndividualPeer && !state.busy && msgIndex >= state.messages.length - 2) {
+        setTimeout(() => {
+          if (!state.busy) warmStyledPdfEntry(m, msgIndex, false).catch(() => {});
+        }, 700);
+      }
+
       btn.onclick = (e) => {
         e.stopPropagation();
         const wasOpen = menu.classList.contains("open");
         closeAllShareMenus();
-        if (!wasOpen) menu.classList.add("open");
+        if (!wasOpen) {
+          menu.classList.add("open");
+          syncShareMenuPdfState();
+        }
       };
 
       wrap.appendChild(btn);
