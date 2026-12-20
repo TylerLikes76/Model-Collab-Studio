@@ -2424,23 +2424,34 @@ function sanitizeLoadedChat(rawChat, deletedIds) {
   return c;
 }
 
+const _storeReadCache = new Map();
 function loadStore(user = null) {
   const storePath = getStorePathForUser(user);
   const empty = { projects: [], chats: [], archiveFolders: [], blockedMediaUrls: [], deletedIds: normalizeDeletedIds(null) };
   try {
     if (!fs.existsSync(storePath)) return empty;
-    const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
-    if (Array.isArray(parsed)) {
-      return { ...empty, chats: parsed.map((c) => sanitizeLoadedChat(c, empty.deletedIds)).filter(Boolean) };
+    const st = fs.statSync(storePath);
+    const cached = _storeReadCache.get(storePath);
+    if (cached && cached.mtimeMs === st.mtimeMs && cached.size === st.size) {
+      return structuredClone(cached.value);
     }
-    const deletedIds = normalizeDeletedIds(parsed.deletedIds);
-    return {
-      projects: Array.isArray(parsed.projects) ? parsed.projects : [],
-      chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => sanitizeLoadedChat(c, deletedIds)).filter(Boolean) : [],
-      archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
-      blockedMediaUrls: Array.isArray(parsed.blockedMediaUrls) ? parsed.blockedMediaUrls : [],
-      deletedIds,
-    };
+    const parsed = JSON.parse(fs.readFileSync(storePath, "utf8"));
+    let result;
+    if (Array.isArray(parsed)) {
+      result = { ...empty, chats: parsed.map((c) => sanitizeLoadedChat(c, empty.deletedIds)).filter(Boolean) };
+    } else {
+      const deletedIds = normalizeDeletedIds(parsed.deletedIds);
+      result = {
+        projects: Array.isArray(parsed.projects) ? parsed.projects : [],
+        chats: Array.isArray(parsed.chats) ? parsed.chats.map((c) => sanitizeLoadedChat(c, deletedIds)).filter(Boolean) : [],
+        archiveFolders: Array.isArray(parsed.archiveFolders) ? parsed.archiveFolders : [],
+        blockedMediaUrls: Array.isArray(parsed.blockedMediaUrls) ? parsed.blockedMediaUrls : [],
+        deletedIds,
+      };
+    }
+    if (_storeReadCache.size > 24) _storeReadCache.clear();
+    _storeReadCache.set(storePath, { mtimeMs: st.mtimeMs, size: st.size, value: structuredClone(result) });
+    return result;
   } catch {
     return empty;
   }
@@ -13250,7 +13261,7 @@ async function ensureWelcomeMozartChamberAsset() {
 
 setTimeout(() => {
   ensureWelcomeMozartChamberAsset().catch(() => {});
-  [0, 1, 2, 3, 4, 5, 6].reduce(
+  [0, 1, 2, 3, 4, 5, 6, 7].reduce(
     (chain, idx) => chain.then(() => ensureWelcomeNarrationAsset(idx).catch(() => {})),
     Promise.resolve()
   );

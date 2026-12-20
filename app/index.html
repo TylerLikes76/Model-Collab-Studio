@@ -4080,7 +4080,12 @@
       position: absolute;
       inset: -10px;
     }
-    .welcome-iphone-exit-fs-btn * {
+    .welcome-iphone-exit-fs-btn *,
+    .welcome-ctl-btn svg,
+    .welcome-ctl-btn span,
+    .welcome-play-hero-btn svg,
+    .welcome-play-hero-btn span,
+    .welcome-mvt-btn * {
       pointer-events: none;
     }
     html[data-theme="midnight"] .welcome-iphone-exit-fs-btn,
@@ -15783,6 +15788,7 @@
       const force = Boolean(opts && opts.force);
       if (syncWorkspaceInFlight || state.busy) return;
       if (!force && document.hidden) return;
+      if (!force && (welcomeFilm?.playing || document.getElementById("authModal")?.classList.contains("open"))) return;
       if (state.cloudMode && !state.user) return;
       syncWorkspaceInFlight = true;
       try {
@@ -16754,6 +16760,17 @@
       seekSettled: true,
       narrUrls: new Map(),
       narrInflight: new Map(),
+      narrBuffers: new Map(),
+      narrBufPromises: new Map(),
+      narrInputNode: null,
+      narrBufSource: null,
+      narrBufPlaying: false,
+      narrBufStartCtxTime: 0,
+      narrBufStartOffsetSec: 0,
+      narrBufDurationSec: 0,
+      _themePalCacheKey: "",
+      _themePalCacheVal: null,
+      _uiCache: {},
       mozartUrl: "/api/welcome-mozart-chamber",
       mozartResolvedUrl: "",
       mozartBlobPromise: null,
@@ -16909,6 +16926,7 @@
         welcomeFilm.mozartAudio.volume = 1;
         welcomeFilm.narrAudio.volume = 1;
         welcomeFilm.audioCtx = ctx;
+        welcomeFilm.narrInputNode = narrHp;
         welcomeFilm.mozartGainNode = mozGain;
         welcomeFilm.narrGainNode = narrGain;
         welcomeFilm.masteringReady = true;
@@ -16919,10 +16937,14 @@
     }
 
     function getWelcomeThemePalette() {
+      const themeKey = document.documentElement.getAttribute("data-theme") || "ivory";
+      if (welcomeFilm._themePalCacheVal && welcomeFilm._themePalCacheKey === themeKey) {
+        return welcomeFilm._themePalCacheVal;
+      }
       const cs = getComputedStyle(document.documentElement);
       const pick = (v, fb) => (cs.getPropertyValue(v) || "").trim() || fb;
-      const dark = document.documentElement.getAttribute("data-theme") === "midnight" || document.documentElement.getAttribute("data-theme") === "obsidian";
-      return {
+      const dark = themeKey === "midnight" || themeKey === "obsidian";
+      const pal = {
         dark,
         bg: pick("--bg", "#f7f6f2"),
         card: pick("--card", "#ffffff"),
@@ -16934,6 +16956,9 @@
         ok: pick("--ok", "#258554"),
         warn: pick("--warn", "#a66c1a"),
       };
+      welcomeFilm._themePalCacheKey = themeKey;
+      welcomeFilm._themePalCacheVal = pal;
+      return pal;
     }
 
     async function toInMemoryAudioBlobUrl(rawUrl) {
@@ -16950,44 +16975,71 @@
       return rawUrl;
     }
 
+    async function resolveWelcomeNarrationBuffer(mvtIdx) {
+      if (welcomeFilm.narrBuffers.has(mvtIdx)) return welcomeFilm.narrBuffers.get(mvtIdx);
+      if (welcomeFilm.narrBufPromises.has(mvtIdx)) return welcomeFilm.narrBufPromises.get(mvtIdx);
+      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx];
+      if (!mvt) return null;
+      const job = (async () => {
+        let ab = null;
+        let mime = "audio/wav";
+        try {
+          const r = await fetch(`/api/welcome-narration/${mvtIdx}?stream=1`);
+          if (r.ok) {
+            mime = r.headers.get("content-type") || "audio/wav";
+            const buf = await r.arrayBuffer();
+            if (buf && buf.byteLength > 2000) ab = buf;
+          }
+        } catch {}
+        if (!ab) {
+          try {
+            const r2 = await fetch("/api/tts", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text: mvt.caption, voice: "marin" }),
+            });
+            if (r2.ok) {
+              const d2 = await r2.json().catch(() => ({}));
+              if (d2 && d2.url) {
+                const r3 = await fetch(d2.url);
+                if (r3.ok) {
+                  mime = r3.headers.get("content-type") || "audio/mpeg";
+                  const buf2 = await r3.arrayBuffer();
+                  if (buf2 && buf2.byteLength > 2000) ab = buf2;
+                }
+              }
+            }
+          } catch {}
+        }
+        if (!ab) return null;
+        if (!welcomeFilm.narrUrls.has(mvtIdx)) {
+          welcomeFilm.narrUrls.set(mvtIdx, URL.createObjectURL(new Blob([ab], { type: mime })));
+        }
+        ensureWelcomeStudioMasteringGraph();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        const decCtx = welcomeFilm.audioCtx || (OAC ? new OAC(1, 24000, 24000) : (AC ? new AC() : null));
+        if (decCtx && decCtx.decodeAudioData) {
+          try {
+            const audioBuf = await decCtx.decodeAudioData(ab.slice(0));
+            if (audioBuf && audioBuf.duration > 0.4) {
+              welcomeFilm.narrBuffers.set(mvtIdx, audioBuf);
+              return audioBuf;
+            }
+          } catch {}
+        }
+        return null;
+      })().finally(() => {
+        welcomeFilm.narrBufPromises.delete(mvtIdx);
+      });
+      welcomeFilm.narrBufPromises.set(mvtIdx, job);
+      return job;
+    }
+
     async function resolveWelcomeNarrationUrl(mvtIdx) {
       if (welcomeFilm.narrUrls.has(mvtIdx)) return welcomeFilm.narrUrls.get(mvtIdx);
-      if (welcomeFilm.narrInflight.has(mvtIdx)) return welcomeFilm.narrInflight.get(mvtIdx);
-      const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx];
-      if (!mvt) return "";
-      const job = (async () => {
-        try {
-          const r = await fetch(`/api/welcome-narration/${mvtIdx}`);
-          if (r.ok) {
-            const d = await r.json().catch(() => ({}));
-            if (d && d.url) {
-              const fastUrl = await toInMemoryAudioBlobUrl(d.url);
-              welcomeFilm.narrUrls.set(mvtIdx, fastUrl);
-              return fastUrl;
-            }
-          }
-        } catch {}
-        try {
-          const r2 = await fetch("/api/tts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: mvt.caption, voice: "marin" }),
-          });
-          if (r2.ok) {
-            const d2 = await r2.json().catch(() => ({}));
-            if (d2 && d2.url) {
-              const fastUrl2 = await toInMemoryAudioBlobUrl(d2.url);
-              welcomeFilm.narrUrls.set(mvtIdx, fastUrl2);
-              return fastUrl2;
-            }
-          }
-        } catch {}
-        return "";
-      })().finally(() => {
-        welcomeFilm.narrInflight.delete(mvtIdx);
-      });
-      welcomeFilm.narrInflight.set(mvtIdx, job);
-      return job;
+      await resolveWelcomeNarrationBuffer(mvtIdx);
+      return welcomeFilm.narrUrls.get(mvtIdx) || "";
     }
 
     const WELCOME_REAL_ESSAY_FALLBACK = {"essayTitle":"Dismantling the Now","essaySubtitle":"Heidegger’s Destruktion, the Metaphysics of Presence, and Its Deconstructive Afterlife","directorLabel":"Gemini · Carbon (Director)","text":"One of the most consequential arguments in twentieth-century Continental philosophy is that the entire Western philosophical tradition, despite its vast internal disagreements, rests on an unexamined prejudice: the equation of *Being* with *presence*. Initiated by Martin Heidegger in the 1920s and radicalized by Jacques Derrida in the 1960s, the critique of the \"metaphysics of presence\" transformed ontology, linguistics, ethics, theology, and political theory by showing that what philosophy treats as self-evident, immediate, and foundational is actually the product of concealed temporal, linguistic, and historical relations.\n\n---\n\n## Part I: Core Synthesis and Consensus\n\n### 1. What Heidegger Means by *Destruktion*\nIn §6 of *Being and Time* (1927), Heidegger announces the task of a \"destruction\" (*Destruktion*) of the history of ontology. The English translation is notoriously misleading. Heidegger explicitly rejects the idea of demolishing the philosophical past or proving earlier thinkers simply wrong. Drawing partly on Martin Luther’s theological *destructio* (which sought to strip away scholastic accretions to recover original Christian experience) and using the parallel German term *Abbau* (\"dismantling\" or \"un-building\"), Heidegger proposes a **critical retrieval**.\n\nOver centuries, foundational concepts like *substance*, *subject*, *essence*, *actuality*, and *objectivity* have hardened into self-evident truisms. Because we think inside this inherited vocabulary, the tradition simultaneously transmits philosophy and blocks access to the primordial lived experiences from which those concepts were originally drawn. *Destruktion* loosens this conceptual sediment, working backward through history to uncover both what the tradition made intelligible and what it systematically closed off.\n\n### 2. The Diagnosis: Being as Constant Presence\nHeidegger’s central thesis is that Western philosophy suffers from a **forgetting of Being** (*Seinsvergessenheit*) rooted in a failure to honor the **ontological difference**—the distinction between particular entities (*Seiende*, beings) and *Sein* (Being itself, the horizon or event through which entities show up as intelligible in the first place). \n\nInstead of asking how Being happens, Western metaphysics repeatedly defines Being by pointing to a supreme property of beings—and secretly models that property on a single mode of time: **the present**. \n\n* **The Greek Clue:** Heidegger points to the Greek word for substance or essence, *ousia*. In ordinary Greek, *ousia* meant one’s homestead, property, or disposable estate—that which lies stably available at hand. Philosophically, *ousia* is bound up with *parousia*, which Heidegger renders as *Anwesenheit* (\"presence\") or *beständige Anwesenheit* (\"constant presence\"). From Plato’s eternal Forms (*eidos*) and Aristotle’s enduring substance to Descartes’s self-certain *cogito* and Hegel’s Absolute Spirit, to *truly be* means to stand forth stably, enduringly, and immediately before an inspecting gaze.\n* **The Vulgar Concept of Time:** Within this framework, time is reduced to a linear sequence of self-contained \"nows.\" The past is merely a \"now\" that is no longer; the future is a \"now\" that is not yet. Even Christian eternity is conceived as a *nunc stans*—a permanent, frozen present.\n* **Presence-at-Hand vs. Ecstatic Temporality:** Treating Being as constant presence privileges **presence-at-hand** (*Vorhandenheit*)—the detached, theoretical inspection of isolated objects—over **readiness-to-hand** (*Zuhandenheit*), our primary, practical immersion in a web of tools, projects, and worldly relations. Worse, it completely misconstrues human existence (**Dasein**). Dasein is never a static substance contained in an instant; it exists through **ecstatic temporality**, perpetually standing \"outside itself\"—thrown into an inherited past, engaged in a situation, and projecting ahead toward future possibilities, bounded by the unmasterable horizon of **being-toward-death**.\n* **Truth as Unconcealment:** When Being is reduced to presence, truth shrinks into propositional correctness—matching a statement to a present state of affairs. Heidegger argues that correctness presupposes a deeper truth: *alētheia* (unconcealment), an opening or clearing in which beings come into view only as other possibilities withdraw into concealment.\n\n### 3. The Later Heidegger: Onto-Theology, Technology, and *Ereignis*\nAfter the *Kehre* (\"turn\") of the 1930s, Heidegger shifts from analyzing Dasein to narrating the **history of Being** (*Seinsgeschichte*). Forgetting Being is no longer treated as a philosophical mistake by Plato or Descartes, but as Being’s own structural self-withdrawal as it grants different historical epochs of intelligibility.\n\nHeidegger identifies the architecture of Western metaphysics as **onto-theology**: it simultaneously defines the most universal trait of all beings (ontology) and grounds reality in a supreme, self-caused entity (theology—whether Aristotle’s Unmoved Mover, the scholastic *causa sui*, or Nietzsche’s Will to Power). \n\nThis trajectory culminates in **modern technology**. Through a mode of revealing Heidegger calls **enframing** (*Gestell*), constant presence mutates into constant availability. Nature, culture, and human beings are stripped even of their status as distinct objects and reduced to **standing-reserve** (*Bestand*)—resources sitting on call for calculation, extraction, and optimization. Because any willful attempt to \"conquer\" metaphysics repeats this technological drive for mastery, the later Heidegger abandons aggressive \"overcoming\" in favor of *Verwindung* (a convalescent \"getting over\" or twisting free) and thinks Being as *Ereignis*—the dynamic event of appropriation in which presencing and withdrawal belong inextricably together.\n\n### 4. Derrida: From *Destruktion* to Deconstruction\nNote on terminology: While the diagnosis is Heidegger’s, the exact label **\"metaphysics of presence\"** was coined and systematized by Jacques Derrida. Derrida forged the word **deconstruction** (*déconstruction*) directly as a translation and transformation of Heidegger’s *Destruktion* and *Abbau* across his landmark 1967 trio of books (*Of Grammatology*, *Speech and Phenomena*, and *Writing and Difference*).","fullCharCount":20951};
@@ -17222,14 +17274,13 @@
       ensureWelcomeAudioElements();
       ensureWelcomeRealSampleEssayLoaded();
       resolveWelcomeMozartAudio().catch(() => {});
-      resolveWelcomeNarrationUrl(0).then((url0) => {
-        const na = welcomeFilm.narrAudio;
-        if (url0 && na && !welcomeFilm.playing && !na.src) {
-          na.src = url0;
-          na.setAttribute("data-preloaded-url", url0);
-          try { na.load(); } catch {}
-        }
-        [1, 2, 3, 4, 5, 6, 7].reduce((p, idx) => p.then(() => resolveWelcomeNarrationUrl(idx)), Promise.resolve());
+      resolveWelcomeNarrationBuffer(0).then(() => resolveWelcomeNarrationBuffer(1)).then(() => {
+        setTimeout(() => {
+          [2, 3, 4, 5, 6, 7].reduce(
+            (p, idx) => p.then(() => new Promise((r) => setTimeout(r, 350))).then(() => resolveWelcomeNarrationBuffer(idx).catch(() => null)),
+            Promise.resolve()
+          );
+        }, 2200);
       }).catch(() => {});
     }
 
@@ -17346,9 +17397,7 @@
         !welcomeFilm.awaitingMozartBeforeVoice &&
         welcomeFilm.voiceEnabled &&
         welcomeFilm.playing &&
-        na &&
-        !na.paused &&
-        !na.ended
+        (welcomeFilm.narrBufPlaying || (na && !na.paused && !na.ended))
       );
       const remSec = Math.max(0, WELCOME_FILM_DURATION - welcomeFilm.t);
       const endFade = remSec < 2.2 ? (0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, remSec / 2.2)))) : 1;
@@ -17445,6 +17494,26 @@
       }
     }
 
+    function haltWelcomeNarrationSourceOnly() {
+      if (welcomeFilm.narrBufSource) {
+        const oldSrc = welcomeFilm.narrBufSource;
+        welcomeFilm.narrBufSource = null;
+        welcomeFilm.narrBufPlaying = false;
+        try { oldSrc.onended = null; } catch {}
+        try { oldSrc.stop(); } catch {}
+        try { oldSrc.disconnect(); } catch {}
+      } else {
+        welcomeFilm.narrBufPlaying = false;
+      }
+      if (welcomeFilm.narrAudio) {
+        try {
+          welcomeFilm.narrAudio.onended = null;
+          welcomeFilm.narrAudio.onerror = null;
+          welcomeFilm.narrAudio.pause();
+        } catch {}
+      }
+    }
+
     function scheduleWelcomeVoiceAfterDelay(mvtIdx, delayMs = 500, seekFrac = 0) {
       if (welcomeFilm.voiceDelayTimer) {
         clearTimeout(welcomeFilm.voiceDelayTimer);
@@ -17452,24 +17521,18 @@
       }
       if (!welcomeFilm.voiceEnabled || !welcomeFilm.playing) return;
       ensureWelcomeStudioMasteringGraph();
-      const na = welcomeFilm.narrAudio;
-      if (na) {
-        try { na.pause(); } catch {}
-      }
+      haltWelcomeNarrationSourceOnly();
       welcomeFilm.activeNarrMvt = -1;
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.narrEndedMvt = -1;
       welcomeFilm.postSpeechPauseSec = 0;
       welcomeFilm.voiceScheduledMvt = mvtIdx;
       const tok = welcomeFilm.sessionToken;
-      resolveWelcomeNarrationUrl(mvtIdx).then((url) => {
-        if (!url || tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) return;
-        if (na && welcomeFilm.activeNarrMvt === -1 && na.getAttribute("data-preloaded-url") !== url) {
-          na.src = url;
-          na.setAttribute("data-preloaded-url", url);
-          try { na.load(); } catch {}
-        }
-      }).catch(() => {});
+      // Warm target buffer and next movement buffer in background without touching <audio>.load()
+      resolveWelcomeNarrationBuffer(mvtIdx).catch(() => {});
+      if (mvtIdx + 1 <= WELCOME_MAX_MVT) {
+        resolveWelcomeNarrationBuffer(mvtIdx + 1).catch(() => {});
+      }
       if (delayMs <= 0) {
         welcomeFilm.voiceScheduledMvt = -1;
         speakWelcomeMovementIfNeeded(mvtIdx, true, seekFrac);
@@ -17491,21 +17554,97 @@
       if (welcomeFilm.awaitingMozartBeforeVoice || welcomeFilm.voiceGateMuted) return;
       if (!forceRestart && (mvtIdx === welcomeFilm.activeNarrMvt || mvtIdx === welcomeFilm.narrLoadingMvt || mvtIdx === welcomeFilm.voiceScheduledMvt)) return;
       ensureWelcomeStudioMasteringGraph();
-      const na = welcomeFilm.narrAudio;
-      if (!na) return;
-      try { na.pause(); } catch {}
+      haltWelcomeNarrationSourceOnly();
       welcomeFilm.narrLoadingMvt = mvtIdx;
       welcomeFilm.activeNarrMvt = -1;
       welcomeFilm.narrEndedMvt = -1;
       welcomeFilm.postSpeechPauseSec = 0;
       const initialFrac = Math.max(0, Math.min(0.995, Number(seekFrac) || 0));
       const tok = welcomeFilm.sessionToken;
-      const url = await resolveWelcomeNarrationUrl(mvtIdx);
+      if (mvtIdx + 1 <= WELCOME_MAX_MVT) {
+        resolveWelcomeNarrationBuffer(mvtIdx + 1).catch(() => {});
+      }
+
+      const computeLiveFrac = () => {
+        if (!welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
+          const livePos = computeWelcomeSeekPosition(welcomeFilm.t);
+          if (livePos.mvtIdx === mvtIdx) {
+            return livePos.inTail ? 0.998 : livePos.seekFrac;
+          }
+        }
+        return initialFrac;
+      };
+
+      const audioBuf = await resolveWelcomeNarrationBuffer(mvtIdx);
       if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled || tok !== welcomeFilm.sessionToken) {
         welcomeFilm.narrLoadingMvt = -1;
         return;
       }
-      if (!url) {
+      if (welcomeFilm.awaitingMozartBeforeVoice || welcomeFilm.voiceGateMuted) {
+        welcomeFilm.narrLoadingMvt = -1;
+        return;
+      }
+
+      // Primary path: Web Audio AudioBufferSourceNode (never loses gesture unlock after 30s in Safari!)
+      if (audioBuf && welcomeFilm.audioCtx && welcomeFilm.narrInputNode) {
+        const ctx = welcomeFilm.audioCtx;
+        if (ctx.state === "suspended") {
+          try { await ctx.resume(); } catch {}
+        }
+        if (!welcomeFilm.playing || !welcomeFilm.voiceEnabled || tok !== welcomeFilm.sessionToken) {
+          welcomeFilm.narrLoadingMvt = -1;
+          return;
+        }
+        const f = computeLiveFrac();
+        if (f >= 0.996) {
+          welcomeFilm.narrLoadingMvt = -1;
+          welcomeFilm.activeNarrMvt = mvtIdx;
+          welcomeFilm.narrEndedMvt = mvtIdx;
+          welcomeFilm.seekSettled = true;
+          welcomeFilm.seekAnchorT = -1;
+          return;
+        }
+        const offsetSec = f > 0 ? Math.min(Math.max(0, audioBuf.duration - 0.06), f * audioBuf.duration) : 0;
+        setWelcomeVoiceHardwareMute(false);
+        const srcNode = ctx.createBufferSource();
+        srcNode.buffer = audioBuf;
+        srcNode.connect(welcomeFilm.narrInputNode);
+        welcomeFilm.narrBufSource = srcNode;
+        welcomeFilm.narrBufPlaying = true;
+        welcomeFilm.narrBufStartCtxTime = ctx.currentTime;
+        welcomeFilm.narrBufStartOffsetSec = offsetSec;
+        welcomeFilm.narrBufDurationSec = audioBuf.duration;
+        welcomeFilm.narrLoadingMvt = -1;
+        welcomeFilm.activeNarrMvt = mvtIdx;
+        welcomeFilm.seekSettled = true;
+        welcomeFilm.seekAnchorT = -1;
+        srcNode.onended = () => {
+          if (welcomeFilm.narrBufSource === srcNode) {
+            welcomeFilm.narrBufSource = null;
+            welcomeFilm.narrBufPlaying = false;
+          }
+          try { srcNode.disconnect(); } catch {}
+          if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
+          welcomeFilm.narrEndedMvt = mvtIdx;
+          welcomeFilm.postSpeechPauseSec = 0;
+          welcomeFilm.seekSettled = true;
+        };
+        try {
+          srcNode.start(0, offsetSec);
+          window.__welcomeAudioTiming = Object.assign(window.__welcomeAudioTiming || {}, {
+            voicePlayResolvedMs: Math.round(performance.now() - (welcomeFilm.playTapPerfMs || 0)),
+          });
+          return;
+        } catch {
+          welcomeFilm.narrBufSource = null;
+          welcomeFilm.narrBufPlaying = false;
+        }
+      }
+
+      // Fallback path if Web Audio context was unavailable
+      const na = welcomeFilm.narrAudio;
+      const url = welcomeFilm.narrUrls.get(mvtIdx) || "";
+      if (!na || !url) {
         welcomeFilm.narrLoadingMvt = -1;
         welcomeFilm.activeNarrMvt = mvtIdx;
         welcomeFilm.narrEndedMvt = mvtIdx;
@@ -17523,87 +17662,18 @@
         welcomeFilm.narrEndedMvt = mvtIdx;
         welcomeFilm.seekSettled = true;
       };
-
-      const computeLiveFrac = () => {
-        if (!welcomeFilm.seekSettled && welcomeFilm.seekAnchorT >= 0) {
-          const livePos = computeWelcomeSeekPosition(welcomeFilm.t);
-          if (livePos.mvtIdx === mvtIdx) {
-            return livePos.inTail ? 0.998 : livePos.seekFrac;
-          }
-        }
-        return initialFrac;
-      };
-
-      const syncAudioToLiveFrac = () => {
-        if (tok !== welcomeFilm.sessionToken) return false;
-        if (!Number.isFinite(na.duration) || na.duration <= 0.4) return false;
-        const f = computeLiveFrac();
-        if (f >= 0.996) {
-          welcomeFilm.narrEndedMvt = mvtIdx;
-          welcomeFilm.seekSettled = true;
-          try { na.pause(); } catch {}
-          return true;
-        }
-        const destSec = f > 0 ? Math.min(na.duration - 0.06, f * na.duration) : 0;
-        try { na.currentTime = Math.max(0, destSec); } catch {}
-        return true;
-      };
-
-      const sameUrlLoaded = na.getAttribute("data-preloaded-url") === url && Boolean(na.src);
-      if (!sameUrlLoaded) {
+      if (na.getAttribute("data-preloaded-url") !== url || !na.src) {
         na.src = url;
         na.setAttribute("data-preloaded-url", url);
-      }
-
-      if (na.readyState >= 1 && Number.isFinite(na.duration) && na.duration > 0.4) {
-        syncAudioToLiveFrac();
-      } else {
-        await new Promise((resolve) => {
-          let done = false;
-          const finish = () => {
-            if (done) return;
-            done = true;
-            na.removeEventListener("loadedmetadata", finish);
-            na.removeEventListener("error", finish);
-            resolve();
-          };
-          na.addEventListener("loadedmetadata", finish, { once: true });
-          na.addEventListener("error", finish, { once: true });
-          try { na.load(); } catch {}
-          setTimeout(finish, 1500);
-        });
-        if (tok !== welcomeFilm.sessionToken || !welcomeFilm.playing || !welcomeFilm.voiceEnabled) {
-          welcomeFilm.narrLoadingMvt = -1;
-          return;
-        }
-        syncAudioToLiveFrac();
-      }
-
-      if (welcomeFilm.awaitingMozartBeforeVoice || welcomeFilm.voiceGateMuted) {
-        welcomeFilm.narrLoadingMvt = -1;
-        return;
+        try { na.load(); } catch {}
       }
       setWelcomeVoiceHardwareMute(false);
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.activeNarrMvt = mvtIdx;
-      if (welcomeFilm.narrEndedMvt === mvtIdx) return;
       try {
         await na.play();
-        window.__welcomeAudioTiming = Object.assign(window.__welcomeAudioTiming || {}, {
-          voicePlayResolvedMs: Math.round(performance.now() - (welcomeFilm.playTapPerfMs || 0)),
-        });
-        if (tok === welcomeFilm.sessionToken) {
-          // Verify post-play currentTime wasn't reset to 0 by the browser media pipeline
-          const fNow = computeLiveFrac();
-          if (fNow > 0.03 && Number.isFinite(na.duration) && na.duration > 0.4) {
-            const expectedSec = Math.min(na.duration - 0.06, fNow * na.duration);
-            if (Math.abs(na.currentTime - expectedSec) > 0.45) {
-              try { na.currentTime = expectedSec; } catch {}
-            }
-          }
-          welcomeFilm.seekSettled = true;
-          welcomeFilm.seekAnchorT = -1;
-        }
+        welcomeFilm.seekSettled = true;
+        welcomeFilm.seekAnchorT = -1;
       } catch {
         welcomeFilm.narrEndedMvt = mvtIdx;
         welcomeFilm.seekSettled = true;
@@ -17620,13 +17690,7 @@
       welcomeFilm.narrLoadingMvt = -1;
       welcomeFilm.narrEndedMvt = -1;
       welcomeFilm.postSpeechPauseSec = 0;
-      if (welcomeFilm.narrAudio) {
-        try {
-          welcomeFilm.narrAudio.onended = null;
-          welcomeFilm.narrAudio.onerror = null;
-          welcomeFilm.narrAudio.pause();
-        } catch {}
-      }
+      haltWelcomeNarrationSourceOnly();
     }
 
     function drawWelcomeFilmFrame() {
@@ -18483,47 +18547,80 @@
     }
 
     function syncWelcomeFilmUi(opts = {}) {
+      const uc = welcomeFilm._uiCache || (welcomeFilm._uiCache = {});
       const t = Math.max(0, Math.min(WELCOME_FILM_DURATION, welcomeFilm.t));
       const mvtIdx = getWelcomeMvtIndexAtTime(t);
       const mvt = WELCOME_FILM_MOVEMENTS[mvtIdx] || WELCOME_FILM_MOVEMENTS[0];
       const inMozartCodaUi = mvtIdx === WELCOME_MAX_MVT && t >= WELCOME_FILM_DURATION - WELCOME_MOZART_CODA_SEC - 0.05;
-      const titleEl = document.getElementById("welcomeFilmMvtTitle");
-      if (titleEl) titleEl.textContent = inMozartCodaUi ? "VIII. Chamber Coda — Mozart K. 581 · II. Larghetto" : mvt.title;
-      const capEl = document.getElementById("welcomeFilmCaption");
-      if (capEl) {
-        const capText = inMozartCodaUi
-          ? "Chamber Coda — W. A. Mozart, Clarinet Quintet in A major, K. 581 (II. Larghetto), performed by Vlad Weverbergh on Stadler basset clarinet with Terra Nova Collective. Explore the full unabridged sample essay or request a Guest invitation below."
-          : mvt.caption;
-        capEl.innerHTML = escapeHtml(capText).replace(/Model Collab Studio/g, '<span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span>');
+      const nextTitle = inMozartCodaUi ? "VIII. Chamber Coda — Mozart K. 581 · II. Larghetto" : mvt.title;
+      if (uc.title !== nextTitle) {
+        const titleEl = document.getElementById("welcomeFilmMvtTitle");
+        if (titleEl) titleEl.textContent = nextTitle;
+        uc.title = nextTitle;
       }
-      const scrubEl = document.getElementById("welcomeFilmScrub");
+      const capText = inMozartCodaUi
+        ? "Chamber Coda — W. A. Mozart, Clarinet Quintet in A major, K. 581 (II. Larghetto), performed by Vlad Weverbergh on Stadler basset clarinet with Terra Nova Collective. Explore the full unabridged sample essay or request a Guest invitation below."
+        : mvt.caption;
+      if (uc.capText !== capText) {
+        const capEl = document.getElementById("welcomeFilmCaption");
+        if (capEl) {
+          capEl.innerHTML = escapeHtml(capText).replace(/Model Collab Studio/g, '<span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span>');
+        }
+        uc.capText = capText;
+      }
+      const scrubEl = uc.scrubEl || (uc.scrubEl = document.getElementById("welcomeFilmScrub"));
       if (scrubEl) {
-        const pct = Math.max(0, Math.min(100, (t / Math.max(1, WELCOME_FILM_DURATION)) * 100));
-        scrubEl.style.setProperty("--scrub-pct", pct.toFixed(3) + "%");
-        scrubEl.setAttribute("aria-valuenow", t.toFixed(1));
+        const pctStr = Math.max(0, Math.min(100, (t / Math.max(1, WELCOME_FILM_DURATION)) * 100)).toFixed(2) + "%";
+        if (uc.pctStr !== pctStr) {
+          scrubEl.style.setProperty("--scrub-pct", pctStr);
+          uc.pctStr = pctStr;
+        }
+        const ariaNow = t.toFixed(1);
+        if (uc.ariaNow !== ariaNow) {
+          scrubEl.setAttribute("aria-valuenow", ariaNow);
+          uc.ariaNow = ariaNow;
+        }
       }
-      const timeEl = document.getElementById("welcomeFilmTime");
-      if (timeEl) {
-        const s = Math.floor(t);
-        const mm = Math.floor(s / 60);
-        const ss = String(s % 60).padStart(2, "0");
-        const totS = Math.floor(WELCOME_FILM_DURATION);
-        const totMm = Math.floor(totS / 60);
-        const totSs = String(totS % 60).padStart(2, "0");
-        timeEl.textContent = `${mm}:${ss} / ${totMm}:${totSs}`;
+      const s = Math.floor(t);
+      if (uc.secInt !== s) {
+        const timeEl = document.getElementById("welcomeFilmTime");
+        if (timeEl) {
+          const mm = Math.floor(s / 60);
+          const ss = String(s % 60).padStart(2, "0");
+          const totS = Math.floor(WELCOME_FILM_DURATION);
+          const totMm = Math.floor(totS / 60);
+          const totSs = String(totS % 60).padStart(2, "0");
+          timeEl.textContent = `${mm}:${ss} / ${totMm}:${totSs}`;
+        }
+        uc.secInt = s;
       }
-      document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
-        btn.classList.toggle("active", Number(btn.dataset.mvt) === mvtIdx);
-      });
-      const poster = document.getElementById("welcomeFilmPoster");
-      if (poster) poster.classList.toggle("playing", welcomeFilm.playing || t > 0.15);
-      const playTxt = document.getElementById("welcomeFilmPlayText");
-      const playIcon = document.getElementById("welcomeFilmPlayIcon");
-      if (playTxt) playTxt.textContent = welcomeFilm.playing ? "Pause" : (t >= WELCOME_FILM_DURATION - 0.2 ? "Replay" : "Play");
-      if (playIcon) {
-        playIcon.innerHTML = welcomeFilm.playing
-          ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
-          : '<polygon points="6,4 20,12 6,20"/>';
+      if (uc.activeMvt !== mvtIdx) {
+        document.querySelectorAll("#welcomeMovementsBar .welcome-mvt-btn").forEach((btn) => {
+          btn.classList.toggle("active", Number(btn.dataset.mvt) === mvtIdx);
+        });
+        uc.activeMvt = mvtIdx;
+      }
+      const posterActive = Boolean(welcomeFilm.playing || t > 0.15);
+      if (uc.posterActive !== posterActive) {
+        const poster = document.getElementById("welcomeFilmPoster");
+        if (poster) poster.classList.toggle("playing", posterActive);
+        uc.posterActive = posterActive;
+      }
+      const nextPlayTxt = welcomeFilm.playing ? "Pause" : (t >= WELCOME_FILM_DURATION - 0.2 ? "Replay" : "Play");
+      if (uc.playTxt !== nextPlayTxt) {
+        const playTxt = document.getElementById("welcomeFilmPlayText");
+        if (playTxt) playTxt.textContent = nextPlayTxt;
+        uc.playTxt = nextPlayTxt;
+      }
+      const isPlayingIcon = Boolean(welcomeFilm.playing);
+      if (uc.isPlayingIcon !== isPlayingIcon) {
+        const playIcon = document.getElementById("welcomeFilmPlayIcon");
+        if (playIcon) {
+          playIcon.innerHTML = isPlayingIcon
+            ? '<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>'
+            : '<polygon points="6,4 20,12 6,20"/>';
+        }
+        uc.isPlayingIcon = isPlayingIcon;
       }
       if (opts.deferCanvas) {
         if (!welcomeFilm.scrubCanvasRaf) {
@@ -18650,6 +18747,15 @@
         const na = welcomeFilm.narrAudio;
         if (welcomeFilm.narrLoadingMvt === curMvt || welcomeFilm.voiceScheduledMvt === curMvt) {
           welcomeFilm.t = Math.min(mvtEnd - tailSpanSec, welcomeFilm.t + dt * 0.35);
+        } else if (welcomeFilm.narrBufPlaying && welcomeFilm.audioCtx && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
+          const dur = welcomeFilm.narrBufDurationSec;
+          if (dur > 0.5) {
+            const curSec = Math.max(0, (welcomeFilm.audioCtx.currentTime - welcomeFilm.narrBufStartCtxTime) + welcomeFilm.narrBufStartOffsetSec);
+            const prog = Math.max(0, Math.min(1, curSec / dur));
+            welcomeFilm.t = mvtStart + prog * speechSpanSec;
+          } else {
+            welcomeFilm.t = Math.min(mvtEnd - tailSpanSec, welcomeFilm.t + dt * 0.85);
+          }
         } else if (na && welcomeFilm.activeNarrMvt === curMvt && welcomeFilm.narrEndedMvt !== curMvt) {
           if (na.seeking) {
             welcomeFilm.t = Math.min(mvtEnd - tailSpanSec, welcomeFilm.t + dt * 0.85);
@@ -18722,16 +18828,12 @@
         } catch {}
       }
 
-      // Preload target movement's narration blob immediately in RAM while keeping narrAudio strictly paused & hardware-muted
+      // Pre-decode target movement & next movement into Web Audio RAM buffers immediately
       if (welcomeFilm.voiceEnabled && !pos.inTail) {
-        resolveWelcomeNarrationUrl(pos.mvtIdx).then((url) => {
-          if (!url || tok !== welcomeFilm.sessionToken || !welcomeFilm.playing) return;
-          if (na && na.paused && welcomeFilm.activeNarrMvt === -1 && na.getAttribute("data-preloaded-url") !== url) {
-            na.src = url;
-            na.setAttribute("data-preloaded-url", url);
-            try { na.load(); } catch {}
-          }
-        }).catch(() => {});
+        resolveWelcomeNarrationBuffer(pos.mvtIdx).catch(() => {});
+        if (pos.mvtIdx + 1 <= WELCOME_MAX_MVT) {
+          resolveWelcomeNarrationBuffer(pos.mvtIdx + 1).catch(() => {});
+        }
       }
 
       const ma = welcomeFilm.mozartAudio;
@@ -18903,9 +19005,7 @@
             clearTimeout(welcomeFilm.voiceDelayTimer);
             welcomeFilm.voiceDelayTimer = 0;
           }
-          if (welcomeFilm.narrAudio && !welcomeFilm.narrAudio.paused) {
-            try { welcomeFilm.narrAudio.pause(); } catch {}
-          }
+          haltWelcomeNarrationSourceOnly();
           welcomeFilm.t = clientXToFilmTime(clientX);
           syncWelcomeFilmUi({ deferCanvas: true });
         };
@@ -22386,8 +22486,8 @@
 
     loadInitial();
     watchForAppUpdates();
-    setInterval(watchForAppUpdates, 4000);
-    setInterval(() => syncWorkspaceFromServer(), 4000);
+    setInterval(watchForAppUpdates, 8000);
+    setInterval(() => syncWorkspaceFromServer(), 10000);
     setInterval(() => { if (!isGuestLikeUser(state.user)) checkHostModelUpdates(false); }, 6 * 60 * 60 * 1000);
     // Prompt Talk-to-Text (Cloud Version + Local Version)
     (() => {
