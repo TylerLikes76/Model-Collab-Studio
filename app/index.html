@@ -16984,7 +16984,7 @@
         let ab = null;
         let mime = "audio/wav";
         try {
-          const r = await fetch(`/api/welcome-narration/${mvtIdx}?stream=1`);
+          const r = await fetch(`/api/welcome-narration/${mvtIdx}?stream=1&v=marin_u1`);
           if (r.ok) {
             mime = r.headers.get("content-type") || "audio/wav";
             const buf = await r.arrayBuffer();
