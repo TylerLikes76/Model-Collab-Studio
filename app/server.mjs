@@ -2,7 +2,7 @@
 /**
  * Model Collab Studio — Local zero-dependency multi-AI chat & projects web app server.
  * Drives your local `claude`, `codex`, and `agy` CLIs on your existing subscriptions.
- * Defaults: Gemini = Orchestrator (Neon) [upgradable to Carbon], Claude = Fable 5.2, ChatGPT = GPT-6.2 Astra.
+ * Defaults: Gemini = Carbon (Default Director), ChatGPT = GPT-6.3 Astra, Claude = Fable 5.2.
  * Saves all projects and chats in app/chats.json (viewable, movable, and deletable).
  */
 
@@ -205,7 +205,7 @@ const DEFAULT_SUBMODELS = {
   ergo: "ergo-1.0",
 };
 
-const PRIMARY_MODEL_KEYS = new Set(["gemini", "claude", "codex"]);
+const PRIMARY_MODEL_KEYS = new Set(["gemini", "codex", "claude"]);
 const PRIMARY_MID_STREAM_STALL_SECONDS = 180; // If partial text is already streaming, allow up to 3m silence before keeping partial
 const MIN_PARTIAL_RESPONSE_CHARS = 40;
 
@@ -550,8 +550,8 @@ function isNonCascadableModelFailure(resObj) {
 
 const MODEL_UPDATE_PROVIDERS = [
   { provider: "gemini", prefix: "google/", company: "Google (Gemini)" },
-  { provider: "claude", prefix: "anthropic/", company: "Anthropic (Claude)" },
   { provider: "codex", prefix: "openai/", company: "OpenAI (ChatGPT)" },
+  { provider: "claude", prefix: "anthropic/", company: "Anthropic (Claude)" },
   { provider: "mistral", prefix: "mistralai/", company: "Mistral" },
   { provider: "deepseek", prefix: "deepseek/", company: "DeepSeek" },
   { provider: "grok", prefix: "x-ai/", company: "xAI (Grok)" },
@@ -3025,8 +3025,8 @@ function extractChatEnsemble(chatObj) {
     for (const c of prCust) prModels.push(c.key);
     return {
       scope: "all3",
-      director: pr.director || "claude",
-      directorLabel: pr.director || "claude",
+      director: pr.director || "gemini",
+      directorLabel: pr.director || "gemini",
       models: prModels,
       labels: prModels,
       includeGemini: pr.includeGemini !== false,
@@ -6952,9 +6952,9 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const isExhaustive = depth === "exhaustive";
 
   const enabledCore = [];
-  if (includeClaude !== false) enabledCore.push("claude");
-  if (includeCodex !== false) enabledCore.push("codex");
   if (includeGemini !== false) enabledCore.push("gemini");
+  if (includeCodex !== false) enabledCore.push("codex");
+  if (includeClaude !== false) enabledCore.push("claude");
 
   const secondaryKeys = [];
   if (includeMistral) secondaryKeys.push("mistral");
@@ -6971,7 +6971,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const effectiveDirector = enabledCore.length > 0
     ? (enabledCore.includes(director) ? director : enabledCore[0])
     : (secondaryKeys.includes(director) ? director : (secondaryKeys[0] || director));
-  const directorName = primaryNameMap[effectiveDirector] || "Claude";
+  const directorName = primaryNameMap[effectiveDirector] || "Gemini";
   const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
   const peers = [...corePeers, ...secondaryKeys.filter((k) => k !== effectiveDirector)];
 
@@ -7250,7 +7250,7 @@ function buildStoppedProgressAssistantMessage({
     };
   }
 
-  const dirKey = (liveDir && liveDir.key) || (liveState && liveState.director) || (run && run.director) || "claude";
+  const dirKey = (liveDir && liveDir.key) || (liveState && liveState.director) || (run && run.director) || "gemini";
   const dirLabel = (liveDir && liveDir.label) || `${prettyName(dirKey)} (Director)`;
   const plannedPeers = Array.isArray(liveState && liveState.plannedPeers)
     ? liveState.plannedPeers
@@ -7455,8 +7455,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const customSecondaries = (Array.isArray(run.customSecondaries) ? run.customSecondaries : []).filter((c) => c && c.key && !disabledSet.has(c.key));
     const scope = (run.scope && run.scope !== "all3" && disabledSet.has(run.scope)) ? "all3" : (run.scope || "all3");
     const director = disabledSet.has(run.director)
-      ? (["claude", "codex", "gemini"].find((k) => !disabledSet.has(k)) || run.director || "claude")
-      : (run.director || "claude");
+      ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || run.director || "gemini")
+      : (run.director || "gemini");
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -8127,7 +8127,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       // If the initial Director was dropped by the user during Phase 1, fail over immediately before starting synthesis
       if (droppedAllKeys.has(activeDirector)) {
         bootedPrimaryKeys.add(activeDirector);
-        const phase1DirCandidates = ["claude", "codex", "gemini"].filter((k) =>
+        const phase1DirCandidates = ["gemini", "codex", "claude"].filter((k) =>
           !disabledSet.has(k) &&
           !droppedAllKeys.has(k) &&
           !bootedPrimaryKeys.has(k) &&
@@ -8206,7 +8206,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         }
         if (finalResult?.droppedByUser) droppedAllKeys.add(activeDirector);
         bootedPrimaryKeys.add(activeDirector);
-        const fallbackCandidates = ["claude", "codex", "gemini"].filter((k) =>
+        const fallbackCandidates = ["gemini", "codex", "claude"].filter((k) =>
           !disabledSet.has(k) &&
           !droppedAllKeys.has(k) &&
           !bootedPrimaryKeys.has(k) &&
@@ -8300,8 +8300,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const intendedEnsembleModels = [...new Set([
         activeDirector,
         ...(intendedIncludeGemini ? ["gemini"] : []),
-        ...(intendedIncludeClaude ? ["claude"] : []),
         ...(intendedIncludeCodex ? ["codex"] : []),
+        ...(intendedIncludeClaude ? ["claude"] : []),
         ...peerResults.map((r) => r.model).filter(Boolean),
       ])];
       const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
@@ -11600,16 +11600,16 @@ const server = http.createServer(async (req, res) => {
       }
       const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);
       authCtx.disabledModels = disabledSet;
-      const rawRouterKey = String(body.routerKey || "claude").trim();
+      const rawRouterKey = String(body.routerKey || "gemini").trim();
       const rawCandidates = Array.isArray(body.candidates) ? body.candidates : [];
       const candidates = rawCandidates
         .filter((c) => c && typeof c.key === "string" && c.key.trim() && !disabledSet.has(c.key.trim()))
         .map((c) => ({ key: c.key.trim(), label: String(c.label || c.key).trim() }));
       if (!candidates.length) {
         for (const fallbackCand of [
-          { key: "claude", label: "Claude" },
-          { key: "codex", label: "ChatGPT" },
           { key: "gemini", label: "Gemini" },
+          { key: "codex", label: "ChatGPT" },
+          { key: "claude", label: "Claude" },
         ]) {
           if (!disabledSet.has(fallbackCand.key)) candidates.push(fallbackCand);
         }
@@ -11710,10 +11710,10 @@ const server = http.createServer(async (req, res) => {
       const settings = loadSettings();
       const disabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
       authCtx.disabledModels = disabledSet;
-      const rawDirector = body.director || (lockedEns ? lockedEns.director : "claude");
-      const preferredDirector = ["claude", "codex", "gemini"].includes(rawDirector) ? rawDirector : "claude";
+      const rawDirector = body.director || (lockedEns ? lockedEns.director : "gemini");
+      const preferredDirector = ["gemini", "codex", "claude"].includes(rawDirector) ? rawDirector : "gemini";
       const director = disabledSet.has(preferredDirector)
-        ? (["claude", "codex", "gemini"].find((k) => !disabledSet.has(k)) || preferredDirector)
+        ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || preferredDirector)
         : preferredDirector;
       let scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
@@ -12040,7 +12040,7 @@ const server = http.createServer(async (req, res) => {
         }
         // If user dropped the Director while Phase 1 peers are still running, preview the new Director immediately in Task history
         if (live.director === modelKey && !live.modelControllers.has(modelKey)) {
-          const candKeys = ["claude", "codex", "gemini", ...(live.plannedPeers || [])].filter(
+          const candKeys = ["gemini", "codex", "claude", ...(live.plannedPeers || [])].filter(
             (k) => k && k !== modelKey && !live.droppedModels.has(k)
           );
           if (candKeys[0]) {
@@ -12917,7 +12917,7 @@ server.on("error", (err) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`\n  Model Collab Studio v${APP_VERSION} is running (auto-update enabled)!`);
-  console.log(`  Defaults: Gemini = Carbon | Claude = Fable 5.2 | ChatGPT = GPT-6.3 Astra`);
+  console.log(`  Defaults: Gemini = Carbon (Default Director) | ChatGPT = GPT-6.3 Astra | Claude = Fable 5.2`);
   console.log(`  On this Mac:  http://localhost:${PORT}`);
   const addrs = getNetworkAddresses();
   for (const a of addrs) {
@@ -12974,11 +12974,11 @@ function getWelcomeSampleEssayPayload() {
 
 const WELCOME_FILM_NARRATION_SCRIPTS = [
   "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.",
-  "Three fixed Primary Models, Claude, ChatGPT, and Gemini, always work together at the core of every prompt, while you choose one of them to serve as the Director. Afterward, six built-in Secondary specialists join the process: DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo, and the Secondary roster is infinitely customizable through OpenRouter with models such as Qwen, Llama, Gemma, Cohere, Phi, and Nemotron.",
+  "Three fixed Primary Models, Gemini, ChatGPT, and Claude, always work together at the core of every prompt, while you choose one of them to serve as the Director. Afterward, six built-in Secondary specialists join the process: DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo, and the Secondary roster is infinitely customizable through OpenRouter with models such as Qwen, Llama, Gemma, Cohere, Phi, and Nemotron.",
   "Within each consultation, Grok pressure-tests consensus blind spots and public counterarguments, with a single-click toggle whenever its natural voice is preferred. Perplexity grounds empirical claims in live web sources, while side-by-side comparison across rival architectures exposes unsupported claims immediately.",
   "Inside the workspace, a finished response is presented as a structured scholarly essay rather than a brief chat reply. At the top stands an essayistic title, subtitle, and framing thesis, followed by Part One's unified core synthesis under numbered headings, Part Two's comparison of where the Primary models diverge, and Secondary specialist critiques — with clickable cards at the bottom revealing each model's complete individual response.",
   "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among five collaboration modes — Ask team, Debate, Review, Brainstorm, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
-  "Model Collab Studio is available in two editions. The Cloud Version runs in any browser on phone, tablet, Mac, or PC through one OpenRouter key, hosting isolated private workspaces for invited Guests. The Local Version runs directly on a personal computer, uniting Claude, ChatGPT, and Gemini subscriptions with OpenRouter specialists — and Cloud Sync keeps both editions consolidated under the same email.",
+  "Model Collab Studio is available in two editions. The Cloud Version runs in any browser on phone, tablet, Mac, or PC through one OpenRouter key, hosting isolated private workspaces for invited Guests. The Local Version runs directly on a personal computer, uniting Gemini, ChatGPT, and Claude subscriptions with OpenRouter specialists, and Cloud Sync keeps both editions consolidated under the same email.",
   "Alongside invited Guest accounts, the entire platform is published under the MIT open-source license on GitHub. Anyone can download the source files to run a private Local Version on Mac or PC in minutes, or deploy an independent Cloud Version on Render with an OpenRouter key to host a new circle of Guests.",
   "Every Host and Guest works inside a private chamber where conversations, archives, and exports remain completely isolated by default. Visitors can sign in or request a Guest invitation right on this page, explore the full sample essay below, or follow the step-by-step GitHub guide to launch an independent studio.",
 ];

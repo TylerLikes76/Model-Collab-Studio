@@ -6,7 +6,7 @@ Model Collab Studio is an open-source (MIT) multi-agent AI research and collabor
 
 ## Model Lineup
 
-- **Primary Models (Symposium Core & Directors):** **Gemini**, **Claude**, and **ChatGPT**. Any Primary Model can chair the session as **Director**, or run solo.
+- **Primary Models (Symposium Core & Directors):** **Gemini** (Default Director), **ChatGPT**, and **Claude**. Any Primary Model can chair the session as **Director**, or run solo.
 - **Built-In Secondary Models (Specialist Consultants):** **Mistral** (Continental European historical, literary, philosophical, and multilingual lens), **DeepSeek** (non-Western perspective), **Grok** (contrarian & public-discourse angle), **Perplexity** (live web fact-checking & citations), **Kimi** (long-manuscript synthesis & coding), and **Amazon Ergo** (systems engineering & formal logic)—plus one-click or custom addition of any model available on OpenRouter.
 
 ## Key Capabilities
