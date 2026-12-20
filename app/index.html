@@ -2722,20 +2722,15 @@
     .pdf-bottom-close {
       position: fixed;
       right: max(16px, env(safe-area-inset-right));
-      bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px));
-      width: 26.4px;
-      height: 26.4px;
-      min-width: 26.4px;
-      max-width: 26.4px;
-      min-height: 26.4px;
-      max-height: 26.4px;
+      bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+      height: 36px;
       box-sizing: border-box;
-      padding: 0;
-      border-radius: 50%;
-      border: 1px solid #cbd5e1;
+      padding: 0 15px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.22);
       background: #1e293b;
       color: #ffffff;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 700;
       line-height: 1;
       box-shadow: 0 6px 20px rgba(0,0,0,0.28);
@@ -2743,6 +2738,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      gap: 5px;
       z-index: 75;
     }
     .pdf-bottom-close:hover { background: #0f172a; }
@@ -6878,7 +6874,7 @@
     <div class="pdf-body">
       <div class="pdf-sheet" id="pdfModalSheet"></div>
     </div>
-    <button type="button" class="pdf-bottom-close" id="pdfBottomCloseBtn" aria-label="Close PDF" title="Close PDF">✕</button>
+    <button type="button" class="pdf-bottom-close" id="pdfBottomCloseBtn" aria-label="Exit PDF" title="Exit">✕ Exit</button>
   </div>
 
   <div class="overlay-modal" id="archiveModal">
@@ -11194,7 +11190,8 @@
         try {
           let blob = null;
           if (isMobileTouchDevice() && pdfUrl) {
-            const resp = await fetch(pdfUrl, { credentials: "same-origin" });
+            const rawPdfUrl = pdfUrl + (pdfUrl.includes("?") ? "&" : "?") + "raw=1";
+            const resp = await fetch(rawPdfUrl, { credentials: "same-origin" });
             if (resp.ok) blob = await resp.blob();
           } else {
             blob = await buildExactScreenPdfBlob({
@@ -11366,8 +11363,9 @@
       const fileName = makeSafePdfFileName(ctx.title);
       const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
       if (isMobileTouchDevice()) {
-        const openOrDl = ctx.pdfUrl || dlUrl;
-        sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, openOrDl);
+        if (ctx.chatId) { try { sessionStorage.setItem("mc_restore_chat", ctx.chatId); } catch {} }
+        const readerFallback = buildPrintDocUrl(ctx.msg, ctx.msgIndex, ctx.includePanelists, false, ctx.chatId);
+        sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, readerFallback);
         return;
       }
       let blob = ctx.cachedBlob;
@@ -11821,7 +11819,8 @@
       if (mobile) {
         if (state.chatId) { try { sessionStorage.setItem("mc_restore_chat", state.chatId); } catch {} }
         const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
-        sharePrewarmedEntryOnMobile(fullTitle, cached ? cached.file : null, cached ? cached.blob : null, fileName, pdfUrl || pdfDownloadFallbackUrl);
+        const readerFallback = buildPrintDocUrl(msg, msgIndex, effIncludePanelists, false, state.chatId || "");
+        sharePrewarmedEntryOnMobile(fullTitle, cached ? cached.file : null, cached ? cached.blob : null, fileName, readerFallback);
         return;
       }
 

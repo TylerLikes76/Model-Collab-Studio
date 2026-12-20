@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2.3";
+const APP_VERSION = "4.2.4";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -12570,6 +12570,7 @@ const server = http.createServer(async (req, res) => {
       };
       const pdfQuery = new URLSearchParams(url.searchParams);
       pdfQuery.delete("autoprint");
+      pdfQuery.set("raw", "1");
       const inlinePdfHref = `/api/pdf?${pdfQuery.toString()}`;
       pdfQuery.set("download", "1");
       const dlPdfHref = `/api/pdf?${pdfQuery.toString()}`;
@@ -12580,9 +12581,9 @@ const server = http.createServer(async (req, res) => {
           .mc-print-bar {
             position: sticky; top: 0; z-index: 999;
             display: flex; align-items: center; justify-content: space-between; gap: 8px;
-            padding: max(10px, env(safe-area-inset-top)) 14px 10px 14px;
+            padding: max(12px, calc(env(safe-area-inset-top) + 8px)) 14px 11px 14px;
             margin: -12px -12px 20px -12px;
-            background: rgba(247, 246, 242, 0.96);
+            background: rgba(247, 246, 242, 0.97);
             backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
             border-bottom: 1px solid #e2ded5;
             font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -12593,42 +12594,76 @@ const server = http.createServer(async (req, res) => {
             text-decoration: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
           }
           .mc-pbtn.primary { background: #2557a7; border-color: #2557a7; color: #ffffff; }
-          .mc-print-wrap { max-width: 760px; margin: 0 auto; padding: 12px 16px 48px; }
-          @media print { .mc-print-bar { display: none !important; } .mc-print-wrap { max-width: none; padding: 0; } }
+          .mc-pbtn.close-x { padding: 7px 11px; font-weight: 700; }
+          .mc-float-exit {
+            position: fixed;
+            right: max(16px, env(safe-area-inset-right));
+            bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+            z-index: 1000;
+            appearance: none; border: 1px solid rgba(255,255,255,0.22);
+            background: #1e293b; color: #ffffff;
+            font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: 13px; font-weight: 700; padding: 9px 15px; border-radius: 999px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.26); cursor: pointer;
+            display: inline-flex; align-items: center; gap: 6px;
+          }
+          .mc-print-wrap { max-width: 760px; margin: 0 auto; padding: 12px 16px 76px; }
+          @media print { .mc-print-bar, .mc-float-exit { display: none !important; } .mc-print-wrap { max-width: none; padding: 0; } }
         </style>
         <div class="mc-print-bar">
-          <button type="button" class="mc-pbtn" id="mcBackBtn">← Back</button>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" class="mc-pbtn" id="mcBackBtn">← Exit</button>
+          <div style="display:flex;gap:7px;align-items:center;">
             <button type="button" class="mc-pbtn primary" id="mcDoPrintBtn">Print</button>
-            <a class="mc-pbtn" id="mcSavePdfLink" href="${dlPdfHref}" download="${escapeHtmlServer(filename)}">Save PDF</a>
+            <button type="button" class="mc-pbtn" id="mcSavePdfBtn">Save PDF</button>
+            <button type="button" class="mc-pbtn close-x" id="mcTopXBtn" aria-label="Exit">✕</button>
           </div>
-        </div>`;
+        </div>
+        <button type="button" class="mc-float-exit" id="mcFloatExitBtn" aria-label="Exit PDF view">✕ Exit</button>`;
       const helperScript = `<script>
         (function(){
           var pdfFile = null;
+          var pdfBlob = null;
           var fname = ${JSON.stringify(filename)};
           var inlineUrl = ${JSON.stringify(inlinePdfHref)};
           var dlUrl = ${JSON.stringify(dlPdfHref)};
-          fetch(inlineUrl, { credentials: "same-origin" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){
-            if (b) { try { pdfFile = new File([b], fname, { type: "application/pdf" }); } catch(e){} }
-          }).catch(function(){});
-          document.getElementById("mcBackBtn").onclick = function(){
-            if (window.history.length > 1) { window.history.back(); } else { window.location.href = "/"; }
-          };
-          function shareOrDownloadPdf(e) {
+          var targetChatId = ${JSON.stringify(chatId)};
+          var pdfPromise = fetch(inlineUrl, { credentials: "same-origin" }).then(function(r){ return r.ok ? r.blob() : null; }).then(function(b){
+            if (b) {
+              pdfBlob = b;
+              try { pdfFile = new File([b], fname, { type: "application/pdf" }); } catch(e){}
+            }
+            return pdfFile;
+          }).catch(function(){ return null; });
+          function exitBackToChat() {
+            try { if (targetChatId) sessionStorage.setItem("mc_restore_chat", targetChatId); } catch(e){}
+            window.location.replace("/");
+          }
+          document.getElementById("mcBackBtn").onclick = exitBackToChat;
+          document.getElementById("mcTopXBtn").onclick = exitBackToChat;
+          document.getElementById("mcFloatExitBtn").onclick = exitBackToChat;
+          function triggerShareSheet() {
             if (pdfFile && navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-              if (e) e.preventDefault();
-              navigator.share({ files: [pdfFile] }).catch(function(err){
-                if (!err || err.name !== "AbortError") window.location.href = dlUrl;
-              });
+              navigator.share({ files: [pdfFile] }).catch(function(){});
+              return true;
+            }
+            if (pdfBlob) {
+              var u = URL.createObjectURL(pdfBlob);
+              var a = document.createElement("a");
+              a.href = u; a.download = fname; document.body.appendChild(a); a.click(); a.remove();
+              setTimeout(function(){ try { URL.revokeObjectURL(u); } catch(e){} }, 30000);
               return true;
             }
             return false;
           }
-          document.getElementById("mcSavePdfLink").onclick = function(e){ shareOrDownloadPdf(e); };
-          document.getElementById("mcDoPrintBtn").onclick = function(e){
+          var saveBtn = document.getElementById("mcSavePdfBtn");
+          saveBtn.onclick = function(){
+            if (triggerShareSheet()) return;
+            saveBtn.textContent = "Ready — Tap to Save";
+            pdfPromise.then(function(){ saveBtn.textContent = "Tap to Save PDF"; });
+          };
+          document.getElementById("mcDoPrintBtn").onclick = function(){
             if (window.navigator && window.navigator.standalone === true) {
-              if (!shareOrDownloadPdf(e)) window.location.href = dlUrl;
+              if (!triggerShareSheet()) pdfPromise.then(function(){ saveBtn.textContent = "Tap to Save / Print"; });
               return;
             }
             window.print();
@@ -12645,6 +12680,17 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && url.pathname === "/api/pdf") {
+      const isRawFetch = url.searchParams.get("raw") === "1";
+      const uaHeader = String(req.headers["user-agent"] || "");
+      const destHeader = String(req.headers["sec-fetch-dest"] || "");
+      const acceptHeader = String(req.headers["accept"] || "");
+      if (!isRawFetch && /iPhone|iPad|iPod|Android/i.test(uaHeader) && (destHeader === "document" || acceptHeader.includes("text/html"))) {
+        const redirParams = new URLSearchParams(url.searchParams);
+        redirParams.delete("download");
+        res.writeHead(302, { Location: `/api/print-doc?${redirParams.toString()}`, "Cache-Control": "no-store" });
+        res.end();
+        return;
+      }
       const chatId = String(url.searchParams.get("chatId") || "").trim();
       const msgId = String(url.searchParams.get("msgId") || "").trim();
       const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
