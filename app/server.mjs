@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2.4";
+const APP_VERSION = "4.2.5";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -7250,8 +7250,10 @@ function buildStoppedProgressAssistantMessage({
     };
   }
 
+  const isSophistStop = mode === "sophist";
+  const dirRoleWord = isSophistStop ? "First Speaker" : "Director";
   const dirKey = (liveDir && liveDir.key) || (liveState && liveState.director) || (run && run.director) || "gemini";
-  const dirLabel = (liveDir && liveDir.label) || `${prettyName(dirKey)} (Director)`;
+  const dirLabel = (liveDir && liveDir.label) || `${prettyName(dirKey)} (${dirRoleWord})`;
   const plannedPeers = Array.isArray(liveState && liveState.plannedPeers)
     ? liveState.plannedPeers
     : Object.keys(mergedPeers);
@@ -7261,7 +7263,68 @@ function buildStoppedProgressAssistantMessage({
   let essayTitle = "";
   let essaySubtitle = "";
   let mainText = "";
-  if (liveDirText) {
+  const sState = (liveState && liveState.sophistState) || (run && run.sophistState) || null;
+  if (isSophistStop && (sState || liveDirText || respondingPeers.length > 0)) {
+    const cleanHeadingText = (raw) => {
+      let t = stripMediaTags(String(raw || "")).trim();
+      const hm = t.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+      if (hm) {
+        if (!essayTitle && depth !== "brief") {
+          const full = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+          const cIdx = full.indexOf(": ");
+          if (cIdx >= 3 && full.length - cIdx - 2 >= 3) {
+            essayTitle = full.slice(0, cIdx).trim();
+            essaySubtitle = full.slice(cIdx + 2).trim();
+          } else {
+            essayTitle = full;
+          }
+        }
+        t = t.slice(hm[0].length).trim();
+      }
+      return t;
+    };
+    const openerCleanLbl = String(dirLabel).replace(/\s*\((?:First Speaker|Director)[^)]*\)\s*$/i, "").trim() || prettyName(dirKey);
+    const roundsOut = [];
+    const r1Txt = (sState && sState.round1 && sState.round1.text) ? cleanHeadingText(sState.round1.text) : (!sState?.round1 && liveDirText ? cleanHeadingText(liveDirText) : "");
+    if (r1Txt) {
+      roundsOut.push(`## Round I — Opening Case\n\n### ${openerCleanLbl} *(First Speaker)*${(!sState?.round1 && liveDirText) ? " *(partial)*" : ""}\n\n${r1Txt}`);
+    }
+    const r2Entries = [];
+    for (const k of allPeerKeys) {
+      const savedR2 = sState && sState.round2 && sState.round2[k];
+      const liveP = !savedR2 && (!sState || !sState.round3) ? mergedPeers[k] : null;
+      const item = (savedR2 && savedR2.text) ? savedR2 : liveP;
+      if (item && item.text) {
+        r2Entries.push(`### ${item.label || prettyName(k)}${item.partial ? " *(partial)*" : ""}\n\n${cleanHeadingText(item.text)}`);
+      }
+    }
+    if (r2Entries.length) {
+      roundsOut.push(`## Round II — Disproof & Contrary Cases\n\n${r2Entries.join("\n\n")}`);
+    }
+    const r3Txt = (sState && sState.round3 && sState.round3.text)
+      ? cleanHeadingText(sState.round3.text)
+      : (sState && sState.round1 && !sState.round3 && liveDirText ? cleanHeadingText(liveDirText) : "");
+    if (r3Txt) {
+      roundsOut.push(`## Round III — First Speaker’s Rejoinder\n\n### ${openerCleanLbl} *(First Speaker)*${(!sState?.round3 && liveDirText) ? " *(partial)*" : ""}\n\n${r3Txt}`);
+    }
+    const r4Entries = [];
+    if (sState && (sState.round3 || (sState.round4 && Object.keys(sState.round4).length))) {
+      for (const k of allPeerKeys) {
+        const savedR4 = sState.round4 && sState.round4[k];
+        const liveP4 = (!savedR4 && sState.round3 && liveState?.livePartials?.[k]) ? liveState.livePartials[k] : null;
+        const item = (savedR4 && savedR4.text) ? savedR4 : liveP4;
+        if (item && item.text) {
+          r4Entries.push(`### ${item.label || prettyName(k)}${item.partial ? " *(partial)*" : ""}\n\n${cleanHeadingText(item.text)}`);
+        }
+      }
+    }
+    if (r4Entries.length) {
+      roundsOut.push(`## Round IV — Closing Counter-Rebuttals\n\n${r4Entries.join("\n\n")}`);
+    }
+    mainText = roundsOut.length
+      ? `${roundsOut.join("\n\n")}\n\n*(Stopped early — showing Sophist clash progress captured so far.)*`
+      : `*(Stopped early before any model produced output.)*`;
+  } else if (liveDirText) {
     const m = liveDirText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
     if (m && depth !== "brief") {
       const full = m[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").trim();
@@ -7487,8 +7550,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       let lastProgressEmitAt = 0;
       const modelStartAt = Date.now();
       const roleForLive = String(mOpts?.role || "primary");
+      const leadRoleTag = mode === "sophist" ? "First Speaker" : "Director";
       const liveLabelInit = roleForLive === "director"
-        ? `${prettyProviderName(mKey)} (Director)`
+        ? `${prettyProviderName(mKey)} (${leadRoleTag})`
         : prettyProviderName(mKey);
       const liveInit = activeRunLiveState.get(chatId);
       if (liveInit && liveInit.droppedModels instanceof Set && liveInit.droppedModels.has(mKey)) {
@@ -7579,17 +7643,17 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           const live = activeRunLiveState.get(chatId);
           if (live) {
             if ((String(mOpts?.role || "") === "director" || String(mOpts?.role || "") === "solo") && live.liveDirector?.key === info.model) {
-              live.liveDirector.label = String(mOpts?.role || "") === "director" ? `${info.displayName} · ${info.toSubmodel} (Director)` : info.toLabel;
+              live.liveDirector.label = String(mOpts?.role || "") === "director" ? `${info.displayName} · ${info.toSubmodel} (${leadRoleTag})` : info.toLabel;
             } else if (live.livePartials[info.model]) {
               live.livePartials[info.model].label = info.toLabel;
             }
           }
           const role = String(mOpts?.role || "primary");
           const roleLabel = role === "director"
-            ? `${info.displayName} · ${info.toSubmodel} (Director)`
+            ? `${info.displayName} · ${info.toSubmodel} (${leadRoleTag})`
             : info.toLabel;
           const fromLabel = role === "director"
-            ? `${info.displayName} · ${info.fromSubmodel} (Director)`
+            ? `${info.displayName} · ${info.fromSubmodel} (${leadRoleTag})`
             : `${info.displayName} · ${info.fromSubmodel}`;
           const stepText = `${fromLabel} ${info.reason || "unresponsive"} — switching to ${roleLabel}...`;
           emit("model_fallback", {
@@ -7845,7 +7909,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         models: [],
       });
       emit("status", { step: `Asking ${singleLabel}...` });
-      const fullPrompt = `${historyContext}Current user message:\n${prompt}${
+      const soloSophistLead = mode === "sophist"
+        ? "SOPHIST BRIEF: Argue like a master classical Greek sophist fighting to win the arena of persuasion rather than seeking neutral balance. Stake out a bold, unmistakable thesis on the user's prompt according to your own lights and mount the strongest, sharpest, most persuasive rhetorical case possible for it — zero committee hedging ('on the one hand / on the other hand').\n\n"
+        : "";
+      const fullPrompt = `${soloSophistLead}${historyContext}Current user message:\n${prompt}${
         fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""
       }${depthInstruction(depth)}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}`;
       modelsUsedKeys = [scope];
@@ -7931,6 +7998,765 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           totalElapsedMs: soloElapsed,
           director: { key: scope, label: finalSoloLabel, role: "solo", phase: "done", elapsedMs: result.elapsedMs || soloElapsed },
           models: [],
+        },
+        timestamp: new Date().toISOString(),
+      };
+    } else if (mode === "sophist") {
+      const enabledCore = [];
+      if (includeGemini !== false) enabledCore.push("gemini");
+      if (includeCodex !== false) enabledCore.push("codex");
+      if (includeClaude !== false) enabledCore.push("claude");
+
+      const secondaryKeys = [];
+      if (includeMistral) secondaryKeys.push("mistral");
+      if (includeDeepSeek) secondaryKeys.push("deepseek");
+      if (includeGrok) secondaryKeys.push("grok");
+      if (includePerplexity) secondaryKeys.push("perplexity");
+      if (includeKimi) secondaryKeys.push("kimi");
+      if (includeErgo) secondaryKeys.push("ergo");
+      for (const ck of Object.keys(customSecMap)) secondaryKeys.push(ck);
+
+      const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+      const shortNames = {
+        gemini: "Gemini",
+        codex: "ChatGPT",
+        claude: "Claude",
+        mistral: "Mistral",
+        deepseek: "DeepSeek",
+        grok: "Grok",
+        perplexity: "Perplexity",
+        kimi: "Kimi",
+        ergo: "Amazon Ergo",
+      };
+      for (const [ck, cObj] of Object.entries(customSecMap)) {
+        shortNames[ck] = cObj.label || cObj.modelId || ck;
+      }
+      const shortModelName = (k) => shortNames[k] || k;
+
+      const allRosterKeys = [...enabledCore, ...secondaryKeys].filter((k) => !disabledSet.has(k));
+      const savedSophist = (run.sophistState && typeof run.sophistState === "object") ? run.sophistState : {};
+      let activeOpener = (savedSophist.openerKey && allRosterKeys.includes(savedSophist.openerKey) && !initialDroppedSet.has(savedSophist.openerKey))
+        ? savedSophist.openerKey
+        : (enabledCore.includes(director) && !initialDroppedSet.has(director))
+        ? director
+        : (allRosterKeys.find((k) => !initialDroppedSet.has(k)) || enabledCore[0] || secondaryKeys[0] || director);
+      let challengers = allRosterKeys.filter((k) => k !== activeOpener);
+
+      const workingSubmodels = { ...submodels };
+      let r1Result = (savedSophist.round1 && savedSophist.round1.ok && savedSophist.openerKey === activeOpener)
+        ? { ...savedSophist.round1 }
+        : null;
+      if (r1Result && r1Result.submodelKey) workingSubmodels[activeOpener] = r1Result.submodelKey;
+
+      const r2Map = {};
+      if (savedSophist.round2 && typeof savedSophist.round2 === "object") {
+        for (const [k, v] of Object.entries(savedSophist.round2)) {
+          if (v && !disabledSet.has(k) && k !== activeOpener) {
+            r2Map[k] = { ...v };
+            if (v.ok && v.submodelKey) workingSubmodels[k] = v.submodelKey;
+          }
+        }
+      }
+      let r3Result = (savedSophist.round3 && savedSophist.round3.ok && savedSophist.openerKey === activeOpener)
+        ? { ...savedSophist.round3 }
+        : null;
+      if (r3Result && r3Result.submodelKey) workingSubmodels[activeOpener] = r3Result.submodelKey;
+
+      const r4Map = {};
+      if (savedSophist.round4 && typeof savedSophist.round4 === "object") {
+        for (const [k, v] of Object.entries(savedSophist.round4)) {
+          if (v && !disabledSet.has(k) && k !== activeOpener) {
+            r4Map[k] = { ...v };
+            if (v.ok && v.submodelKey) workingSubmodels[k] = v.submodelKey;
+          }
+        }
+      }
+
+      const formatOpenerLabel = (oKey, fellBackFromLabel = "") => {
+        if (customSecMap[oKey]) {
+          return `${customSecMap[oKey].label || customSecMap[oKey].modelId} (First Speaker)`;
+        }
+        const oSub = resolveSubmodel(oKey, workingSubmodels[oKey] || submodels[oKey]);
+        const baseName = shortModelName(oKey);
+        return fellBackFromLabel
+          ? `${baseName} · ${oSub.label} (First Speaker, fallback from ${fellBackFromLabel})`
+          : `${baseName} · ${oSub.label} (First Speaker)`;
+      };
+      const formatSpeakerHeading = (mKey, resObj = null) => {
+        const rawLbl = (resObj && resObj.label)
+          ? String(resObj.label).replace(/\s*\((?:First Speaker|Director)[^)]*\)\s*$/i, "").trim()
+          : "";
+        if (rawLbl) return rawLbl;
+        if (customSecMap[mKey]) return customSecMap[mKey].label || customSecMap[mKey].modelId;
+        const mSub = resolveSubmodel(mKey, workingSubmodels[mKey] || submodels[mKey]);
+        return `${shortModelName(mKey)} · ${mSub.label}`;
+      };
+      const sanitizeSophistSpeechBody = (rawText) => {
+        let s = mediaReq.needed ? stripMediaTags(String(rawText || "")) : String(rawText || "");
+        s = s.trim();
+        // Strip accidental echoed top-level round/speaker heading on line 1
+        s = s.replace(/^\s*#{1,3}\s+(?:Round\s+[I1-4V]+\b[^\n]*|(?:Opening Case|Rejoinder|Counter-Rebuttal|Disproof)[^\n]*)\n+/i, "").trim();
+        // Demote any stray H1 or H2 headings inside an individual speech to H4 so Round (H2) and Speaker (H3) hierarchy stays crisp
+        s = s.replace(/^#{1,2}\s+/gm, "#### ");
+        return s.trim();
+      };
+
+      const liveRef = activeRunLiveState.get(chatId);
+      const syncLiveSophistState = () => {
+        const lr = activeRunLiveState.get(chatId);
+        if (lr) {
+          lr.director = activeOpener;
+          lr.plannedPeers = [...challengers];
+          lr.sophistState = {
+            openerKey: activeOpener,
+            round1: r1Result,
+            round2: { ...r2Map },
+            round3: r3Result,
+            round4: { ...r4Map },
+          };
+          const mergedForLive = {};
+          for (const k of challengers) {
+            if (r4Map[k] && r2Map[k]?.ok && r4Map[k]?.ok) {
+              mergedForLive[k] = {
+                ...r4Map[k],
+                elapsedMs: Number(r2Map[k].elapsedMs || 0) + Number(r4Map[k].elapsedMs || 0),
+                text: `### Round II — Disproof & Contrary Case\n\n${sanitizeSophistSpeechBody(r2Map[k].text)}\n\n### Round IV — Closing Counter-Rebuttal\n\n${sanitizeSophistSpeechBody(r4Map[k].text)}`,
+              };
+            } else if (r2Map[k]) {
+              mergedForLive[k] = r2Map[k];
+            }
+          }
+          lr.completedMap = mergedForLive;
+        }
+      };
+      const persistSophistCheckpoint = () => {
+        syncLiveSophistState();
+        saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.sophistState = {
+              openerKey: activeOpener,
+              round1: r1Result,
+              round2: { ...r2Map },
+              round3: r3Result,
+              round4: { ...r4Map },
+            };
+          }
+        }, user);
+      };
+      if (liveRef) syncLiveSophistState();
+
+      const pauseSophistOnNetworkLoss = (reasonText) => {
+        const savedLabels = [
+          ...(r1Result?.ok ? [`${formatSpeakerHeading(activeOpener, r1Result)} (Round I)`] : []),
+          ...Object.values(r2Map).filter((x) => x && x.ok).map((x) => `${x.label} (Round II)`),
+          ...(r3Result?.ok ? [`${formatSpeakerHeading(activeOpener, r3Result)} (Round III)`] : []),
+          ...Object.values(r4Map).filter((x) => x && x.ok).map((x) => `${x.label} (Round IV)`),
+        ];
+        const savedPrefix = savedLabels.length ? `Saved ${savedLabels.length} completed Sophist ${savedLabels.length === 1 ? "speech" : "speeches"}. ` : "";
+        const fullReason = `${savedPrefix}${reasonText}`;
+        const updated = saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.sophistState = {
+              openerKey: activeOpener,
+              round1: r1Result,
+              round2: { ...r2Map },
+              round3: r3Result,
+              round4: { ...r4Map },
+            };
+            c.pendingRun.status = "paused";
+            c.pendingRun.pauseReason = fullReason;
+          }
+        }, user);
+        emit("paused", {
+          chatId,
+          reason: fullReason,
+          savedLabels,
+          pendingRun: updated?.chat?.pendingRun || null,
+        });
+        if (!res.writableEnded) res.end();
+      };
+
+      const emitSophistPlanSnapshot = (openerPhase, peerMapForStatus) => {
+        emit("plan", {
+          chatId: chat.id,
+          mode,
+          depth,
+          scope: "all3",
+          fileCount: (files || []).length,
+          director: {
+            key: activeOpener,
+            label: formatOpenerLabel(activeOpener, r3Result?.fellBackFrom || r1Result?.fellBackFrom || ""),
+            role: "director",
+            phase: openerPhase,
+          },
+          models: challengers.map((pKey) => {
+            const droppedNow = Boolean(activeRunLiveState.get(chatId)?.droppedModels?.has(pKey) || initialDroppedSet.has(pKey) || r2Map[pKey]?.droppedByUser || r4Map[pKey]?.droppedByUser);
+            const rec = peerMapForStatus ? peerMapForStatus[pKey] : null;
+            return {
+              key: pKey,
+              label: r4Map[pKey]?.label || r2Map[pKey]?.label || prettyProviderName(pKey),
+              role: secSet.has(pKey) ? "secondary" : "primary",
+              status: droppedNow
+                ? "dropped"
+                : rec
+                ? (rec.bootedForTimeout ? "booted" : (rec.ok ? "done" : "error"))
+                : "waiting",
+              partial: Boolean(rec?.partial),
+              bootLimitSec: Number(rec?.bootLimitSec || 0),
+              elapsedMs: (Number(r2Map[pKey]?.elapsedMs || 0) + Number(r4Map[pKey]?.elapsedMs || 0)) || Number(rec?.elapsedMs || 0),
+            };
+          }),
+        });
+      };
+
+      const fullTask = `${historyContext}Current user message:\n${prompt}${fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""}`;
+      const lengthNote = depthInstruction(depth);
+      const bootedOpenerKeys = new Set();
+
+      emitSophistPlanSnapshot(r1Result ? "done" : "synthesizing", r2Map);
+
+      // ── ROUND I: FIRST SPEAKER'S OPENING CASE ──────────────────────────────
+      if (!r1Result) {
+        const buildRound1Prompt = (openerKey) => {
+          const oShort = shortModelName(openerKey);
+          const rivalNames = challengers.filter((k) => k !== openerKey).map(shortModelName);
+          const rivalClause = rivalNames.length
+            ? ` against ${rivalNames.join(", ")}`
+            : "";
+          return (
+            `You are ${oShort}, chosen to speak FIRST in a four-round SOPHIST rhetorical clash${rivalClause}.\n\n` +
+            `SOPHIST ARENA RULES ("EACH MODEL FOR ITSELF" — ZERO SYNTHESIS):\n` +
+            `- Unlike normal collaborative modes, there is NO synthesizing Director and NO search for polite compromise. Like the classical Greek sophists who prized rhetorical mastery and persuasion above all else, your goal is to WIN the battle of persuasion.\n` +
+            `- Respond fully to the user's prompt according to your own lights, staking out a clear, bold, unmistakable thesis or approach and building the most forceful, persuasive rhetorical case possible for it.\n` +
+            `- Do NOT hedge with bland committee prose ("on the one hand / on the other hand"). Commit completely to your strongest vision, marshal concrete evidence, sharp logic, vivid framing, and rhetorical force, and fortify your flanks — because every other model is about to read your Opening Case with one twofold job: to disprove you and champion a contrary approach.${lengthNote}${peerMediaHint}${ESSAY_TITLE_INSTRUCTION}\n\n` +
+            `${fullTask}`
+          );
+        };
+
+        let openerLbl = formatOpenerLabel(activeOpener);
+        const r1Step = `Round I of IV · ${formatSpeakerHeading(activeOpener)} is presenting the Opening Case...`;
+        emit("synth_start", { directorKey: activeOpener, directorLabel: openerLbl, step: r1Step });
+        emit("status", { step: r1Step });
+
+        let r1Attempt = await runModelWithPrimaryGuard(
+          activeOpener,
+          buildRound1Prompt(activeOpener),
+          workingSubmodels[activeOpener] || submodels[activeOpener],
+          timeoutSec,
+          runAuthCtx,
+          fileImages,
+          customSecMap[activeOpener] || null,
+          { depth, role: "director", attachedBytes }
+        );
+
+        while (!r1Attempt.ok && !cancelledChats.has(chatId) && !stoppedForProgressChats.has(chatId)) {
+          if (isNetworkError(r1Attempt.text) && !r1Attempt.bootedForTimeout) {
+            pauseSophistOnNetworkLoss(`Connection lost while ${formatSpeakerHeading(activeOpener)} was presenting Round I — reconnect Wi-Fi to continue.`);
+            return;
+          }
+          bootedOpenerKeys.add(activeOpener);
+          const liveDropped = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+          if (r1Attempt.droppedByUser) liveDropped.add(activeOpener);
+          const nextCandidates = challengers.filter((k) => !bootedOpenerKeys.has(k) && !liveDropped.has(k) && !disabledSet.has(k));
+          // Prefer a surviving Primary Model first
+          nextCandidates.sort((a, b) => Number(PRIMARY_MODEL_KEYS.has(b)) - Number(PRIMARY_MODEL_KEYS.has(a)));
+          const nextOpener = nextCandidates[0];
+          if (!nextOpener) {
+            break;
+          }
+          const prevLabel = formatSpeakerHeading(activeOpener, r1Attempt);
+          const failReason = r1Attempt.droppedByUser ? "was dropped" : "did not respond";
+          activeOpener = nextOpener;
+          challengers = challengers.filter((k) => k !== activeOpener);
+          openerLbl = formatOpenerLabel(activeOpener);
+          emitSophistPlanSnapshot("synthesizing", r2Map);
+          const failoverStep = `${prevLabel} ${failReason}. Round I of IV · ${formatSpeakerHeading(activeOpener)} taking the podium as First Speaker...`;
+          emit("synth_start", { directorKey: activeOpener, directorLabel: openerLbl, step: failoverStep });
+          emit("status", { step: failoverStep });
+          r1Attempt = await runModelWithPrimaryGuard(
+            activeOpener,
+            buildRound1Prompt(activeOpener),
+            workingSubmodels[activeOpener] || submodels[activeOpener],
+            timeoutSec,
+            runAuthCtx,
+            fileImages,
+            customSecMap[activeOpener] || null,
+            { depth, role: "director", attachedBytes }
+          );
+        }
+
+        if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+        r1Result = r1Attempt;
+        if (r1Result && r1Result.ok) {
+          if (r1Result.submodelKey) workingSubmodels[activeOpener] = r1Result.submodelKey;
+          persistSophistCheckpoint();
+        }
+      }
+
+      const r1RawForParse = mediaReq.needed ? stripMediaTags(r1Result?.text || "") : String(r1Result?.text || "");
+      const r1Parsed = isBrief
+        ? { essayTitle: "", essaySubtitle: "", bodyText: r1RawForParse }
+        : extractEssayTitleAndBody(r1RawForParse);
+      const r1Speech = r1Result?.ok ? sanitizeSophistSpeechBody(r1Parsed.bodyText) : String(r1Result?.text || "");
+      const openerHeading = formatSpeakerHeading(activeOpener, r1Result);
+
+      if (!answerMediaStarted && r1Result?.ok && r1Speech.length >= 80) {
+        startAnswerDrivenMedia([r1Parsed.essayTitle, r1Parsed.essaySubtitle, r1Speech].filter(Boolean).join("\n\n"));
+      }
+
+      // ── ROUND II: CHALLENGERS' DISPROOF & CONTRARY CASES (PARALLEL) ────────
+      if (r1Result && r1Result.ok && challengers.length > 0) {
+        const liveDroppedR2 = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+        const r2Pending = challengers.filter((k) => !r2Map[k] && !liveDroppedR2.has(k));
+        emitSophistPlanSnapshot("coordinator", r2Map);
+
+        if (r2Pending.length > 0) {
+          const r2Names = r2Pending.map(shortModelName).join(", ");
+          emit("status", { step: `Round II of IV · ${r2Names} attacking ${shortModelName(activeOpener)}'s case & arguing contrary approaches...` });
+
+          const buildRound2Prompt = (peerKey) => {
+            const pShort = shortModelName(peerKey);
+            const oShort = shortModelName(activeOpener);
+            let specialWeaponNote = "";
+            if (peerKey === "perplexity") {
+              specialWeaponNote = "\n- Weaponize concrete, verifiable live-web facts, dates, primary texts, and citations to puncture weak claims in the Opening Case and fortify your contrary brief.";
+            } else if (peerKey === "grok" && !grokBeYourself) {
+              specialWeaponNote = "\n- Bring your sharpest, most unvarnished contrarian edge (and any live public-discourse or cultural reality that exposes blind spots in the Opening Case).";
+            } else if (customSecMap[peerKey]?.note) {
+              specialWeaponNote = `\n- Bring the full force of your distinctive angle (${customSecMap[peerKey].note}) to win the clash.`;
+            }
+            return (
+              `You are ${pShort}, competing in ROUND II of IV of a SOPHIST rhetorical war ("each model for itself" — zero synthesis, zero compromise).\n\n` +
+              `${fullTask}\n\n` +
+              `=== ROUND I — OPENING CASE BY ${openerHeading} (FIRST SPEAKER) ===\n${r1Speech}\n=== END OF ROUND I OPENING CASE ===\n\n` +
+              `YOUR STRICT TWOFOLD SOPHIST BRIEF:\n` +
+              `1. DISPROVE ${oShort.toUpperCase()}'S IDEA: Dismantle ${oShort}'s Opening Case directly. Expose its fatal assumptions, logical gaps, empirical blind spots, or self-defeating consequences. Do NOT open with polite flattery or partial agreement ("While ${oShort} makes good points…") — strike straight at the weak joints of the case.\n` +
+              `2. MAKE THE CASE FOR YOUR OWN CONTRARY APPROACH: Stake out a genuinely distinct, contrary thesis or rival approach to the user's prompt and mount the most forceful, persuasive rhetorical case possible for it. Like the ancient Greek sophists accused of "making the weaker argument the stronger," your sole objective is to triumph rhetorically and win the battle of persuasion for your own brief.${specialWeaponNote}\n\n` +
+              `Formatting: Do NOT output a level-1 (\`# \`) title or a \`## Round\` header (your speech appears directly under your name in Round II). Write with high rhetorical energy, concrete specifics, and sharp structure.${lengthNote}${peerMediaHint}`
+            );
+          };
+
+          const r2NewResults = await Promise.all(
+            r2Pending.map(async (peerKey) => {
+              const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
+              if (activeRunLiveState.get(chatId)) {
+                delete activeRunLiveState.get(chatId).livePartials[peerKey];
+              }
+              const r = await runModelWithPrimaryGuard(
+                peerKey,
+                buildRound2Prompt(peerKey),
+                workingSubmodels[peerKey] || submodels[peerKey],
+                timeoutSec,
+                runAuthCtx,
+                fileImages,
+                customSecMap[peerKey] || null,
+                { depth, role: peerRole, attachedBytes }
+              );
+              if (r && r.ok && r.submodelKey) workingSubmodels[peerKey] = r.submodelKey;
+              if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return { peerKey, result: r };
+              const lrNow = activeRunLiveState.get(chatId);
+              const wasDropped = Boolean(r?.droppedByUser || lrNow?.droppedModels?.has(peerKey));
+              if (wasDropped) {
+                const dropObj = {
+                  ok: false,
+                  droppedByUser: true,
+                  model: peerKey,
+                  label: r?.label || prettyProviderName(peerKey),
+                  elapsedMs: r?.elapsedMs || 0,
+                  text: `${r?.label || prettyProviderName(peerKey)} was dropped from this prompt.`,
+                };
+                r2Map[peerKey] = dropObj;
+                if (lrNow) delete lrNow.livePartials[peerKey];
+                persistSophistCheckpoint();
+                emit("peer", dropObj);
+                return { peerKey, result: dropObj };
+              }
+              if (r.ok || r.bootedForTimeout) {
+                r2Map[peerKey] = r;
+                persistSophistCheckpoint();
+                emit("peer", r);
+              } else if (!isNetworkError(r.text)) {
+                r2Map[peerKey] = r;
+                emit("peer", r);
+              }
+              return { peerKey, result: r };
+            })
+          );
+
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+            if (!res.writableEnded) res.end();
+            return;
+          }
+
+          const nonDroppedR2 = r2NewResults.filter(({ result }) => !result?.droppedByUser);
+          const netFailedR2 = nonDroppedR2.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
+          const anyR2Succeeded = Object.values(r2Map).some((x) => x && x.ok);
+          if (nonDroppedR2.length > 0 && netFailedR2.length === nonDroppedR2.length && !anyR2Succeeded) {
+            pauseSophistOnNetworkLoss("Connection lost during Round II challenger speeches — reconnect Wi-Fi to continue where we left off.");
+            return;
+          }
+          for (const { peerKey, result } of r2NewResults) {
+            if (!r2Map[peerKey]) {
+              r2Map[peerKey] = result;
+              emit("peer", result);
+            }
+          }
+        }
+      }
+
+      const liveDroppedAfterR2 = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const survivingChallengers = challengers.filter((k) => r2Map[k] && r2Map[k].ok && !r2Map[k].droppedByUser && !liveDroppedAfterR2.has(k));
+
+      // ── ROUND III: FIRST SPEAKER'S REJOINDER ───────────────────────────────
+      if (r1Result && r1Result.ok && survivingChallengers.length > 0 && !liveDroppedAfterR2.has(activeOpener)) {
+        if (!r3Result) {
+          const r3TargetNames = survivingChallengers.map(shortModelName).join(", ");
+          const openerLblNow = formatOpenerLabel(activeOpener, r1Result?.fellBackFrom || "");
+          const r3Step = `Round III of IV · ${formatSpeakerHeading(activeOpener, r1Result)} is delivering a rejoinder against ${r3TargetNames}...`;
+          emit("synth_start", { directorKey: activeOpener, directorLabel: openerLblNow, step: r3Step });
+          emit("status", { step: r3Step });
+
+          const r2AttacksBlock = survivingChallengers
+            .map((k) => `=== ROUND II CHALLENGER: ${formatSpeakerHeading(k, r2Map[k])} ===\n${sanitizeSophistSpeechBody(r2Map[k].text)}`)
+            .join("\n\n");
+          const r3LengthGuide = isBrief
+            ? "Keep your rejoinder razor-sharp and compact (around 130–220 words)."
+            : isExhaustive
+            ? "Deliver a full-dress, point-by-point rhetorical refutation and counter-offensive."
+            : "Keep your rejoinder taut, high-impact, and decisive (around 320–600 words).";
+          const oShort = shortModelName(activeOpener);
+          const r3Prompt =
+            `You are ${oShort}, returning to the podium as FIRST SPEAKER for ROUND III of IV (The Rejoinder) in this SOPHIST rhetorical clash ("each model for itself" — zero synthesis).\n\n` +
+            `${fullTask}\n\n` +
+            `=== YOUR ROUND I OPENING CASE (${openerHeading}) ===\n${r1Speech}\n\n` +
+            `=== ROUND II ATTACKS & CONTRARY APPROACHES FROM ALL CHALLENGERS ===\n${r2AttacksBlock}\n=== END OF ROUND II ATTACKS ===\n\n` +
+            `YOUR ROUND III REJOINDER BRIEF:\n` +
+            `1. DEFEND & COUNTER-PUNCH: Answer the sharpest blows aimed at your Opening Case, exposing where the challengers misread the stakes, relied on flawed premises, or walked into contradictions.\n` +
+            `2. DISMANTLE EVERY CONTRARY APPROACH BY NAME: Address ${r3TargetNames} directly and show why each of their rival proposals collapses under scrutiny or creates worse problems than it solves.\n` +
+            `3. NO COMPROMISE, NO SYNTHESIS: Do NOT split the difference or adopt a moderator voice. Fight rhetorically to hold the floor knowing the challengers get one final, shorter counter-rebuttal next.\n` +
+            `${r3LengthGuide} Do NOT output a level-1 (\`# \`) title or \`## Round\` header.${dirMediaHint}`;
+
+          if (activeRunLiveState.get(chatId)) {
+            activeRunLiveState.get(chatId).liveDirector = null;
+          }
+          const r3Attempt = await runModelWithPrimaryGuard(
+            activeOpener,
+            r3Prompt,
+            workingSubmodels[activeOpener] || submodels[activeOpener],
+            timeoutSec,
+            runAuthCtx,
+            fileImages,
+            customSecMap[activeOpener] || null,
+            { depth, role: "director", attachedBytes }
+          );
+
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+            if (!res.writableEnded) res.end();
+            return;
+          }
+
+          if (!r3Attempt.ok && !r3Attempt.bootedForTimeout && !r3Attempt.droppedByUser && isNetworkError(r3Attempt.text)) {
+            pauseSophistOnNetworkLoss(`Connection lost while ${openerHeading} was delivering the Round III Rejoinder — reconnect Wi-Fi to continue.`);
+            return;
+          }
+          if (r3Attempt.ok) {
+            r3Result = r3Attempt;
+            if (r3Result.submodelKey) workingSubmodels[activeOpener] = r3Result.submodelKey;
+            persistSophistCheckpoint();
+          }
+        }
+      }
+
+      // ── ROUND IV: CHALLENGERS' SHORTER CROSS-AWARE COUNTER-REBUTTALS ───────
+      const liveDroppedAfterR3 = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const r4Challengers = survivingChallengers.filter((k) => !liveDroppedAfterR3.has(k));
+      if (r1Result && r1Result.ok && r4Challengers.length > 0) {
+        const r4Pending = r4Challengers.filter((k) => !r4Map[k]);
+        if (r4Pending.length > 0) {
+          emitSophistPlanSnapshot("done", r4Map);
+          const r4Names = r4Pending.map(shortModelName).join(", ");
+          emit("status", { step: `Round IV of IV · ${r4Names} delivering shorter cross-aware counter-rebuttals...` });
+
+          const allR2Block = survivingChallengers
+            .map((k) => `=== ROUND II SPEECH BY ${formatSpeakerHeading(k, r2Map[k])} ===\n${sanitizeSophistSpeechBody(r2Map[k].text)}`)
+            .join("\n\n");
+          const r3SpeechClean = (r3Result && r3Result.ok) ? sanitizeSophistSpeechBody(r3Result.text) : "";
+          const r3Block = r3SpeechClean
+            ? `\n\n=== ROUND III — FIRST SPEAKER'S REJOINDER BY ${formatSpeakerHeading(activeOpener, r3Result || r1Result)} ===\n${r3SpeechClean}`
+            : "";
+          const r4WordBudget = isBrief
+            ? "Keep this final counter-rebuttal VERY short and lethal (80–140 words — 1 to 2 tight paragraphs max)."
+            : isExhaustive
+            ? "Keep this final counter-rebuttal noticeably tighter and punchier than Round II (around 300–550 words — pure closing-argument precision, zero repetition)."
+            : "Keep this final counter-rebuttal noticeably SHORTER and punchier than Round II (around 160–280 words — closing-argument rapier thrusts, zero throat-clearing).";
+
+          const buildRound4Prompt = (peerKey) => {
+            const pShort = shortModelName(peerKey);
+            const oShort = shortModelName(activeOpener);
+            const fellowChallengers = survivingChallengers.filter((k) => k !== peerKey).map(shortModelName);
+            const crossAwareInstruction = fellowChallengers.length > 0
+              ? `2. ENGAGE FELLOW CHALLENGERS (${fellowChallengers.join(", ")}): You have now read every other challenger's Round II response as well as ${oShort}'s case. Explicitly agree with or sharpen a fellow challenger's point where they landed a telling blow, OR attack and differentiate yourself from rival challengers' contrary approaches where they went astray — while claiming final rhetorical victory for YOUR OWN brief.`
+              : `2. DRIVE HOME YOUR CONTRARY BRIEF: Leave the reader with one unforgettable closing argument for why your contrary approach wins outright.`;
+            return (
+              `You are ${pShort}, delivering your ROUND IV CLOSING COUNTER-REBUTTAL — the final word in this SOPHIST war of all against all ("each model for itself," zero synthesis).\n\n` +
+              `${fullTask}\n\n` +
+              `=== ROUND I — OPENING CASE BY ${openerHeading} (FIRST SPEAKER) ===\n${r1Speech}\n\n` +
+              `=== ROUND II — ALL CHALLENGERS' ATTACKS & CONTRARY CASES ===\n${allR2Block}${r3Block}\n=== END OF PRIOR ROUNDS ===\n\n` +
+              `YOUR ROUND IV CLOSING BRIEF:\n` +
+              `1. COUNTER ${oShort.toUpperCase()}: Answer ${oShort}'s${r3SpeechClean ? " Round III Rejoinder and" : ""} stance, exposing what ${oShort} evaded, conceded, or failed to save.\n` +
+              `${crossAwareInstruction}\n` +
+              `3. BREVITY & PUNCH: ${r4WordBudget} Do NOT output a level-1 (\`# \`) title or \`## Round\` header.`
+            );
+          };
+
+          const r4NewResults = await Promise.all(
+            r4Pending.map(async (peerKey) => {
+              const peerRole = secSet.has(peerKey) ? "secondary" : "primary";
+              if (activeRunLiveState.get(chatId)) {
+                delete activeRunLiveState.get(chatId).livePartials[peerKey];
+              }
+              const r = await runModelWithPrimaryGuard(
+                peerKey,
+                buildRound4Prompt(peerKey),
+                workingSubmodels[peerKey] || submodels[peerKey],
+                timeoutSec,
+                runAuthCtx,
+                fileImages,
+                customSecMap[peerKey] || null,
+                { depth, role: peerRole, attachedBytes }
+              );
+              if (r && r.ok && r.submodelKey) workingSubmodels[peerKey] = r.submodelKey;
+              if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return { peerKey, result: r };
+              const lrNow = activeRunLiveState.get(chatId);
+              const wasDropped = Boolean(r?.droppedByUser || lrNow?.droppedModels?.has(peerKey));
+              if (wasDropped) {
+                const dropObj = {
+                  ok: false,
+                  droppedByUser: true,
+                  model: peerKey,
+                  label: r?.label || r2Map[peerKey]?.label || prettyProviderName(peerKey),
+                  elapsedMs: r?.elapsedMs || 0,
+                  text: `${r?.label || prettyProviderName(peerKey)} was dropped during Round IV.`,
+                };
+                r4Map[peerKey] = dropObj;
+                if (lrNow) delete lrNow.livePartials[peerKey];
+                persistSophistCheckpoint();
+                emit("peer", dropObj);
+                return { peerKey, result: dropObj };
+              }
+              if (r.ok || r.bootedForTimeout) {
+                const combinedElapsed = Number(r2Map[peerKey]?.elapsedMs || 0) + Number(r.elapsedMs || 0);
+                r4Map[peerKey] = r;
+                persistSophistCheckpoint();
+                emit("peer", { ...r, elapsedMs: combinedElapsed });
+              } else if (!isNetworkError(r.text)) {
+                r4Map[peerKey] = r;
+                emit("peer", { ...r2Map[peerKey], ok: true });
+              }
+              return { peerKey, result: r };
+            })
+          );
+
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+            if (!res.writableEnded) res.end();
+            return;
+          }
+
+          const nonDroppedR4 = r4NewResults.filter(({ result }) => !result?.droppedByUser);
+          const netFailedR4 = nonDroppedR4.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
+          const anyR4Succeeded = Object.values(r4Map).some((x) => x && x.ok);
+          if (nonDroppedR4.length > 0 && netFailedR4.length === nonDroppedR4.length && !anyR4Succeeded) {
+            pauseSophistOnNetworkLoss("Connection lost during Round IV counter-rebuttals — reconnect Wi-Fi to finish the final round.");
+            return;
+          }
+        }
+      }
+
+      // ── ASSEMBLE FULL 4-ROUND SOPHIST ARENA TRANSCRIPT & SPEAKER CARDS ─────
+      const allSophistResults = [
+        r1Result,
+        ...Object.values(r2Map),
+        r3Result,
+        ...Object.values(r4Map),
+      ].filter(Boolean);
+
+      if (mediaReq.needed) {
+        const arenaPicks = [];
+        for (const sr of allSophistResults) {
+          if (sr && sr.ok && sr.text) {
+            arenaPicks.push(...extractMediaTags(sr.text, sr.label || sr.model));
+          }
+        }
+        if (arenaPicks.length) {
+          curatedMedia = await resolveModelMediaPicks(arenaPicks, mediaReq.query).catch(() => null);
+        }
+      }
+
+      const finalOpenerLabel = formatOpenerLabel(activeOpener, r3Result?.fellBackFrom || r1Result?.fellBackFrom || "");
+      const finalOpenerHeading = formatSpeakerHeading(activeOpener, r3Result?.ok ? r3Result : r1Result);
+      const finalChallengerKeys = challengers.filter((k) => r2Map[k] && r2Map[k].ok && !r2Map[k].droppedByUser);
+
+      let arenaBodyText = "";
+      if (!r1Result || !r1Result.ok) {
+        arenaBodyText = String(r1Result?.text || "Sophist clash could not start because no active model responded.");
+      } else {
+        const challengerBanner = finalChallengerKeys.length
+          ? `; challenged by **${finalChallengerKeys.map((k) => formatSpeakerHeading(k, r4Map[k]?.ok ? r4Map[k] : r2Map[k])).join("**, **")}**`
+          : "";
+        const sections = [
+          `*Sophist Arena — Four-round rhetorical clash (“each model for itself,” zero synthesis). **${finalOpenerHeading}** took the podium first${challengerBanner}.*`,
+          `## Round I — Opening Case\n\n### ${finalOpenerHeading} *(First Speaker)*\n\n${r1Speech}`,
+        ];
+        if (finalChallengerKeys.length > 0) {
+          const r2Blocks = finalChallengerKeys.map((k) => {
+            const h = formatSpeakerHeading(k, r2Map[k]);
+            return `### ${h}\n\n${sanitizeSophistSpeechBody(r2Map[k].text)}`;
+          });
+          sections.push(`## Round II — Disproof & Contrary Cases\n\n${r2Blocks.join("\n\n")}`);
+        }
+        if (r3Result && r3Result.ok && r3Result.text) {
+          sections.push(`## Round III — First Speaker’s Rejoinder\n\n### ${finalOpenerHeading} *(First Speaker)*\n\n${sanitizeSophistSpeechBody(r3Result.text)}`);
+        }
+        const r4ActiveKeys = finalChallengerKeys.filter((k) => r4Map[k] && r4Map[k].ok && r4Map[k].text);
+        if (r4ActiveKeys.length > 0) {
+          const r4Blocks = r4ActiveKeys.map((k) => {
+            const h = formatSpeakerHeading(k, r4Map[k]);
+            return `### ${h}\n\n${sanitizeSophistSpeechBody(r4Map[k].text)}`;
+          });
+          sections.push(`## Round IV — Closing Counter-Rebuttals\n\n${r4Blocks.join("\n\n")}`);
+        }
+        arenaBodyText = sections.join("\n\n");
+      }
+
+      if (!answerMediaStarted && r1Result?.ok && arenaBodyText) {
+        emit("media_start", {});
+        emit("status", { step: "Curating specific media from the Sophist clash..." });
+        startAnswerDrivenMedia([r1Parsed.essayTitle, r1Parsed.essaySubtitle, arenaBodyText].filter(Boolean).join("\n\n"));
+      }
+
+      // Build individual per-combatant cards (each speaker's complete 2-round brief)
+      const sophistPanelists = [];
+      if (r1Result && r1Result.ok) {
+        const openerCombinedParts = [`### Round I — Opening Case\n\n${r1Speech}`];
+        if (r3Result && r3Result.ok && r3Result.text) {
+          openerCombinedParts.push(`### Round III — Rejoinder\n\n${sanitizeSophistSpeechBody(r3Result.text)}`);
+        }
+        sophistPanelists.push({
+          ok: true,
+          partial: Boolean(r1Result.partial || r3Result?.partial),
+          model: activeOpener,
+          submodel: r3Result?.submodel || r1Result.submodel,
+          submodelKey: workingSubmodels[activeOpener],
+          label: finalOpenerLabel,
+          elapsedMs: Number(r1Result.elapsedMs || 0) + Number(r3Result?.elapsedMs || 0),
+          text: openerCombinedParts.join("\n\n"),
+        });
+      }
+      for (const k of finalChallengerKeys) {
+        const r2 = r2Map[k];
+        const r4 = (r4Map[k] && r4Map[k].ok) ? r4Map[k] : null;
+        const cParts = [`### Round II — Disproof & Contrary Case\n\n${sanitizeSophistSpeechBody(r2.text)}`];
+        if (r4 && r4.text) {
+          cParts.push(`### Round IV — Closing Counter-Rebuttal\n\n${sanitizeSophistSpeechBody(r4.text)}`);
+        }
+        sophistPanelists.push({
+          ok: true,
+          partial: Boolean(r2.partial || r4?.partial),
+          model: k,
+          submodel: r4?.submodel || r2.submodel,
+          submodelKey: workingSubmodels[k],
+          label: formatSpeakerHeading(k, r4 || r2),
+          elapsedMs: Number(r2.elapsedMs || 0) + Number(r4?.elapsedMs || 0),
+          text: cParts.join("\n\n"),
+        });
+      }
+
+      modelsUsedKeys = [activeOpener, ...finalChallengerKeys];
+      runCostUsd = allSophistResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0);
+      if (runAuthCtx.billingSource === "host" && allSophistResults.some((r) => r?.creditsExhausted)) {
+        hostCreditsExhausted = true;
+      }
+      for (const sr of allSophistResults) recordOpenRouterLimit(sr);
+
+      const sophistElapsed = Date.now() - runStartedAt;
+      const liveDroppedFinal = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const sophistInvolvedSet = new Set([activeOpener, ...finalChallengerKeys].filter(Boolean));
+      const intendedIncludeGemini = (includeGemini !== false) && !liveDroppedFinal.has("gemini") && !bootedOpenerKeys.has("gemini");
+      const intendedIncludeClaude = (includeClaude !== false) && !liveDroppedFinal.has("claude") && !bootedOpenerKeys.has("claude");
+      const intendedIncludeCodex = (includeCodex !== false) && !liveDroppedFinal.has("codex") && !bootedOpenerKeys.has("codex");
+      const intendedEnsembleModels = [...new Set([
+        activeOpener,
+        ...(intendedIncludeGemini ? ["gemini"] : []),
+        ...(intendedIncludeCodex ? ["codex"] : []),
+        ...(intendedIncludeClaude ? ["claude"] : []),
+        ...finalChallengerKeys,
+      ])];
+      const sophistUsedCustomSecs = Object.values(customSecMap).filter((c) => c && sophistInvolvedSet.has(c.key)).map((c) => ({ ...c }));
+
+      assistantMsg = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        mode,
+        depth,
+        scope: "all3",
+        director: activeOpener,
+        directorLabel: finalOpenerLabel,
+        billingSource: runAuthCtx.billingSource,
+        essayTitle: r1Parsed.essayTitle,
+        essaySubtitle: r1Parsed.essaySubtitle,
+        text: arenaBodyText,
+        ok: Boolean(r1Result && r1Result.ok),
+        panelists: sophistPanelists,
+        ensemble: {
+          scope: "all3",
+          director: activeOpener,
+          directorLabel: finalOpenerLabel,
+          models: intendedEnsembleModels,
+          labels: [finalOpenerLabel, ...finalChallengerKeys.map((k) => formatSpeakerHeading(k, r4Map[k]?.ok ? r4Map[k] : r2Map[k]))],
+          includeGemini: intendedIncludeGemini,
+          includeClaude: intendedIncludeClaude,
+          includeCodex: intendedIncludeCodex,
+          includeMistral: sophistInvolvedSet.has("mistral"),
+          includeDeepSeek: sophistInvolvedSet.has("deepseek"),
+          includeGrok: sophistInvolvedSet.has("grok"),
+          includePerplexity: sophistInvolvedSet.has("perplexity"),
+          includeKimi: sophistInvolvedSet.has("kimi"),
+          includeErgo: sophistInvolvedSet.has("ergo"),
+          customSecondaryKeys: sophistUsedCustomSecs.map((c) => c.key),
+          customSecondaries: sophistUsedCustomSecs,
+          submodels: { ...submodels },
+        },
+        taskHistory: {
+          mode,
+          depth,
+          fileCount: (files || []).length,
+          totalElapsedMs: sophistElapsed,
+          director: {
+            key: activeOpener,
+            label: finalOpenerLabel,
+            role: "director",
+            phase: "done",
+            elapsedMs: Number(r1Result?.elapsedMs || 0) + Number(r3Result?.elapsedMs || 0),
+          },
+          models: challengers.map((k) => {
+            const r2 = r2Map[k];
+            const r4 = r4Map[k];
+            const wasDropped = Boolean(liveDroppedFinal.has(k) || r2?.droppedByUser || r4?.droppedByUser);
+            const okAny = Boolean(r2 && r2.ok);
+            return {
+              key: k,
+              label: formatSpeakerHeading(k, (r4 && r4.ok) ? r4 : r2),
+              role: secSet.has(k) ? "secondary" : "primary",
+              status: wasDropped ? "dropped" : (r2?.bootedForTimeout ? "booted" : (!okAny ? "error" : "done")),
+              partial: Boolean(r2?.partial || r4?.partial),
+              bootLimitSec: Number(r2?.bootLimitSec || 0),
+              elapsedMs: Number(r2?.elapsedMs || 0) + Number(r4?.elapsedMs || 0),
+              ...(!okAny && r2?.text ? { error: String(r2.text).slice(0, 260) } : {}),
+            };
+          }),
         },
         timestamp: new Date().toISOString(),
       };
@@ -12220,6 +13046,7 @@ const server = http.createServer(async (req, res) => {
       const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);
       chat.pendingRun.disabledModels = Array.from(disabledSet);
       chat.pendingRun.completedPeers = {};
+      delete chat.pendingRun.sophistState;
       chat.pendingRun.status = "running";
       chat.pendingRun.pauseReason = "";
       chat.updatedAt = new Date().toISOString();
@@ -12307,7 +13134,8 @@ const server = http.createServer(async (req, res) => {
           );
           if (candKeys[0]) {
             const nk = candKeys[0];
-            const nLbl = typeof live.prettyProviderName === "function" ? `${live.prettyProviderName(nk)} (Director)` : nk;
+            const roleWord = live.mode === "sophist" ? "First Speaker" : "Director";
+            const nLbl = typeof live.prettyProviderName === "function" ? `${live.prettyProviderName(nk)} (${roleWord})` : nk;
             nextDirectorInfo = { key: nk, label: nLbl };
           }
         }

@@ -7152,7 +7152,7 @@
               <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
             </div>
             <h3 class="welcome-folio-title">Five Modes &amp; Unlimited Exhaustive Depth</h3>
-            <p class="welcome-folio-desc">Switch fluidly between <strong>Ask team</strong>, <strong>Debate</strong>, <strong>Review</strong>, <strong>Brainstorm</strong>, and <strong>Streamline</strong> across <strong>Brief</strong>, <strong>Auto</strong>, or <strong>Exhaustive</strong> depth (zero time cutoffs for deep scholarly and strategic work).</p>
+            <p class="welcome-folio-desc">Switch fluidly between <strong>Ask team</strong>, <strong>Debate</strong>, <strong>Brainstorm</strong>, <strong>Sophist</strong>, and <strong>Streamline</strong> across <strong>Brief</strong>, <strong>Auto</strong>, or <strong>Exhaustive</strong> depth (zero time cutoffs for deep scholarly and strategic work).</p>
           </article>
           <article class="welcome-folio-card">
             <div class="welcome-folio-head">
@@ -8123,8 +8123,8 @@
           <div class="mode-pills-group">
           <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask team</button>
           <button class="mode-pill" data-mode="debate" data-tooltip="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
-          <button class="mode-pill" data-mode="review" data-tooltip="Editorial critique for drafts or plans: checks logic, prose, voice, and structure, then combines feedback into one prioritized revision list.">Review</button>
           <button class="mode-pill" data-mode="brainstorm" data-tooltip="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
+          <button class="mode-pill" data-mode="sophist" data-tooltip="Four-round rhetorical war ('each model for itself', zero synthesis): chosen First Speaker opens with its most persuasive case; challengers disprove it and argue contrary briefs; First Speaker delivers a rejoinder; challengers close with shorter cross-aware counter-rebuttals.">Sophist</button>
           <button class="mode-pill" data-mode="streamline" data-tooltip="Econo-mode: sends your prompt to one chosen model to pick the single best-suited model, then lets you Proceed or Cancel before running the full prompt."><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Streamline</button>
           </div>
           <div class="mode-pills-tools"><div class="segmented" id="depthToggle" title="Answer depth & timing">
@@ -8285,8 +8285,9 @@
     const placeholders = {
       ask: "Enter prompt",
       debate: "Enter prompt",
-      review: "Enter prompt",
       brainstorm: "Enter prompt",
+      sophist: "Enter prompt — First Speaker opens; every model fights rhetorically for itself…",
+      review: "Enter prompt",
       streamline: "Enter prompt — Streamline will pick the single best model first…",
     };
 
@@ -8698,7 +8699,7 @@
     function syncMobileChrome() {
       const scopeNames = { all3: "Primary +", gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
       const dirNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
-      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
+      const modeNames = { ask: "Ask team", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", review: "Review", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
       const oLbl = document.getElementById("mobileOptsLabel");
       if (oLbl) {
@@ -8871,9 +8872,25 @@
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
         document.getElementById("promptInput").placeholder = placeholders[state.mode] || "Enter prompt";
+        syncDirectorToggleRoleLabels();
+        syncMobileChrome();
         syncStreamlineUi();
       };
     });
+
+    function syncDirectorToggleRoleLabels() {
+      const isSophist = state.mode === "sophist";
+      const verb = isSophist ? "opens" : "directs";
+      const names = { gemini: "Gemini", codex: "ChatGPT", claude: "Claude" };
+      document.querySelectorAll("#directorToggle button[data-director]").forEach((b) => {
+        const key = b.dataset.director;
+        const span = b.querySelector("span");
+        if (span && names[key]) span.textContent = `${names[key]} ${verb}`;
+        b.title = isSophist
+          ? `${names[key] || key} goes first (Round I Opening Case & Round III Rejoinder — no synthesis)`
+          : `${names[key] || key} synthesizes and directs the team`;
+      });
+    }
 
     let pendingStreamlinePlan = null;
 
@@ -10447,10 +10464,15 @@
         dirToggle.style.opacity = "1";
         dirToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.director === "gemini"));
       }
+      document.querySelectorAll(".mode-pill").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
       document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
+      syncDirectorToggleRoleLabels();
+      syncMobileChrome();
+      syncStreamlineUi();
       const inp = document.getElementById("promptInput");
       if (inp) {
         inp.value = "";
+        inp.placeholder = placeholders.ask || "Enter prompt";
         inp.style.height = "auto";
       }
       ["archiveModal", "archiveReaderModal", "pdfModal", "shortcutModal"].forEach((mid) => {
@@ -13611,7 +13633,7 @@
         titleEl.title = isMinimized ? "Click to expand task history" : "";
       }
 
-      const modeNames = { ask: "Ask team", debate: "Debate", review: "Review", brainstorm: "Brainstorm", streamline: "Streamline" };
+      const modeNames = { ask: "Ask team", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", review: "Review", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
       const metaParts = [modeNames[taskState.mode] || "Ask team", depthNames[taskState.depth] || "Auto"];
       if (taskState.fileCount > 0) metaParts.push(`${taskState.fileCount} file${taskState.fileCount === 1 ? "" : "s"}`);
@@ -13633,22 +13655,23 @@
 
       if (taskState.director) {
         const d = taskState.director;
+        const isSophistTask = taskState.mode === "sophist";
         const isDone = d.phase === "done" || taskState.status === "complete";
         const isDroppedDir = d.phase === "dropped";
         const row = document.createElement("div");
         row.className = "task-model-row" + (isDroppedDir ? " is-dropped" : "");
-        const roleTag = d.role === "solo" ? "Solo" : "Director";
-        const directorName = String(d.label || "").replace(/\s*\(Director\)\s*$/i, "").trim();
+        const roleTag = d.role === "solo" ? "Solo" : (isSophistTask ? "First Speaker" : "Director");
+        const directorName = String(d.label || "").replace(/\s*\((?:Director|First Speaker)[^)]*\)\s*$/i, "").trim();
         const badgeClass = isDroppedDir ? "dropped" : (isDone ? "done" : "active");
         const badgeText = isDroppedDir
           ? "dropped"
           : isDone
           ? `done and saved${d.elapsedMs ? ` (${Math.round(d.elapsedMs / 1000)}s)` : ""}`
           : d.phase === "synthesizing"
-          ? "Active · synthesizing…"
+          ? (isSophistTask ? "Active · speaking…" : "Active · synthesizing…")
           : d.role === "solo"
           ? "Active · working…"
-          : "Active · coordinating";
+          : (isSophistTask ? "Active · awaiting challengers" : "Active · coordinating");
         const canDropDirector = !isDone && !isDroppedDir && taskState.status !== "complete" && d.role === "director" && d.key && survivingPeersCount > 0;
         row.innerHTML = `
           <span class="task-model-left">
@@ -13742,7 +13765,9 @@
       } else if (totalPeers > 0) {
         summaryEl.textContent = waitingPeers > 0
           ? `${donePeers} of ${totalPeers} done and saved · Waiting on ${waitingPeers}`
-          : `All ${totalPeers} models saved · Director synthesizing final reply`;
+          : (taskState.mode === "sophist"
+              ? `All ${totalPeers} challengers saved · Advancing Sophist clash`
+              : `All ${totalPeers} models saved · Director synthesizing final reply`);
       } else {
         summaryEl.textContent = "Active · Waiting for response…";
       }
@@ -14277,7 +14302,7 @@
           taskState.mode = payload.mode || taskState.mode;
           taskState.depth = payload.depth || taskState.depth;
           taskState.fileCount = payload.fileCount || 0;
-          taskState.director = payload.director ? { ...payload.director, phase: "coordinator" } : null;
+          taskState.director = payload.director ? { ...payload.director, phase: payload.director.phase || "coordinator" } : null;
           taskState.models = Array.isArray(payload.models) ? payload.models.map((m) => ({ ...m })) : [];
           startTaskTimer();
           renderTaskHistory();
@@ -14970,7 +14995,7 @@
         if (c && c.key) friendly[c.key] = c.label || c.modelId || c.key;
       }
       if (ens.scope && ens.scope !== "all3") {
-        const cleanLbl = String(ens.directorLabel || "").replace(/\s*\((Solo|Director)\)\s*$/i, "").trim();
+        const cleanLbl = String(ens.directorLabel || "").replace(/\s*\((?:Solo|Director|First Speaker)[^)]*\)\s*$/i, "").trim();
         return cleanLbl || friendly[ens.scope] || ens.scope;
       }
       const keys = Array.isArray(ens.models) && ens.models.length ? ens.models : [];
