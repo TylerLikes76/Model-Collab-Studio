@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2.7";
+const APP_VERSION = "4.3.0";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -7516,7 +7516,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const includeKimi = !disabledSet.has("kimi") && Boolean(run.includeKimi);
     const includeErgo = !disabledSet.has("ergo") && Boolean(run.includeErgo);
     const customSecondaries = (Array.isArray(run.customSecondaries) ? run.customSecondaries : []).filter((c) => c && c.key && !disabledSet.has(c.key));
-    const scope = mode === "sophist"
+    const scope = (mode === "sophist" || mode === "games")
       ? "all3"
       : ((run.scope && run.scope !== "all3" && disabledSet.has(run.scope)) ? "all3" : (run.scope || "all3"));
     const rawRequestedLead = (mode === "sophist" && run.scope && run.scope !== "all3" && !disabledSet.has(run.scope))
@@ -7818,7 +7818,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const dirMediaHint = mediaCurationHint(mediaReq, true);
     const mediaPromise = mediaReq.needed ? fetchMediaForPrompt(prompt).catch(() => null) : Promise.resolve(null);
     const mediaOrKey = String(runAuthCtx.openrouterApiKeyOverride || loadSettings().openrouterApiKey || process.env.OPENROUTER_API_KEY || "").trim();
-    const autoMediaEligible = !disableAutoMedia && !isBrief && String(prompt || "").trim().length >= 3;
+    const autoMediaEligible = !disableAutoMedia && !isBrief && mode !== "games" && String(prompt || "").trim().length >= 3;
     const autoMediaQuery = cleanAutoMediaQuery(prompt);
     const imgTimeoutMs = isExhaustive ? 0 : isBrief ? 35000 : (wantImageGen ? 180000 : 90000);
     const vidTimeoutMs = isExhaustive ? 0 : isBrief ? 60000 : (videoGenReq.needed ? 300000 : 120000);
@@ -7902,7 +7902,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
     let curatedMedia = null;
     let assistantMsg;
-    if (scope !== "all3" && mode !== "sophist") {
+    if (scope !== "all3" && mode !== "sophist" && mode !== "games") {
       const singleLabel = prettyProviderName(scope);
       emit("plan", {
         chatId: chat.id,
@@ -8765,6 +8765,669 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         },
         timestamp: new Date().toISOString(),
       };
+    } else if (mode === "games") {
+      const gameType = ["masquerade", "parody", "ventriloquist"].includes(run.gameType) ? run.gameType : "masquerade";
+      const enabledCore = [];
+      if (includeGemini !== false) enabledCore.push("gemini");
+      if (includeCodex !== false) enabledCore.push("codex");
+      if (includeClaude !== false) enabledCore.push("claude");
+
+      const secondaryKeys = [];
+      if (includeMistral) secondaryKeys.push("mistral");
+      if (includeDeepSeek) secondaryKeys.push("deepseek");
+      if (includeGrok) secondaryKeys.push("grok");
+      if (includePerplexity) secondaryKeys.push("perplexity");
+      if (includeKimi) secondaryKeys.push("kimi");
+      if (includeErgo) secondaryKeys.push("ergo");
+      for (const ck of Object.keys(customSecMap)) secondaryKeys.push(ck);
+
+      const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+      const shortNames = {
+        gemini: "Gemini",
+        codex: "ChatGPT",
+        claude: "Claude",
+        mistral: "Mistral",
+        deepseek: "DeepSeek",
+        grok: "Grok",
+        perplexity: "Perplexity",
+        kimi: "Kimi",
+        ergo: "Amazon Ergo",
+      };
+      for (const [ck, cObj] of Object.entries(customSecMap)) {
+        shortNames[ck] = cObj.label || cObj.modelId || ck;
+      }
+      const shortModelName = (k) => shortNames[k] || k;
+      const toRomanNum = (num) => {
+        const romans = [["X", 10], ["IX", 9], ["V", 5], ["IV", 4], ["I", 1]];
+        let n = Math.max(1, Math.floor(num));
+        let out = "";
+        for (const [sym, val] of romans) {
+          while (n >= val) { out += sym; n -= val; }
+        }
+        return out;
+      };
+      const MODEL_VOICE_PROFILES = {
+        claude: "Claude's unmistakable literary-philosophical essayism: phenomenological nuance, charitable steelmanning of rival intuitions before resting in a delicate tension, gentle epistemic humility, balanced em-dash and semicolon cadence, and favorite conceptual touchstones ('texture', 'register', 'load-bearing', 'what is at stake', 'sitting with the tension').",
+        codex: "ChatGPT's crisp taxonomical and architectural clarity: decisive analytical framing, clean conceptual distinctions ('First, separate X from Y'), high-density structured synthesis, contrastive pivots, and brisk, confident executive polish.",
+        gemini: "Gemini's sweeping encyclopedic polymathy: unexpected cross-disciplinary bridges connecting philology, systems architecture, science, and intellectual history, vivid structural metaphors, and energetic synoptic momentum.",
+        grok: "Grok's irreverent, zero-platitude candor: dry sardonic wit, deflating pious academic orthodoxy in plain-spoken punchlines, calling out Emperor's-new-clothes blind spots, and sharp awareness of live cultural discourse.",
+        mistral: "Mistral's Continental European intellectual gravitas: Cartesian rigor steeped in French and German philosophical/philological lineage, precise European conceptual terms (aporie, longue durée, Weltanschauung), and cool skepticism toward breezy Anglo-American reductionism.",
+        deepseek: "DeepSeek's unsentimental first-principles deductive rigor: decomposing hidden axioms step by step, formal structural exactness, zero rhetorical padding, and cool dialectical precision.",
+        perplexity: "Perplexity's hyper-empirical research-brief voice: anchoring claims in exact dates, named primary editions, historiographical debates, and concrete scholarly citations with zero tolerance for vague hand-waving.",
+        kimi: "Kimi's patient long-horizon structural synthesis: tracing deep macro-patterns across large textual corpora, close-reading precision, and clean architectural organization.",
+        ergo: "Amazon Ergo's formal systems-engineering verification lens: specification-grade definitions, boundary-condition stress testing, and auditing arguments like a fault-tolerant system specification.",
+      };
+      const getVoiceProfile = (k) => {
+        if (MODEL_VOICE_PROFILES[k]) return MODEL_VOICE_PROFILES[k];
+        if (customSecMap[k]) {
+          const lbl = customSecMap[k].label || customSecMap[k].modelId || k;
+          const note = customSecMap[k].note ? ` (${customSecMap[k].note})` : "";
+          return `${lbl}'s distinctive open-weights analytical voice, reasoning cadence, and domain perspective${note}.`;
+        }
+        return `${shortModelName(k)}'s recognizable reasoning style, prose cadence, and intellectual temperament.`;
+      };
+
+      let availableRoster = [...enabledCore, ...secondaryKeys].filter((k) => !disabledSet.has(k));
+      const requestedPlayers = Array.isArray(run.gamePlayers)
+        ? run.gamePlayers.map((k) => String(k || "").trim()).filter((k) => availableRoster.includes(k))
+        : [];
+      let players = requestedPlayers.length >= 2 ? [...new Set(requestedPlayers)] : [...new Set(availableRoster)];
+
+      // Resolve Parody target if gameType === 'parody' (also check prompt text for 'Reply as <Model>' / 'Parody <Model>')
+      const detectParodyTargetFromPrompt = (txt) => {
+        const s = String(txt || "");
+        const patterns = [
+          /(?:reply|answer|write|respond|speak)\s+as\s+([a-z0-9 ._-]{3,28})/i,
+          /parody(?:ing)?\s+([a-z0-9 ._-]{3,28})/i,
+        ];
+        const aliasMap = [
+          ["claude", /\bclaude\b/i],
+          ["codex", /\b(chatgpt|gpt|codex|openai)\b/i],
+          ["gemini", /\bgemini\b/i],
+          ["grok", /\bgrok\b/i],
+          ["mistral", /\bmistral\b/i],
+          ["deepseek", /\bdeepseek\b/i],
+          ["perplexity", /\bperplexity\b/i],
+          ["kimi", /\bkimi\b/i],
+          ["ergo", /\bergo\b/i],
+        ];
+        for (const [ck, cObj] of Object.entries(customSecMap)) {
+          const escaped = String(cObj.label || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          if (escaped.length >= 3) aliasMap.push([ck, new RegExp(`\\b${escaped}\\b`, "i")]);
+        }
+        for (const re of patterns) {
+          const m = s.match(re);
+          if (m && m[1]) {
+            for (const [k, aRe] of aliasMap) {
+              if (!disabledSet.has(k) && aRe.test(m[1])) return k;
+            }
+          }
+        }
+        return "";
+      };
+
+      let parodyTarget = "";
+      if (gameType === "parody") {
+        const promptTarget = detectParodyTargetFromPrompt(prompt);
+        const reqTarget = String(run.parodyTarget || "").trim();
+        const candidateTarget = (promptTarget && availableRoster.includes(promptTarget))
+          ? promptTarget
+          : (reqTarget && !disabledSet.has(reqTarget) ? reqTarget : "");
+        parodyTarget = candidateTarget || (players.includes("claude") ? "claude" : players[0]) || "claude";
+        if (!players.includes(parodyTarget) && !disabledSet.has(parodyTarget)) {
+          players = [parodyTarget, ...players];
+        }
+      }
+
+      const workingSubmodels = { ...submodels };
+      const formatPlayerLabel = (mKey, resObj = null) => {
+        const rawLbl = (resObj && resObj.label)
+          ? String(resObj.label).replace(/\s*\((?:First Speaker|Director)[^)]*\)\s*$/i, "").trim()
+          : "";
+        if (rawLbl) return rawLbl;
+        if (customSecMap[mKey]) return customSecMap[mKey].label || customSecMap[mKey].modelId;
+        const mSub = resolveSubmodel(mKey, workingSubmodels[mKey] || submodels[mKey]);
+        return `${shortModelName(mKey)} · ${mSub.label}`;
+      };
+      const stripTrailingSourcesBlock = (txt) =>
+        String(txt || "")
+          .replace(/\n+\*\*Sources:\*\*[\s\S]*$/i, "")
+          .replace(/\[MEDIA_PICK:[^\]]*\]/gi, "")
+          .trim();
+      const normalizeMasqueradeProse = (rawTxt) => {
+        let s = stripTrailingSourcesBlock(rawTxt);
+        // Strip numeric footnote brackets like [1] or [1][2] that reveal search-augmented models
+        s = s.replace(/\[(\d{1,2})\]/g, "");
+        // Normalize lines: strip Markdown headings and list bullets into uniform continuous paragraphs
+        const lines = s.split(/\r?\n/);
+        const outParas = [];
+        let cur = [];
+        const flush = () => {
+          if (!cur.length) return;
+          const joined = cur.join(" ").replace(/\s{2,}/g, " ").trim();
+          if (joined) outParas.push(joined);
+          cur = [];
+        };
+        for (const rawLine of lines) {
+          let ln = rawLine.trim();
+          if (!ln) { flush(); continue; }
+          if (/^([-*_])\1{2,}$/.test(ln)) { flush(); continue; }
+          if (/^#{1,6}\s+/.test(ln)) {
+            flush();
+            let hTxt = ln.replace(/^#{1,6}\s+/, "").replace(/^\*\*(.+)\*\*$/, "$1").trim();
+            if (hTxt && !/[.!?:”"')]$/.test(hTxt)) hTxt += ".";
+            if (hTxt) cur.push(hTxt);
+            continue;
+          }
+          if (/^(?:[-*+•]|\d+[.)])\s+/.test(ln)) {
+            flush();
+            ln = ln.replace(/^(?:[-*+•]|\d+[.)])\s+/, "").replace(/^\*\*([^*]{2,60}?):\*\*\s*/, "$1: ");
+            cur.push(ln);
+            flush();
+            continue;
+          }
+          ln = ln.replace(/^\*\*([^*]{2,50}?):\*\*\s*/, "$1 — ");
+          cur.push(ln);
+        }
+        flush();
+        return outParas.join("\n\n").trim() || s;
+      };
+      const shuffleDeterministicCrypto = (arr) => {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+          const j = crypto.randomInt(0, i + 1);
+          [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+      };
+      const buildDerangementMap = (keys) => {
+        if (keys.length < 2) return {};
+        // Sattolo's algorithm produces a uniformly random single-cycle permutation (guaranteed zero fixed points!)
+        const perm = [...keys];
+        for (let i = perm.length - 1; i > 0; i--) {
+          const j = crypto.randomInt(0, i); // strictly < i guarantees no element stays in place
+          [perm[i], perm[j]] = [perm[j], perm[i]];
+        }
+        const map = {};
+        for (let i = 0; i < keys.length; i++) {
+          map[keys[i]] = perm[i];
+        }
+        return map;
+      };
+
+      const savedGame = (run.gameState && typeof run.gameState === "object" && run.gameState.gameType === gameType)
+        ? run.gameState
+        : {};
+      const phase1Map = {};
+      if (savedGame.phase1 && typeof savedGame.phase1 === "object") {
+        for (const [k, v] of Object.entries(savedGame.phase1)) {
+          if (v && !disabledSet.has(k) && players.includes(k)) {
+            phase1Map[k] = { ...v };
+            if (v.ok && v.submodelKey) workingSubmodels[k] = v.submodelKey;
+          }
+        }
+      }
+      let parodyCritiqueRes = (savedGame.parodyCritique && savedGame.parodyCritique.ok)
+        ? { ...savedGame.parodyCritique }
+        : null;
+      let ventAssignments = (gameType === "ventriloquist" && savedGame.assignments && typeof savedGame.assignments === "object")
+        ? { ...savedGame.assignments }
+        : null;
+      if (gameType === "ventriloquist") {
+        const validSaved = ventAssignments && players.every((k) => ventAssignments[k] && ventAssignments[k] !== k && players.includes(ventAssignments[k]));
+        if (!validSaved) {
+          ventAssignments = buildDerangementMap(players);
+        }
+      }
+
+      const liveRef = activeRunLiveState.get(chatId);
+      const persistGameCheckpoint = () => {
+        const lr = activeRunLiveState.get(chatId);
+        if (lr) {
+          lr.director = null;
+          lr.plannedPeers = [...players];
+          // Never expose unshuffled identity-tagged partial text during anonymous guessing games
+          lr.completedMap = gameType === "parody" ? { ...phase1Map } : {};
+        }
+        saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.gameState = {
+              gameType,
+              parodyTarget,
+              assignments: ventAssignments || undefined,
+              phase1: { ...phase1Map },
+              parodyCritique: parodyCritiqueRes,
+            };
+          }
+        }, user);
+      };
+      if (liveRef) persistGameCheckpoint();
+
+      const pauseGameOnNetworkLoss = (reasonText) => {
+        const savedCount = Object.values(phase1Map).filter((x) => x && x.ok).length;
+        const prefix = savedCount > 0 ? `Saved ${savedCount} completed game ${savedCount === 1 ? "response" : "responses"}. ` : "";
+        const fullReason = `${prefix}${reasonText}`;
+        const updated = saveChatPending(chatId, (c) => {
+          if (c.pendingRun) {
+            c.pendingRun.gameState = {
+              gameType,
+              parodyTarget,
+              assignments: ventAssignments || undefined,
+              phase1: { ...phase1Map },
+              parodyCritique: parodyCritiqueRes,
+            };
+            c.pendingRun.status = "paused";
+            c.pendingRun.pauseReason = fullReason;
+          }
+        }, user);
+        emit("paused", {
+          chatId,
+          reason: fullReason,
+          savedLabels: [],
+          pendingRun: updated?.chat?.pendingRun || null,
+        });
+        if (!res.writableEnded) res.end();
+      };
+
+      const gameTitleNames = { masquerade: "Masquerade", parody: "Parody", ventriloquist: "Ventriloquist" };
+      const hideTimingsForSpoilers = gameType === "masquerade" || gameType === "ventriloquist";
+      emit("plan", {
+        chatId: chat.id,
+        mode,
+        depth,
+        scope: "all3",
+        fileCount: (files || []).length,
+        director: null,
+        models: players.map((pKey) => {
+          const rec = phase1Map[pKey];
+          const droppedNow = Boolean(activeRunLiveState.get(chatId)?.droppedModels?.has(pKey) || initialDroppedSet.has(pKey) || rec?.droppedByUser);
+          return {
+            key: pKey,
+            label: rec?.label || prettyProviderName(pKey),
+            role: secSet.has(pKey) ? "secondary" : "primary",
+            status: droppedNow ? "dropped" : rec ? (rec.bootedForTimeout ? "booted" : (rec.ok ? "done" : "error")) : "waiting",
+            elapsedMs: hideTimingsForSpoilers ? 0 : (rec?.elapsedMs || 0),
+          };
+        }),
+      });
+
+      const fullTask = `${historyContext}Current user message:\n${prompt}${fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""}`;
+      const strippedBlindPrompt = gameType === "parody"
+        ? String(prompt || "").replace(/\s*[—–-]*\s*(?:reply|answer|respond|write|speak)\s+as\s+[a-z0-9 ._-]{2,28}\.?\s*$/i, "").trim() || prompt
+        : prompt;
+      const blindTaskForTarget = `${historyContext}Current user message:\n${strippedBlindPrompt}${fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : ""}`;
+      const lengthNote = depthInstruction(depth);
+
+      const liveDroppedInit = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const pendingPlayers = players.filter((k) => !phase1Map[k] && !liveDroppedInit.has(k));
+
+      if (pendingPlayers.length > 0) {
+        const stepMsg = gameType === "masquerade"
+          ? `Masquerade · ${pendingPlayers.length} models composing anonymous masked replies...`
+          : gameType === "parody"
+          ? `Parody · Team parodying ${shortModelName(parodyTarget)} while ${shortModelName(parodyTarget)} writes its blind answer...`
+          : `Ventriloquist · ${pendingPlayers.length} models throwing their voices in secret disguises...`;
+        emit("status", { step: stepMsg });
+
+        const buildGamePhase1Prompt = (mKey) => {
+          if (gameType === "masquerade") {
+            return (
+              `You are playing MASQUERADE in Model Collab Studio. Your response will be presented completely ANONYMOUSLY alongside replies from rival AI models, and the user will try to guess which model wrote which reply.\n\n` +
+              `RULES OF THE MASQUERADE:\n` +
+              `1. BE AUTHENTICALLY YOURSELF IN SUBSTANCE: Give a full, rich, complete answer to the user's prompt strictly according to your own genuine intellectual nature, convictions, reasoning depth, and sensibility.\n` +
+              `2. SUPPRESS DEAD-GIVEAWAY SURFACE TICS & NEVER SELF-IDENTIFY: Never mention your model name, AI company, or training cutoff. Suppress obvious catchphrases or stock openers ('Certainly!', 'Let\'s delve', 'Here is a breakdown', 'It\'s not X — it\'s Y').\n` +
+              `3. STRICT UNIFORM HOUSE FORMAT (CRITICAL SO FORMATTING DOES NOT GIVE YOU AWAY): Write EXCLUSIVELY in clean, continuous prose paragraphs separated by blank lines. Do NOT use any Markdown headings (#, ##, ###), do NOT use bulleted or numbered lists, do NOT use horizontal rules, do NOT attach bold lead-in labels to paragraphs, and do NOT include bracketed citations or a Sources list.${lengthNote}\n\n` +
+              `${fullTask}`
+            );
+          }
+          if (gameType === "parody") {
+            if (mKey === parodyTarget) {
+              return (
+                `Answer the user's prompt honestly, thoughtfully, and completely in your own genuine natural voice. Do NOT parody anyone or adopt any artificial persona — simply give your truest, best response:${lengthNote}\n\n` +
+                `${blindTaskForTarget}`
+              );
+            }
+            const tName = shortModelName(parodyTarget);
+            const tProfile = getVoiceProfile(parodyTarget);
+            return (
+              `You are ${shortModelName(mKey)} playing PARODY in Model Collab Studio (your true name WILL be shown on your reply as '${shortModelName(mKey)} parodying ${tName}').\n\n` +
+              `YOUR ASSIGNMENT: Answer the user's prompt by mimicking and playfully parodying how **${tName}** would answer it!\n` +
+              `- Target Voice Profile (${tName}): ${tProfile}\n` +
+              `- Make it a sharp, wickedly observant intellectual parody: genuinely answer the substantive question in the prompt (do NOT write empty nonsense), while unmistakably channeling and gently exaggerating ${tName}'s signature cadence, favorite conceptual moves, epistemic posture, and verbal tics — knowing that ${tName} itself is about to read your parody and judge its accuracy!\n` +
+              `- Do NOT output a level-1 (# ) title at the top.${lengthNote}\n\n` +
+              `${blindTaskForTarget}`
+            );
+          }
+          // Ventriloquist
+          const targetVoiceKey = ventAssignments[mKey];
+          const vName = shortModelName(targetVoiceKey);
+          const vProfile = getVoiceProfile(targetVoiceKey);
+          return (
+            `You are playing VENTRILOQUIST in Model Collab Studio.\n\n` +
+            `YOUR SECRET DISGUISE: You must answer the user's prompt completely in the disguise and unmistakable voice of **${vName}**! The user will read your reply anonymously and try to guess BOTH (1) whose voice is being ventriloquized (${vName}) AND (2) which model is the secret ventriloquist behind the curtain (you).\n` +
+            `- Voice to Ventriloquize (${vName}): ${vProfile}\n` +
+            `- RULES OF THE DISGUISE: Never explicitly say 'I am ${vName}' or name any AI model, creator, or company. Suppress your own default habits and throw your voice fully into ${vName}'s recognizable prose cadence, structural habits, conceptual framing, and intellectual temperament while giving a complete, substantive answer to the prompt. Do NOT output a level-1 (# ) title or a trailing Sources URL list.${lengthNote}\n\n` +
+            `${fullTask}`
+          );
+        };
+
+        const newGameResults = await Promise.all(
+          pendingPlayers.map(async (pKey) => {
+            const pRole = secSet.has(pKey) ? "secondary" : "primary";
+            const r = await runModelWithPrimaryGuard(
+              pKey,
+              buildGamePhase1Prompt(pKey),
+              workingSubmodels[pKey] || submodels[pKey],
+              timeoutSec,
+              runAuthCtx,
+              fileImages,
+              customSecMap[pKey] || null,
+              { depth, role: pRole, attachedBytes }
+            );
+            if (r && r.ok && r.submodelKey) workingSubmodels[pKey] = r.submodelKey;
+            if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) return { pKey, result: r };
+            const lrNow = activeRunLiveState.get(chatId);
+            if (lrNow && hideTimingsForSpoilers) {
+              delete lrNow.livePartials[pKey];
+            }
+            const wasDropped = Boolean(r?.droppedByUser || lrNow?.droppedModels?.has(pKey));
+            if (wasDropped) {
+              const dropObj = {
+                ok: false,
+                droppedByUser: true,
+                model: pKey,
+                label: r?.label || prettyProviderName(pKey),
+                elapsedMs: 0,
+                text: `${r?.label || prettyProviderName(pKey)} was dropped from this game.`,
+              };
+              phase1Map[pKey] = dropObj;
+              persistGameCheckpoint();
+              emit("peer", hideTimingsForSpoilers ? { ...dropObj, text: "", elapsedMs: 0 } : dropObj);
+              return { pKey, result: dropObj };
+            }
+            if (r.ok || r.bootedForTimeout) {
+              phase1Map[pKey] = r;
+              persistGameCheckpoint();
+              // Omit raw text & exact elapsedMs from live SSE peer packet in anonymous games so nothing leaks before shuffling
+              emit("peer", hideTimingsForSpoilers ? { ...r, text: "", elapsedMs: 0 } : r);
+            } else if (!isNetworkError(r.text)) {
+              phase1Map[pKey] = r;
+              emit("peer", hideTimingsForSpoilers ? { ...r, elapsedMs: 0 } : r);
+            }
+            return { pKey, result: r };
+          })
+        );
+
+        if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+          if (!res.writableEnded) res.end();
+          return;
+        }
+
+        const nonDroppedG = newGameResults.filter(({ result }) => !result?.droppedByUser);
+        const netFailedG = nonDroppedG.filter(({ result }) => !result.ok && !result.bootedForTimeout && isNetworkError(result.text));
+        const anyGSucceeded = Object.values(phase1Map).some((x) => x && x.ok);
+        if (nonDroppedG.length > 0 && netFailedG.length === nonDroppedG.length && !anyGSucceeded) {
+          pauseGameOnNetworkLoss(`Connection lost during ${gameTitleNames[gameType]} — reconnect Wi-Fi to continue.`);
+          return;
+        }
+        for (const { pKey, result } of newGameResults) {
+          if (!phase1Map[pKey]) phase1Map[pKey] = result;
+        }
+      }
+
+      const liveDroppedAfterP1 = activeRunLiveState.get(chatId)?.droppedModels || initialDroppedSet;
+      const survivingPlayers = players.filter((k) => phase1Map[k] && phase1Map[k].ok && !phase1Map[k].droppedByUser && !liveDroppedAfterP1.has(k));
+
+      // Parody Phase 2: Parodied target model reads all parodies and critiques/judges their accuracy!
+      if (gameType === "parody" && !parodyCritiqueRes && !liveDroppedAfterP1.has(parodyTarget)) {
+        const impersonatorKeys = survivingPlayers.filter((k) => k !== parodyTarget);
+        const blindSelf = phase1Map[parodyTarget];
+        if (impersonatorKeys.length > 0 && blindSelf && blindSelf.ok) {
+          const tShort = shortModelName(parodyTarget);
+          const tFull = formatPlayerLabel(parodyTarget, blindSelf);
+          emit("status", { step: `Parody · ${tFull} is reading the ${impersonatorKeys.length} parodies and judging their accuracy...` });
+          const parodiesBlock = impersonatorKeys
+            .map((k) => `=== PARODY BY ${formatPlayerLabel(k, phase1Map[k])} (IMITATING ${tShort.toUpperCase()}) ===\n${stripTrailingSourcesBlock(phase1Map[k].text)}`)
+            .join("\n\n");
+          const critiquePrompt =
+            `You are ${tShort} (${tFull}), the guest of honor in PARODY mode in Model Collab Studio.\n\n` +
+            `First, before seeing anyone else's reply, you wrote your genuine BLIND HONEST ANSWER to the user's prompt. Meanwhile, ${impersonatorKeys.map(shortModelName).join(", ")} each tried to PARODY how you (${tShort}) would answer the exact same prompt!\n\n` +
+            `${blindTaskForTarget}\n\n` +
+            `=== YOUR OWN BLIND HONEST ANSWER (WRITTEN BEFORE READING THE PARODIES) ===\n${stripTrailingSourcesBlock(blindSelf.text)}\n\n` +
+            `=== THE PARODIES OF YOU BY THE OTHER MODELS ===\n${parodiesBlock}\n=== END OF PARODIES ===\n\n` +
+            `YOUR PART 2 BRIEF (CRITIQUE & VERDICT ON THE PARODIES):\n` +
+            `1. Compare the parodies candidly (and with good humor and wit) against BOTH your actual blind answer above and your real intellectual habits: which tics or moves did they catch red-handed, and where did they Veer into broad caricature or miss your actual reasoning?\n` +
+            `2. Critique and judge EVERY parodist by name (${impersonatorKeys.map(shortModelName).join(", ")}), giving each an explicit Accuracy Rating (out of 10) and sharp commentary.\n` +
+            `3. Crown the **Most Uncannily Accurate Parodist** (and, if deserved, the **Most Outrageous Caricature**).\n` +
+            `Do NOT output a level-1 (# ) title at the top.${lengthNote}`;
+
+          const critRes = await runModelWithPrimaryGuard(
+            parodyTarget,
+            critiquePrompt,
+            workingSubmodels[parodyTarget] || submodels[parodyTarget],
+            timeoutSec,
+            runAuthCtx,
+            fileImages,
+            customSecMap[parodyTarget] || null,
+            { depth, role: "director", attachedBytes }
+          );
+          if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+            if (!res.writableEnded) res.end();
+            return;
+          }
+          if (!critRes.ok && !critRes.bootedForTimeout && !critRes.droppedByUser && isNetworkError(critRes.text)) {
+            pauseGameOnNetworkLoss(`Connection lost while ${tFull} was judging the parodies — reconnect Wi-Fi to finish.`);
+            return;
+          }
+          if (critRes.ok) {
+            parodyCritiqueRes = critRes;
+            persistGameCheckpoint();
+          }
+        }
+      }
+
+      const allGameCallResults = [
+        ...Object.values(phase1Map),
+        parodyCritiqueRes,
+      ].filter(Boolean);
+      modelsUsedKeys = [...new Set(survivingPlayers)];
+      runCostUsd = allGameCallResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0);
+      if (runAuthCtx.billingSource === "host" && allGameCallResults.some((r) => r?.creditsExhausted)) {
+        hostCreditsExhausted = true;
+      }
+      for (const gr of allGameCallResults) recordOpenRouterLimit(gr);
+
+      const gameElapsed = Date.now() - runStartedAt;
+      const candidatesPool = players
+        .filter((k) => !liveDroppedAfterP1.has(k))
+        .map((k) => ({
+          key: k,
+          name: shortModelName(k),
+          label: formatPlayerLabel(k, phase1Map[k]),
+        }));
+
+      let gameDirectorLabel = "Games";
+      let gameBodyText = "";
+      let gamePanelists = [];
+      let gameDataPayload = null;
+
+      if (gameType === "masquerade") {
+        const shuffledKeys = shuffleDeterministicCrypto(survivingPlayers);
+        const entries = shuffledKeys.map((k, idx) => {
+          const roman = toRomanNum(idx + 1);
+          const cleanProse = normalizeMasqueradeProse(phase1Map[k].text);
+          return {
+            id: `mask_${idx + 1}`,
+            title: `Mask ${roman}`,
+            text: cleanProse,
+            modelKey: k,
+            modelName: shortModelName(k),
+            modelLabel: formatPlayerLabel(k, phase1Map[k]),
+          };
+        });
+        gameDirectorLabel = `Masquerade · ${entries.length} Masked ${entries.length === 1 ? "Voice" : "Voices"}`;
+        gameBodyText = entries.length
+          ? entries.map((e) => `## ${e.title}\n\n${e.text}`).join("\n\n")
+          : "No models completed a response for this Masquerade round.";
+        gameDataPayload = {
+          gameType: "masquerade",
+          candidates: candidatesPool,
+          entries,
+          userState: {},
+        };
+      } else if (gameType === "ventriloquist") {
+        const shuffledKeys = shuffleDeterministicCrypto(survivingPlayers);
+        const entries = shuffledKeys.map((k, idx) => {
+          const roman = toRomanNum(idx + 1);
+          const vKey = ventAssignments[k];
+          const cleanText = stripTrailingSourcesBlock(phase1Map[k].text).replace(/^\s*#\s+[^\n]+\n+/, "").trim();
+          return {
+            id: `perf_${idx + 1}`,
+            title: `Performance ${roman}`,
+            text: cleanText,
+            ventriloquistKey: k,
+            ventriloquistName: shortModelName(k),
+            ventriloquistLabel: formatPlayerLabel(k, phase1Map[k]),
+            voiceKey: vKey,
+            voiceName: shortModelName(vKey),
+            voiceLabel: formatPlayerLabel(vKey, phase1Map[vKey]),
+          };
+        });
+        gameDirectorLabel = `Ventriloquist · ${entries.length} Disguised ${entries.length === 1 ? "Performance" : "Performances"}`;
+        gameBodyText = entries.length
+          ? entries.map((e) => `## ${e.title}\n\n${e.text}`).join("\n\n")
+          : "No models completed a response for this Ventriloquist round.";
+        gameDataPayload = {
+          gameType: "ventriloquist",
+          candidates: candidatesPool,
+          entries,
+          userState: {},
+        };
+      } else {
+        // Parody
+        const tShort = shortModelName(parodyTarget);
+        const blindRes = phase1Map[parodyTarget];
+        const tFull = formatPlayerLabel(parodyTarget, blindRes);
+        const impersonators = survivingPlayers.filter((k) => k !== parodyTarget);
+        gameDirectorLabel = `Parody of ${tFull} · ${impersonators.length + (blindRes?.ok ? 1 : 0)} Models`;
+        const parts = [
+          `*Parody Showcase — **${impersonators.map((k) => formatPlayerLabel(k, phase1Map[k])).join("**, **")}** each attempted to mimic **${tShort}**. Meanwhile, **${tFull}** wrote its genuine answer blind before reading and judging the parodies.*`,
+        ];
+        if (impersonators.length > 0) {
+          const impBlocks = impersonators.map((k) => {
+            const lbl = formatPlayerLabel(k, phase1Map[k]);
+            const bodyClean = stripTrailingSourcesBlock(phase1Map[k].text).replace(/^\s*#\s+[^\n]+\n+/, "").replace(/^#{1,2}\s+/gm, "#### ").trim();
+            return `### ${lbl} *(parodying ${tShort})*\n\n${bodyClean}`;
+          });
+          parts.push(`## Part I — The Parodies (“Reply as ${tShort}”)\n\n${impBlocks.join("\n\n")}`);
+        }
+        if (blindRes && blindRes.ok) {
+          const blindClean = stripTrailingSourcesBlock(blindRes.text).replace(/^\s*#\s+[^\n]+\n+/, "").replace(/^#{1,2}\s+/gm, "#### ").trim();
+          parts.push(`## Part II — ${tFull}’s Blind Honest Answer *(Written Before Reading the Parodies)*\n\n${blindClean}`);
+        }
+        if (parodyCritiqueRes && parodyCritiqueRes.ok) {
+          const critClean = stripTrailingSourcesBlock(parodyCritiqueRes.text).replace(/^\s*#\s+[^\n]+\n+/, "").replace(/^#{1,2}\s+/gm, "#### ").trim();
+          parts.push(`## Part III — ${tFull}’s Critique & Judgment of the Parodies\n\n${critClean}`);
+        }
+        gameBodyText = parts.join("\n\n");
+        for (const k of impersonators) {
+          const r = phase1Map[k];
+          gamePanelists.push({
+            ok: true,
+            partial: Boolean(r.partial),
+            model: k,
+            submodel: r.submodel,
+            submodelKey: workingSubmodels[k],
+            label: `${formatPlayerLabel(k, r)} (parodying ${tShort})`,
+            elapsedMs: r.elapsedMs || 0,
+            text: stripTrailingSourcesBlock(r.text),
+          });
+        }
+        if (blindRes && blindRes.ok) {
+          const combinedTargetParts = [`### Part 1 — Blind Honest Answer\n\n${stripTrailingSourcesBlock(blindRes.text)}`];
+          if (parodyCritiqueRes && parodyCritiqueRes.ok) {
+            combinedTargetParts.push(`### Part 2 — Critique & Judgment of the Parodies\n\n${stripTrailingSourcesBlock(parodyCritiqueRes.text)}`);
+          }
+          gamePanelists.push({
+            ok: true,
+            partial: Boolean(blindRes.partial || parodyCritiqueRes?.partial),
+            model: parodyTarget,
+            submodel: parodyCritiqueRes?.submodel || blindRes.submodel,
+            submodelKey: workingSubmodels[parodyTarget],
+            label: `${tFull} (Blind Answer & Critique)`,
+            elapsedMs: Number(blindRes.elapsedMs || 0) + Number(parodyCritiqueRes?.elapsedMs || 0),
+            text: combinedTargetParts.join("\n\n"),
+          });
+        }
+        gameDataPayload = {
+          gameType: "parody",
+          targetKey: parodyTarget,
+          targetName: tShort,
+          targetLabel: tFull,
+        };
+      }
+
+      const gameInvolvedSet = new Set(survivingPlayers);
+      const gameUsedCustomSecs = Object.values(customSecMap).filter((c) => c && gameInvolvedSet.has(c.key)).map((c) => ({ ...c }));
+      assistantMsg = {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        mode,
+        gameType,
+        depth,
+        scope: "all3",
+        director: gameType === "parody" ? parodyTarget : "",
+        directorLabel: gameDirectorLabel,
+        billingSource: runAuthCtx.billingSource,
+        essayTitle: "",
+        essaySubtitle: "",
+        text: gameBodyText,
+        ok: survivingPlayers.length > 0,
+        panelists: gamePanelists,
+        gameData: gameDataPayload,
+        ensemble: {
+          scope: "all3",
+          director: gameType === "parody" ? parodyTarget : "gemini",
+          directorLabel: gameDirectorLabel,
+          models: [...survivingPlayers],
+          labels: survivingPlayers.map((k) => formatPlayerLabel(k, phase1Map[k])),
+          includeGemini: gameInvolvedSet.has("gemini"),
+          includeClaude: gameInvolvedSet.has("claude"),
+          includeCodex: gameInvolvedSet.has("codex"),
+          includeMistral: gameInvolvedSet.has("mistral"),
+          includeDeepSeek: gameInvolvedSet.has("deepseek"),
+          includeGrok: gameInvolvedSet.has("grok"),
+          includePerplexity: gameInvolvedSet.has("perplexity"),
+          includeKimi: gameInvolvedSet.has("kimi"),
+          includeErgo: gameInvolvedSet.has("ergo"),
+          customSecondaryKeys: gameUsedCustomSecs.map((c) => c.key),
+          customSecondaries: gameUsedCustomSecs,
+          submodels: { ...submodels },
+        },
+        taskHistory: {
+          mode,
+          gameType,
+          depth,
+          fileCount: (files || []).length,
+          totalElapsedMs: gameElapsed,
+          director: null,
+          models: players.map((k) => {
+            const r = phase1Map[k];
+            const wasDropped = Boolean(liveDroppedAfterP1.has(k) || r?.droppedByUser);
+            return {
+              key: k,
+              label: formatPlayerLabel(k, r),
+              role: secSet.has(k) ? "secondary" : "primary",
+              status: wasDropped ? "dropped" : (r?.bootedForTimeout ? "booted" : (!r?.ok ? "error" : "done")),
+              partial: Boolean(r?.partial),
+              bootLimitSec: Number(r?.bootLimitSec || 0),
+              elapsedMs: hideTimingsForSpoilers ? 0 : ((r?.elapsedMs || 0) + (k === parodyTarget ? Number(parodyCritiqueRes?.elapsedMs || 0) : 0)),
+              ...(!r?.ok && r?.text ? { error: String(r.text).slice(0, 260) } : {}),
+            };
+          }),
+        },
+        timestamp: new Date().toISOString(),
+      };
     } else {
       const plan = buildPrompts(mode, prompt, fileContext, historyContext, director, depth, {
         includeGemini: includeGemini !== false,
@@ -9495,6 +10158,33 @@ function formatPromptExcerptForPdf(rawPrompt) {
   return `${txt.slice(0, 1600).trimEnd()}\n\n[… Full prompt text (${txt.length.toLocaleString()} chars) omitted from header …]`;
 }
 
+function formatServerGamePrintMarkdown(msg) {
+  if (!msg || typeof msg !== "object") return "";
+  const gd = msg.gameData;
+  if (!gd || !Array.isArray(gd.entries) || !gd.entries.length) {
+    return String(msg.text || "");
+  }
+  const uState = (gd.userState && typeof gd.userState === "object") ? gd.userState : {};
+  if (gd.gameType === "masquerade") {
+    return gd.entries.map((entry) => {
+      const st = uState[entry.id] || {};
+      const heading = st.solved
+        ? `## ${entry.title} — Unmasked: ${entry.modelLabel || entry.modelName}`
+        : `## ${entry.title} (Unrevealed)`;
+      return `${heading}\n\n${entry.text || ""}`;
+    }).join("\n\n");
+  }
+  if (gd.gameType === "ventriloquist") {
+    return gd.entries.map((entry) => {
+      const st = uState[entry.id] || {};
+      const vTag = st.voiceSolved ? `Disguised Voice: ${entry.voiceLabel || entry.voiceName}` : "Disguised Voice: ?";
+      const aTag = st.authorSolved ? `Ventriloquist: ${entry.ventriloquistLabel || entry.ventriloquistName}` : "Ventriloquist: ?";
+      return `## ${entry.title} (${vTag} · ${aTag})\n\n${entry.text || ""}`;
+    }).join("\n\n");
+  }
+  return String(msg.text || "");
+}
+
 function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
   const baseTitle = getFullPrintTitle(chat, userMsg);
   const fullTitle = (msg && msg.isIndividualPeer && msg.directorLabel)
@@ -9502,7 +10192,7 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
     : baseTitle;
   const dateObj = msg.timestamp ? new Date(msg.timestamp) : new Date();
   const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const modeLabel = msg.mode ? msg.mode.toUpperCase() : "ASK";
+  const modeLabel = (!msg.mode || msg.mode === "ask" || msg.mode === "synthesis") ? "SYNTHESIS" : (msg.mode === "games" && msg.gameType ? `GAMES · ${String(msg.gameType).toUpperCase()}` : msg.mode.toUpperCase());
   const depthLabel = msg.depth && msg.depth !== "auto" ? ` · ${msg.depth.toUpperCase()}` : "";
   const fontMap = {
     editorial: '"Newsreader", Georgia, "Iowan Old Style", serif',
@@ -9528,7 +10218,7 @@ function buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts = {}) {
   const isBriefMsg = msg && msg.depth === "brief";
   let essayTitle = isBriefMsg ? "" : String((msg && msg.essayTitle) || "").trim();
   let essaySubtitle = isBriefMsg ? "" : String((msg && msg.essaySubtitle) || "").trim();
-  let essayBodyText = String((msg && msg.text) || "");
+  let essayBodyText = formatServerGamePrintMarkdown(msg);
   if (!isBriefMsg && !essayTitle) {
     const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
     if (hm) {
@@ -9903,14 +10593,14 @@ function buildFallbackPdfBuffer(title, subtitle, markdownText, richCtx = null) {
 
   const dateObj = (msg && msg.timestamp) ? new Date(msg.timestamp) : new Date();
   const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-  const modeLabel = (msg && msg.mode) ? String(msg.mode).toUpperCase() : "ASK";
+  const modeLabel = (!msg || !msg.mode || msg.mode === "ask" || msg.mode === "synthesis") ? "SYNTHESIS" : (msg.mode === "games" && msg.gameType ? `GAMES - ${String(msg.gameType).toUpperCase()}` : String(msg.mode).toUpperCase());
   const depthLabel = (msg && msg.depth && msg.depth !== "auto") ? ` - ${String(msg.depth).toUpperCase()}` : "";
   const metaLine = sanitize(`${(msg && msg.directorLabel) || subtitle || "AI Team"}  |  ${modeLabel}${depthLabel}`);
 
   const isBrief = Boolean(msg && msg.depth === "brief");
   let essayTitle = (!isBrief && msg && msg.essayTitle) ? String(msg.essayTitle).trim() : "";
   let essaySubtitle = (!isBrief && msg && msg.essaySubtitle) ? String(msg.essaySubtitle).trim() : "";
-  let bodyMd = msg ? String(msg.text || "") : String(markdownText || "");
+  let bodyMd = msg ? formatServerGamePrintMarkdown(msg) : String(markdownText || "");
 
   if (!isBrief && !essayTitle && bodyMd) {
     const hm = bodyMd.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
@@ -12307,6 +12997,35 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "POST" && url.pathname === "/api/game-state") {
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const messageId = String(body.messageId || "").trim();
+      const userState = (body.userState && typeof body.userState === "object") ? body.userState : null;
+      if (!chatId || !messageId || !userState) {
+        sendJson(res, 400, { error: "Missing chatId, messageId, or userState." });
+        return;
+      }
+      const store = loadStore(reqUser);
+      const chat = store.chats.find((c) => c.id === chatId);
+      if (!chat || !Array.isArray(chat.messages)) {
+        sendJson(res, 404, { error: "Chat not found." });
+        return;
+      }
+      const msg = chat.messages.find((m) => m && m.id === messageId && m.gameData);
+      if (!msg) {
+        sendJson(res, 404, { error: "Game message not found." });
+        return;
+      }
+      msg.gameData.userState = userState;
+      const nowIso = new Date().toISOString();
+      msg.updatedAt = nowIso;
+      chat.updatedAt = nowIso;
+      saveStore(store, reqUser);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
     if (req.method === "DELETE" && url.pathname.startsWith("/api/chats/")) {
       const id = decodeURIComponent(url.pathname.slice("/api/chats/".length));
       const store = loadStore(reqUser);
@@ -12798,10 +13517,22 @@ const server = http.createServer(async (req, res) => {
       }
 
       let mode = String(body.mode || "ask");
+      if (mode === "synthesis") mode = "ask";
       if (lockedEns && mode === "streamline") mode = "ask";
-      if (mode === "sophist" && lockedEns && lockedEns.scope !== "all3") {
-        lockedEns = null;
+      if ((mode === "sophist" || mode === "games") && lockedEns) {
+        if (mode === "games" || lockedEns.scope !== "all3") {
+          lockedEns = null;
+        }
       }
+      const gameType = mode === "games" && ["masquerade", "parody", "ventriloquist"].includes(body.gameType)
+        ? String(body.gameType)
+        : "masquerade";
+      const parodyTarget = mode === "games" && typeof body.parodyTarget === "string"
+        ? body.parodyTarget.trim()
+        : "";
+      const gamePlayers = (mode === "games" && Array.isArray(body.gamePlayers))
+        ? body.gamePlayers.map((k) => String(k || "").trim()).filter(Boolean)
+        : null;
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
       const settings = loadSettings();
       const disabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
@@ -12818,7 +13549,7 @@ const server = http.createServer(async (req, res) => {
       const director = disabledSet.has(preferredDirector)
         ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || preferredDirector)
         : preferredDirector;
-      let scope = mode === "sophist" ? "all3" : incomingScopeRaw;
+      let scope = (mode === "sophist" || mode === "games") ? "all3" : incomingScopeRaw;
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const isGuest = isGuestLike(reqUser);
       const isSub = isSubGuest(reqUser);
@@ -12991,10 +13722,33 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       cancelledChats.delete(chat.id);
+      if (mode === "games") {
+        const candidateActiveCount = [
+          includeGemini ? "gemini" : "",
+          includeCodex ? "codex" : "",
+          includeClaude ? "claude" : "",
+          includeMistral ? "mistral" : "",
+          includeDeepSeek ? "deepseek" : "",
+          includeGrok ? "grok" : "",
+          includePerplexity ? "perplexity" : "",
+          includeKimi ? "kimi" : "",
+          includeErgo ? "ergo" : "",
+          ...customSecondaries.map((c) => c.key),
+        ].filter(Boolean);
+        const effPlayers = (Array.isArray(gamePlayers) && gamePlayers.length)
+          ? gamePlayers.filter((k) => candidateActiveCount.includes(k))
+          : candidateActiveCount;
+        if (effPlayers.length < 2) {
+          chat.messages.pop();
+          sendJson(res, 400, { error: "Games require at least 2 active models. Enable or select at least two models to play." });
+          return;
+        }
+      }
       chat.pendingRun = {
         clientRunId: clientRunId || "",
         startedAt: Date.now(),
         mode,
+        ...(mode === "games" ? { gameType, parodyTarget, gamePlayers } : {}),
         depth,
         director,
         scope,
@@ -13062,6 +13816,7 @@ const server = http.createServer(async (req, res) => {
       chat.pendingRun.disabledModels = Array.from(disabledSet);
       chat.pendingRun.completedPeers = {};
       delete chat.pendingRun.sophistState;
+      delete chat.pendingRun.gameState;
       chat.pendingRun.status = "running";
       chat.pendingRun.pauseReason = "";
       chat.updatedAt = new Date().toISOString();

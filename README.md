@@ -11,7 +11,7 @@ Model Collab Studio is an open-source (MIT) multi-agent AI research and collabor
 
 ## Key Capabilities
 
-- **Five Collaboration Modes:** **Ask team**, **Debate**, **Brainstorm**, **Sophist** (4-round all-against-all rhetorical clash with zero synthesis), and **Streamline** (automatic best-model routing), paired with **Auto**, **Brief**, or **Exhaustive** depth controls.
+- **Six Collaboration Modes:** **Synthesis**, **Debate**, **Brainstorm**, **Sophist** (4-round all-against-all rhetorical clash with zero synthesis), **Games** (**Masquerade** anonymous identity deduction, **Parody** blind answer + target critique, and **Ventriloquist** dual voice-and-author deduction), and **Streamline** (automatic best-model routing), paired with **Auto**, **Brief**, or **Exhaustive** depth controls.
 - **Depth & Resilience Built for Long Manuscripts:**
   - Attach full book-length PDFs, Word documents, spreadsheets, text files, and images (up to `750,000` characters / ~125,000 words uncut, persisted automatically across **Ask more** follow-ups).
   - **Auto** dynamically scales its zero-response window from `3.5m` on short questions up to `14m` on full-book manuscripts, streams tokens live, preserves partial responses if a model stalls mid-reply, and fails over Director synthesis automatically if a Primary Model goes down.

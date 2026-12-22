@@ -420,6 +420,88 @@
     .streamline-cancel-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 600; padding: 7px 15px; border-radius: 9px; cursor: pointer; }
     .streamline-cancel-btn:hover { border-color: var(--danger); color: var(--danger); }
 
+    /* Games Mode Bar & Interactive Guessing Arena */
+    .games-bar { display: flex; flex-direction: column; gap: 7px; padding: 9px 12px; margin-bottom: 8px; border-radius: 11px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    .games-bar.hidden { display: none !important; }
+    .games-bar-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .games-type-wrap { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .games-bar-lbl { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; text-transform: uppercase; margin-right: 2px; }
+    .game-type-pills { display: inline-flex; align-items: center; gap: 4px; background: var(--bg); padding: 3px; border-radius: 9px; border: 1px solid var(--border); flex-wrap: wrap; }
+    .game-type-pill { appearance: none; border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 7px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease; }
+    .game-type-pill:hover { color: var(--text); }
+    .game-type-pill.active { background: var(--accent); color: #ffffff; box-shadow: 0 1px 4px rgba(0,0,0,0.14); }
+    .games-parody-target { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .games-parody-target.hidden { display: none !important; }
+    .games-parody-target select { appearance: auto; border: 1px solid var(--border); background: var(--card); color: var(--text); font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 7px; cursor: pointer; }
+    .games-rule-desc { font-size: 11.8px; color: var(--muted); line-height: 1.42; }
+    .games-players-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 4px; border-top: 1px dashed var(--border); }
+    .games-players-chips { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .game-player-chip { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: all 0.14s ease; }
+    .game-player-chip:hover { border-color: var(--accent); color: var(--text); }
+    .game-player-chip.active { background: var(--card); border-color: var(--accent); color: var(--accent); font-weight: 700; box-shadow: 0 0 0 1px var(--accent-soft); }
+    .game-player-chip .gp-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--border); display: inline-block; transition: background 0.14s ease; }
+    .game-player-chip.active .gp-dot { background: var(--accent); }
+    .games-all-btn { appearance: none; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 11px; font-weight: 700; padding: 2.5px 8px; border-radius: 7px; cursor: pointer; }
+    .games-all-btn:hover, .games-all-btn.is-all { border-color: var(--accent); color: var(--accent); background: var(--card); }
+
+    .game-arena { display: flex; flex-direction: column; gap: 16px; margin-top: 6px; }
+    .game-scoreboard { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 11px 14px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--border); }
+    .game-scoreboard.is-complete { border-color: #1f8f5f; background: rgba(31, 143, 95, 0.10); }
+    .game-scoreboard-left { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .game-scoreboard-title { font-weight: 800; font-size: 13.5px; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
+    .game-score-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--text); }
+    .game-score-pill.is-solved-pill { border-color: #1f8f5f; color: #17794e; background: rgba(31, 143, 95, 0.12); }
+    html[data-theme="midnight"] .game-score-pill.is-solved-pill,
+    html[data-theme="obsidian"] .game-score-pill.is-solved-pill { color: #5eead4; border-color: rgba(94, 234, 212, 0.45); background: rgba(20, 184, 166, 0.16); }
+    .game-reset-btn { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 8px; cursor: pointer; transition: all 0.14s ease; }
+    .game-reset-btn:hover { color: var(--text); border-color: var(--accent); }
+
+    .game-parody-banner { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 13px; margin: 4px 0 10px; border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12.5px; color: var(--text); font-weight: 600; }
+
+    .game-entry-card { border: 1.5px solid var(--border); border-radius: 14px; background: var(--card); overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.04); transition: border-color 0.22s ease, box-shadow 0.22s ease; }
+    .game-entry-card.is-solved { border-color: #1f8f5f; box-shadow: 0 5px 18px rgba(31, 143, 95, 0.11); }
+    .game-entry-card.anim-pop { animation: gameRevealPop 0.36s cubic-bezier(0.22, 1, 0.36, 1); }
+    .game-entry-card.anim-shake { animation: gameWrongShake 0.32s ease; }
+    @keyframes gameRevealPop {
+      0% { transform: scale(0.988); }
+      55% { transform: scale(1.01); }
+      100% { transform: scale(1); }
+    }
+    @keyframes gameWrongShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-4px); }
+      55% { transform: translateX(4px); }
+      80% { transform: translateX(-2px); }
+    }
+    .game-entry-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 11px 15px; background: var(--bg); border-bottom: 1px solid var(--border); }
+    .game-entry-card.is-solved .game-entry-head { background: rgba(31, 143, 95, 0.09); border-bottom-color: rgba(31, 143, 95, 0.28); }
+    .game-entry-title { font-family: var(--font-serif, Georgia, serif); font-size: 16px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 7px; }
+    .game-entry-badges { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .game-reveal-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; padding: 3.5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+    .game-reveal-pill.is-unmasked { border-color: #1f8f5f; background: #1f8f5f; color: #ffffff; }
+    .game-entry-body { padding: 15px 17px 13px; }
+    .game-guess-tray { padding: 12px 15px 13px; background: var(--bg); border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 9px; }
+    .game-guess-row { display: flex; flex-direction: column; gap: 6px; }
+    .game-guess-row + .game-guess-row { padding-top: 9px; border-top: 1px dashed var(--border); }
+    .game-guess-prompt { font-size: 12px; font-weight: 700; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .game-guess-sub { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .game-suspect-grid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .game-suspect-btn { appearance: none; border: 1.5px solid var(--border); background: var(--card); color: var(--text); font-size: 12.2px; font-weight: 700; padding: 5.5px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease, opacity 0.14s ease; }
+    .game-suspect-btn:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); box-shadow: 0 2px 7px rgba(0,0,0,0.08); }
+    .game-suspect-btn.is-used-elsewhere:not(.is-correct):not(.is-wrong) { border-style: dashed; opacity: 0.76; }
+    .game-suspect-btn.is-wrong { border-color: rgba(210, 62, 62, 0.45); background: rgba(210, 62, 62, 0.08); color: #c53b3b; text-decoration: line-through; cursor: not-allowed; opacity: 0.74; transform: none; }
+    html[data-theme="midnight"] .game-suspect-btn.is-wrong,
+    html[data-theme="obsidian"] .game-suspect-btn.is-wrong { color: #fca5a5; border-color: rgba(248, 113, 113, 0.4); background: rgba(239, 68, 68, 0.14); }
+    .game-suspect-btn.is-correct { border-color: #1f8f5f; background: #1f8f5f; color: #ffffff; cursor: default; box-shadow: 0 2px 9px rgba(31, 143, 95, 0.25); }
+    .game-suspect-btn.is-locked-out { opacity: 0.42; cursor: default; }
+    .game-feedback-line { font-size: 11.8px; font-weight: 600; color: var(--muted); min-height: 16px; }
+    .game-feedback-line.is-wrong-msg { color: #c53b3b; }
+    html[data-theme="midnight"] .game-feedback-line.is-wrong-msg,
+    html[data-theme="obsidian"] .game-feedback-line.is-wrong-msg { color: #fca5a5; }
+    .game-feedback-line.is-right-msg { color: #17794e; font-weight: 700; }
+    html[data-theme="midnight"] .game-feedback-line.is-right-msg,
+    html[data-theme="obsidian"] .game-feedback-line.is-right-msg { color: #5eead4; }
+
     * { box-sizing: border-box; }
     html, body { height: 100%; height: 100dvh; margin: 0; }
     body {
@@ -6318,6 +6400,7 @@
         transform: rotate(180deg);
       }
       .composer.reading-collapsed:not(.mobile-opts-open) .mode-pills,
+      .composer.reading-collapsed:not(.mobile-opts-open) .games-bar,
       .composer.reading-collapsed:not(.mobile-opts-open) .streamline-bar {
         display: none !important;
       }
@@ -7163,8 +7246,8 @@
               <span class="welcome-folio-numeral">IV.</span>
               <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
             </div>
-            <h3 class="welcome-folio-title">Five Modes &amp; Unlimited Exhaustive Depth</h3>
-            <p class="welcome-folio-desc">Switch fluidly between <strong>Ask team</strong>, <strong>Debate</strong>, <strong>Brainstorm</strong>, <strong>Sophist</strong>, and <strong>Streamline</strong> across <strong>Brief</strong>, <strong>Auto</strong>, or <strong>Exhaustive</strong> depth (zero time cutoffs for deep scholarly and strategic work).</p>
+            <h3 class="welcome-folio-title">Six Modes &amp; Unlimited Exhaustive Depth</h3>
+            <p class="welcome-folio-desc">Switch fluidly between <strong>Synthesis</strong>, <strong>Debate</strong>, <strong>Brainstorm</strong>, <strong>Sophist</strong>, <strong>Games</strong>, and <strong>Streamline</strong> across <strong>Brief</strong>, <strong>Auto</strong>, or <strong>Exhaustive</strong> depth (zero time cutoffs for deep scholarly and strategic work).</p>
           </article>
           <article class="welcome-folio-card">
             <div class="welcome-folio-head">
@@ -8084,7 +8167,7 @@
           <span id="taskTitleLabel">Task history</span>
         </div>
         <div class="task-meta-pills">
-          <span class="task-pill" id="taskModePill">Ask team</span>
+          <span class="task-pill" id="taskModePill">Synthesis</span>
           <span class="task-pill" id="taskTimerPill">0:00</span>
           <button type="button" class="task-close-btn" id="taskCloseBtn" aria-label="Minimize task history" title="Minimize task history"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true" style="display:block;"><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         </div>
@@ -8128,15 +8211,16 @@
       <div class="composer" id="composerBox">
         <div class="mobile-composer-bar">
           <button type="button" class="mobile-pill-btn" id="mobileOptsToggleBtn" aria-expanded="false" title="Choose prompt mode and reply length">
-            <span id="mobileOptsLabel">Ask team · Auto</span><span class="mobile-chev">▾</span>
+            <span id="mobileOptsLabel">Synthesis · Auto</span><span class="mobile-chev">▾</span>
           </button>
         </div>
         <div class="mode-pills">
           <div class="mode-pills-group">
-          <button class="mode-pill active" data-mode="ask" data-tooltip="General team answer: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Ask team</button>
+          <button class="mode-pill active" data-mode="ask" data-tooltip="Team synthesis: each AI weighs in from its own strength (precision, nuance, framing), then the Director synthesizes consensus and distinct takes.">Synthesis</button>
           <button class="mode-pill" data-mode="debate" data-tooltip="Stress-test an idea: models argue counterpoints, hidden risks, and trade-offs, then the Director gives a verdict and what would change its mind.">Debate</button>
           <button class="mode-pill" data-mode="brainstorm" data-tooltip="Generate ideas: each AI pitches 5 distinct angles, then the Director curates themes and picks the Top 3 overall.">Brainstorm</button>
           <button class="mode-pill" data-mode="sophist" data-tooltip="Four-round rhetorical war ('each model for itself', zero synthesis): chosen First Speaker opens with its most persuasive case; challengers disprove it and argue contrary briefs; First Speaker delivers a rejoinder; challengers close with shorter cross-aware counter-rebuttals.">Sophist</button>
+          <button class="mode-pill" data-mode="games" data-tooltip="Multi-model parlor games (no Director): Masquerade (unmask anonymous answers), Parody (all mimic one model, which answers blind &amp; critiques them), and Ventriloquist (deduce both the disguised voice and the true author).">Games</button>
           <button class="mode-pill" data-mode="streamline" data-tooltip="Econo-mode: sends your prompt to one chosen model to pick the single best-suited model, then lets you Proceed or Cancel before running the full prompt."><svg class="mode-pill-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>Streamline</button>
           </div>
           <div class="mode-pills-tools"><div class="segmented" id="depthToggle" title="Answer depth & timing">
@@ -8149,6 +8233,29 @@
             <input type="file" id="fileUploadInput" class="hidden" multiple />
           </label>
         </div>
+        </div>
+
+        <div class="games-bar hidden" id="gamesBar">
+          <div class="games-bar-top">
+            <div class="games-type-wrap">
+              <span class="games-bar-lbl">Game</span>
+              <div class="game-type-pills" id="gameTypePills" role="tablist" aria-label="Choose game">
+                <button type="button" class="game-type-pill active" data-game="masquerade" title="Anonymous replies in uniform house prose — guess which model wrote each mask">Masquerade</button>
+                <button type="button" class="game-type-pill" data-game="parody" title="All models parody one chosen model; the parodied model answers blind, then critiques the parodies">Parody</button>
+                <button type="button" class="game-type-pill" data-game="ventriloquist" title="Each model secretly speaks in another model's voice — guess both the disguised voice and the true ventriloquist">Ventriloquist</button>
+              </div>
+            </div>
+            <label class="games-parody-target hidden" id="parodyTargetWrap">
+              <span>Model to parody:</span>
+              <select id="parodyTargetSelect" aria-label="Choose which model all other models will parody"></select>
+            </label>
+          </div>
+          <div class="games-rule-desc" id="gamesRuleDesc">Anonymous replies in uniform prose, obvious tics suppressed — unmask each model. Wrong guesses never spoil the identity.</div>
+          <div class="games-players-row">
+            <span class="games-bar-lbl">Players</span>
+            <div class="games-players-chips" id="gamesPlayersChips"></div>
+            <button type="button" class="games-all-btn is-all" id="gamesSelectAllBtn" title="Include all active models in this game">All</button>
+          </div>
         </div>
 
         <div class="streamline-bar hidden" id="streamlineBar">
@@ -8254,6 +8361,9 @@
       collapsedProjects: {},
       selectedProjectId: null,
       mode: "ask",
+      gameType: "masquerade",
+      parodyTarget: "claude",
+      gamePlayers: null,
       depth: "auto",
       director: "gemini",
       scope: "all3",
@@ -8299,6 +8409,7 @@
       debate: "Enter prompt",
       brainstorm: "Enter prompt",
       sophist: "Enter prompt — First Speaker opens; every model fights rhetorically for itself…",
+      games: "Enter prompt — Each model answers anonymously in Masquerade…",
       review: "Enter prompt",
       streamline: "Enter prompt — Streamline will pick the single best model first…",
     };
@@ -8454,6 +8565,7 @@
       updateAllScopeLabel();
       if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
       if (typeof syncStreamlineUi === "function") syncStreamlineUi();
+      if (typeof syncGamesUi === "function") syncGamesUi();
     }
 
     function setGrokBeYourself(val, collapse = false) {
@@ -8711,11 +8823,12 @@
     function syncMobileChrome() {
       const scopeNames = { all3: "Primary +", gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
       const dirNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT" };
-      const modeNames = { ask: "Ask team", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", review: "Review", streamline: "Streamline" };
+      const gameShort = { masquerade: "Masquerade", parody: "Parody", ventriloquist: "Ventriloquist" };
+      const modeNames = { ask: "Synthesis", synthesis: "Synthesis", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", games: `Games (${gameShort[state.gameType] || "Masquerade"})`, review: "Review", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
       const oLbl = document.getElementById("mobileOptsLabel");
       if (oLbl) {
-        oLbl.textContent = `${modeNames[state.mode] || "Ask team"} · ${depthNames[state.depth] || "Auto"}`;
+        oLbl.textContent = `${modeNames[state.mode] || "Synthesis"} · ${depthNames[state.depth] || "Auto"}`;
       }
       const mirrorPairs = [
         ["archiveTabBtn", "mobileDrawerArchiveBtn"],
@@ -8822,7 +8935,7 @@
     document.addEventListener("pointerdown", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
         if (window.innerWidth <= 860) {
-          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #streamlineBar")) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #gamesBar, #streamlineBar")) {
             closeMobileOptsPanel();
           }
         } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
@@ -8833,17 +8946,19 @@
     document.addEventListener("click", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
         if (window.innerWidth <= 860) {
-          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #streamlineBar")) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #gamesBar, #streamlineBar")) {
             closeMobileOptsPanel();
           }
         } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
           closeMobileOptsPanel();
         }
       }
-      if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle")) {
+      if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle, .game-type-pill")) {
         setTimeout(() => { syncMobileChrome(); }, 0);
       }
-      if (window.innerWidth <= 860 && (e.target.closest("#depthToggle button") || e.target.closest(".mode-pill"))) {
+      const clickedPill = e.target.closest(".mode-pill");
+      const keepOptsOpenForSubBar = clickedPill && (clickedPill.dataset.mode === "games" || clickedPill.dataset.mode === "streamline");
+      if (window.innerWidth <= 860 && !keepOptsOpenForSubBar && (e.target.closest("#depthToggle button") || clickedPill)) {
         setTimeout(() => { closeMobileOptsPanel(); }, 80);
       }
     });
@@ -8883,19 +8998,197 @@
         document.querySelectorAll(".mode-pill").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.mode = btn.dataset.mode;
-        document.getElementById("promptInput").placeholder = placeholders[state.mode] || "Enter prompt";
+        document.getElementById("promptInput").placeholder = (state.mode === "games" ? getGamesPlaceholder() : placeholders[state.mode]) || "Enter prompt";
         syncDirectorToggleRoleLabels();
+        syncGamesUi();
         syncMobileChrome();
         syncStreamlineUi();
       };
     });
 
+    const GAME_TYPE_TITLES = {
+      masquerade: "Masquerade",
+      parody: "Parody",
+      ventriloquist: "Ventriloquist",
+    };
+
+    const GAME_RULE_DESCRIPTIONS = {
+      masquerade: "Anonymous replies in uniform prose, obvious tics suppressed — unmask each model. Wrong guesses never spoil the identity.",
+      parody: "All models mimic the target model under their true names; the parodied model answers blind first, then reads and critiques all parodies.",
+      ventriloquist: "Each model secretly replies disguised in another model’s voice — make two guesses per performance: the disguised voice and the true ventriloquist.",
+    };
+
+    function getGamesPlaceholder() {
+      if (state.gameType === "parody") {
+        const avail = getAvailableGameModels();
+        const tObj = avail.find((x) => x.key === state.parodyTarget) || avail[0];
+        const tName = (tObj && tObj.name) || PROVIDER_DISPLAY_NAMES[state.parodyTarget] || "Claude";
+        return `Enter prompt — All players will parody ${tName}; ${tName} answers blind & judges…`;
+      }
+      if (state.gameType === "ventriloquist") {
+        return "Enter prompt — Each model secretly disguises itself in another model’s voice…";
+      }
+      return "Enter prompt — Each model answers anonymously in uniform prose for you to unmask…";
+    }
+
+    function formatModeDisplayBadge(mode, gameType, uppercase = false) {
+      const m = String(mode || "ask").toLowerCase();
+      let out = "Synthesis";
+      if (m === "ask" || m === "synthesis") out = "Synthesis";
+      else if (m === "debate") out = "Debate";
+      else if (m === "brainstorm") out = "Brainstorm";
+      else if (m === "sophist") out = "Sophist";
+      else if (m === "review") out = "Review";
+      else if (m === "streamline") out = "Streamline";
+      else if (m === "games") {
+        const gLbl = gameType && GAME_TYPE_TITLES[gameType] ? ` · ${GAME_TYPE_TITLES[gameType]}` : "";
+        out = `Games${gLbl}`;
+      } else {
+        out = String(mode || "Synthesis");
+      }
+      return uppercase ? out.toUpperCase() : out;
+    }
+
+    function getAvailableGameModels() {
+      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
+      const rawList = [
+        { key: "gemini", name: "Gemini", role: "primary", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "codex", name: "ChatGPT", role: "primary", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "claude", name: "Claude", role: "primary", ok: !state.cloudMode || state.openrouterHasKey },
+        { key: "mistral", name: "Mistral", role: "secondary", ok: !hiddenSet.has("mistral") && state.mistralHasKey && state.includeMistral },
+        { key: "deepseek", name: "DeepSeek", role: "secondary", ok: !hiddenSet.has("deepseek") && state.deepseekHasKey && state.includeDeepSeek },
+        { key: "grok", name: "Grok", role: "secondary", ok: !hiddenSet.has("grok") && state.grokHasKey && state.includeGrok },
+        { key: "perplexity", name: "Perplexity", role: "secondary", ok: !hiddenSet.has("perplexity") && state.perplexityHasKey && state.includePerplexity },
+        { key: "kimi", name: "Kimi", role: "secondary", ok: !hiddenSet.has("kimi") && state.kimiHasKey && state.includeKimi },
+        { key: "ergo", name: "Amazon Ergo", role: "secondary", ok: !hiddenSet.has("ergo") && state.ergoHasKey && state.includeErgo },
+      ];
+      const list = rawList
+        .filter((item) => item.ok && !isModelDisabledInMenu(item.key))
+        .map(({ key, name, role }) => ({ key, name, role }));
+      const custom = state.secondaryModels && Array.isArray(state.secondaryModels.custom) ? state.secondaryModels.custom : [];
+      if (state.openrouterHasKey) {
+        for (const c of custom) {
+          if (c && c.key && !isModelDisabledInMenu(c.key)) {
+            list.push({ key: c.key, name: c.label || c.modelId || c.key, role: "custom" });
+          }
+        }
+      }
+      return list;
+    }
+
+    function getEffectiveGamePlayers() {
+      const avail = getAvailableGameModels();
+      const availKeys = avail.map((m) => m.key);
+      const availSet = new Set(availKeys);
+      let selected;
+      if (Array.isArray(state.gamePlayers)) {
+        const filtered = state.gamePlayers.filter((k) => availSet.has(k));
+        selected = filtered.length >= 2 ? filtered : [...availKeys];
+      } else {
+        selected = [...availKeys];
+      }
+      if (state.gameType === "parody" && state.parodyTarget && availSet.has(state.parodyTarget) && !selected.includes(state.parodyTarget)) {
+        selected.push(state.parodyTarget);
+      }
+      return selected;
+    }
+
+    function syncGamesUi() {
+      const bar = document.getElementById("gamesBar");
+      if (!bar) return;
+      const isGames = state.mode === "games";
+      bar.classList.toggle("hidden", !isGames);
+      const avail = getAvailableGameModels();
+      const availKeys = avail.map((m) => m.key);
+      if (!availKeys.includes(state.parodyTarget)) {
+        state.parodyTarget = availKeys.includes("claude") ? "claude" : (availKeys[0] || "claude");
+      }
+      document.querySelectorAll("#gameTypePills .game-type-pill").forEach((pill) => {
+        pill.classList.toggle("active", pill.dataset.game === state.gameType);
+      });
+      const ruleEl = document.getElementById("gamesRuleDesc");
+      if (ruleEl) ruleEl.textContent = GAME_RULE_DESCRIPTIONS[state.gameType] || GAME_RULE_DESCRIPTIONS.masquerade;
+      const parodyWrap = document.getElementById("parodyTargetWrap");
+      const parodySel = document.getElementById("parodyTargetSelect");
+      if (parodyWrap) parodyWrap.classList.toggle("hidden", state.gameType !== "parody");
+      if (parodySel) {
+        const prev = state.parodyTarget;
+        parodySel.innerHTML = avail.map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.name)}</option>`).join("");
+        if (avail.some((m) => m.key === prev)) parodySel.value = prev;
+        parodySel.onchange = () => {
+          state.parodyTarget = parodySel.value;
+          if (Array.isArray(state.gamePlayers) && !state.gamePlayers.includes(state.parodyTarget)) {
+            state.gamePlayers.push(state.parodyTarget);
+          }
+          const inp = document.getElementById("promptInput");
+          if (inp && state.mode === "games") inp.placeholder = getGamesPlaceholder();
+          syncGamesUi();
+        };
+      }
+      const selectedPlayers = getEffectiveGamePlayers();
+      const selectedSet = new Set(selectedPlayers);
+      const isAllSelected = avail.length > 0 && selectedPlayers.length === avail.length;
+      const chipsBox = document.getElementById("gamesPlayersChips");
+      if (chipsBox) {
+        chipsBox.innerHTML = "";
+        for (const m of avail) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          const active = selectedSet.has(m.key);
+          chip.className = "game-player-chip" + (active ? " active" : "");
+          chip.innerHTML = `<span class="gp-dot"></span><span>${escapeHtml(m.name)}</span>`;
+          chip.title = active ? `${m.name} is playing (click to sit out)` : `Click to include ${m.name} in this game`;
+          chip.onclick = () => {
+            const curr = new Set(getEffectiveGamePlayers());
+            if (curr.has(m.key)) {
+              if (curr.size <= 2) {
+                showToast("At least 2 models are required in any game.", 2600);
+                return;
+              }
+              if (state.gameType === "parody" && m.key === state.parodyTarget) {
+                showToast(`${m.name} is currently the Parody target — pick a different target first to sit ${m.name} out.`, 3200);
+                return;
+              }
+              curr.delete(m.key);
+            } else {
+              curr.add(m.key);
+            }
+            state.gamePlayers = curr.size === avail.length ? null : avail.map((x) => x.key).filter((k) => curr.has(k));
+            syncGamesUi();
+          };
+          chipsBox.appendChild(chip);
+        }
+      }
+      const allBtn = document.getElementById("gamesSelectAllBtn");
+      if (allBtn) {
+        allBtn.textContent = avail.length ? `All (${avail.length})` : "All";
+        allBtn.classList.toggle("is-all", isAllSelected);
+        allBtn.onclick = () => {
+          state.gamePlayers = null;
+          syncGamesUi();
+        };
+      }
+      if (isGames) {
+        const inp = document.getElementById("promptInput");
+        if (inp) inp.placeholder = getGamesPlaceholder();
+      }
+    }
+
+    document.querySelectorAll("#gameTypePills .game-type-pill").forEach((pill) => {
+      pill.onclick = () => {
+        state.gameType = pill.dataset.game || "masquerade";
+        syncGamesUi();
+        syncMobileChrome();
+      };
+    });
+
     function syncDirectorToggleRoleLabels() {
       const isSophist = state.mode === "sophist";
+      const isGames = state.mode === "games";
       const verb = isSophist ? "opens" : "directs";
       const names = { gemini: "Gemini", codex: "ChatGPT", claude: "Claude" };
-      if (isSophist && state.scope !== "all3") {
-        if (["gemini", "codex", "claude"].includes(state.scope) && state.submodels[state.scope] !== "disabled") {
+      if ((isSophist || isGames) && state.scope !== "all3") {
+        if (isSophist && ["gemini", "codex", "claude"].includes(state.scope) && state.submodels[state.scope] !== "disabled") {
           state.director = state.scope;
         }
         state.scope = "all3";
@@ -8915,23 +9208,31 @@
         b.classList.toggle("active", key === state.director);
         const span = b.querySelector("span");
         if (span && names[key]) span.textContent = `${names[key]} ${verb}`;
-        b.title = isSophist
+        b.title = isGames
+          ? "No Director in Games mode"
+          : isSophist
           ? `${names[key] || key} goes first (Round I Opening Case & Round III Rejoinder — no synthesis)`
           : `${names[key] || key} synthesizes and directs the team`;
       });
       document.querySelectorAll("#scopeToggle button").forEach((b) => {
         const sKey = b.dataset.scope;
         if (sKey && sKey !== "all3") {
-          b.style.opacity = isSophist ? "0.55" : "";
-          b.title = isSophist
+          b.style.opacity = (isSophist || isGames) ? "0.55" : "";
+          b.title = isGames
+            ? "Games mode requires at least 2 models — pick participating players in the Games bar below"
+            : isSophist
             ? `Sophist always convenes the full team — tap to have ${names[sKey] || sKey} open Round I`
             : "";
         }
       });
       const dirToggleEl = document.getElementById("directorToggle");
-      if (dirToggleEl) dirToggleEl.style.opacity = (isSophist || state.scope === "all3") ? "1" : "0.4";
+      if (dirToggleEl) {
+        dirToggleEl.style.opacity = isGames ? "0.32" : ((isSophist || state.scope === "all3") ? "1" : "0.4");
+        dirToggleEl.style.pointerEvents = isGames ? "none" : "";
+        dirToggleEl.title = isGames ? "No Director in Games mode" : "Choose which Primary Model chairs and synthesizes the session";
+      }
       const soloSelEl = document.getElementById("soloSecondarySelect");
-      if (soloSelEl) soloSelEl.style.opacity = isSophist ? "0.45" : (state.scope === "all3" ? "1" : "0.4");
+      if (soloSelEl) soloSelEl.style.opacity = (isSophist || isGames) ? "0.45" : (state.scope === "all3" ? "1" : "0.4");
     }
 
     let pendingStreamlinePlan = null;
@@ -9136,6 +9437,12 @@
           showToast(`${PROVIDER_DISPLAY_NAMES[btn.dataset.scope] || btn.dataset.scope} is disabled in the sidebar model menu.`, 3000);
           return;
         }
+        if (state.mode === "games" && btn.dataset.scope !== "all3") {
+          state.scope = "all3";
+          document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
+          showToast("Games mode needs at least 2 models — toggle your chosen players in the Games bar below.", 3000);
+          return;
+        }
         if (state.mode === "sophist" && btn.dataset.scope !== "all3") {
           const pickedOpener = btn.dataset.scope;
           state.scope = "all3";
@@ -9207,10 +9514,10 @@
         document.getElementById("allScopeBtn").click();
         return;
       }
-      if (state.mode === "sophist") {
+      if (state.mode === "sophist" || state.mode === "games") {
         e.target.value = "";
         fitSelectWidthToCurrentText(e.target);
-        showToast("Sophist mode always convenes the full active team across all 4 rounds.", 3200);
+        showToast(state.mode === "games" ? "Games mode uses at least 2 models — choose participating players in the Games bar below." : "Sophist mode always convenes the full active team across all 4 rounds.", 3200);
         return;
       }
       const isSub = !!(state.user && state.user.role === "subguest");
@@ -10437,7 +10744,7 @@
         taskState.fileCount = Array.isArray(pr.files) ? pr.files.length : 0;
         const dirKey = pr.director || state.director || "gemini";
         const dirLabel = PROVIDER_DISPLAY_NAMES[dirKey] || dirKey;
-        taskState.director = { key: dirKey, label: dirLabel, role: (pr.scope && pr.scope !== "all3") ? "solo" : "director", phase: "coordinator" };
+        taskState.director = pr.mode === "games" ? null : { key: dirKey, label: dirLabel, role: (pr.scope && pr.scope !== "all3") ? "solo" : "director", phase: "coordinator" };
         const completedMap = pr.completedPeers || {};
         const peerKeys = Object.keys(completedMap);
         if (peerKeys.length) {
@@ -10528,9 +10835,12 @@
         dirToggle.style.opacity = "1";
         dirToggle.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.director === "gemini"));
       }
+      state.gameType = "masquerade";
+      state.gamePlayers = null;
       document.querySelectorAll(".mode-pill").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
       document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
       syncDirectorToggleRoleLabels();
+      syncGamesUi();
       syncMobileChrome();
       syncStreamlineUi();
       const inp = document.getElementById("promptInput");
@@ -10798,7 +11108,7 @@
       const fullTitle = getFullPrintTitle(title || "Model Collab Response", userMsg);
       const dateObj = (msg && msg.timestamp) ? new Date(msg.timestamp) : new Date();
       const dateStr = dateObj.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" });
-      const modeLabel = ((msg && msg.mode) || "ask").toUpperCase();
+      const modeLabel = formatModeDisplayBadge(msg && msg.mode, msg && (msg.gameType || (msg.gameData && msg.gameData.gameType)), true);
       const depthLabel = (msg && msg.depth && msg.depth !== "auto") ? ` · ${msg.depth.toUpperCase()}` : "";
       const promptExcerpt = userMsg && userMsg.text ? formatPromptExcerptClient(userMsg.text) : "";
       const promptHtml = promptExcerpt
@@ -10807,7 +11117,7 @@
       const isBriefMsg = msg && msg.depth === "brief";
       let essayTitle = isBriefMsg ? "" : ((msg && msg.essayTitle) || "").trim();
       let essaySubtitle = isBriefMsg ? "" : ((msg && msg.essaySubtitle) || "").trim();
-      let essayBodyText = (msg && msg.text) || "";
+      let essayBodyText = getEffectiveMessageMarkdown(msg);
       if (!isBriefMsg && !essayTitle && typeof essayBodyText === "string") {
         const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
         if (hm) {
@@ -11306,7 +11616,8 @@
       const title = getCurrentChatTitle();
       const txt = `# ${title}\n\n` + state.messages.map((m) => {
         const who = m.role === "user" ? "Prompt" : (m.directorLabel || "AI Team");
-        return `## ${who}\n\n${m.text || ""}`;
+        const bodyTxt = m.role === "user" ? (m.text || "") : getEffectiveMessageMarkdown(m);
+        return `## ${who}\n\n${bodyTxt}`;
       }).join("\n\n---\n\n");
       const ok = await copyTextReliable(txt);
       showToast(ok ? "Copied full conversation to clipboard!" : "Could not access clipboard.", 2600);
@@ -12072,7 +12383,7 @@
 
       const mobileMenu = isMobileTouchDevice();
       addAction(SHARE_MENU_ICONS.copy, "Copy Text", async () => {
-        const ok = await copyTextReliable(m.text || "");
+        const ok = await copyTextReliable(getEffectiveMessageMarkdown(m));
         showToast(ok ? "Copied to clipboard." : "Could not copy text.", 2200);
       });
 
@@ -12726,6 +13037,439 @@
       return `<svg class="empty-geo-bg" viewBox="0 0 800 800" aria-hidden="true" focusable="false"><defs><radialGradient id="mozartFade${uid}" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fff" stop-opacity="1"/><stop offset="68%" stop-color="#fff" stop-opacity="0.96"/><stop offset="90%" stop-color="#fff" stop-opacity="0.6"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient><mask id="mozartMask${uid}"><rect width="800" height="800" fill="url(#mozartFade${uid})"/></mask>${defsExtra.join("")}</defs><g mask="url(#mozartMask${uid})" stroke="${ink}" fill="none">${g.join("")}</g></svg>`;
     }
 
+    function getGameLocalStorageKey(msg) {
+      const cid = state.chatId || "local";
+      const mid = (msg && msg.id) || "msg";
+      return `mcs_game_state_${cid}_${mid}`;
+    }
+
+    function getGameUserState(msg) {
+      if (!msg || !msg.gameData || typeof msg.gameData !== "object") return {};
+      if (!msg.gameData.userState || typeof msg.gameData.userState !== "object") {
+        msg.gameData.userState = {};
+      }
+      if (Object.keys(msg.gameData.userState).length === 0) {
+        try {
+          const cached = localStorage.getItem(getGameLocalStorageKey(msg));
+          if (cached) {
+            const parsed = JSON.parse(cached);
+            if (parsed && typeof parsed === "object") {
+              msg.gameData.userState = parsed;
+            }
+          }
+        } catch {}
+      }
+      return msg.gameData.userState;
+    }
+
+    function persistGameUserState(msg) {
+      if (!msg || !msg.gameData) return;
+      const uState = getGameUserState(msg);
+      const cleanState = {};
+      for (const [entryId, st] of Object.entries(uState)) {
+        if (!st || typeof st !== "object") continue;
+        cleanState[entryId] = {
+          solved: Boolean(st.solved),
+          wrongKeys: Array.isArray(st.wrongKeys) ? [...new Set(st.wrongKeys)] : [],
+          voiceSolved: Boolean(st.voiceSolved),
+          voiceWrongKeys: Array.isArray(st.voiceWrongKeys) ? [...new Set(st.voiceWrongKeys)] : [],
+          authorSolved: Boolean(st.authorSolved),
+          authorWrongKeys: Array.isArray(st.authorWrongKeys) ? [...new Set(st.authorWrongKeys)] : [],
+          feedback: typeof st.feedback === "string" ? st.feedback : "",
+          feedbackTone: typeof st.feedbackTone === "string" ? st.feedbackTone : "",
+          voiceFeedback: typeof st.voiceFeedback === "string" ? st.voiceFeedback : "",
+          voiceFeedbackTone: typeof st.voiceFeedbackTone === "string" ? st.voiceFeedbackTone : "",
+          authorFeedback: typeof st.authorFeedback === "string" ? st.authorFeedback : "",
+          authorFeedbackTone: typeof st.authorFeedbackTone === "string" ? st.authorFeedbackTone : "",
+        };
+      }
+      msg.gameData.userState = cleanState;
+      try {
+        localStorage.setItem(getGameLocalStorageKey(msg), JSON.stringify(cleanState));
+      } catch {}
+      if (typeof styledPdfBlobCache !== "undefined" && styledPdfBlobCache && typeof styledPdfBlobCache.clear === "function") {
+        styledPdfBlobCache.clear();
+      }
+      if (state.chatId && msg.id) {
+        fetch("/api/game-state", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId: state.chatId,
+            messageId: msg.id,
+            userState: cleanState,
+          }),
+        }).catch(() => {});
+      }
+    }
+
+    function getEffectiveMessageMarkdown(msg) {
+      if (!msg) return "";
+      const gd = msg.gameData;
+      if (!gd || !Array.isArray(gd.entries) || !gd.entries.length) {
+        return msg.text || "";
+      }
+      const uState = getGameUserState(msg);
+      if (gd.gameType === "masquerade") {
+        return gd.entries.map((entry) => {
+          const st = uState[entry.id] || {};
+          const heading = st.solved
+            ? `## ${entry.title} — Unmasked: ${entry.modelLabel || entry.modelName}`
+            : `## ${entry.title} (Unrevealed)`;
+          return `${heading}\n\n${entry.text || ""}`;
+        }).join("\n\n");
+      }
+      if (gd.gameType === "ventriloquist") {
+        return gd.entries.map((entry) => {
+          const st = uState[entry.id] || {};
+          const tags = [];
+          tags.push(st.voiceSolved ? `Disguised Voice: ${entry.voiceLabel || entry.voiceName}` : "Disguised Voice: ?");
+          tags.push(st.authorSolved ? `Ventriloquist: ${entry.ventriloquistLabel || entry.ventriloquistName}` : "Ventriloquist: ?");
+          return `## ${entry.title} (${tags.join(" · ")})\n\n${entry.text || ""}`;
+        }).join("\n\n");
+      }
+      return msg.text || "";
+    }
+
+    function renderInteractiveGameArena(msg, msgIndex) {
+      const wrap = document.createElement("div");
+      wrap.className = "game-arena";
+      const gd = msg.gameData || {};
+      const gameType = gd.gameType === "ventriloquist" ? "ventriloquist" : "masquerade";
+      const entries = Array.isArray(gd.entries) ? gd.entries : [];
+      const candidates = Array.isArray(gd.candidates) ? gd.candidates : [];
+
+      let lastAnimTarget = null;
+
+      const rebuild = () => {
+        wrap.innerHTML = "";
+        const uState = getGameUserState(msg);
+
+        let solvedUnits = 0;
+        const totalUnits = gameType === "ventriloquist" ? entries.length * 2 : entries.length;
+        let wrongTotal = 0;
+        const solvedMasqueradeKeys = new Set();
+        const solvedVoiceKeys = new Set();
+        const solvedAuthorKeys = new Set();
+
+        for (const entry of entries) {
+          const st = uState[entry.id] || {};
+          if (gameType === "masquerade") {
+            if (st.solved) {
+              solvedUnits += 1;
+              if (entry.modelKey) solvedMasqueradeKeys.add(entry.modelKey);
+            }
+            wrongTotal += Array.isArray(st.wrongKeys) ? st.wrongKeys.length : 0;
+          } else {
+            if (st.voiceSolved) {
+              solvedUnits += 1;
+              if (entry.voiceKey) solvedVoiceKeys.add(entry.voiceKey);
+            }
+            if (st.authorSolved) {
+              solvedUnits += 1;
+              if (entry.ventriloquistKey) solvedAuthorKeys.add(entry.ventriloquistKey);
+            }
+            wrongTotal += (Array.isArray(st.voiceWrongKeys) ? st.voiceWrongKeys.length : 0) +
+              (Array.isArray(st.authorWrongKeys) ? st.authorWrongKeys.length : 0);
+          }
+        }
+
+        const totalAttempts = solvedUnits + wrongTotal;
+        const allComplete = totalUnits > 0 && solvedUnits === totalUnits;
+
+        const board = document.createElement("div");
+        board.className = "game-scoreboard" + (allComplete ? " is-complete" : "");
+        const bLeft = document.createElement("div");
+        bLeft.className = "game-scoreboard-left";
+        const bTitle = document.createElement("span");
+        bTitle.className = "game-scoreboard-title";
+        bTitle.textContent = gameType === "ventriloquist"
+          ? (allComplete
+              ? (wrongTotal === 0 ? "Ventriloquist — Flawless Sweep!" : "Ventriloquist — All Performances Solved!")
+              : "Ventriloquist — Deduce Every Voice & True Author")
+          : (allComplete
+              ? (wrongTotal === 0 ? "Masquerade — Flawless Eye!" : "Masquerade — All Masks Unmasked!")
+              : "Masquerade — Unmask Each Anonymous Model");
+        bLeft.appendChild(bTitle);
+
+        const progressPill = document.createElement("span");
+        progressPill.className = "game-score-pill" + (allComplete ? " is-solved-pill" : "");
+        progressPill.textContent = gameType === "ventriloquist"
+          ? `Deductions: ${solvedUnits} / ${totalUnits}`
+          : `Unmasked: ${solvedUnits} / ${totalUnits}`;
+        bLeft.appendChild(progressPill);
+
+        if (totalAttempts > 0) {
+          const attPill = document.createElement("span");
+          attPill.className = "game-score-pill";
+          attPill.textContent = `${totalAttempts} ${totalAttempts === 1 ? "guess" : "guesses"}${wrongTotal === 0 && solvedUnits > 0 ? " · 100% accuracy" : ""}`;
+          bLeft.appendChild(attPill);
+        }
+        board.appendChild(bLeft);
+
+        if (totalAttempts > 0) {
+          const resetBtn = document.createElement("button");
+          resetBtn.type = "button";
+          resetBtn.className = "game-reset-btn";
+          resetBtn.textContent = "Reset Guesses";
+          resetBtn.title = "Conceal all identities again to replay from scratch";
+          resetBtn.onclick = () => {
+            msg.gameData.userState = {};
+            persistGameUserState(msg);
+            lastAnimTarget = null;
+            rebuild();
+          };
+          board.appendChild(resetBtn);
+        }
+        wrap.appendChild(board);
+
+        entries.forEach((entry) => {
+          if (!uState[entry.id] || typeof uState[entry.id] !== "object") {
+            uState[entry.id] = {
+              solved: false,
+              wrongKeys: [],
+              voiceSolved: false,
+              voiceWrongKeys: [],
+              authorSolved: false,
+              authorWrongKeys: [],
+            };
+          }
+          const st = uState[entry.id];
+          const cardSolved = gameType === "ventriloquist"
+            ? Boolean(st.voiceSolved && st.authorSolved)
+            : Boolean(st.solved);
+
+          const card = document.createElement("article");
+          card.className = "game-entry-card" + (cardSolved ? " is-solved" : "");
+          if (lastAnimTarget && lastAnimTarget.id === entry.id) {
+            card.classList.add(lastAnimTarget.kind === "pop" ? "anim-pop" : "anim-shake");
+          }
+
+          const head = document.createElement("div");
+          head.className = "game-entry-head";
+          const titleSpan = document.createElement("span");
+          titleSpan.className = "game-entry-title";
+          titleSpan.textContent = entry.title || "Mystery Reply";
+          head.appendChild(titleSpan);
+
+          const badges = document.createElement("div");
+          badges.className = "game-entry-badges";
+          if (gameType === "masquerade") {
+            const pill = document.createElement("span");
+            if (st.solved) {
+              pill.className = "game-reveal-pill is-unmasked";
+              const flawless = !Array.isArray(st.wrongKeys) || st.wrongKeys.length === 0;
+              pill.textContent = `✓ Unmasked: ${entry.modelLabel || entry.modelName}${flawless ? " ★" : ""}`;
+            } else {
+              pill.className = "game-reveal-pill";
+              const wCount = Array.isArray(st.wrongKeys) ? st.wrongKeys.length : 0;
+              pill.textContent = wCount > 0 ? `Identity Concealed · ${wCount} wrong` : "Identity Concealed";
+            }
+            badges.appendChild(pill);
+          } else {
+            const vPill = document.createElement("span");
+            vPill.className = "game-reveal-pill" + (st.voiceSolved ? " is-unmasked" : "");
+            vPill.textContent = st.voiceSolved
+              ? `✓ Voice: ${entry.voiceLabel || entry.voiceName}`
+              : "Disguised Voice: ?";
+            badges.appendChild(vPill);
+
+            const aPill = document.createElement("span");
+            aPill.className = "game-reveal-pill" + (st.authorSolved ? " is-unmasked" : "");
+            aPill.textContent = st.authorSolved
+              ? `✓ Ventriloquist: ${entry.ventriloquistLabel || entry.ventriloquistName}`
+              : "Ventriloquist: ?";
+            badges.appendChild(aPill);
+          }
+          head.appendChild(badges);
+          card.appendChild(head);
+
+          const body = document.createElement("div");
+          body.className = "game-entry-body md-body";
+          body.innerHTML = renderMarkdown(entry.text || "");
+          card.appendChild(body);
+
+          const tray = document.createElement("div");
+          tray.className = "game-guess-tray";
+
+          if (gameType === "masquerade") {
+            const row = document.createElement("div");
+            row.className = "game-guess-row";
+            const promptLine = document.createElement("div");
+            promptLine.className = "game-guess-prompt";
+            promptLine.innerHTML = `<span>${st.solved ? "Identity Unmasked" : `Who is behind ${escapeHtml(entry.title || "this Mask")}?`}</span><span class="game-guess-sub">${st.solved ? "Solved" : "Tap a suspect to unmask"}</span>`;
+            row.appendChild(promptLine);
+
+            const grid = document.createElement("div");
+            grid.className = "game-suspect-grid";
+            const wrongSet = new Set(Array.isArray(st.wrongKeys) ? st.wrongKeys : []);
+
+            candidates.forEach((cand) => {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              const isThisRight = st.solved && cand.key === entry.modelKey;
+              const isThisWrong = wrongSet.has(cand.key);
+              const usedElsewhere = !isThisRight && solvedMasqueradeKeys.has(cand.key);
+              btn.className = "game-suspect-btn" +
+                (isThisRight ? " is-correct" : "") +
+                (isThisWrong ? " is-wrong" : "") +
+                (st.solved && !isThisRight && !isThisWrong ? " is-locked-out" : "") +
+                (usedElsewhere ? " is-used-elsewhere" : "");
+              btn.textContent = isThisRight
+                ? `✓ ${entry.modelLabel || cand.name}`
+                : (isThisWrong ? `✕ ${cand.name}` : cand.name);
+              if (usedElsewhere && !st.solved) {
+                btn.title = `${cand.name} was already unmasked on another card`;
+              }
+              btn.disabled = Boolean(st.solved || isThisWrong);
+              btn.onclick = () => {
+                if (st.solved || wrongSet.has(cand.key)) return;
+                if (cand.key === entry.modelKey) {
+                  st.solved = true;
+                  const firstTry = !Array.isArray(st.wrongKeys) || st.wrongKeys.length === 0;
+                  st.feedback = firstTry
+                    ? `First-try bullseye! Behind ${entry.title} was ${entry.modelLabel || entry.modelName}.`
+                    : `Unmasked! Behind ${entry.title} was ${entry.modelLabel || entry.modelName}.`;
+                  st.feedbackTone = "right";
+                  lastAnimTarget = { id: entry.id, kind: "pop" };
+                } else {
+                  if (!Array.isArray(st.wrongKeys)) st.wrongKeys = [];
+                  if (!st.wrongKeys.includes(cand.key)) st.wrongKeys.push(cand.key);
+                  st.feedback = `Not ${cand.name} — the mask stays on! Try another suspect.`;
+                  st.feedbackTone = "wrong";
+                  lastAnimTarget = { id: entry.id, kind: "shake" };
+                }
+                persistGameUserState(msg);
+                rebuild();
+              };
+              grid.appendChild(btn);
+            });
+            row.appendChild(grid);
+
+            if (st.feedback) {
+              const fb = document.createElement("div");
+              fb.className = "game-feedback-line" + (st.feedbackTone === "right" ? " is-right-msg" : (st.feedbackTone === "wrong" ? " is-wrong-msg" : ""));
+              fb.textContent = st.feedback;
+              row.appendChild(fb);
+            }
+            tray.appendChild(row);
+          } else {
+            // Ventriloquist: 2 distinct guessing rows
+            const buildVentRow = ({ slot, titleText, subText }) => {
+              const isVoice = slot === "voice";
+              const isSolved = isVoice ? Boolean(st.voiceSolved) : Boolean(st.authorSolved);
+              const wrongArr = isVoice
+                ? (Array.isArray(st.voiceWrongKeys) ? st.voiceWrongKeys : [])
+                : (Array.isArray(st.authorWrongKeys) ? st.authorWrongKeys : []);
+              const wrongSet = new Set(wrongArr);
+              const trueKey = isVoice ? entry.voiceKey : entry.ventriloquistKey;
+              const trueFullLabel = isVoice ? (entry.voiceLabel || entry.voiceName) : (entry.ventriloquistLabel || entry.ventriloquistName);
+              const otherSlotSolved = isVoice ? Boolean(st.authorSolved) : Boolean(st.voiceSolved);
+              const otherTrueKey = isVoice ? entry.ventriloquistKey : entry.voiceKey;
+              const usedSet = isVoice ? solvedVoiceKeys : solvedAuthorKeys;
+
+              const row = document.createElement("div");
+              row.className = "game-guess-row";
+              const promptLine = document.createElement("div");
+              promptLine.className = "game-guess-prompt";
+              promptLine.innerHTML = `<span>${escapeHtml(titleText)}</span><span class="game-guess-sub">${escapeHtml(isSolved ? "Solved" : subText)}</span>`;
+              row.appendChild(promptLine);
+
+              const grid = document.createElement("div");
+              grid.className = "game-suspect-grid";
+
+              candidates.forEach((cand) => {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                const isThisRight = isSolved && cand.key === trueKey;
+                const isThisWrong = wrongSet.has(cand.key);
+                const isSelfImpossible = !isSolved && otherSlotSolved && cand.key === otherTrueKey;
+                const usedElsewhere = !isThisRight && usedSet.has(cand.key);
+                btn.className = "game-suspect-btn" +
+                  (isThisRight ? " is-correct" : "") +
+                  (isThisWrong ? " is-wrong" : "") +
+                  ((isSolved && !isThisRight && !isThisWrong) || isSelfImpossible ? " is-locked-out" : "") +
+                  (usedElsewhere ? " is-used-elsewhere" : "");
+                btn.textContent = isThisRight
+                  ? `✓ ${trueFullLabel}`
+                  : (isThisWrong ? `✕ ${cand.name}` : (isSelfImpossible ? `${cand.name} (self)` : cand.name));
+                if (isSelfImpossible) {
+                  btn.title = "No model ever ventriloquizes itself";
+                } else if (usedElsewhere && !isSolved) {
+                  btn.title = `${cand.name} was already solved on another card for this role`;
+                }
+                btn.disabled = Boolean(isSolved || isThisWrong || isSelfImpossible);
+                btn.onclick = () => {
+                  if (isSolved || wrongSet.has(cand.key) || isSelfImpossible) return;
+                  if (cand.key === trueKey) {
+                    if (isVoice) {
+                      st.voiceSolved = true;
+                      st.voiceFeedback = st.authorSolved
+                        ? `Case closed! ${entry.ventriloquistLabel || entry.ventriloquistName} was ventriloquizing ${trueFullLabel}.`
+                        : `Correct disguise! It is imitating ${trueFullLabel} — now guess the true ventriloquist below.`;
+                      st.voiceFeedbackTone = "right";
+                    } else {
+                      st.authorSolved = true;
+                      st.authorFeedback = st.voiceSolved
+                        ? `Case closed! ${trueFullLabel} was ventriloquizing ${entry.voiceLabel || entry.voiceName}.`
+                        : `Correct author! ${trueFullLabel} wrote this — now guess whose voice it was imitating above.`;
+                      st.authorFeedbackTone = "right";
+                    }
+                    lastAnimTarget = { id: entry.id, kind: "pop" };
+                  } else {
+                    if (isVoice) {
+                      if (!Array.isArray(st.voiceWrongKeys)) st.voiceWrongKeys = [];
+                      if (!st.voiceWrongKeys.includes(cand.key)) st.voiceWrongKeys.push(cand.key);
+                      st.voiceFeedback = `Not imitating ${cand.name} — try another voice!`;
+                      st.voiceFeedbackTone = "wrong";
+                    } else {
+                      if (!Array.isArray(st.authorWrongKeys)) st.authorWrongKeys = [];
+                      if (!st.authorWrongKeys.includes(cand.key)) st.authorWrongKeys.push(cand.key);
+                      st.authorFeedback = `Not ${cand.name} pulling the strings — guess again!`;
+                      st.authorFeedbackTone = "wrong";
+                    }
+                    lastAnimTarget = { id: entry.id, kind: "shake" };
+                  }
+                  persistGameUserState(msg);
+                  rebuild();
+                };
+                grid.appendChild(btn);
+              });
+              row.appendChild(grid);
+
+              const fbText = isVoice ? st.voiceFeedback : st.authorFeedback;
+              const fbTone = isVoice ? st.voiceFeedbackTone : st.authorFeedbackTone;
+              if (fbText) {
+                const fb = document.createElement("div");
+                fb.className = "game-feedback-line" + (fbTone === "right" ? " is-right-msg" : (fbTone === "wrong" ? " is-wrong-msg" : ""));
+                fb.textContent = fbText;
+                row.appendChild(fb);
+              }
+              return row;
+            };
+
+            tray.appendChild(buildVentRow({
+              slot: "voice",
+              titleText: "1. Which model is being ventriloquized?",
+              subText: "Guess the disguised voice",
+            }));
+            tray.appendChild(buildVentRow({
+              slot: "author",
+              titleText: "2. Which model is the ventriloquist?",
+              subText: "Guess the true author",
+            }));
+          }
+
+          card.appendChild(tray);
+          wrap.appendChild(card);
+        });
+      };
+
+      rebuild();
+      return wrap;
+    }
+
     function renderMessages(opts = {}) {
       const scroller = document.getElementById("messagesScroll");
       const prevScrollTop = scroller ? scroller.scrollTop : 0;
@@ -12972,8 +13716,9 @@
         } else {
           const meta = document.createElement("div");
           meta.className = "bubble-meta";
-          const modeBadge = m.mode ? `<span class="mode-tag">${m.mode}</span>` : "";
-          const depthBadge = m.depth && m.depth !== "auto" ? `<span class="mode-tag">${m.depth}</span>` : "";
+          const msgGameType = m.gameType || (m.gameData && m.gameData.gameType) || "";
+          const modeBadge = m.mode ? `<span class="mode-tag">${escapeHtml(formatModeDisplayBadge(m.mode, msgGameType))}</span>` : "";
+          const depthBadge = m.depth && m.depth !== "auto" ? `<span class="mode-tag">${escapeHtml(m.depth)}</span>` : "";
           meta.innerHTML = `<span>${escapeHtml(m.directorLabel || "AI Team")}</span> ${modeBadge} ${depthBadge}`;
           const makeAnswerListenBtn = () => {
             const listenKey = `${state.chatId || "chat"}:${msgIndex}`;
@@ -12991,7 +13736,7 @@
                 window.ReadAloud.stop();
               } else {
                 const spokenTitle = [m.essayTitle, m.essaySubtitle].filter(Boolean).join(": ") || (m.directorLabel ? `${m.directorLabel} Answer` : "Answer");
-                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: m.text || "", panelists: Array.isArray(m.panelists) ? m.panelists : [] });
+                window.ReadAloud.start({ key: listenKey, title: spokenTitle, text: getEffectiveMessageMarkdown(m), panelists: Array.isArray(m.panelists) ? m.panelists : [] });
               }
             };
             return listenBtn;
@@ -13013,44 +13758,62 @@
             if (galleryEl) bubble.appendChild(galleryEl);
           }
 
-          const isBriefMsg = m.depth === "brief";
-          let essayTitle = isBriefMsg ? "" : (m.essayTitle || "").trim();
-          let essaySubtitle = isBriefMsg ? "" : (m.essaySubtitle || "").trim();
-          let essayBodyText = m.text || "";
-          if (!isBriefMsg && !essayTitle && typeof essayBodyText === "string") {
-            const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
-            if (hm) {
-              const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
-              const ci = fullT.indexOf(": ");
-              if (ci >= 3 && fullT.length - ci - 2 >= 3) {
-                essayTitle = fullT.slice(0, ci).trim();
-                essaySubtitle = fullT.slice(ci + 2).trim();
-              } else {
-                essayTitle = fullT;
-              }
-              essayBodyText = essayBodyText.slice(hm[0].length).replace(/^\s+/, "");
-            }
-          }
-          if (essayTitle) {
-            const titleBlock = document.createElement("header");
-            titleBlock.className = "essay-title-block";
-            const h1 = document.createElement("h1");
-            h1.className = "essay-main-title";
-            h1.textContent = essayTitle;
-            titleBlock.appendChild(h1);
-            if (essaySubtitle) {
-              const sub = document.createElement("p");
-              sub.className = "essay-subtitle";
-              sub.textContent = essaySubtitle;
-              titleBlock.appendChild(sub);
-            }
-            bubble.appendChild(titleBlock);
-          }
+          const isInteractiveGuessGame = Boolean(
+            m.gameData &&
+            Array.isArray(m.gameData.entries) &&
+            m.gameData.entries.length > 0 &&
+            (m.gameData.gameType === "masquerade" || m.gameData.gameType === "ventriloquist")
+          );
 
-          const body = document.createElement("div");
-          body.className = "md-body";
-          body.innerHTML = renderMarkdown(essayBodyText);
-          bubble.appendChild(body);
+          if (isInteractiveGuessGame) {
+            bubble.appendChild(renderInteractiveGameArena(m, msgIndex));
+          } else {
+            if (m.gameData && m.gameData.gameType === "parody") {
+              const pBanner = document.createElement("div");
+              pBanner.className = "game-parody-banner";
+              const pTarget = m.gameData.targetLabel || m.gameData.targetName || "Target Model";
+              pBanner.innerHTML = `<span>Parody Round — All players attempted to write in <strong>${escapeHtml(pTarget)}</strong>’s voice; <strong>${escapeHtml(pTarget)}</strong> answered blind first, then judged the parodies.</span>`;
+              bubble.appendChild(pBanner);
+            }
+            const isBriefMsg = m.depth === "brief";
+            let essayTitle = isBriefMsg ? "" : (m.essayTitle || "").trim();
+            let essaySubtitle = isBriefMsg ? "" : (m.essaySubtitle || "").trim();
+            let essayBodyText = m.text || "";
+            if (!isBriefMsg && !essayTitle && typeof essayBodyText === "string") {
+              const hm = essayBodyText.match(/^\s*#\s+([^\n#][^\n]*)\s*(?:\n+|$)/);
+              if (hm) {
+                const fullT = hm[1].trim().replace(/^\*\*(.+)\*\*$/, "$1").replace(/^["“”]+|["“”]+$/g, "").trim();
+                const ci = fullT.indexOf(": ");
+                if (ci >= 3 && fullT.length - ci - 2 >= 3) {
+                  essayTitle = fullT.slice(0, ci).trim();
+                  essaySubtitle = fullT.slice(ci + 2).trim();
+                } else {
+                  essayTitle = fullT;
+                }
+                essayBodyText = essayBodyText.slice(hm[0].length).replace(/^\s+/, "");
+              }
+            }
+            if (essayTitle) {
+              const titleBlock = document.createElement("header");
+              titleBlock.className = "essay-title-block";
+              const h1 = document.createElement("h1");
+              h1.className = "essay-main-title";
+              h1.textContent = essayTitle;
+              titleBlock.appendChild(h1);
+              if (essaySubtitle) {
+                const sub = document.createElement("p");
+                sub.className = "essay-subtitle";
+                sub.textContent = essaySubtitle;
+                titleBlock.appendChild(sub);
+              }
+              bubble.appendChild(titleBlock);
+            }
+
+            const body = document.createElement("div");
+            body.className = "md-body";
+            body.innerHTML = renderMarkdown(essayBodyText);
+            bubble.appendChild(body);
+          }
 
           (m.panelists || []).forEach((p, peerIdx) => {
             const det = document.createElement("details");
@@ -13697,9 +14460,9 @@
         titleEl.title = isMinimized ? "Click to expand task history" : "";
       }
 
-      const modeNames = { ask: "Ask team", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", review: "Review", streamline: "Streamline" };
+      const modeNames = { ask: "Synthesis", synthesis: "Synthesis", debate: "Debate", brainstorm: "Brainstorm", sophist: "Sophist", games: "Games", review: "Review", streamline: "Streamline" };
       const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
-      const metaParts = [modeNames[taskState.mode] || "Ask team", depthNames[taskState.depth] || "Auto"];
+      const metaParts = [modeNames[taskState.mode] || "Synthesis", depthNames[taskState.depth] || "Auto"];
       if (taskState.fileCount > 0) metaParts.push(`${taskState.fileCount} file${taskState.fileCount === 1 ? "" : "s"}`);
       document.getElementById("taskModePill").textContent = metaParts.join(" · ");
 
@@ -13831,6 +14594,8 @@
           ? `${donePeers} of ${totalPeers} done and saved · Waiting on ${waitingPeers}`
           : (taskState.mode === "sophist"
               ? `All ${totalPeers} challengers saved · Advancing Sophist clash`
+              : taskState.mode === "games"
+              ? `All ${totalPeers} players saved · Assembling game board`
               : `All ${totalPeers} models saved · Director synthesizing final reply`);
       } else {
         summaryEl.textContent = "Active · Waiting for response…";
@@ -13941,7 +14706,7 @@
         taskState.fileCount = 0;
         taskState.startedAt = 0;
         taskState.finishedAt = maxPeerMs;
-        taskState.director = {
+        taskState.director = (msg && msg.mode === "games") ? null : {
           key: (msg && msg.director) || "gemini",
           label: (msg && msg.directorLabel) || "AI Team",
           role: msg && msg.scope && msg.scope !== "all3" ? "solo" : "director",
@@ -15722,9 +16487,16 @@
       const effectiveDirector = isModelDisabledInMenu(rawDirectorCand)
         ? (["gemini", "codex", "claude"].find((k) => !isModelDisabledInMenu(k)) || rawDirectorCand)
         : rawDirectorCand;
-      if (effectiveMode === "sophist") {
+      if (effectiveMode === "sophist" || effectiveMode === "games") {
         effectiveScope = "all3";
       }
+
+      const activeGamePlayers = effectiveMode === "games" ? getEffectiveGamePlayers() : null;
+      if (effectiveMode === "games" && (!activeGamePlayers || activeGamePlayers.length < 2)) {
+        showToast("Games mode requires at least 2 active models. Enable another model in the sidebar or Games bar first.", 4000);
+        return;
+      }
+      const gamePlayerSet = activeGamePlayers ? new Set(activeGamePlayers) : null;
 
       const enabledPrimariesCount = ["gemini", "codex", "claude"].filter((k) => !isModelDisabledInMenu(k)).length;
       const enabledBuiltInSecsCount = [
@@ -15836,24 +16608,33 @@
             parentChatId: isSubChatFollowUp ? followUpSourceId : null,
             projectId: state.projectId,
             mode: effectiveMode,
+            ...(effectiveMode === "games" ? {
+              gameType: state.gameType || "masquerade",
+              parodyTarget: state.parodyTarget || "claude",
+              gamePlayers: activeGamePlayers,
+            } : {}),
             depth: state.depth,
             director: effectiveDirector,
             scope: effectiveScope,
-            includeGemini: !isModelDisabledInMenu("gemini") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGemini) : true),
-            includeClaude: !isModelDisabledInMenu("claude") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeClaude) : true),
-            includeCodex: !isModelDisabledInMenu("codex") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeCodex) : true),
-            includeMistral: !isModelDisabledInMenu("mistral") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeMistral) : Boolean(state.includeMistral)),
-            includeDeepSeek: !isModelDisabledInMenu("deepseek") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeDeepSeek) : Boolean(state.includeDeepSeek)),
-            includeGrok: !isModelDisabledInMenu("grok") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGrok) : Boolean(state.includeGrok)),
-            includePerplexity: !isModelDisabledInMenu("perplexity") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity)),
-            includeKimi: !isModelDisabledInMenu("kimi") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi)),
-            includeErgo: !isModelDisabledInMenu("ergo") && (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo)),
+            includeGemini: !isModelDisabledInMenu("gemini") && (gamePlayerSet ? gamePlayerSet.has("gemini") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGemini) : true)),
+            includeClaude: !isModelDisabledInMenu("claude") && (gamePlayerSet ? gamePlayerSet.has("claude") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeClaude) : true)),
+            includeCodex: !isModelDisabledInMenu("codex") && (gamePlayerSet ? gamePlayerSet.has("codex") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeCodex) : true)),
+            includeMistral: !isModelDisabledInMenu("mistral") && (gamePlayerSet ? gamePlayerSet.has("mistral") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeMistral) : Boolean(state.includeMistral))),
+            includeDeepSeek: !isModelDisabledInMenu("deepseek") && (gamePlayerSet ? gamePlayerSet.has("deepseek") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeDeepSeek) : Boolean(state.includeDeepSeek))),
+            includeGrok: !isModelDisabledInMenu("grok") && (gamePlayerSet ? gamePlayerSet.has("grok") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeGrok) : Boolean(state.includeGrok))),
+            includePerplexity: !isModelDisabledInMenu("perplexity") && (gamePlayerSet ? gamePlayerSet.has("perplexity") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity))),
+            includeKimi: !isModelDisabledInMenu("kimi") && (gamePlayerSet ? gamePlayerSet.has("kimi") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi))),
+            includeErgo: !isModelDisabledInMenu("ergo") && (gamePlayerSet ? gamePlayerSet.has("ergo") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo))),
             grokBeYourself: grokBeYourselfThisTurn,
-            customSecondaryKeys: (inheritedEns && inheritedEns.scope === "all3"
-              ? (Array.isArray(inheritedEns.customSecondaryKeys) ? inheritedEns.customSecondaryKeys : [])
-              : ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
-                  ? state.secondaryModels.custom.map((c) => c.key)
+            customSecondaryKeys: (gamePlayerSet
+              ? ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
+                  ? state.secondaryModels.custom.map((c) => c.key).filter((k) => gamePlayerSet.has(k))
                   : [])
+              : (inheritedEns && inheritedEns.scope === "all3"
+                  ? (Array.isArray(inheritedEns.customSecondaryKeys) ? inheritedEns.customSecondaryKeys : [])
+                  : ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
+                      ? state.secondaryModels.custom.map((c) => c.key)
+                      : []))
             ).filter((k) => !isModelDisabledInMenu(k)),
             disabledModels: getDisabledModelKeys(),
             submodels: reqSubmodels,
@@ -18227,7 +19008,7 @@
         ctx.textAlign = "left";
         ctx.fillStyle = pal.accent;
         ctx.font = "700 10.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("SAMPLE PROMPT  ·  ASK TEAM", lx + 16, 143);
+        ctx.fillText("SAMPLE PROMPT  ·  SYNTHESIS", lx + 16, 143);
         ctx.fillStyle = pal.ink;
         ctx.font = "italic 600 14.2px 'Newsreader', Georgia, serif";
         ctx.fillText("“Explain Heidegger’s ‘destruction’ of", lx + 16, 165);
@@ -21651,6 +22432,7 @@
         }
       }
       updateAllScopeLabel();
+      if (typeof syncGamesUi === "function") syncGamesUi();
     }
 
     function applyUserSecondaryModels(payload) {
