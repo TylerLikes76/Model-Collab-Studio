@@ -27,6 +27,7 @@ const UPLOADS_DIR = process.env.DATA_DIR ? path.join(DATA_DIR, "uploads") : path
 const GENERATED_DIR = path.join(UPLOADS_DIR, "generated");
 const STORE_PATH = path.join(DATA_DIR, "chats.json");
 const GUEST_CHATS_DIR = path.join(DATA_DIR, "guest_chats");
+const SHARED_PDFS_DIR = path.join(DATA_DIR, "shared_pdfs");
 const SETTINGS_PATH = path.join(DATA_DIR, "settings.json");
 const USERS_PATH = path.join(DATA_DIR, "users.json");
 const INDEX_HTML_PATH = path.join(__dirname, "index.html");
@@ -35,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.1";
+const APP_VERSION = "4.3.2";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -122,7 +123,7 @@ function terminateCliProcess(child, force = false) {
   } catch {}
 }
 
-for (const dir of [DATA_DIR, UPLOADS_DIR, GENERATED_DIR, GUEST_CHATS_DIR]) {
+for (const dir of [DATA_DIR, UPLOADS_DIR, GENERATED_DIR, GUEST_CHATS_DIR, SHARED_PDFS_DIR]) {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -2034,8 +2035,8 @@ async function sendDirectEmail(cfg, { senderName, toList, subject, text, attachm
     return sendGmailApiMail(cfg, { senderName, toList, subject, text, attachment });
   }
   if (cfg.mode === "resend") {
-    const payload = {
-      from: cfg.fromHeader,
+    const buildResendPayload = (fromHdr) => ({
+      from: fromHdr,
       to: toList,
       subject,
       text,
@@ -2043,19 +2044,32 @@ async function sendDirectEmail(cfg, { senderName, toList, subject, text, attachm
       ...(attachment && attachment.buffer ? {
         attachments: [{ filename: attachment.filename, content: attachment.buffer.toString("base64") }],
       } : {}),
-    };
-    const resp = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${cfg.apiKey}`,
-      },
-      body: JSON.stringify(payload),
-      signal: AbortSignal.timeout(22000),
     });
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      throw new Error(data.message || data.error || `Resend failed (${resp.status})`);
+    const postResend = async (fromHdr) => {
+      const r = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        body: JSON.stringify(buildResendPayload(fromHdr)),
+        signal: AbortSignal.timeout(35000),
+      });
+      const d = await r.json().catch(() => ({}));
+      return { ok: r.ok, status: r.status, data: d };
+    };
+    let attempt = await postResend(cfg.fromHeader);
+    if (!attempt.ok && (attempt.status === 403 || attempt.status === 422) && cfg.fromAddress !== "onboarding@resend.dev") {
+      const errText = String(attempt.data?.message || attempt.data?.error || "");
+      if (/domain.*not verified|verify your domain/i.test(errText)) {
+        const fallbackRes = await postResend("Model Collab Studio <onboarding@resend.dev>");
+        if (fallbackRes.ok) {
+          return { sentFrom: "onboarding@resend.dev" };
+        }
+      }
+    }
+    if (!attempt.ok) {
+      throw new Error(attempt.data?.message || attempt.data?.error || `Resend failed (${attempt.status})`);
     }
     return { sentFrom: cfg.fromAddress || cfg.fromHeader };
   }
@@ -2817,6 +2831,27 @@ async function postCloudJson(urlStr, headers, bodyObj, { timeoutSeconds = 30, ma
   throw lastErr || new Error("Network error");
 }
 
+function sanitizeResendSyncObj(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const apiKey = typeof raw.apiKey === "string" ? raw.apiKey.trim() : "";
+  if (!apiKey || !apiKey.startsWith("re_")) return null;
+  const from = (typeof raw.from === "string" && raw.from.trim())
+    ? raw.from.trim()
+    : (process.env.RESEND_FROM || "onboarding@resend.dev");
+  const updatedAt = typeof raw.updatedAt === "string" ? raw.updatedAt : "";
+  return { apiKey, from, updatedAt };
+}
+
+function mergeResendSettingsSync(curRaw, incRaw) {
+  const cur = sanitizeResendSyncObj(curRaw);
+  const inc = sanitizeResendSyncObj(incRaw);
+  if (!cur) return inc;
+  if (!inc) return cur;
+  const curMs = toSyncEpochMs(cur.updatedAt);
+  const incMs = toSyncEpochMs(inc.updatedAt);
+  return incMs > curMs ? inc : cur;
+}
+
 async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
   if (CLOUD_MODE) return { ok: false, error: "Only available in Local Version." };
   if (cloudSyncInFlight && !force) return cloudSyncInFlight;
@@ -2837,6 +2872,7 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
         isLocalPeer: true,
       };
       const localInvitesSync = buildInvitesSyncPayload(localUsers, localSyncActor);
+      const localResendSync = localSyncActor.role === "host" ? sanitizeResendSyncObj(settings.resend) : null;
       const resp = await postCloudJson(
         `${cs.cloudUrl}/api/sync/merge`,
         { Authorization: `Bearer ${cs.token}` },
@@ -2844,6 +2880,7 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
           email: cs.email,
           store: localStore,
           invitesSync: localInvitesSync,
+          ...(localResendSync ? { resendSync: localResendSync } : {}),
           client: "local",
           reason,
         },
@@ -2878,6 +2915,10 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
       const changed = storeChanged || usersChanged;
       const syncedAt = data.syncedAt || new Date().toISOString();
       const latestSettings = loadSettings();
+      if (localSyncActor.role === "host" && data.resendSync) {
+        const mergedResend = mergeResendSettingsSync(latestSettings.resend, data.resendSync);
+        if (mergedResend) latestSettings.resend = mergedResend;
+      }
       latestSettings.cloudSync = {
         ...sanitizeCloudSync(latestSettings.cloudSync),
         lastSyncAt: syncedAt,
@@ -3051,10 +3092,11 @@ function summarizeChats(chats) {
     .map((c) => {
       const msgs = Array.isArray(c.messages) ? c.messages : [];
       const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
-      const isRunning = activeRunningChats.has(c.id);
+      const answeredAndIdle = Boolean(!c.pendingRun && lastMsg && lastMsg.role === "assistant");
+      const isRunning = Boolean(!answeredAndIdle && activeRunningChats.has(c.id));
       const hasAnswer = msgs.some((m) => m && m.role === "assistant");
-      const isPaused = Boolean(c.pendingRun && c.pendingRun.status === "paused");
-      const isInterrupted = Boolean(!isRunning && lastMsg && lastMsg.role === "user");
+      const isPaused = Boolean(!answeredAndIdle && c.pendingRun && c.pendingRun.status === "paused");
+      const isInterrupted = Boolean(!isRunning && !answeredAndIdle && lastMsg && lastMsg.role === "user");
       const ens = extractChatEnsemble(c);
       const ensembleSummary = ens
         ? {
@@ -8973,6 +9015,17 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       let ventAssignments = (gameType === "ventriloquist" && savedGame.assignments && typeof savedGame.assignments === "object")
         ? { ...savedGame.assignments }
         : null;
+      let ventOrder = (gameType === "ventriloquist" && Array.isArray(savedGame.ventOrder))
+        ? [...savedGame.ventOrder]
+        : null;
+      const ventGuessesMap = {};
+      if (gameType === "ventriloquist" && savedGame.ventGuesses && typeof savedGame.ventGuesses === "object") {
+        for (const [gk, gv] of Object.entries(savedGame.ventGuesses)) {
+          if (gv && gv.ok && !disabledSet.has(gk) && players.includes(gk)) {
+            ventGuessesMap[gk] = { ...gv };
+          }
+        }
+      }
       if (gameType === "ventriloquist") {
         const validSaved = ventAssignments && players.every((k) => ventAssignments[k] && ventAssignments[k] !== k && players.includes(ventAssignments[k]));
         if (!validSaved) {
@@ -8995,6 +9048,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
               gameType,
               parodyTarget,
               assignments: ventAssignments || undefined,
+              ventOrder: ventOrder || undefined,
+              ventGuesses: Object.keys(ventGuessesMap).length ? { ...ventGuessesMap } : undefined,
               phase1: { ...phase1Map },
               parodyCritique: parodyCritiqueRes,
             };
@@ -9013,6 +9068,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
               gameType,
               parodyTarget,
               assignments: ventAssignments || undefined,
+              ventOrder: ventOrder || undefined,
+              ventGuesses: Object.keys(ventGuessesMap).length ? { ...ventGuessesMap } : undefined,
               phase1: { ...phase1Map },
               parodyCritique: parodyCritiqueRes,
             };
@@ -9226,9 +9283,107 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         }
       }
 
+      const candidatesPool = players
+        .filter((k) => !liveDroppedAfterP1.has(k))
+        .map((k) => ({
+          key: k,
+          name: shortModelName(k),
+          label: formatPlayerLabel(k, phase1Map[k]),
+        }));
+
+      let ventStageEntries = [];
+      if (gameType === "ventriloquist" && survivingPlayers.length > 0) {
+        const validSavedOrder = Array.isArray(ventOrder)
+          && ventOrder.length === survivingPlayers.length
+          && survivingPlayers.every((k) => ventOrder.includes(k));
+        if (!validSavedOrder) {
+          ventOrder = shuffleDeterministicCrypto(survivingPlayers);
+          persistGameCheckpoint();
+        }
+        ventStageEntries = ventOrder.map((k, idx) => {
+          const roman = toRomanNum(idx + 1);
+          const vKey = ventAssignments[k];
+          const cleanText = stripTrailingSourcesBlock(phase1Map[k].text).replace(/^\s*#\s+[^\n]+\n+/, "").trim();
+          return {
+            id: `perf_${idx + 1}`,
+            title: `Performance ${roman}`,
+            text: cleanText,
+            ventriloquistKey: k,
+            ventriloquistName: shortModelName(k),
+            ventriloquistLabel: formatPlayerLabel(k, phase1Map[k]),
+            voiceKey: vKey,
+            voiceName: shortModelName(vKey),
+            voiceLabel: formatPlayerLabel(vKey, phase1Map[vKey]),
+          };
+        });
+
+        if (ventStageEntries.length >= 2) {
+          const pendingGuessers = survivingPlayers.filter((k) => !(ventGuessesMap[k] && ventGuessesMap[k].ok) && !liveDroppedAfterP1.has(k));
+          if (pendingGuessers.length > 0) {
+            emit("status", { step: `Ventriloquist · All ${survivingPlayers.length} models are inspecting the imposters and recording Model Guesses...` });
+            const rosterListing = candidatesPool.map((c) => `- "${c.key}" (${c.name})`).join("\n");
+            const performancesDigest = ventStageEntries
+              .map((e) => `=== ${e.title.toUpperCase()} (entryId: "${e.id}") ===\n${e.text.slice(0, 5500)}`)
+              .join("\n\n");
+
+            const guessResults = await Promise.all(
+              pendingGuessers.map(async (gKey) => {
+                const ownEntry = ventStageEntries.find((e) => e.ventriloquistKey === gKey);
+                const gName = shortModelName(gKey);
+                const ownDisguiseName = shortModelName(ventAssignments[gKey]);
+                const pRole = secSet.has(gKey) ? "secondary" : "primary";
+                const guessPrompt =
+                  `You are ${gName}, sitting at the post-round detective table in VENTRILOQUIST mode in Model Collab Studio.\n\n` +
+                  `Each participating model secretly answered the user's prompt disguised in ANOTHER model's voice. Every participating model is ventriloquized once and acts as a ventriloquist once.\n\n` +
+                  `PARTICIPATING MODELS (use these exact key strings for voiceKey and ventriloquistKey):\n${rosterListing}\n\n` +
+                  `YOUR SECRET INSIDER KNOWLEDGE: You (${gName}, key "${gKey}") wrote **${ownEntry ? ownEntry.title : "one performance"}** (entryId "${ownEntry ? ownEntry.id : ""}"), where you disguised yourself as **${ownDisguiseName}** (key "${ventAssignments[gKey]}").\n\n` +
+                  `ORIGINAL USER PROMPT:\n${String(prompt || "").slice(0, 1600)}\n\n` +
+                  `ALL ANONYMOUS DISGUISED PERFORMANCES:\n${performancesDigest}\n=== END OF PERFORMANCES ===\n\n` +
+                  `YOUR DETECTIVE TASK ("MODEL GUESSES"):\n` +
+                  `1. For every OTHER performance (where entryId is NOT "${ownEntry ? ownEntry.id : ""}"), make your sharpest genuine deduction of BOTH:\n` +
+                  `   - "voiceKey": which model's voice is being imitated/ventriloquized, AND\n` +
+                  `   - "ventriloquistKey": which model is the true author pulling the strings behind the curtain (note: voiceKey and ventriloquistKey on any performance are always two DIFFERENT models!),\n` +
+                  `   - "rationale": 1-2 crisp, perceptive, witty sentences naming the stylistic tells that gave away both the imitation and the true author.\n` +
+                  `2. SPOILER-PROOF POKER FACE ON YOUR OWN PERFORMANCE ("${ownEntry ? ownEntry.id : ""}"): Because the human player may click "See Model Guesses" BEFORE making their own guesses, you MUST ALSO include an entry for "${ownEntry ? ownEntry.id : ""}" casting a plausible innocent-bystander bluff/decoy guess (do NOT say you wrote it, and pick decoy keys so your ballot does not give away your cover!).\n` +
+                  `3. Include "overallNote": one brief witty sentence summing up who pulled off the most convincing or transparent disguise.\n\n` +
+                  `Respond with ONLY valid JSON matching this exact schema (no markdown fences, no extra prose outside JSON):\n` +
+                  `{"overallNote":"...","guesses":[${ventStageEntries.map((e) => `{"entryId":"${e.id}","voiceKey":"<model_key>","ventriloquistKey":"<model_key>","rationale":"..."}`).join(",")}]}`;
+
+                const gr = await runModelWithPrimaryGuard(
+                  gKey,
+                  guessPrompt,
+                  workingSubmodels[gKey] || submodels[gKey],
+                  Math.min(timeoutSec || 240, 180),
+                  runAuthCtx,
+                  [],
+                  customSecMap[gKey] || null,
+                  { depth: "brief", role: pRole, maxTokens: 1600 }
+                );
+                if (gr && gr.ok) {
+                  ventGuessesMap[gKey] = gr;
+                  persistGameCheckpoint();
+                }
+                return { gKey, result: gr };
+              })
+            );
+
+            if (cancelledChats.has(chatId) || stoppedForProgressChats.has(chatId)) {
+              if (!res.writableEnded) res.end();
+              return;
+            }
+            const netFailedVG = guessResults.filter(({ result }) => result && !result.ok && !result.bootedForTimeout && !result.droppedByUser && isNetworkError(result.text));
+            if (guessResults.length > 0 && netFailedVG.length === guessResults.length && Object.keys(ventGuessesMap).length === 0) {
+              pauseGameOnNetworkLoss("Connection lost while models were recording their Ventriloquist guesses — reconnect Wi-Fi to finish.");
+              return;
+            }
+          }
+        }
+      }
+
       const allGameCallResults = [
         ...Object.values(phase1Map),
         parodyCritiqueRes,
+        ...Object.values(ventGuessesMap),
       ].filter(Boolean);
       modelsUsedKeys = [...new Set(survivingPlayers)];
       runCostUsd = allGameCallResults.reduce((sum, r) => sum + Number(r?.costUsd || 0), 0);
@@ -9238,13 +9393,6 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       for (const gr of allGameCallResults) recordOpenRouterLimit(gr);
 
       const gameElapsed = Date.now() - runStartedAt;
-      const candidatesPool = players
-        .filter((k) => !liveDroppedAfterP1.has(k))
-        .map((k) => ({
-          key: k,
-          name: shortModelName(k),
-          label: formatPlayerLabel(k, phase1Map[k]),
-        }));
 
       let gameDirectorLabel = "Games";
       let gameBodyText = "";
@@ -9276,23 +9424,102 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           userState: {},
         };
       } else if (gameType === "ventriloquist") {
-        const shuffledKeys = shuffleDeterministicCrypto(survivingPlayers);
-        const entries = shuffledKeys.map((k, idx) => {
-          const roman = toRomanNum(idx + 1);
-          const vKey = ventAssignments[k];
-          const cleanText = stripTrailingSourcesBlock(phase1Map[k].text).replace(/^\s*#\s+[^\n]+\n+/, "").trim();
+        const entries = ventStageEntries;
+        const candByKey = new Map(candidatesPool.map((c) => [c.key, c]));
+        const resolveGuessedModelKey = (rawVal) => {
+          const s = String(rawVal || "").trim().toLowerCase();
+          if (!s) return "";
+          if (candByKey.has(s)) return s;
+          for (const c of candidatesPool) {
+            const cName = String(c.name || "").toLowerCase();
+            const cLbl = String(c.label || "").toLowerCase();
+            if (s === cName || s === cLbl || (cName && s.includes(cName))) return c.key;
+          }
+          if (/(chatgpt|openai|\bgpt\b|astra|codex)/i.test(s) && candByKey.has("codex")) return "codex";
+          if (/(gemini|google|carbon|neon|argon|hydrogen)/i.test(s) && candByKey.has("gemini")) return "gemini";
+          if (/(claude|anthropic|fable|opus|sonnet)/i.test(s) && candByKey.has("claude")) return "claude";
+          if (/grok|xai/i.test(s) && candByKey.has("grok")) return "grok";
+          if (/deepseek/i.test(s) && candByKey.has("deepseek")) return "deepseek";
+          if (/mistral/i.test(s) && candByKey.has("mistral")) return "mistral";
+          if (/perplexity|sonar/i.test(s) && candByKey.has("perplexity")) return "perplexity";
+          if (/kimi|moonshot/i.test(s) && candByKey.has("kimi")) return "kimi";
+          if (/ergo|amazon/i.test(s) && candByKey.has("ergo")) return "ergo";
+          return "";
+        };
+
+        const parseOneModelGuessBallot = (gKey, rawText) => {
+          const txt = String(rawText || "").trim();
+          let parsed = null;
+          const fenceMatch = txt.match(/```(?:json)?\s*([\s\S]*?)```/i);
+          const jsonSource = fenceMatch ? fenceMatch[1].trim() : txt;
+          const firstBrace = jsonSource.indexOf("{");
+          const lastBrace = jsonSource.lastIndexOf("}");
+          if (firstBrace >= 0 && lastBrace > firstBrace) {
+            try { parsed = JSON.parse(jsonSource.slice(firstBrace, lastBrace + 1)); } catch {}
+          }
+          const rawArr = Array.isArray(parsed?.guesses) ? parsed.guesses : (Array.isArray(parsed?.predictions) ? parsed.predictions : []);
+          const byEntry = new Map();
+          rawArr.forEach((item, idx) => {
+            if (!item || typeof item !== "object") return;
+            let eid = String(item.entryId || item.id || item.performance || "").trim();
+            const matchedEntry = entries.find((e) => e.id === eid || e.title.toLowerCase() === eid.toLowerCase()) || entries[idx];
+            if (!matchedEntry || byEntry.has(matchedEntry.id)) return;
+            const vKey = resolveGuessedModelKey(item.voiceKey || item.disguisedVoice || item.voice || "");
+            const aKey = resolveGuessedModelKey(item.ventriloquistKey || item.authorKey || item.ventriloquist || item.trueAuthor || "");
+            const vCand = candByKey.get(vKey);
+            const aCand = candByKey.get(aKey);
+            byEntry.set(matchedEntry.id, {
+              entryId: matchedEntry.id,
+              entryTitle: matchedEntry.title,
+              isSelfAlibi: matchedEntry.ventriloquistKey === gKey,
+              guessedVoiceKey: vKey,
+              guessedVoiceName: vCand ? vCand.name : (String(item.voiceKey || item.voice || "Unknown").trim().slice(0, 32) || "Undecided"),
+              guessedVoiceLabel: vCand ? vCand.label : "",
+              guessedAuthorKey: aKey,
+              guessedAuthorName: aCand ? aCand.name : (String(item.ventriloquistKey || item.ventriloquist || "Unknown").trim().slice(0, 32) || "Undecided"),
+              guessedAuthorLabel: aCand ? aCand.label : "",
+              rationale: String(item.rationale || item.reason || item.notes || "").replace(/\s+/g, " ").trim().slice(0, 420),
+            });
+          });
+
+          const ownEntry = entries.find((e) => e.ventriloquistKey === gKey);
+          const otherCandidates = candidatesPool.filter((c) => c.key !== gKey);
+          const predictions = entries.map((entry, idx) => {
+            if (byEntry.has(entry.id)) return byEntry.get(entry.id);
+            const fallbackV = otherCandidates[idx % Math.max(1, otherCandidates.length)] || candidatesPool[0];
+            const fallbackA = otherCandidates[(idx + 1) % Math.max(1, otherCandidates.length)] || candidatesPool[0];
+            return {
+              entryId: entry.id,
+              entryTitle: entry.title,
+              isSelfAlibi: entry.ventriloquistKey === gKey,
+              guessedVoiceKey: fallbackV ? fallbackV.key : "",
+              guessedVoiceName: fallbackV ? fallbackV.name : "Undecided",
+              guessedVoiceLabel: fallbackV ? fallbackV.label : "",
+              guessedAuthorKey: fallbackA ? fallbackA.key : "",
+              guessedAuthorName: fallbackA ? fallbackA.name : "Undecided",
+              guessedAuthorLabel: fallbackA ? fallbackA.label : "",
+              rationale: "",
+            };
+          });
+
+          const overallNote = parsed && typeof parsed.overallNote === "string"
+            ? parsed.overallNote.replace(/\s+/g, " ").trim().slice(0, 320)
+            : (!parsed ? txt.replace(/\s+/g, " ").trim().slice(0, 320) : "");
+
           return {
-            id: `perf_${idx + 1}`,
-            title: `Performance ${roman}`,
-            text: cleanText,
-            ventriloquistKey: k,
-            ventriloquistName: shortModelName(k),
-            ventriloquistLabel: formatPlayerLabel(k, phase1Map[k]),
-            voiceKey: vKey,
-            voiceName: shortModelName(vKey),
-            voiceLabel: formatPlayerLabel(vKey, phase1Map[vKey]),
+            guesserKey: gKey,
+            guesserName: shortModelName(gKey),
+            guesserLabel: formatPlayerLabel(gKey, phase1Map[gKey]),
+            ownEntryId: ownEntry ? ownEntry.id : "",
+            overallNote,
+            predictions,
           };
-        });
+        };
+
+        const modelGuesses = survivingPlayers
+          .filter((gKey) => ventGuessesMap[gKey] && ventGuessesMap[gKey].ok)
+          .map((gKey) => parseOneModelGuessBallot(gKey, ventGuessesMap[gKey].text));
+
         gameDirectorLabel = `Ventriloquist · ${entries.length} Disguised ${entries.length === 1 ? "Performance" : "Performances"}`;
         gameBodyText = entries.length
           ? entries.map((e) => `## ${e.title}\n\n${e.text}`).join("\n\n")
@@ -9301,6 +9528,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           gameType: "ventriloquist",
           candidates: candidatesPool,
           entries,
+          modelGuesses,
           userState: {},
         };
       } else {
@@ -9959,6 +10187,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       if (g) updatedGuestSelf = summarizeUserSelf({ ...g, role: getGuestRole(g) });
     }
 
+    // Clear active running state BEFORE summarizing chats so every tab/sidebar/menu immediately sees isRunning=false
+    activeRunControllers.delete(chatId);
+    activeRunLiveState.delete(chatId);
+    activeRunningChats.delete(chatId);
+    activeRunMeta.delete(chatId);
+
     emit("done", {
       chatId,
       projectId: targetChat ? targetChat.projectId : chat.projectId,
@@ -10175,12 +10409,35 @@ function formatServerGamePrintMarkdown(msg) {
     }).join("\n\n");
   }
   if (gd.gameType === "ventriloquist") {
-    return gd.entries.map((entry) => {
+    const perfBlocks = gd.entries.map((entry) => {
       const st = uState[entry.id] || {};
       const vTag = st.voiceSolved ? `Disguised Voice: ${entry.voiceLabel || entry.voiceName}` : "Disguised Voice: ?";
       const aTag = st.authorSolved ? `Ventriloquist: ${entry.ventriloquistLabel || entry.ventriloquistName}` : "Ventriloquist: ?";
       return `## ${entry.title} (${vTag} · ${aTag})\n\n${entry.text || ""}`;
-    }).join("\n\n");
+    });
+    const allSolved = gd.entries.every((e) => Boolean(uState[e.id] && uState[e.id].voiceSolved && uState[e.id].authorSolved));
+    const showMg = Boolean((uState.__meta && uState.__meta.showModelGuesses) || allSolved);
+    if (showMg && Array.isArray(gd.modelGuesses) && gd.modelGuesses.length) {
+      const entryById = new Map(gd.entries.map((e) => [e.id, e]));
+      const mgBlocks = gd.modelGuesses.map((mg) => {
+        const lines = (Array.isArray(mg.predictions) ? mg.predictions : []).map((pred) => {
+          const ent = entryById.get(pred.entryId);
+          const st = (ent && uState[ent.id]) || {};
+          const vMark = st.voiceSolved && ent
+            ? (pred.guessedVoiceKey === ent.voiceKey ? " ✓" : " ✗")
+            : "";
+          const aMark = st.authorSolved && ent
+            ? (pred.isSelfAlibi ? " (poker-face self-alibi)" : (pred.guessedAuthorKey === ent.ventriloquistKey ? " ✓" : " ✗"))
+            : "";
+          const rat = pred.rationale ? ` — *${pred.rationale}*` : "";
+          return `- **${pred.entryTitle}**: Disguised Voice → **${pred.guessedVoiceName || "?"}**${vMark} · Ventriloquist → **${pred.guessedAuthorName || "?"}**${aMark}${rat}`;
+        });
+        const noteLine = mg.overallNote ? `*“${mg.overallNote}”*\n\n` : "";
+        return `### ${mg.guesserLabel || mg.guesserName}\n\n${noteLine}${lines.join("\n")}`;
+      });
+      perfBlocks.push(`## Model Guesses\n\n${mgBlocks.join("\n\n")}`);
+    }
+    return perfBlocks.join("\n\n");
   }
   return String(msg.text || "");
 }
@@ -10976,67 +11233,13 @@ function decodeClientPdfBase64(rawBase64) {
 }
 
 function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {}) {
-  const html = buildPdfHtml(chat, msg, userMsg, includePanelists, styleOpts);
-  const stamp = `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
-  const tmpHtml = path.join(os.tmpdir(), `mc-export-${stamp}.html`);
-  const tmpPdf = path.join(os.tmpdir(), `mc-export-${stamp}.pdf`);
-  const tmpRtf = path.join(os.tmpdir(), `mc-export-${stamp}.rtf`);
-  const tmpProfile = path.join(os.tmpdir(), `mc-chrome-pdf-${stamp}`);
-  try {
-    fs.writeFileSync(tmpHtml, html, "utf8");
-    const chrome = findChromeBinary();
-    if (chrome) {
-      fs.mkdirSync(tmpProfile, { recursive: true });
-      const htmlFileUrl = pathToFileURL(tmpHtml).href;
-      const r = spawnSync(
-        chrome,
-        [
-          "--headless=new",
-          "--no-sandbox",
-          "--disable-setuid-sandbox",
-          "--disable-dev-shm-usage",
-          `--user-data-dir=${tmpProfile}`,
-          "--disable-gpu",
-          "--no-first-run",
-          "--no-default-browser-check",
-          "--run-all-compositor-stages-before-draw",
-          "--virtual-time-budget=2500",
-          "--no-pdf-header-footer",
-          `--print-to-pdf=${tmpPdf}`,
-          htmlFileUrl,
-        ],
-        { timeout: 20000, stdio: "ignore", windowsHide: true }
-      );
-      if (r.status === 0 && fs.existsSync(tmpPdf)) {
-        const buf = fs.readFileSync(tmpPdf);
-        if (buf.length > 100 && buf.subarray(0, 5).toString("ascii") === "%PDF-") return buf;
-      }
-    }
-    const rtfRes = !IS_MAC
-      ? { status: 1 }
-      : spawnSync("/usr/bin/textutil", ["-convert", "rtf", "-output", tmpRtf, tmpHtml], {
-      timeout: 12000,
-      stdio: "ignore",
-    });
-    if (rtfRes.status === 0 && fs.existsSync(tmpRtf)) {
-      const cf = spawnSync("/usr/sbin/cupsfilter", [tmpRtf], { timeout: 12000, maxBuffer: 25 * 1024 * 1024 });
-      if (cf.status === 0 && cf.stdout && cf.stdout.length > 100 && cf.stdout.subarray(0, 5).toString("ascii") === "%PDF-") {
-        return cf.stdout;
-      }
-    }
-  } catch {
-    // Fall through to pure Node.js PDF fallback
-  } finally {
-    for (const f of [tmpHtml, tmpPdf, tmpRtf]) {
-      try { if (fs.existsSync(f)) fs.unlinkSync(f); } catch {}
-    }
-    try { if (fs.existsSync(tmpProfile)) fs.rmSync(tmpProfile, { recursive: true, force: true }); } catch {}
-  }
+  // Fast (~20ms), non-blocking pure Node.js editorial vector PDF typesetter.
+  // Eliminates multi-second headless Chrome / cupsfilter stalls and 20MB raster canvas bloat.
   const plainParts = [];
   const promptExcerpt = userMsg && userMsg.text ? formatPromptExcerptForPdf(userMsg.text) : "";
   if (promptExcerpt) plainParts.push(`Prompt: ${promptExcerpt}\n`);
-  plainParts.push(msg.text || "");
-  if (includePanelists && Array.isArray(msg.panelists)) {
+  plainParts.push((msg && msg.text) || "");
+  if (includePanelists && msg && Array.isArray(msg.panelists)) {
     for (const p of msg.panelists) {
       plainParts.push(`\n--- ${p.label || "Model"} ---\n${p.text || ""}`);
     }
@@ -11047,18 +11250,16 @@ function generatePdfBuffer(chat, msg, userMsg, includePanelists, styleOpts = {})
     : baseTitle;
   return buildFallbackPdfBuffer(
     fallbackTitle,
-    `${msg.directorLabel || "AI Team"} · Model Collab Studio`,
+    `${(msg && msg.directorLabel) || "AI Team"} · Model Collab Studio`,
     plainParts.join("\n"),
     { chat, msg, userMsg, includePanelists, styleOpts }
   );
 }
 
-function findMessageForExport(chatId, msgId, msgIndex, user = null, peerIndex = -1) {
-  const store = loadStore(user);
-  const chat = store.chats.find((c) => c.id === chatId);
+function extractExportRecordFromChat(chat, msgId, msgIndex, peerIndex = -1) {
   if (!chat || !Array.isArray(chat.messages)) return null;
   let idx = -1;
-  if (msgId) idx = chat.messages.findIndex((m) => m.id === msgId);
+  if (msgId) idx = chat.messages.findIndex((m) => m && m.id === msgId);
   if (idx < 0 && Number.isInteger(msgIndex) && msgIndex >= 0 && msgIndex < chat.messages.length) {
     idx = msgIndex;
   }
@@ -11084,12 +11285,144 @@ function findMessageForExport(chatId, msgId, msgIndex, user = null, peerIndex = 
       isIndividualPeer: true,
       peerIndex,
     };
+  } else if (msg.isIndividualPeer && msg.directorLabel) {
+    peerLabel = String(msg.directorLabel).trim();
   }
   let userMsg = null;
   for (let j = idx - 1; j >= 0; j--) {
-    if (chat.messages[j].role === "user") { userMsg = chat.messages[j]; break; }
+    if (chat.messages[j] && chat.messages[j].role === "user") { userMsg = chat.messages[j]; break; }
   }
   return { chat, msg, userMsg, peerLabel };
+}
+
+function findMessageForExport(chatId, msgId, msgIndex, user = null, peerIndex = -1, opts = {}) {
+  const cleanGuestId = String((opts && opts.guestId) || "").trim();
+  if (cleanGuestId && user && user.role === "host") {
+    const users = loadUsers();
+    const guest = (users.guests || []).find((g) => g && g.id === cleanGuestId && g.grantHostWorkAccess);
+    if (guest) {
+      const gStore = loadStore({ role: "guest", id: guest.id });
+      const gChat = (gStore.chats || []).find((c) => c && c.id === chatId);
+      const hit = extractExportRecordFromChat(gChat, msgId, msgIndex, peerIndex);
+      if (hit) return hit;
+    }
+  }
+  if (chatId) {
+    const store = loadStore(user);
+    const chat = (store.chats || []).find((c) => c && c.id === chatId);
+    const hit = extractExportRecordFromChat(chat, msgId, msgIndex, peerIndex);
+    if (hit) return hit;
+    if (user && user.role === "host") {
+      const users = loadUsers();
+      for (const g of users.guests || []) {
+        if (!g || !g.grantHostWorkAccess) continue;
+        const gStore = loadStore({ role: "guest", id: g.id });
+        const gChat = (gStore.chats || []).find((c) => c && c.id === chatId);
+        const gHit = extractExportRecordFromChat(gChat, msgId, msgIndex, peerIndex);
+        if (gHit) return gHit;
+      }
+    } else if (user && isGuestLike(user) && user.grantHostWorkAccess) {
+      const hStore = loadStore(null);
+      const hChat = (hStore.chats || []).find((c) => c && c.id === chatId);
+      const hHit = extractExportRecordFromChat(hChat, msgId, msgIndex, peerIndex);
+      if (hHit) return hHit;
+    }
+  }
+  const snap = opts && opts.msgSnapshot;
+  if (snap && typeof snap === "object" && (typeof snap.text === "string" || snap.gameData)) {
+    let msg = { ...snap, role: "assistant" };
+    let peerLabel = msg.isIndividualPeer ? String(msg.directorLabel || "").trim() : "";
+    if (!msg.isIndividualPeer && Number.isInteger(peerIndex) && peerIndex >= 0 && Array.isArray(msg.panelists) && msg.panelists[peerIndex]) {
+      const p = msg.panelists[peerIndex];
+      peerLabel = String(p.label || "Model").trim();
+      msg = {
+        ...msg,
+        directorLabel: peerLabel,
+        text: p.text || "",
+        essayTitle: "",
+        essaySubtitle: "",
+        panelists: [],
+        isIndividualPeer: true,
+        peerIndex,
+      };
+    }
+    const userMsg = (opts.userMsgSnapshot && typeof opts.userMsgSnapshot === "object")
+      ? { role: "user", text: String(opts.userMsgSnapshot.text || "") }
+      : null;
+    const chatTitle = String(opts.title || msg.essayTitle || "Model Collab Response").trim() || "Model Collab Response";
+    return {
+      chat: { id: chatId || "snapshot", title: chatTitle, messages: userMsg ? [userMsg, msg] : [msg] },
+      msg,
+      userMsg,
+      peerLabel,
+    };
+  }
+  return null;
+}
+
+const SHARED_PDF_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function pruneSharedPdfs() {
+  try {
+    if (!fs.existsSync(SHARED_PDFS_DIR)) return;
+    const now = Date.now();
+    const pdfFiles = fs.readdirSync(SHARED_PDFS_DIR)
+      .filter((f) => /^[a-f0-9]{24}\.pdf$/.test(f))
+      .map((f) => {
+        const full = path.join(SHARED_PDFS_DIR, f);
+        const st = fs.statSync(full);
+        return { token: f.slice(0, 24), full, mtimeMs: st.mtimeMs };
+      })
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    pdfFiles.forEach((item, idx) => {
+      if (idx >= 200 || (now - item.mtimeMs) > SHARED_PDF_TTL_MS) {
+        try { fs.unlinkSync(item.full); } catch {}
+        try { fs.unlinkSync(path.join(SHARED_PDFS_DIR, `${item.token}.json`)); } catch {}
+      }
+    });
+  } catch {}
+}
+
+function createSharedPdfRecord(pdfBuf, rawFilename = "Model-Collab-Response.pdf", title = "") {
+  pruneSharedPdfs();
+  const token = crypto.randomBytes(12).toString("hex");
+  const cleanBase = String(rawFilename || "Model-Collab-Response")
+    .replace(/\.pdf$/i, "")
+    .replace(/[^a-zA-Z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 72) || "Model-Collab-Response";
+  const filename = `${cleanBase}.pdf`;
+  fs.writeFileSync(path.join(SHARED_PDFS_DIR, `${token}.pdf`), pdfBuf);
+  fs.writeFileSync(
+    path.join(SHARED_PDFS_DIR, `${token}.json`),
+    JSON.stringify({ token, filename, title: String(title || cleanBase).slice(0, 180), createdAt: new Date().toISOString() }),
+    "utf8"
+  );
+  const basePath = `/api/shared-pdf/${token}/${encodeURIComponent(filename)}`;
+  return { token, filename, inlineUrl: basePath, downloadUrl: `${basePath}?download=1` };
+}
+
+function readSharedPdfRecord(tokenRaw) {
+  const token = String(tokenRaw || "").trim().toLowerCase();
+  if (!/^[a-f0-9]{24}$/.test(token)) return null;
+  const pdfPath = path.join(SHARED_PDFS_DIR, `${token}.pdf`);
+  const metaPath = path.join(SHARED_PDFS_DIR, `${token}.json`);
+  try {
+    if (!fs.existsSync(pdfPath)) return null;
+    const st = fs.statSync(pdfPath);
+    if (Date.now() - st.mtimeMs > SHARED_PDF_TTL_MS) {
+      try { fs.unlinkSync(pdfPath); } catch {}
+      try { fs.unlinkSync(metaPath); } catch {}
+      return null;
+    }
+    let filename = "Model-Collab-Response.pdf";
+    if (fs.existsSync(metaPath)) {
+      const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+      if (meta && typeof meta.filename === "string" && meta.filename.trim()) filename = meta.filename.trim();
+    }
+    return { buffer: fs.readFileSync(pdfPath), filename };
+  } catch {
+    return null;
+  }
 }
 
 const server = http.createServer(async (req, res) => {
@@ -11462,6 +11795,25 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === "GET" && url.pathname.startsWith("/api/shared-pdf/")) {
+      const parts = url.pathname.slice("/api/shared-pdf/".length).split("/").filter(Boolean);
+      const record = readSharedPdfRecord(parts[0] || "");
+      if (!record || !record.buffer) {
+        res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
+        res.end("This shared PDF link has expired or was not found.");
+        return;
+      }
+      const download = url.searchParams.get("download") === "1";
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `${download ? "attachment" : "inline"}; filename="${record.filename}"`,
+        "Content-Length": record.buffer.length,
+        "Cache-Control": "public, max-age=3600",
+      });
+      res.end(record.buffer);
+      return;
+    }
+
     const reqUser = getRequestUser(req);
     if (CLOUD_MODE && url.pathname.startsWith("/api/") && !reqUser) {
       sendJson(res, 401, { error: "Please sign in to continue.", authRequired: true });
@@ -11496,6 +11848,15 @@ const server = http.createServer(async (req, res) => {
           saveUsers(cloudUsers, { skipSyncTrigger: true });
         }
       }
+      let mergedResendSync = null;
+      if (cloudActor.role === "host") {
+        const cloudSettings = loadSettings();
+        mergedResendSync = mergeResendSettingsSync(cloudSettings.resend, body.resendSync);
+        if (mergedResendSync && JSON.stringify(cloudSettings.resend || null) !== JSON.stringify(mergedResendSync)) {
+          cloudSettings.resend = mergedResendSync;
+          saveSettings(cloudSettings);
+        }
+      }
       const mergedInvitesSync = (!reqUser || reqUser.role === "host" || reqUser.role === "guest")
         ? buildInvitesSyncPayload(cloudUsers, cloudActor)
         : null;
@@ -11505,6 +11866,7 @@ const server = http.createServer(async (req, res) => {
         syncedAt: new Date().toISOString(),
         store: merged,
         ...(mergedInvitesSync ? { invitesSync: mergedInvitesSync } : {}),
+        ...(mergedResendSync ? { resendSync: mergedResendSync } : {}),
       });
       return;
     }
@@ -14001,6 +14363,10 @@ const server = http.createServer(async (req, res) => {
       targetChat.updatedAt = stampIso;
       targetChat.metaUpdatedAt = stampIso;
       saveStore(freshStore, reqUser);
+      activeRunControllers.delete(targetChat.id);
+      activeRunLiveState.delete(targetChat.id);
+      activeRunningChats.delete(targetChat.id);
+      activeRunMeta.delete(targetChat.id);
 
       sendJson(res, 200, {
         ok: true,
@@ -14149,12 +14515,13 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === "GET" && url.pathname === "/api/print-doc") {
       const chatId = String(url.searchParams.get("chatId") || "").trim();
+      const guestId = String(url.searchParams.get("guestId") || "").trim();
       const msgId = String(url.searchParams.get("msgId") || "").trim();
       const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
       const peerIndex = url.searchParams.has("peerIndex") ? Number(url.searchParams.get("peerIndex")) : -1;
       const includePanelists = peerIndex >= 0 ? false : (url.searchParams.get("panelists") === "1");
       const autoPrint = url.searchParams.get("autoprint") === "1";
-      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1, { guestId });
       if (!found) {
         res.writeHead(302, { Location: "/" });
         res.end();
@@ -14278,24 +14645,14 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "GET" && url.pathname === "/api/pdf") {
-      const isRawFetch = url.searchParams.get("raw") === "1";
-      const uaHeader = String(req.headers["user-agent"] || "");
-      const destHeader = String(req.headers["sec-fetch-dest"] || "");
-      const acceptHeader = String(req.headers["accept"] || "");
-      if (!isRawFetch && /iPhone|iPad|iPod|Android/i.test(uaHeader) && (destHeader === "document" || acceptHeader.includes("text/html"))) {
-        const redirParams = new URLSearchParams(url.searchParams);
-        redirParams.delete("download");
-        res.writeHead(302, { Location: `/api/print-doc?${redirParams.toString()}`, "Cache-Control": "no-store" });
-        res.end();
-        return;
-      }
       const chatId = String(url.searchParams.get("chatId") || "").trim();
+      const guestId = String(url.searchParams.get("guestId") || "").trim();
       const msgId = String(url.searchParams.get("msgId") || "").trim();
       const msgIndex = url.searchParams.has("msgIndex") ? Number(url.searchParams.get("msgIndex")) : -1;
       const peerIndex = url.searchParams.has("peerIndex") ? Number(url.searchParams.get("peerIndex")) : -1;
       const includePanelists = peerIndex >= 0 ? false : (url.searchParams.get("panelists") === "1");
       const download = url.searchParams.get("download") === "1";
-      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, Number.isInteger(peerIndex) ? peerIndex : -1, { guestId });
       if (!found) {
         sendJson(res, 404, { error: "Response not found." });
         return;
@@ -14315,6 +14672,90 @@ const server = http.createServer(async (req, res) => {
         "Cache-Control": "no-store",
       });
       res.end(pdfBuf);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/pdf-direct") {
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const guestId = String(body.guestId || "").trim();
+      const msgId = String(body.msgId || "").trim();
+      const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
+      const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
+      const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex, {
+        guestId,
+        title: body.title,
+        msgSnapshot: body.msgSnapshot,
+        userMsgSnapshot: body.userMsgSnapshot,
+      });
+      if (!found) {
+        sendJson(res, 404, { error: "Response not found." });
+        return;
+      }
+      const styleOpts = {
+        font: String((body.styleOpts && body.styleOpts.font) || "").trim(),
+        spacing: String((body.styleOpts && body.styleOpts.spacing) || "").trim(),
+        justify: String((body.styleOpts && body.styleOpts.justify) || "").trim(),
+        scale: String((body.styleOpts && body.styleOpts.scale) || "").trim(),
+      };
+      const pdfBuf = generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, styleOpts);
+      const filename = slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title);
+      res.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Content-Length": pdfBuf.length,
+        "Cache-Control": "no-store",
+      });
+      res.end(pdfBuf);
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/shared-pdf") {
+      if (!reqUser) {
+        sendJson(res, 401, { error: "Sign in required." });
+        return;
+      }
+      const body = await readBody(req);
+      const chatId = String(body.chatId || "").trim();
+      const guestId = String(body.guestId || "").trim();
+      const msgId = String(body.msgId || "").trim();
+      const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
+      const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
+      const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
+      const clientPdfBuf = decodeClientPdfBase64(body.pdfBase64);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex, {
+        guestId,
+        title: body.title,
+        msgSnapshot: body.msgSnapshot,
+        userMsgSnapshot: body.userMsgSnapshot,
+      });
+      if (!found && !clientPdfBuf) {
+        sendJson(res, 404, { error: "Response not found." });
+        return;
+      }
+      const styleOpts = {
+        font: String((body.styleOpts && body.styleOpts.font) || "").trim(),
+        spacing: String((body.styleOpts && body.styleOpts.spacing) || "").trim(),
+        justify: String((body.styleOpts && body.styleOpts.justify) || "").trim(),
+        scale: String((body.styleOpts && body.styleOpts.scale) || "").trim(),
+      };
+      const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, styleOpts);
+      const rawFname = String(body.fileName || "").trim();
+      const baseTitle = found
+        ? (found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title)
+        : (rawFname.replace(/\.pdf$/i, "") || String(body.title || "Response"));
+      const filename = slugifyFilename(baseTitle);
+      const record = createSharedPdfRecord(pdfBuf, filename, baseTitle);
+      const origin = getRequestOrigin(req);
+      sendJson(res, 200, {
+        ok: true,
+        token: record.token,
+        filename: record.filename,
+        inlineUrl: record.inlineUrl,
+        downloadUrl: record.downloadUrl,
+        fullUrl: `${origin}${record.inlineUrl}`,
+      });
       return;
     }
 
@@ -14339,6 +14780,7 @@ const server = http.createServer(async (req, res) => {
       }
       settings.resend = { apiKey, from, updatedAt: new Date().toISOString() };
       saveSettings(settings);
+      scheduleLocalCloudSync("resend", 800);
       try {
         const users = loadUsers();
         if (users.host && users.host.emailConfig) {
@@ -14570,12 +15012,18 @@ const server = http.createServer(async (req, res) => {
       let attachment = null;
       if (kind === "pdf") {
         const chatId = String(body.chatId || "").trim();
+        const guestId = String(body.guestId || "").trim();
         const msgId = String(body.msgId || "").trim();
         const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
         const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
         const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
         const clientPdfBuf = decodeClientPdfBase64(body.pdfBase64);
-        const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
+        const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex, {
+          guestId,
+          title: body.title || subject,
+          msgSnapshot: body.msgSnapshot,
+          userMsgSnapshot: body.userMsgSnapshot,
+        });
         if (!found && !clientPdfBuf) {
           sendJson(res, 404, { error: "Response not found." });
           return;
@@ -14714,17 +15162,29 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const chatId = String(body.chatId || "").trim();
+      const guestId = String(body.guestId || "").trim();
       const msgId = String(body.msgId || "").trim();
       const msgIndex = Number.isInteger(body.msgIndex) ? body.msgIndex : -1;
       const peerIndex = Number.isInteger(body.peerIndex) ? body.peerIndex : -1;
       const includePanelists = peerIndex >= 0 ? false : Boolean(body.includePanelists);
       const clientPdfBuf = decodeClientPdfBase64(body.pdfBase64);
-      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex);
+      const found = findMessageForExport(chatId, msgId, msgIndex, reqUser, peerIndex, {
+        guestId,
+        title: body.title || body.subject,
+        msgSnapshot: body.msgSnapshot,
+        userMsgSnapshot: body.userMsgSnapshot,
+      });
       if (!found && !clientPdfBuf) {
         sendMacJson(404, { error: "Response not found." });
         return;
       }
-      const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists);
+      const macStyleOpts = {
+        font: String((body.styleOpts && body.styleOpts.font) || "").trim(),
+        spacing: String((body.styleOpts && body.styleOpts.spacing) || "").trim(),
+        justify: String((body.styleOpts && body.styleOpts.justify) || "").trim(),
+        scale: String((body.styleOpts && body.styleOpts.scale) || "").trim(),
+      };
+      const pdfBuf = clientPdfBuf || generatePdfBuffer(found.chat, found.msg, found.userMsg, includePanelists, macStyleOpts);
       const rawFname = String(body.fileName || "").trim();
       const filename = found
         ? slugifyFilename(found.peerLabel ? `${found.chat.title} - ${found.peerLabel}` : found.chat.title)
@@ -14984,7 +15444,7 @@ const WELCOME_FILM_NARRATION_SCRIPTS = [
   "Three fixed Primary Models, Gemini, ChatGPT, and Claude, always work together at the core of every prompt, while you choose one of them to serve as the Director. Afterward, six built-in Secondary specialists join the process: DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo, and the Secondary roster is infinitely customizable through OpenRouter with models such as Qwen, Llama, Gemma, Cohere, Phi, and Nemotron.",
   "Within each consultation, Grok pressure-tests consensus blind spots and public counterarguments, with a single-click toggle whenever its natural voice is preferred. Perplexity grounds empirical claims in live web sources, while side-by-side comparison across rival architectures exposes unsupported claims immediately.",
   "Inside the workspace, a finished response is presented as a structured scholarly essay rather than a brief chat reply. At the top stands an essayistic title, subtitle, and framing thesis, followed by Part One's unified core synthesis under numbered headings, Part Two's comparison of where the Primary models diverge, and Secondary specialist critiques — with clickable cards at the bottom revealing each model's complete individual response.",
-  "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among five collaboration modes — Ask team, Debate, Review, Brainstorm, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
+  "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among six collaboration modes: Synthesis, Debate, Brainstorm, Sophist for a four-round rhetorical clash, Games featuring Masquerade, Parody, and Ventriloquist, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
   "Model Collab Studio is available in two editions. The Cloud Version runs in any browser on phone, tablet, Mac, or PC through one OpenRouter key, hosting isolated private workspaces for invited Guests. The Local Version runs directly on a personal computer, uniting Gemini, ChatGPT, and Claude subscriptions with OpenRouter specialists, and Cloud Sync keeps both editions consolidated under the same email.",
   "Alongside invited Guest accounts, the entire platform is published under the MIT open-source license on GitHub. Anyone can download the source files to run a private Local Version on Mac or PC in minutes, or deploy an independent Cloud Version on Render with an OpenRouter key to host a new circle of Guests.",
   "Every Host and Guest works inside a private chamber where conversations, archives, and exports remain completely isolated by default. Visitors can sign in or request a Guest invitation right on this page, explore the full sample essay below, or follow the step-by-step GitHub guide to launch an independent studio.",

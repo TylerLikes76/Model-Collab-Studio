@@ -501,6 +501,34 @@
     .game-feedback-line.is-right-msg { color: #17794e; font-weight: 700; }
     html[data-theme="midnight"] .game-feedback-line.is-right-msg,
     html[data-theme="obsidian"] .game-feedback-line.is-right-msg { color: #5eead4; }
+    .game-model-guesses-wrap { border: 1.5px solid var(--border); border-radius: 14px; background: var(--card); overflow: hidden; box-shadow: 0 3px 12px rgba(0,0,0,0.04); margin-top: 2px; }
+    .game-model-guesses-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 13px 16px; background: var(--accent-soft); }
+    .game-model-guesses-wrap.is-open .game-model-guesses-head { border-bottom: 1px solid var(--border); }
+    .game-model-guesses-title-col { display: flex; flex-direction: column; gap: 3px; min-width: 200px; flex: 1; }
+    .game-model-guesses-title { font-family: var(--font-serif, Georgia, serif); font-size: 16px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .game-model-guesses-sub { font-size: 12px; color: var(--muted); font-weight: 500; line-height: 1.4; }
+    .game-see-guesses-btn { appearance: none; border: 1.5px solid var(--accent); background: var(--card); color: var(--accent); font-size: 12.5px; font-weight: 700; padding: 7px 14px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.14s ease; white-space: nowrap; }
+    .game-see-guesses-btn:hover { background: var(--accent); color: #ffffff; }
+    .game-model-guesses-wrap.is-open .game-see-guesses-btn { background: var(--bg); border-color: var(--border); color: var(--text); }
+    .game-model-guesses-wrap.is-open .game-see-guesses-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .game-model-guesses-body { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 12px; background: var(--bg); }
+    .game-mg-ballot { border: 1px solid var(--border); border-radius: 11px; background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
+    .game-mg-ballot-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+    .game-mg-guesser { font-weight: 800; font-size: 13.5px; color: var(--text); }
+    .game-mg-note { font-size: 12.2px; font-style: italic; color: var(--muted); line-height: 1.45; }
+    .game-mg-pred-list { display: flex; flex-direction: column; gap: 8px; }
+    .game-mg-pred-row { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-radius: 9px; background: var(--bg); border: 1px solid var(--border); }
+    .game-mg-pred-top { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.2px; }
+    .game-mg-perf-lbl { font-weight: 800; color: var(--text); margin-right: 2px; }
+    .game-mg-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; padding: 2.5px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--text); }
+    .game-mg-chip.is-hit { border-color: #1f8f5f; background: rgba(31, 143, 95, 0.13); color: #17794e; }
+    .game-mg-chip.is-miss { border-color: rgba(210, 62, 62, 0.42); background: rgba(210, 62, 62, 0.08); color: #c53b3b; }
+    .game-mg-chip.is-alibi { border-style: dashed; color: var(--muted); }
+    html[data-theme="midnight"] .game-mg-chip.is-hit,
+    html[data-theme="obsidian"] .game-mg-chip.is-hit { color: #5eead4; border-color: rgba(94, 234, 212, 0.45); background: rgba(20, 184, 166, 0.16); }
+    html[data-theme="midnight"] .game-mg-chip.is-miss,
+    html[data-theme="obsidian"] .game-mg-chip.is-miss { color: #fca5a5; border-color: rgba(248, 113, 113, 0.4); background: rgba(239, 68, 68, 0.14); }
+    .game-mg-rationale { font-size: 12px; color: var(--muted); line-height: 1.45; }
 
     * { box-sizing: border-box; }
     html, body { height: 100%; height: 100dvh; margin: 0; }
@@ -1627,15 +1655,26 @@
       position: absolute;
       right: 0;
       top: calc(100% + 6px);
-      min-width: 215px;
+      min-width: 224px;
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 11px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.15);
       padding: 6px;
-      z-index: 40;
+      z-index: 85;
       font-family: var(--font-ui);
       letter-spacing: 0;
+    }
+    .share-menu.drop-up {
+      top: auto;
+      bottom: calc(100% + 6px);
+    }
+    .share-menu.floating-share-menu {
+      position: fixed;
+      right: auto;
+      top: 0;
+      left: 0;
+      z-index: 260;
     }
     .share-menu.open { display: flex; flex-direction: column; gap: 2px; }
     .share-item {
@@ -6959,10 +6998,12 @@
         <img src="/icon.png" alt="Model Collab Studio" class="host-head-logo" />
         <strong id="pdfModalTitle">Document</strong>
       </div>
-      <div class="overlay-head-actions">
-        <button type="button" class="share-btn" id="pdfModalPrintNowBtn" title="Print">Print</button>
-        <button type="button" class="share-btn" id="pdfModalShareBtn">Save PDF</button>
-        <button type="button" class="send-btn" id="pdfModalEmailBtn" style="padding:7px 13px; font-size:12.5px;">Email</button>
+      <div class="overlay-head-actions" style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="share-btn" id="pdfModalPrintNowBtn" title="Print document">Print</button>
+        <button type="button" class="share-btn" id="pdfModalShareBtn" title="Convert to PDF and save">Save as PDF</button>
+        <button type="button" class="share-btn" id="pdfModalEmailBtn" title="Email as PDF attachment">Email PDF</button>
+        <button type="button" class="share-btn" id="pdfModalTextBtn" title="Send PDF via Messages / SMS">Text PDF</button>
+        <button type="button" class="share-btn" id="pdfModalCopyBtn" title="Copy formatted text">Copy Text</button>
         <button type="button" class="overlay-close-btn" id="pdfTopCloseBtn" aria-label="Close" title="Close">✕</button>
       </div>
     </div>
@@ -7126,7 +7167,7 @@
             <button type="button" class="welcome-mvt-btn" data-mvt="1" title="II. Primary Directors &amp; Infinite Custom Secondary Models">II. Models</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="2" title="III. Contrarian Red-Teaming &amp; Triangulation">III. Red-Team</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="3" title="IV. Anatomy &amp; Layout of a Complete Synthesis Essay">IV. Full Essay</button>
-            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Full-Book PDFs, Five Modes &amp; Exhaustive Depth">V. Folios</button>
+            <button type="button" class="welcome-mvt-btn" data-mvt="4" title="V. Full-Book PDFs, Six Modes &amp; Exhaustive Depth">V. Folios</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="5" title="VI. Cloud Version vs. Local Version">VI. Editions</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="6" title="VII. Download from GitHub &amp; Become Your Own Host">VII. Self-Host</button>
             <button type="button" class="welcome-mvt-btn" data-mvt="7" title="VIII. Private Chambers &amp; Two Ways to Begin">VIII. Enter</button>
@@ -7868,9 +7909,12 @@
         </details>
       </div>
       <div id="emailModalStatus" style="font-size:12px; display:none;"></div>
-      <div class="email-modal-actions">
-        <button type="button" class="share-btn" id="emailModalCancelBtn">Cancel</button>
-        <button type="submit" class="send-btn" id="emailModalSendBtn" style="padding:8px 16px;">Send Email</button>
+      <div class="email-modal-actions" style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="share-btn" id="emailModalMailAppBtn" title="Open in Apple Mail or your default email app">Open in Mail App</button>
+        <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+          <button type="button" class="share-btn" id="emailModalCancelBtn">Cancel</button>
+          <button type="submit" class="send-btn" id="emailModalSendBtn" style="padding:8px 16px;">Send Email</button>
+        </div>
       </div>
       <div class="email-modal-footer" id="emailModalFooter" style="display:none;">
         <span>Sends directly with PDF attached</span>
@@ -9657,26 +9701,56 @@
       if (document.getElementById("archiveModal").classList.contains("open")) renderArchiveModal();
     }
 
-    async function shareChatFromList(c) {
+    async function resolveChatLatestShareContext(c) {
+      if (!c || !c.id) return null;
+      let chatObj = null;
+      if (Array.isArray(c.messages) && c.messages.length) {
+        chatObj = c;
+      } else if (state.archiveReaderChat && state.archiveReaderChat.id === c.id && Array.isArray(state.archiveReaderChat.messages)) {
+        chatObj = state.archiveReaderChat;
+      } else if (state.chatId === c.id && Array.isArray(state.messages) && state.messages.length) {
+        chatObj = { id: c.id, title: c.title || getCurrentChatTitle(), messages: state.messages };
+      } else {
+        const res = await fetch(`/api/chats/${encodeURIComponent(c.id)}`, { cache: "no-store" });
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => ({}));
+        chatObj = data.chat || null;
+      }
+      const msgs = (chatObj && Array.isArray(chatObj.messages)) ? chatObj.messages : [];
+      let idx = -1;
+      for (let j = msgs.length - 1; j >= 0; j--) {
+        if (msgs[j] && msgs[j].role === "assistant") { idx = j; break; }
+      }
+      if (idx < 0) return { empty: true };
+      const userMsg = findPromptMessageBefore(msgs, idx);
+      return {
+        chatId: chatObj.id || c.id,
+        chatTitle: chatObj.title || c.title || "Model Collab Response",
+        messages: msgs,
+        msg: msgs[idx],
+        msgIndex: idx,
+        userMsg,
+      };
+    }
+
+    async function shareChatFromList(c, anchorEl = null) {
       try {
-        const res = await fetch(`/api/chats/${encodeURIComponent(c.id)}`);
-        if (!res.ok) { showToast("Could not load chat to share."); return; }
-        const data = await res.json();
-        const msgs = (data.chat && data.chat.messages) || [];
-        let idx = -1;
-        for (let j = msgs.length - 1; j >= 0; j--) {
-          if (msgs[j] && msgs[j].role === "assistant") { idx = j; break; }
+        if (anchorEl && typeof anchorEl.getBoundingClientRect === "function") {
+          openDetachedChatShareMenu(c, anchorEl);
+          return;
         }
-        if (idx < 0) { showToast("This chat has no response to share yet."); return; }
-        let userMsg = null;
-        for (let j = idx - 1; j >= 0; j--) {
-          if (msgs[j] && msgs[j].role === "user") { userMsg = msgs[j]; break; }
-        }
-        const params = new URLSearchParams({ chatId: c.id, msgIndex: String(idx) });
-        if (msgs[idx].id) params.set("msgId", msgs[idx].id);
-        openPdfViewer(data.chat.title || c.title || "Model Collab Response", msgs[idx], userMsg, false, `/api/pdf?${params.toString()}`, { chatId: c.id, msgIndex: idx });
+        const resolved = await resolveChatLatestShareContext(c);
+        if (!resolved) { showToast("Could not load chat to share."); return; }
+        if (resolved.empty) { showToast("This chat has no response to share yet."); return; }
+        const shareOpts = {
+          chatId: resolved.chatId,
+          chatTitle: resolved.chatTitle,
+          messages: resolved.messages,
+          userMsg: resolved.userMsg,
+        };
+        await shareResponseAsPdf(resolved.msg, resolved.msgIndex, false, "preview", shareOpts);
       } catch {
-        showToast("Could not open share preview.");
+        showToast("Could not open share options.");
       }
     }
 
@@ -9921,7 +9995,7 @@
           const ok = await copyTextReliable(text);
           showToast(ok ? "Copied document text to clipboard." : "Could not copy text.");
         };
-        shareBtn.onclick = () => shareChatFromList({ ...c, id: chat.id || c.id, title });
+        shareBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList({ ...chat, id: chat.id || c.id, title }, shareBtn); };
         wsBtn.onclick = async () => {
           closeArchiveReader();
           closeArchiveModal();
@@ -9997,7 +10071,7 @@
           sBtn.type = "button";
           sBtn.className = "share-btn";
           sBtn.textContent = "Share";
-          sBtn.onclick = () => shareChatFromList(c);
+          sBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(c, sBtn); };
           actions.appendChild(openBtn);
           actions.appendChild(sBtn);
           listEl.appendChild(row);
@@ -10377,7 +10451,7 @@
           shareBtn.type = "button";
           shareBtn.className = "share-btn";
           shareBtn.textContent = "Share";
-          shareBtn.onclick = () => shareChatFromList(entry.item);
+          shareBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(entry.item, shareBtn); };
           actions.appendChild(shareBtn);
         }
 
@@ -10503,7 +10577,7 @@
       more.onclick = (e) => {
         e.stopPropagation();
         openRowMenu(more, [
-          { icon: ROW_MENU_ICONS.share, label: "Share", onClick: () => shareChatFromList(c) },
+          { icon: ROW_MENU_ICONS.share, label: "Share", onClick: () => shareChatFromList(c, more) },
           {
             icon: c.archivePinned ? ROW_MENU_ICONS.unpin : ROW_MENU_ICONS.pin,
             label: c.archivePinned ? "Unpin" : "Pin",
@@ -10693,7 +10767,10 @@
       const res = await fetch(`/api/chats/${encodeURIComponent(id)}`, { cache: "no-store" });
       if (!res.ok) return;
       const data = await res.json();
-      const hasServerRunning = Boolean(data.chat.pendingRun && data.chat.pendingRun.status === "running");
+      const loadedMsgs = Array.isArray(data.chat && data.chat.messages) ? data.chat.messages : [];
+      const lastLoadedMsg = loadedMsgs.length ? loadedMsgs[loadedMsgs.length - 1] : null;
+      const hasDeliveredAnswer = Boolean(!data.chat.pendingRun && lastLoadedMsg && lastLoadedMsg.role === "assistant");
+      const hasServerRunning = Boolean(!hasDeliveredAnswer && data.chat.pendingRun && data.chat.pendingRun.status === "running" && (!data.runHealth || data.runHealth.isActiveOnServer !== false));
       const isRunningTarget = Boolean(
         (state.busy && state.runningChatId && id === state.runningChatId)
         || (state.busy && state.runningChatId === "__pending__" && hasServerRunning)
@@ -10767,8 +10844,8 @@
         renderTaskHistory();
       } else {
         hidePauseBanner();
-        if (state.busy) renderTaskHistory();
-        else closeTaskHistory();
+        if (state.busy && isRunningTarget) renderTaskHistory();
+        else closeTaskHistory({ force: true });
       }
       state.attachedFiles = [];
       renderAttachedChips();
@@ -10976,9 +11053,11 @@
 
     function closeAllShareMenus() {
       document.querySelectorAll(".share-menu.open, .view-menu.open, .share-email-panel.open").forEach((el) => el.classList.remove("open"));
+      const detached = document.getElementById("detachedShareMenu");
+      if (detached) detached.remove();
     }
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".share-wrap") && !e.target.closest(".view-wrap")) closeAllShareMenus();
+      if (!e.target.closest(".share-wrap") && !e.target.closest(".view-wrap") && !e.target.closest("#detachedShareMenu")) closeAllShareMenus();
       if (!e.target.closest(".row-menu") && !e.target.closest(".more-btn")) closeRowMenu();
     });
     async function copyTextReliable(text) {
@@ -11068,30 +11147,72 @@
       return `${txt.slice(0, 1600).trimEnd()}\n\n[… Full prompt text (${txt.length.toLocaleString()} chars) omitted from header …]`;
     }
 
-    function buildPdfUrl(msg, msgIndex, includePanelists, download = false) {
+    function getActiveExportStyleOpts() {
       const root = document.documentElement;
+      return {
+        font: root.getAttribute("data-output-font") || "",
+        spacing: root.getAttribute("data-line-spacing") || "",
+        justify: root.getAttribute("data-justify") || "",
+        scale: getComputedStyle(root).getPropertyValue("--answer-scale").trim() || "",
+      };
+    }
+
+    function buildExportMsgSnapshot(msg) {
+      if (!msg || typeof msg !== "object") return null;
+      return {
+        id: msg.id || "",
+        role: msg.role || "assistant",
+        mode: msg.mode || "ask",
+        gameType: msg.gameType || "",
+        depth: msg.depth || "auto",
+        directorLabel: msg.directorLabel || "AI Team",
+        essayTitle: msg.essayTitle || "",
+        essaySubtitle: msg.essaySubtitle || "",
+        text: typeof msg.text === "string" ? msg.text : "",
+        timestamp: msg.timestamp || "",
+        isIndividualPeer: Boolean(msg.isIndividualPeer),
+        peerIndex: Number.isInteger(msg.peerIndex) ? msg.peerIndex : -1,
+        gameData: msg.gameData || null,
+        panelists: Array.isArray(msg.panelists)
+          ? msg.panelists.map((p) => ({ label: (p && p.label) || "Model", text: (p && p.text) || "" }))
+          : [],
+      };
+    }
+
+    function buildExportUserMsgSnapshot(userMsg) {
+      if (!userMsg || typeof userMsg !== "object") return null;
+      return {
+        id: userMsg.id || "",
+        role: "user",
+        text: typeof userMsg.text === "string" ? userMsg.text : "",
+        timestamp: userMsg.timestamp || "",
+      };
+    }
+
+    function buildPdfUrl(msg, msgIndex, includePanelists, download = false, extraOpts = null) {
       const params = new URLSearchParams();
-      params.set("chatId", state.chatId || "");
+      const cid = (extraOpts && extraOpts.chatId) || state.chatId || "";
+      const gid = (extraOpts && extraOpts.guestId) || "";
+      params.set("chatId", cid);
+      if (gid) params.set("guestId", gid);
       if (msg && msg.id) params.set("msgId", msg.id);
-      params.set("msgIndex", String(msgIndex));
+      params.set("msgIndex", String(Number.isInteger(msgIndex) ? msgIndex : -1));
       if (msg && Number.isInteger(msg.peerIndex) && msg.peerIndex >= 0) params.set("peerIndex", String(msg.peerIndex));
       if (includePanelists) params.set("panelists", "1");
       if (download) params.set("download", "1");
-      const outFont = root.getAttribute("data-output-font") || "";
-      const lineSpacing = root.getAttribute("data-line-spacing") || "";
-      const justify = root.getAttribute("data-justify") || "";
-      const scale = getComputedStyle(root).getPropertyValue("--answer-scale").trim() || "";
-      if (outFont) params.set("font", outFont);
-      if (lineSpacing) params.set("spacing", lineSpacing);
-      if (justify) params.set("justify", justify);
-      if (scale) params.set("scale", scale);
+      const st = getActiveExportStyleOpts();
+      if (st.font) params.set("font", st.font);
+      if (st.spacing) params.set("spacing", st.spacing);
+      if (st.justify) params.set("justify", st.justify);
+      if (st.scale) params.set("scale", st.scale);
       return `/api/pdf?${params.toString()}`;
     }
 
-    function buildPrintDocUrl(msg, msgIndex, includePanelists, autoPrint = true, overrideChatId = "") {
-      const base = buildPdfUrl(msg, msgIndex, includePanelists, false).replace(/^\/api\/pdf\?/, "");
+    function buildPrintDocUrl(msg, msgIndex, includePanelists, autoPrint = true, overrideChatId = "", guestId = "") {
+      const base = buildPdfUrl(msg, msgIndex, includePanelists, false, { chatId: overrideChatId, guestId }).replace(/^\/api\/pdf\?/, "");
       const params = new URLSearchParams(base);
       if (overrideChatId) params.set("chatId", overrideChatId);
+      if (guestId) params.set("guestId", guestId);
       if (autoPrint) params.set("autoprint", "1");
       return `/api/print-doc?${params.toString()}`;
     }
@@ -11200,7 +11321,7 @@
       }
       return pdfLibsPromise;
     }
-    setTimeout(() => { try { ensurePdfRenderLibs().catch(() => {}); } catch {} }, 600);
+    // Editorial vector PDFs are now rendered directly on the server in ~20ms; client raster libs stay lazy-only.
 
     function isRowVisuallyBlank(imgData, width, rowIdx) {
       const rowOffset = rowIdx * width * 4;
@@ -11560,7 +11681,7 @@
       return (entry && entry.file) ? entry : null;
     }
 
-    function warmStyledPdfEntry(msg, msgIndex, includePanelists, overrideTitle = "", overrideUserMsg = null, overridePdfUrl = "") {
+    function warmStyledPdfEntry(msg, msgIndex, includePanelists, overrideTitle = "", overrideUserMsg = null, overridePdfUrl = "", extraOpts = null) {
       if (!msg || typeof msg !== "object") return Promise.resolve(null);
       const effInclude = (msg && msg.isIndividualPeer) ? false : Boolean(includePanelists);
       const key = getPdfStyleCacheKey(effInclude);
@@ -11573,34 +11694,55 @@
       if (existing && existing.file) return Promise.resolve(existing);
       if (existing && existing.promise) return existing.promise;
 
-      const userMsg = overrideUserMsg || findPromptMessageBefore(state.messages, msgIndex);
-      const baseTitle = overrideTitle || getFullPrintTitle(getCurrentChatTitle(), userMsg);
+      const msgList = (extraOpts && Array.isArray(extraOpts.messages)) ? extraOpts.messages : state.messages;
+      const userMsg = overrideUserMsg || (extraOpts && extraOpts.userMsg) || findPromptMessageBefore(msgList, msgIndex);
+      const rawChatTitle = overrideTitle || (extraOpts && extraOpts.chatTitle) || getCurrentChatTitle();
+      const baseTitle = getFullPrintTitle(rawChatTitle, userMsg);
       const fullTitle = (msg.isIndividualPeer && msg.directorLabel && !baseTitle.includes(msg.directorLabel))
         ? `${baseTitle} — ${msg.directorLabel}`
         : baseTitle;
       const fileName = makeSafePdfFileName(fullTitle);
-      const pdfUrl = overridePdfUrl || buildPdfUrl(msg, msgIndex, effInclude, false);
+      const chatId = (extraOpts && extraOpts.chatId) || state.chatId || "";
+      const guestId = (extraOpts && extraOpts.guestId) || "";
+      const pdfUrl = overridePdfUrl || buildPdfUrl(msg, msgIndex, effInclude, false, { chatId, guestId });
 
       const record = { file: null, blob: null, fileName, fullTitle, cachedUrls: null, promise: null };
       record.promise = (async () => {
         try {
           let blob = null;
-          if (isMobileTouchDevice() && pdfUrl) {
+          if (pdfUrl && chatId) {
             const rawPdfUrl = pdfUrl + (pdfUrl.includes("?") ? "&" : "?") + "raw=1";
-            const resp = await fetch(rawPdfUrl, { credentials: "same-origin" });
-            if (resp.ok) blob = await resp.blob();
-          } else {
-            blob = await buildExactScreenPdfBlob({
-              title: fullTitle,
-              msg,
-              userMsg,
-              includePanelists: effInclude,
-              pdfUrl,
-            });
+            const resp = await fetch(rawPdfUrl, { credentials: "same-origin", cache: "no-store" }).catch(() => null);
+            if (resp && resp.ok && String(resp.headers.get("content-type") || "").includes("pdf")) {
+              blob = await resp.blob();
+            }
           }
-          if (!blob) { map.delete(key); return null; }
-          record.blob = blob;
-          record.file = new File([blob], fileName, { type: "application/pdf" });
+          if (!blob) {
+            const directResp = await fetch("/api/pdf-direct", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                chatId,
+                guestId,
+                msgId: msg.id || "",
+                msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
+                peerIndex: Number.isInteger(msg.peerIndex) ? msg.peerIndex : -1,
+                includePanelists: effInclude,
+                title: fullTitle,
+                styleOpts: getActiveExportStyleOpts(),
+                msgSnapshot: buildExportMsgSnapshot(msg),
+                userMsgSnapshot: buildExportUserMsgSnapshot(userMsg),
+              }),
+            }).catch(() => null);
+            if (directResp && directResp.ok) {
+              blob = await directResp.blob();
+            }
+          }
+          if (!blob || blob.size < 64) { map.delete(key); return null; }
+          const pdfBlob = blob.type === "application/pdf" ? blob : new Blob([blob], { type: "application/pdf" });
+          record.blob = pdfBlob;
+          record.file = new File([pdfBlob], fileName, { type: "application/pdf" });
           return record;
         } catch {
           map.delete(key);
@@ -11646,14 +11788,13 @@
     function syncPdfModalButtonsReadyState() {
       const pBtn = document.getElementById("pdfModalPrintNowBtn");
       const sBtn = document.getElementById("pdfModalShareBtn");
-      const mobile = isMobileTouchDevice();
       if (pBtn) {
         pBtn.disabled = false;
         pBtn.textContent = "Print";
       }
       if (sBtn) {
         sBtn.disabled = false;
-        sBtn.textContent = mobile ? "Save PDF" : "Download PDF";
+        sBtn.textContent = "Save as PDF";
       }
     }
 
@@ -11669,14 +11810,19 @@
         ? `${baseT} — ${msg.directorLabel}`
         : baseT;
       const existing = getCachedStyledPdfEntry(msg, includePanelists);
+      const chatId = (meta && meta.chatId) || state.chatId || "";
+      const guestId = (meta && meta.guestId) || "";
       currentPdfViewerCtx = {
-        chatId: (meta && meta.chatId) || state.chatId || "",
+        chatId,
+        guestId,
+        chatTitle: currentPdfViewerTitle,
+        messages: (meta && Array.isArray(meta.messages)) ? meta.messages : state.messages,
         msg,
         userMsg: userMsg || null,
         msgIndex: (meta && Number.isInteger(meta.msgIndex)) ? meta.msgIndex : -1,
         includePanelists: Boolean(includePanelists),
         title: currentPdfViewerTitle,
-        pdfUrl,
+        pdfUrl: pdfUrl || buildPdfUrl(msg, (meta && Number.isInteger(meta.msgIndex)) ? meta.msgIndex : -1, includePanelists, false, { chatId, guestId }),
         cachedBlob: (existing && existing.blob) || (meta && meta.cachedBlob) || null,
         cachedFile: (existing && existing.file) || null,
         cachedUrls: (existing && existing.cachedUrls) || (meta && meta.cachedUrls) || null,
@@ -11689,7 +11835,7 @@
       syncPdfModalButtonsReadyState();
 
       if (msg && !ctxRef.cachedFile) {
-        ctxRef.prewarmPromise = warmStyledPdfEntry(msg, ctxRef.msgIndex, includePanelists, currentPdfViewerTitle, userMsg, pdfUrl).then((entry) => {
+        ctxRef.prewarmPromise = warmStyledPdfEntry(msg, ctxRef.msgIndex, includePanelists, currentPdfViewerTitle, userMsg, ctxRef.pdfUrl, ctxRef).then((entry) => {
           if (entry) {
             ctxRef.cachedBlob = entry.blob;
             ctxRef.cachedFile = entry.file;
@@ -11701,20 +11847,16 @@
       }
     }
 
-    function sharePrewarmedEntryOnMobile(title, file, blob, fileName, fallbackUrl) {
+    function sharePrewarmedEntryOnMobile(title, file, blob, fileName, pdfDownloadUrl) {
       if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-        navigator.share({ files: [file] }).catch((err) => {
+        navigator.share({ files: [file], title: title || fileName }).catch((err) => {
           if (!err || err.name !== "AbortError") {
-            if (fallbackUrl) window.location.assign(fallbackUrl);
+            triggerReliablePdfDownload(blob, fileName, pdfDownloadUrl);
           }
         });
         return true;
       }
-      if (fallbackUrl) {
-        window.location.assign(fallbackUrl);
-        return true;
-      }
-      if (triggerReliablePdfDownload(blob, fileName, fallbackUrl)) {
+      if (triggerReliablePdfDownload(blob, fileName, pdfDownloadUrl)) {
         return true;
       }
       return false;
@@ -11729,54 +11871,30 @@
         if (sheet) triggerInstantVectorPrint(sheet.innerHTML);
         return;
       }
-      if (!ctx) return;
-      if (ctx.chatId) { try { sessionStorage.setItem("mc_restore_chat", ctx.chatId); } catch {} }
-      window.location.assign(buildPrintDocUrl(ctx.msg, ctx.msgIndex, ctx.includePanelists, true, ctx.chatId));
-    });
-    document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
-      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
-      const ctx = currentPdfViewerCtx;
-      const fileName = makeSafePdfFileName(ctx.title);
-      closePdfViewer();
-      openEmailComposeModal({
-        kind: "pdf",
-        to: "",
-        subject: ctx.title || "Model Collab Studio Response",
-        body: `Please see the attached PDF (${fileName}).`,
-        fileName,
-        pdfUrl: ctx.pdfUrl,
-        chatId: ctx.chatId,
-        msg: ctx.msg,
-        userMsg: ctx.userMsg || null,
-        msgIndex: ctx.msgIndex,
-        includePanelists: ctx.includePanelists,
-        cachedBlob: ctx.cachedBlob || null,
-        prewarmPromise: ctx.prewarmPromise || null,
-      });
+      if (!ctx || !ctx.msg) return;
+      shareResponseAsPdf(ctx.msg, ctx.msgIndex, ctx.includePanelists, "print", ctx);
     });
     document.getElementById("pdfModalShareBtn").onclick = async () => {
       if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
       const ctx = currentPdfViewerCtx;
-      const fileName = makeSafePdfFileName(ctx.title);
-      const dlUrl = (ctx.cachedUrls && ctx.cachedUrls.downloadUrl) || (ctx.pdfUrl ? ctx.pdfUrl + (ctx.pdfUrl.includes("?") ? "&" : "?") + "download=1" : "");
-      if (isMobileTouchDevice()) {
-        if (ctx.chatId) { try { sessionStorage.setItem("mc_restore_chat", ctx.chatId); } catch {} }
-        const readerFallback = buildPrintDocUrl(ctx.msg, ctx.msgIndex, ctx.includePanelists, false, ctx.chatId);
-        sharePrewarmedEntryOnMobile(ctx.title, ctx.cachedFile, ctx.cachedBlob, fileName, readerFallback);
-        return;
-      }
-      let blob = ctx.cachedBlob;
-      if (!blob) {
-        showToast("Downloading PDF…", 2400);
-        const entry = await warmStyledPdfEntry(ctx.msg, ctx.msgIndex, ctx.includePanelists, ctx.title, ctx.userMsg, ctx.pdfUrl);
-        blob = entry ? entry.blob : null;
-      }
-      if (triggerReliablePdfDownload(blob, fileName, dlUrl)) {
-        showToast("PDF downloaded.", 2600);
-      } else {
-        showToast("Could not download PDF right now.");
-      }
+      await shareResponseAsPdf(ctx.msg, ctx.msgIndex, ctx.includePanelists, "save", ctx);
     };
+    document.getElementById("pdfModalEmailBtn")?.addEventListener("click", () => {
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
+      const ctx = currentPdfViewerCtx;
+      closePdfViewer();
+      shareResponseAsPdf(ctx.msg, ctx.msgIndex, ctx.includePanelists, "email", ctx);
+    });
+    document.getElementById("pdfModalTextBtn")?.addEventListener("click", async () => {
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
+      const ctx = currentPdfViewerCtx;
+      await shareResponseAsPdf(ctx.msg, ctx.msgIndex, ctx.includePanelists, "text", ctx);
+    });
+    document.getElementById("pdfModalCopyBtn")?.addEventListener("click", async () => {
+      if (!currentPdfViewerCtx || !currentPdfViewerCtx.msg) return;
+      const ok = await copyTextReliable(getEffectiveMessageMarkdown(currentPdfViewerCtx.msg));
+      showToast(ok ? "Copied text to clipboard." : "Could not copy text.", 2400);
+    });
 
     function getSignedInUserEmail() {
       const e = String((state.user && state.user.email) || "").trim();
@@ -11797,14 +11915,9 @@
       const modal = document.getElementById("emailComposeModal");
       if (!modal) return;
       activeEmailModalCtx = ctx;
-      if (!isMobileTouchDevice() && ctx && ctx.kind === "pdf" && ctx.msg && !ctx.cachedBlob && !ctx.prewarmPromise) {
-        ctx.prewarmPromise = buildExactScreenPdfBlob({
-          title: ctx.subject || getCurrentChatTitle(),
-          msg: ctx.msg,
-          userMsg: ctx.userMsg || findPromptMessageBefore(state.messages, ctx.msgIndex),
-          includePanelists: Boolean(ctx.includePanelists),
-          pdfUrl: ctx.pdfUrl || "",
-        }).then((b) => { if (b) ctx.cachedBlob = b; return b; }).catch(() => null);
+      const mailAppBtn = document.getElementById("emailModalMailAppBtn");
+      if (mailAppBtn) {
+        mailAppBtn.style.display = (ctx && (ctx.kind === "pdf" || ctx.kind === "invite" || ctx.kind === "welcome_info")) ? "inline-flex" : "none";
       }
       const signedEmail = getSignedInUserEmail();
       const actualSenderEmail = String((state.user && state.user.emailFromAddress) || "").trim() || signedEmail;
@@ -12070,6 +12183,21 @@
 
 
 
+      document.getElementById("emailModalMailAppBtn")?.addEventListener("click", async () => {
+        const ctx = activeEmailModalCtx;
+        if (!ctx) return;
+        const toVal = (document.getElementById("emailModalTo")?.value || "").trim();
+        const subjVal = (document.getElementById("emailModalSubject")?.value || ctx.subject || "Model Collab Studio Response").trim();
+        const bodyVal = (document.getElementById("emailModalBody")?.value || ctx.body || "").trim();
+        setModalStatus("Opening Mail app…");
+        const ok = await openInNativeMailClient({ ...ctx, to: toVal, subject: subjVal, body: bodyVal });
+        if (ok) {
+          closeEmailComposeModal();
+        } else {
+          setModalStatus("Could not launch default Mail app.", true);
+        }
+      });
+
       form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const ctx = activeEmailModalCtx;
@@ -12080,6 +12208,8 @@
         const fromVal = getSignedInUserEmail() || (document.getElementById("emailModalFromInput")?.value || "").trim();
         const setupBox = document.getElementById("emailModalSetup");
         const needsConfig = setupBox && setupBox.style.display !== "none";
+        const typedResendKey = (document.getElementById("emailModalResendKey")?.value || "").trim();
+        const typedResendFrom = (document.getElementById("emailModalResendFrom")?.value || state.user?.emailFromAddress || "onboarding@resend.dev").trim();
         const appPass = (document.getElementById("emailModalAppPass")?.value || "").trim();
         const smtpHost = (document.getElementById("emailModalSmtpHost")?.value || "").trim();
         const smtpPort = (document.getElementById("emailModalSmtpPort")?.value || "").trim();
@@ -12090,18 +12220,27 @@
           document.getElementById("emailModalTo")?.focus();
           return;
         }
-        if (needsConfig && !appPass) {
+        if (needsConfig && !appPass && !typedResendKey.startsWith("re_")) {
           if (state.user && state.user.gmailOAuthReady) {
             launchGmailOAuthPopup();
             return;
           }
-          setModalStatus("Click Connect Gmail (or enter SMTP settings below) before sending.", true);
+          setModalStatus("Paste your Resend API key (or click Open in Mail App below) to send.", true);
           return;
         }
-        if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = ctx.kind === "pdf" ? "Generating PDF & sending…" : "Sending…"; }
+        if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = ctx.kind === "pdf" ? "Attaching PDF & sending…" : "Sending…"; }
         setModalStatus("");
         try {
-          if (needsConfig && appPass) {
+          if (needsConfig && typedResendKey.startsWith("re_")) {
+            const rRes = await fetch("/api/email/resend/config", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ apiKey: typedResendKey, from: typedResendFrom }),
+            });
+            const rData = await rRes.json().catch(() => ({}));
+            if (!rRes.ok) throw new Error(rData.error || "Could not save Resend key.");
+            if (rData.user) state.user = rData.user;
+          } else if (needsConfig && appPass) {
             const cfgRes = await fetch("/api/email/config", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -12111,37 +12250,30 @@
             if (!cfgRes.ok) throw new Error(cfgData.error || "Could not save email setup.");
             if (cfgData.user) state.user = cfgData.user;
           }
-          let pdfBase64 = "";
-          const rootEl = document.documentElement;
-          const styleOpts = {
-            font: rootEl.getAttribute("data-output-font") || "",
-            spacing: rootEl.getAttribute("data-line-spacing") || "",
-            justify: rootEl.getAttribute("data-justify") || "",
-            scale: getComputedStyle(rootEl).getPropertyValue("--answer-scale").trim() || "",
-          };
-          if (!isMobileTouchDevice() && ctx.kind === "pdf" && ctx.msg) {
-            try {
-              const pBlob = ctx.cachedBlob
-                || (ctx.prewarmPromise ? await ctx.prewarmPromise : null)
-                || await buildExactScreenPdfBlob({
-                  title: subjVal || ctx.subject || getCurrentChatTitle(),
-                  msg: ctx.msg,
-                  userMsg: ctx.userMsg || findPromptMessageBefore(state.messages, ctx.msgIndex),
-                  includePanelists: Boolean(ctx.includePanelists),
-                  pdfUrl: ctx.pdfUrl || "",
-                });
-              if (pBlob && pBlob.size <= 16 * 1024 * 1024) {
-                pdfBase64 = await blobToBase64(pBlob);
-              }
-            } catch {}
-          }
+          const styleOpts = getActiveExportStyleOpts();
           const sendPayload = ctx.kind === "welcome_info"
             ? { kind: "welcome_info", to: toVal, subject: subjVal, body: bodyVal, recipientName: ctx.recipientName || "", personalNote: ctx.personalNote || "" }
             : ctx.kind === "invite"
               ? { kind: "invite", to: toVal, subject: subjVal, body: bodyVal, guestId: ctx.guestId || "" }
               : ctx.kind === "media"
                 ? { kind: "media", to: toVal, subject: subjVal, note: bodyVal, mediaUrl: ctx.mediaUrl || "", mediaTitle: ctx.mediaTitle || "" }
-                : { kind: "pdf", to: toVal, subject: subjVal, note: bodyVal, fileName: ctx.fileName || "", chatId: ctx.chatId || state.chatId, msgId: (ctx.msg && ctx.msg.id) || "", msgIndex: ctx.msgIndex, peerIndex: (ctx.msg && Number.isInteger(ctx.msg.peerIndex)) ? ctx.msg.peerIndex : -1, includePanelists: ctx.includePanelists, styleOpts, pdfBase64 };
+                : {
+                    kind: "pdf",
+                    to: toVal,
+                    subject: subjVal,
+                    title: subjVal || ctx.subject || "",
+                    note: bodyVal,
+                    fileName: ctx.fileName || "",
+                    chatId: ctx.chatId || state.chatId || "",
+                    guestId: ctx.guestId || "",
+                    msgId: (ctx.msg && ctx.msg.id) || "",
+                    msgIndex: Number.isInteger(ctx.msgIndex) ? ctx.msgIndex : -1,
+                    peerIndex: (ctx.msg && Number.isInteger(ctx.msg.peerIndex)) ? ctx.msg.peerIndex : -1,
+                    includePanelists: Boolean(ctx.includePanelists),
+                    styleOpts,
+                    msgSnapshot: buildExportMsgSnapshot(ctx.msg),
+                    userMsgSnapshot: buildExportUserMsgSnapshot(ctx.userMsg),
+                  };
           const sendRes = await fetch("/api/email/send", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -12170,17 +12302,216 @@
       });
     })();
 
-    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target) {
+    async function createSharedPdfLinkClient(msg, msgIndex, effIncludePanelists, fullTitle, fileName, userMsg, extraOpts = null) {
+      const chatId = (extraOpts && extraOpts.chatId) || state.chatId || "";
+      const guestId = (extraOpts && extraOpts.guestId) || "";
+      try {
+        const res = await fetch("/api/shared-pdf", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            chatId,
+            guestId,
+            msgId: (msg && msg.id) || "",
+            msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
+            peerIndex: (msg && Number.isInteger(msg.peerIndex)) ? msg.peerIndex : -1,
+            includePanelists: Boolean(effIncludePanelists),
+            title: fullTitle,
+            fileName,
+            styleOpts: getActiveExportStyleOpts(),
+            msgSnapshot: buildExportMsgSnapshot(msg),
+            userMsgSnapshot: buildExportUserMsgSnapshot(userMsg),
+          }),
+        });
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        return (data && data.fullUrl) ? data : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function openSmsComposeWithBody(smsText) {
+      const ua = navigator.userAgent || "";
+      const isApple = /iPhone|iPad|iPod|Macintosh/i.test(ua);
+      const sep = isApple ? "&" : "?";
+      const smsHref = `sms:${sep}body=${encodeURIComponent(smsText)}`;
+      const a = document.createElement("a");
+      a.href = smsHref;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function openInNativeMailClient(ctx) {
+      if (!ctx) return false;
+      const toEmail = String(ctx.to || "").trim();
+      const subject = capPrintTitleClient(ctx.subject || "Model Collab Studio Response", 180);
+      const note = String(ctx.body || "").trim();
+      if (ctx.kind !== "pdf") {
+        const mailto = `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(note)}`;
+        window.location.href = mailto;
+        return true;
+      }
+      if (isLocalMacSession() && !isMobileTouchDevice()) {
+        try {
+          const macRes = await fetch("/api/share-mac", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "pdf",
+              target: "mail",
+              to: toEmail,
+              subject,
+              note,
+              title: subject,
+              fileName: ctx.fileName || "",
+              chatId: ctx.chatId || state.chatId || "",
+              guestId: ctx.guestId || "",
+              msgId: (ctx.msg && ctx.msg.id) || "",
+              msgIndex: Number.isInteger(ctx.msgIndex) ? ctx.msgIndex : -1,
+              peerIndex: (ctx.msg && Number.isInteger(ctx.msg.peerIndex)) ? ctx.msg.peerIndex : -1,
+              includePanelists: Boolean(ctx.includePanelists),
+              styleOpts: getActiveExportStyleOpts(),
+              msgSnapshot: buildExportMsgSnapshot(ctx.msg),
+              userMsgSnapshot: buildExportUserMsgSnapshot(ctx.userMsg),
+            }),
+          });
+          if (macRes.ok) {
+            showToast("Opened Mail with PDF attached.", 3800);
+            return true;
+          }
+        } catch {}
+      }
+      const shared = await createSharedPdfLinkClient(
+        ctx.msg,
+        ctx.msgIndex,
+        Boolean(ctx.includePanelists),
+        subject,
+        ctx.fileName || makeSafePdfFileName(subject),
+        ctx.userMsg,
+        { chatId: ctx.chatId || state.chatId || "", guestId: ctx.guestId || "" }
+      );
+      const mailBody = shared && shared.fullUrl
+        ? `${note ? note + "\n\n" : ""}Download PDF:\n${shared.fullUrl}`
+        : note;
+      window.location.href = `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(mailBody)}`;
+      showToast(shared ? "Opened Mail app with direct PDF link." : "Opened Mail app.", 3800);
+      return true;
+    }
+
+    async function textResponseAsPdf(msg, msgIndex, effIncludePanelists, fullTitle, fileName, userMsg, extraOpts = null) {
+      const mobile = isMobileTouchDevice();
+      const chatId = (extraOpts && extraOpts.chatId) || state.chatId || "";
+      const guestId = (extraOpts && extraOpts.guestId) || "";
+
+      // 1. Local Version on Desktop (macOS Apple Messages with actual PDF file copied to clipboard)
+      if (isLocalMacSession() && !mobile) {
+        try {
+          const macRes = await fetch("/api/share-mac", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "pdf",
+              target: "messages",
+              title: fullTitle,
+              fileName,
+              chatId,
+              guestId,
+              msgId: (msg && msg.id) || "",
+              msgIndex: Number.isInteger(msgIndex) ? msgIndex : -1,
+              peerIndex: (msg && Number.isInteger(msg.peerIndex)) ? msg.peerIndex : -1,
+              includePanelists: effIncludePanelists,
+              styleOpts: getActiveExportStyleOpts(),
+              msgSnapshot: buildExportMsgSnapshot(msg),
+              userMsgSnapshot: buildExportUserMsgSnapshot(userMsg),
+            }),
+          });
+          if (macRes.ok) {
+            const isMacDesktop = /Macintosh|Mac OS X/i.test(navigator.userAgent || "");
+            showToast(
+              isMacDesktop
+                ? "PDF copied & Messages opened — press ⌘V in a conversation to send."
+                : "PDF saved to Downloads & ready to share.",
+              5200
+            );
+            return;
+          }
+        } catch {}
+      }
+
+      // 2. Private LAN IP on mobile (where a link wouldn't work outside local Wi-Fi): share actual PDF file via native share sheet
+      const host = window.location.hostname || "";
+      const isPrivateLan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.endsWith(".local");
+      if (mobile && isPrivateLan) {
+        let entry = getCachedStyledPdfEntry(msg, effIncludePanelists);
+        if (entry && entry.file && navigator.share && navigator.canShare && navigator.canShare({ files: [entry.file] })) {
+          navigator.share({ files: [entry.file], title: fullTitle }).catch(() => {});
+          return;
+        }
+        entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, "", { chatId, guestId, userMsg });
+        if (entry && entry.file && navigator.share && navigator.canShare && navigator.canShare({ files: [entry.file] })) {
+          try {
+            await navigator.share({ files: [entry.file], title: fullTitle });
+            return;
+          } catch (err) {
+            if (err && err.name === "AbortError") return;
+            showInteractiveToast("PDF ready for Messages", "Text PDF", () => {
+              navigator.share({ files: [entry.file], title: fullTitle }).catch(() => {});
+            });
+            return;
+          }
+        }
+      }
+
+      // 3. Cloud Version (https://www.modelcollabstudio.com) & cross-platform SMS/iMessage: mint 30-day direct .pdf link & launch Messages
+      const shared = await createSharedPdfLinkClient(msg, msgIndex, effIncludePanelists, fullTitle, fileName, userMsg, { chatId, guestId });
+      if (shared && shared.fullUrl) {
+        await copyTextReliable(shared.fullUrl).catch(() => {});
+        const smsText = `${capPrintTitleClient(fullTitle, 110)} (PDF):\n${shared.fullUrl}`;
+        openSmsComposeWithBody(smsText);
+        showToast("Opening Messages with PDF link (also copied to clipboard).", 4400);
+        return;
+      }
+
+      // Fallback if offline: native file share
+      const entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, "", { chatId, guestId, userMsg });
+      if (entry && entry.file && navigator.share && navigator.canShare && navigator.canShare({ files: [entry.file] })) {
+        navigator.share({ files: [entry.file], title: fullTitle }).catch(() => {});
+        return;
+      }
+      showToast("Could not prepare PDF for texting right now.");
+    }
+
+    async function shareResponseAsPdf(msg, msgIndex, includePanelists, target, extraOpts = null) {
+      if (!msg) return;
       const mobile = isMobileTouchDevice();
       const effIncludePanelists = (msg && msg.isIndividualPeer) ? false : Boolean(includePanelists);
-      const pdfUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, false);
-      const pdfDownloadFallbackUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, true);
-      const userMsg = findPromptMessageBefore(state.messages, msgIndex);
-      const baseTitle = getFullPrintTitle(getCurrentChatTitle(), userMsg);
-      const fullTitle = (msg && msg.isIndividualPeer && msg.directorLabel)
+      const chatId = (extraOpts && extraOpts.chatId) || state.chatId || "";
+      const guestId = (extraOpts && extraOpts.guestId) || "";
+      const msgList = (extraOpts && Array.isArray(extraOpts.messages)) ? extraOpts.messages : state.messages;
+      const userMsg = (extraOpts && extraOpts.userMsg) || findPromptMessageBefore(msgList, msgIndex);
+      const rawChatTitle = (extraOpts && extraOpts.chatTitle) || getCurrentChatTitle();
+      const baseTitle = getFullPrintTitle(rawChatTitle, userMsg);
+      const fullTitle = (msg && msg.isIndividualPeer && msg.directorLabel && !baseTitle.includes(msg.directorLabel))
         ? `${baseTitle} — ${msg.directorLabel}`
         : baseTitle;
       const fileName = makeSafePdfFileName(fullTitle);
+      const pdfUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, false, { chatId, guestId });
+      const pdfDownloadFallbackUrl = buildPdfUrl(msg, msgIndex, effIncludePanelists, true, { chatId, guestId });
+
+      if (target === "preview") {
+        openPdfViewer(fullTitle, msg, userMsg, effIncludePanelists, pdfUrl, {
+          chatId,
+          guestId,
+          msgIndex,
+          messages: msgList,
+        });
+        return;
+      }
 
       if (target === "email" || target === "gmail") {
         const existing = getCachedStyledPdfEntry(msg, effIncludePanelists);
@@ -12191,7 +12522,8 @@
           body: `Please see the attached PDF (${fileName}).`,
           fileName,
           pdfUrl,
-          chatId: state.chatId,
+          chatId,
+          guestId,
           msg,
           userMsg,
           msgIndex,
@@ -12201,36 +12533,85 @@
         return;
       }
 
+      if (target === "text" || target === "sms" || target === "messages") {
+        await textResponseAsPdf(msg, msgIndex, effIncludePanelists, fullTitle, fileName, userMsg, {
+          chatId,
+          guestId,
+          chatTitle: rawChatTitle,
+          messages: msgList,
+          userMsg,
+        });
+        return;
+      }
+
       if (target === "print") {
-        if (!mobile) {
+        if (!mobile || !chatId) {
           const sheetHtml = buildPdfSheetInnerHtml(fullTitle, msg, userMsg, effIncludePanelists);
           triggerInstantVectorPrint(sheetHtml);
           return;
         }
-        if (state.chatId) { try { sessionStorage.setItem("mc_restore_chat", state.chatId); } catch {} }
-        window.location.assign(buildPrintDocUrl(msg, msgIndex, effIncludePanelists, true, state.chatId || ""));
+        try { sessionStorage.setItem("mc_restore_chat", chatId); } catch {}
+        window.location.assign(buildPrintDocUrl(msg, msgIndex, effIncludePanelists, true, chatId, guestId));
         return;
       }
 
-      // Save / Download PDF
+      // Save as PDF (Convert to PDF & Save)
       if (mobile) {
-        if (state.chatId) { try { sessionStorage.setItem("mc_restore_chat", state.chatId); } catch {} }
         const cached = getCachedStyledPdfEntry(msg, effIncludePanelists);
-        const readerFallback = buildPrintDocUrl(msg, msgIndex, effIncludePanelists, false, state.chatId || "");
-        sharePrewarmedEntryOnMobile(fullTitle, cached ? cached.file : null, cached ? cached.blob : null, fileName, readerFallback);
+        if (cached && cached.file) {
+          sharePrewarmedEntryOnMobile(fullTitle, cached.file, cached.blob, fileName, chatId ? pdfDownloadFallbackUrl : "");
+          return;
+        }
+        showToast("Converting to PDF…", 2000);
+        const entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, pdfUrl, {
+          chatId,
+          guestId,
+          chatTitle: rawChatTitle,
+          messages: msgList,
+          userMsg,
+        });
+        if (entry && entry.file) {
+          if (navigator.share && navigator.canShare && navigator.canShare({ files: [entry.file] })) {
+            try {
+              await navigator.share({ files: [entry.file], title: fullTitle });
+              return;
+            } catch (err) {
+              if (err && err.name === "AbortError") return;
+              if (isIosStandalonePwa()) {
+                showInteractiveToast("PDF ready", "Save PDF", () => {
+                  sharePrewarmedEntryOnMobile(fullTitle, entry.file, entry.blob, fileName, chatId ? pdfDownloadFallbackUrl : "");
+                });
+                return;
+              }
+            }
+          }
+          if (triggerReliablePdfDownload(entry.blob, fileName, chatId ? pdfDownloadFallbackUrl : "")) {
+            showToast("PDF ready.", 2600);
+            return;
+          }
+        }
+        if (chatId && triggerReliablePdfDownload(null, fileName, pdfDownloadFallbackUrl)) {
+          return;
+        }
+        showToast("Could not save PDF right now.");
         return;
       }
 
       let entry = getCachedStyledPdfEntry(msg, effIncludePanelists);
       if (!entry) {
-        showToast("Downloading PDF…", 2500);
-        entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, pdfUrl);
+        entry = await warmStyledPdfEntry(msg, msgIndex, effIncludePanelists, fullTitle, userMsg, pdfUrl, {
+          chatId,
+          guestId,
+          chatTitle: rawChatTitle,
+          messages: msgList,
+          userMsg,
+        });
       }
-      const dlUrl = (entry && entry.cachedUrls && entry.cachedUrls.downloadUrl) || pdfDownloadFallbackUrl;
+      const dlUrl = chatId ? pdfDownloadFallbackUrl : "";
       if (triggerReliablePdfDownload(entry ? entry.blob : null, fileName, dlUrl)) {
-        showToast("PDF downloaded.", 2600);
+        showToast("PDF saved.", 2400);
       } else {
-        showToast("Could not download PDF right now.");
+        showToast("Could not save PDF right now.");
       }
     }
 
@@ -12346,24 +12727,13 @@
       copyThread: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>`,
       mail: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22 6 12 13 2 6"/></svg>`,
       message: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-      file: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`
+      file: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>`,
+      preview: `<svg class="share-item-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`
     };
 
-    function buildShareControl(m, msgIndex) {
-      const wrap = document.createElement("div");
-      wrap.className = "share-wrap";
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "share-btn";
-      btn.title = "Copy, share, print, email, or text as PDF";
-      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Share</span>`;
-
-      const menu = document.createElement("div");
-      menu.className = "share-menu";
-
+    function populateUnifiedShareMenu(menu, getTargetState) {
       let includePanelists = false;
-      const addAction = (iconSvg, label, handler, keepOpen = false) => {
+      const addAction = (iconSvg, label, handler) => {
         const item = document.createElement("button");
         item.type = "button";
         item.className = "share-item";
@@ -12374,65 +12744,137 @@
         item.querySelector("span").textContent = label;
         item.onclick = async (e) => {
           e.stopPropagation();
-          if (!keepOpen) closeAllShareMenus();
-          await handler();
+          closeAllShareMenus();
+          await handler(includePanelists);
         };
         menu.appendChild(item);
         return item;
       };
 
-      const mobileMenu = isMobileTouchDevice();
-      addAction(SHARE_MENU_ICONS.copy, "Copy Text", async () => {
-        const ok = await copyTextReliable(getEffectiveMessageMarkdown(m));
-        showToast(ok ? "Copied to clipboard." : "Could not copy text.", 2200);
-      });
-
-      const printItem = addAction(SHARE_MENU_ICONS.print, "Print", () => {
-        shareResponseAsPdf(m, msgIndex, includePanelists, "print");
-      });
-      const saveLabel = mobileMenu ? "Save PDF" : "Download PDF";
-      const saveItem = addAction(SHARE_MENU_ICONS.file, saveLabel, () => {
-        shareResponseAsPdf(m, msgIndex, includePanelists, "save");
-      });
-      addAction(SHARE_MENU_ICONS.mail, "Email", () => {
-        shareResponseAsPdf(m, msgIndex, includePanelists, "email");
-      });
-
-      const syncShareMenuPdfState = () => {
-        printItem.disabled = false;
-        saveItem.disabled = false;
-        printItem.style.opacity = "";
-        saveItem.style.opacity = "";
-        printItem.querySelector("span").textContent = "Print";
-        saveItem.querySelector("span").textContent = saveLabel;
-        if (mobileMenu) {
-          const effInc = (m && m.isIndividualPeer) ? false : Boolean(includePanelists);
-          if (!getCachedStyledPdfEntry(m, effInc)) {
-            warmStyledPdfEntry(m, msgIndex, effInc).catch(() => {});
-          }
-        }
+      const runWithTarget = async (target, inc) => {
+        const st = await getTargetState();
+        if (!st) return;
+        await shareResponseAsPdf(st.msg, st.msgIndex, inc, target, st.extraOpts);
       };
 
-      if (Array.isArray(m.panelists) && m.panelists.length) {
-        const opt = document.createElement("label");
-        opt.className = "share-opt";
-        const cb = document.createElement("input");
-        cb.type = "checkbox";
-        cb.onchange = (e) => {
-          includePanelists = e.target.checked;
-          syncShareMenuPdfState();
-        };
-        opt.onclick = (e) => e.stopPropagation();
-        opt.appendChild(cb);
-        opt.appendChild(document.createTextNode("Include individual AI replies"));
-        menu.appendChild(opt);
-      }
+      addAction(SHARE_MENU_ICONS.print, "Print", (inc) => runWithTarget("print", inc));
+      addAction(SHARE_MENU_ICONS.file, "Save as PDF", (inc) => runWithTarget("save", inc));
+      addAction(SHARE_MENU_ICONS.mail, "Email PDF", (inc) => runWithTarget("email", inc));
+      addAction(SHARE_MENU_ICONS.message, "Text PDF", (inc) => runWithTarget("text", inc));
+      addAction(SHARE_MENU_ICONS.copy, "Copy Text", async () => {
+        const st = await getTargetState();
+        if (!st || !st.msg) return;
+        const ok = await copyTextReliable(getEffectiveMessageMarkdown(st.msg));
+        showToast(ok ? "Copied to clipboard." : "Could not copy text.", 2200);
+      });
+      addAction(SHARE_MENU_ICONS.preview, "Preview Document", (inc) => runWithTarget("preview", inc));
 
-      if (mobileMenu && !m.isIndividualPeer && !state.busy && msgIndex >= state.messages.length - 2) {
-        setTimeout(() => {
-          if (!state.busy) warmStyledPdfEntry(m, msgIndex, false).catch(() => {});
-        }, 700);
-      }
+      const optWrap = document.createElement("label");
+      optWrap.className = "share-opt";
+      optWrap.style.display = "none";
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.onchange = async (e) => {
+        includePanelists = e.target.checked;
+        const st = await getTargetState();
+        if (st && st.msg && !st.msg.isIndividualPeer) {
+          warmStyledPdfEntry(st.msg, st.msgIndex, includePanelists, "", null, "", st.extraOpts).catch(() => {});
+        }
+      };
+      optWrap.onclick = (e) => e.stopPropagation();
+      optWrap.appendChild(cb);
+      optWrap.appendChild(document.createTextNode("Include individual AI replies"));
+      menu.appendChild(optWrap);
+
+      return {
+        setHasPanelists(has) {
+          optWrap.style.display = has ? "flex" : "none";
+        },
+        getIncludePanelists() {
+          return includePanelists;
+        },
+      };
+    }
+
+    function openDetachedChatShareMenu(c, anchorEl) {
+      closeAllShareMenus();
+      closeRowMenu();
+      const menu = document.createElement("div");
+      menu.id = "detachedShareMenu";
+      menu.className = "share-menu floating-share-menu open";
+      menu.onclick = (e) => e.stopPropagation();
+
+      let resolvedPromise = resolveChatLatestShareContext(c);
+      const getTargetState = async () => {
+        const resolved = await resolvedPromise;
+        if (!resolved) { showToast("Could not load chat to share."); return null; }
+        if (resolved.empty) { showToast("This chat has no response to share yet."); return null; }
+        return {
+          msg: resolved.msg,
+          msgIndex: resolved.msgIndex,
+          extraOpts: {
+            chatId: resolved.chatId,
+            chatTitle: resolved.chatTitle,
+            messages: resolved.messages,
+            userMsg: resolved.userMsg,
+          },
+        };
+      };
+
+      const ctrl = populateUnifiedShareMenu(menu, getTargetState);
+      document.body.appendChild(menu);
+
+      const positionMenu = () => {
+        const rect = anchorEl.getBoundingClientRect();
+        const mw = menu.offsetWidth || 226;
+        const mh = menu.offsetHeight || 240;
+        let left = rect.right - mw;
+        if (left < 10) left = Math.min(window.innerWidth - mw - 10, Math.max(10, rect.left));
+        let top = rect.bottom + 6;
+        if (top + mh > window.innerHeight - 10 && rect.top - mh - 6 > 10) {
+          top = rect.top - mh - 6;
+        }
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(Math.max(10, top))}px`;
+      };
+      positionMenu();
+
+      resolvedPromise.then((resolved) => {
+        if (!resolved || resolved.empty || !resolved.msg) return;
+        const hasPan = Array.isArray(resolved.msg.panelists) && resolved.msg.panelists.length > 0;
+        ctrl.setHasPanelists(hasPan);
+        positionMenu();
+        warmStyledPdfEntry(resolved.msg, resolved.msgIndex, ctrl.getIncludePanelists(), "", resolved.userMsg, "", {
+          chatId: resolved.chatId,
+          chatTitle: resolved.chatTitle,
+          messages: resolved.messages,
+          userMsg: resolved.userMsg,
+        }).catch(() => {});
+      }).catch(() => {});
+    }
+
+    function buildShareControl(m, msgIndex, shareOpts = null) {
+      const wrap = document.createElement("div");
+      wrap.className = "share-wrap";
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "share-btn";
+      btn.title = "Print, save as PDF, email PDF, or text PDF";
+      btn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg><span>Share</span>`;
+
+      const menu = document.createElement("div");
+      menu.className = "share-menu" + (shareOpts && shareOpts.dropUp ? " drop-up" : "");
+      menu.onclick = (e) => e.stopPropagation();
+
+      const getTargetState = async () => ({
+        msg: m,
+        msgIndex,
+        extraOpts: shareOpts || null,
+      });
+
+      const ctrl = populateUnifiedShareMenu(menu, getTargetState);
+      ctrl.setHasPanelists(Array.isArray(m.panelists) && m.panelists.length > 0);
 
       btn.onclick = (e) => {
         e.stopPropagation();
@@ -12440,7 +12882,10 @@
         closeAllShareMenus();
         if (!wasOpen) {
           menu.classList.add("open");
-          syncShareMenuPdfState();
+          const effInc = (m && m.isIndividualPeer) ? false : Boolean(ctrl.getIncludePanelists());
+          if (!getCachedStyledPdfEntry(m, effInc)) {
+            warmStyledPdfEntry(m, msgIndex, effInc, "", null, "", shareOpts || null).catch(() => {});
+          }
         }
       };
 
@@ -13068,6 +13513,12 @@
       const cleanState = {};
       for (const [entryId, st] of Object.entries(uState)) {
         if (!st || typeof st !== "object") continue;
+        if (entryId === "__meta") {
+          cleanState.__meta = {
+            showModelGuesses: Boolean(st.showModelGuesses),
+          };
+          continue;
+        }
         cleanState[entryId] = {
           solved: Boolean(st.solved),
           wrongKeys: Array.isArray(st.wrongKeys) ? [...new Set(st.wrongKeys)] : [],
@@ -13086,6 +13537,9 @@
       msg.gameData.userState = cleanState;
       try {
         localStorage.setItem(getGameLocalStorageKey(msg), JSON.stringify(cleanState));
+      } catch {}
+      try {
+        styledPdfCacheByMsg.delete(msg);
       } catch {}
       if (typeof styledPdfBlobCache !== "undefined" && styledPdfBlobCache && typeof styledPdfBlobCache.clear === "function") {
         styledPdfBlobCache.clear();
@@ -13121,13 +13575,36 @@
         }).join("\n\n");
       }
       if (gd.gameType === "ventriloquist") {
-        return gd.entries.map((entry) => {
+        const perfBlocks = gd.entries.map((entry) => {
           const st = uState[entry.id] || {};
           const tags = [];
           tags.push(st.voiceSolved ? `Disguised Voice: ${entry.voiceLabel || entry.voiceName}` : "Disguised Voice: ?");
           tags.push(st.authorSolved ? `Ventriloquist: ${entry.ventriloquistLabel || entry.ventriloquistName}` : "Ventriloquist: ?");
           return `## ${entry.title} (${tags.join(" · ")})\n\n${entry.text || ""}`;
-        }).join("\n\n");
+        });
+        const allSolved = gd.entries.every((e) => Boolean(uState[e.id] && uState[e.id].voiceSolved && uState[e.id].authorSolved));
+        const showMg = Boolean((uState.__meta && uState.__meta.showModelGuesses) || allSolved);
+        if (showMg && Array.isArray(gd.modelGuesses) && gd.modelGuesses.length) {
+          const entryById = new Map(gd.entries.map((e) => [e.id, e]));
+          const mgBlocks = gd.modelGuesses.map((mg) => {
+            const lines = (Array.isArray(mg.predictions) ? mg.predictions : []).map((pred) => {
+              const ent = entryById.get(pred.entryId);
+              const st = (ent && uState[ent.id]) || {};
+              const vMark = st.voiceSolved && ent
+                ? (pred.guessedVoiceKey === ent.voiceKey ? " ✓" : " ✗")
+                : "";
+              const aMark = st.authorSolved && ent
+                ? (pred.isSelfAlibi ? " (poker-face self-alibi)" : (pred.guessedAuthorKey === ent.ventriloquistKey ? " ✓" : " ✗"))
+                : "";
+              const rat = pred.rationale ? ` — *${pred.rationale}*` : "";
+              return `- **${pred.entryTitle}**: Disguised Voice → **${pred.guessedVoiceName || "?"}**${vMark} · Ventriloquist → **${pred.guessedAuthorName || "?"}**${aMark}${rat}`;
+            });
+            const noteLine = mg.overallNote ? `*“${mg.overallNote}”*\n\n` : "";
+            return `### ${mg.guesserLabel || mg.guesserName}\n\n${noteLine}${lines.join("\n")}`;
+          });
+          perfBlocks.push(`## Model Guesses\n\n${mgBlocks.join("\n\n")}`);
+        }
+        return perfBlocks.join("\n\n");
       }
       return msg.text || "";
     }
@@ -13464,6 +13941,160 @@
           card.appendChild(tray);
           wrap.appendChild(card);
         });
+
+        // Bottom "Model Guesses" panel on every Ventriloquist prompt (with "See Model Guesses" toggle before or after user guesses)
+        if (gameType === "ventriloquist" && Array.isArray(gd.modelGuesses) && gd.modelGuesses.length > 0) {
+          if (!uState.__meta || typeof uState.__meta !== "object") {
+            uState.__meta = { showModelGuesses: false };
+          }
+          const isMgOpen = Boolean(uState.__meta.showModelGuesses);
+          const entryById = new Map(entries.map((e) => [e.id, e]));
+
+          const mgWrap = document.createElement("section");
+          mgWrap.className = "game-model-guesses-wrap" + (isMgOpen ? " is-open" : "");
+
+          const mgHead = document.createElement("div");
+          mgHead.className = "game-model-guesses-head";
+
+          const titleCol = document.createElement("div");
+          titleCol.className = "game-model-guesses-title-col";
+          const titleRow = document.createElement("div");
+          titleRow.className = "game-model-guesses-title";
+          titleRow.textContent = "Model Guesses";
+          const countPill = document.createElement("span");
+          countPill.className = "game-score-pill";
+          countPill.textContent = `${gd.modelGuesses.length} ${gd.modelGuesses.length === 1 ? "Model Ballot" : "Model Ballots"}`;
+          titleRow.appendChild(countPill);
+          titleCol.appendChild(titleRow);
+
+          const subRow = document.createElement("div");
+          subRow.className = "game-model-guesses-sub";
+          subRow.textContent = isMgOpen
+            ? (allComplete
+                ? "All imposters unmasked — see which models caught each other and which ones got fooled."
+                : "Spoiler-safe live ballots — right/wrong badges stay hidden on each slot until you solve it yourself.")
+            : "Each model inspected all the disguised performances and guessed who is who among the imposters. Peek before guessing or keep them hidden until after!";
+          titleCol.appendChild(subRow);
+          mgHead.appendChild(titleCol);
+
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "game-see-guesses-btn";
+          toggleBtn.textContent = isMgOpen ? "Hide Model Guesses" : "See Model Guesses";
+          toggleBtn.onclick = () => {
+            if (!uState.__meta || typeof uState.__meta !== "object") uState.__meta = {};
+            uState.__meta.showModelGuesses = !Boolean(uState.__meta.showModelGuesses);
+            persistGameUserState(msg);
+            lastAnimTarget = null;
+            rebuild();
+          };
+          mgHead.appendChild(toggleBtn);
+          mgWrap.appendChild(mgHead);
+
+          if (isMgOpen) {
+            const mgBody = document.createElement("div");
+            mgBody.className = "game-model-guesses-body";
+
+            gd.modelGuesses.forEach((mg) => {
+              const ballot = document.createElement("div");
+              ballot.className = "game-mg-ballot";
+
+              const bHead = document.createElement("div");
+              bHead.className = "game-mg-ballot-head";
+              const gTitle = document.createElement("span");
+              gTitle.className = "game-mg-guesser";
+              gTitle.textContent = `${mg.guesserLabel || mg.guesserName}’s Guesses`;
+              bHead.appendChild(gTitle);
+
+              const preds = Array.isArray(mg.predictions) ? mg.predictions : [];
+              if (allComplete) {
+                let hits = 0;
+                let possible = 0;
+                preds.forEach((pred) => {
+                  const ent = entryById.get(pred.entryId);
+                  if (!ent || pred.isSelfAlibi || ent.ventriloquistKey === mg.guesserKey) return;
+                  possible += 2;
+                  if (pred.guessedVoiceKey && pred.guessedVoiceKey === ent.voiceKey) hits += 1;
+                  if (pred.guessedAuthorKey && pred.guessedAuthorKey === ent.ventriloquistKey) hits += 1;
+                });
+                if (possible > 0) {
+                  const scoreBadge = document.createElement("span");
+                  scoreBadge.className = "game-score-pill" + (hits === possible ? " is-solved-pill" : "");
+                  scoreBadge.textContent = `Detective Score: ${hits} / ${possible}`;
+                  bHead.appendChild(scoreBadge);
+                }
+              }
+              ballot.appendChild(bHead);
+
+              if (mg.overallNote) {
+                const noteEl = document.createElement("div");
+                noteEl.className = "game-mg-note";
+                noteEl.textContent = `“${mg.overallNote}”`;
+                ballot.appendChild(noteEl);
+              }
+
+              const predList = document.createElement("div");
+              predList.className = "game-mg-pred-list";
+              preds.forEach((pred) => {
+                const ent = entryById.get(pred.entryId);
+                const st = (ent && uState[ent.id]) || {};
+                const isSelf = Boolean(pred.isSelfAlibi || (ent && ent.ventriloquistKey === mg.guesserKey));
+                const rowEl = document.createElement("div");
+                rowEl.className = "game-mg-pred-row";
+
+                const topEl = document.createElement("div");
+                topEl.className = "game-mg-pred-top";
+                const pLbl = document.createElement("span");
+                pLbl.className = "game-mg-perf-lbl";
+                pLbl.textContent = `${pred.entryTitle || (ent && ent.title) || "Performance"}:`;
+                topEl.appendChild(pLbl);
+
+                const vChip = document.createElement("span");
+                const vSolved = Boolean(st.voiceSolved && ent);
+                const vHit = Boolean(vSolved && pred.guessedVoiceKey === ent.voiceKey);
+                if (vSolved && isSelf && st.authorSolved) {
+                  vChip.className = "game-mg-chip is-alibi";
+                  vChip.textContent = `Disguised Voice guess: ${pred.guessedVoiceName || "?"}`;
+                } else if (vSolved) {
+                  vChip.className = "game-mg-chip " + (vHit ? "is-hit" : "is-miss");
+                  vChip.textContent = `${vHit ? "✓" : "✗"} Disguised Voice: ${pred.guessedVoiceName || "?"}`;
+                } else {
+                  vChip.className = "game-mg-chip";
+                  vChip.textContent = `Disguised Voice: ${pred.guessedVoiceName || "?"}`;
+                }
+                topEl.appendChild(vChip);
+
+                const aChip = document.createElement("span");
+                const aSolved = Boolean(st.authorSolved && ent);
+                const aHit = Boolean(aSolved && pred.guessedAuthorKey === ent.ventriloquistKey);
+                if (aSolved && isSelf) {
+                  aChip.className = "game-mg-chip is-alibi";
+                  aChip.textContent = `Poker-face self-alibi (${mg.guesserName} wrote this!)`;
+                } else if (aSolved) {
+                  aChip.className = "game-mg-chip " + (aHit ? "is-hit" : "is-miss");
+                  aChip.textContent = `${aHit ? "✓" : "✗"} Ventriloquist: ${pred.guessedAuthorName || "?"}`;
+                } else {
+                  aChip.className = "game-mg-chip";
+                  aChip.textContent = `Ventriloquist: ${pred.guessedAuthorName || "?"}`;
+                }
+                topEl.appendChild(aChip);
+                rowEl.appendChild(topEl);
+
+                if (pred.rationale) {
+                  const ratEl = document.createElement("div");
+                  ratEl.className = "game-mg-rationale";
+                  ratEl.textContent = pred.rationale;
+                  rowEl.appendChild(ratEl);
+                }
+                predList.appendChild(rowEl);
+              });
+              ballot.appendChild(predList);
+              mgBody.appendChild(ballot);
+            });
+            mgWrap.appendChild(mgBody);
+          }
+          wrap.appendChild(mgWrap);
+        }
       };
 
       rebuild();
@@ -13482,7 +14113,11 @@
       }
       box.innerHTML = "";
       const hasFinishedAnswer = Boolean(state.chatId && state.messages.some((x) => x && x.role === "assistant"));
+      const lastViewedMsg = state.messages.length ? state.messages[state.messages.length - 1] : null;
       const isViewedChatBusy = Boolean(state.busy && (!state.runningChatId || state.runningChatId === "__pending__" ? !state.viewDetachedFromRun : state.runningChatId === state.chatId));
+      if (!isViewedChatBusy && !state.pendingRun && lastViewedMsg && lastViewedMsg.role === "assistant" && !taskState.manualInspect && taskState.visible) {
+        closeTaskHistory({ force: true });
+      }
       const showAskMore = hasFinishedAnswer && !isViewedChatBusy;
       const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
       if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
@@ -13747,9 +14382,7 @@
           if (m.text && m.text.trim()) {
             metaActions.appendChild(makeAnswerListenBtn());
           }
-          if (state.chatId) {
-            metaActions.appendChild(buildShareControl(m, msgIndex));
-          }
+          metaActions.appendChild(buildShareControl(m, msgIndex));
           meta.appendChild(metaActions);
           bubble.appendChild(meta);
 
@@ -13883,6 +14516,7 @@
           if (m.text && m.text.trim()) {
             footActions.appendChild(makeAnswerListenBtn());
           }
+          footActions.appendChild(buildShareControl(m, msgIndex, { dropUp: true }));
           if (msgIndex === lastAssistantIdx) {
             const askMoreAnsBtn = document.createElement("button");
             askMoreAnsBtn.type = "button";
@@ -13915,12 +14549,6 @@
             };
             footActions.appendChild(regenBtn);
           }
-          const histBtn = document.createElement("button");
-          histBtn.type = "button";
-          histBtn.className = "share-btn";
-          histBtn.textContent = "Show task history";
-          histBtn.onclick = () => reopenTaskHistoryForMessage(m);
-          footActions.appendChild(histBtn);
           if (msgIndex === lastAssistantIdx) {
             if (currentChatObj && currentChatObj.id) {
               const delChatBtn = document.createElement("button");
@@ -14449,10 +15077,38 @@
       }, 1000);
     }
 
+    function isViewedPromptAlreadyAnswered() {
+      const lastViewed = (Array.isArray(state.messages) && state.messages.length)
+        ? state.messages[state.messages.length - 1]
+        : null;
+      if (!lastViewed || lastViewed.role !== "assistant") return false;
+      if (state.pendingRun && (state.pendingRun.status === "running" || state.pendingRun.status === "paused")) return false;
+      const activelyRunningThisChat = Boolean(
+        state.busy && (
+          (state.runningChatId && state.runningChatId !== "__pending__" && state.runningChatId === state.chatId) ||
+          ((!state.runningChatId || state.runningChatId === "__pending__") && !state.viewDetachedFromRun)
+        )
+      );
+      return !activelyRunningThisChat;
+    }
+
     function renderTaskHistory() {
       const box = document.getElementById("taskHistoryBox");
       if (!box) return;
-      const isDetachedFromActiveRun = Boolean(state.busy && state.viewDetachedFromRun && taskState.status !== "complete");
+      // Universal rule: once a prompt has been answered (or is no longer actively running/paused), Task History disappears everywhere
+      if (
+        taskState.status === "complete" ||
+        taskState.status === "idle" ||
+        isViewedPromptAlreadyAnswered()
+      ) {
+        taskState.visible = false;
+        taskState.minimized = false;
+        taskState.manualInspect = false;
+        stopTaskTimer();
+        box.classList.remove("show", "complete", "minimized");
+        return;
+      }
+      const isDetachedFromActiveRun = Boolean(state.busy && state.viewDetachedFromRun);
       if (!taskState.visible || isDetachedFromActiveRun) {
         box.classList.remove("show", "complete", "minimized");
         return;
@@ -14664,6 +15320,7 @@
       taskState.status = "running";
       taskState.startedAt = Date.now();
       taskState.finishedAt = 0;
+      taskState.manualInspect = false;
       taskState.mode = mode || state.mode;
       taskState.depth = depth || state.depth;
       taskState.fileCount = fileCount || 0;
@@ -14676,14 +15333,14 @@
 
     function closeTaskHistory(opts = {}) {
       const force = Boolean(opts && opts.force);
-      if (state.busy && !force) {
-        taskState.visible = true;
+      if (state.busy && !force && taskState.status === "running" && !state.viewDetachedFromRun) {
         renderTaskHistory();
         return;
       }
       const stopShowBtn = document.getElementById("taskStopShowBtn");
       if (stopShowBtn) stopShowBtn.disabled = false;
       stopTaskTimer();
+      taskState.manualInspect = false;
       taskState.visible = false;
       taskState.minimized = false;
       taskState.status = "idle";
@@ -14729,6 +15386,7 @@
           elapsedMs: p.elapsedMs || 0,
         }));
       }
+      taskState.manualInspect = true;
       taskState.visible = true;
       taskState.status = "complete";
       taskState.step = "Task complete — all responses saved.";
@@ -14768,14 +15426,7 @@
             state.partialPeers = {};
             if (state.chatId === chat.id) state.messages = msgs;
             hidePauseBanner(true);
-            if (taskState.visible) {
-              taskState.status = "complete";
-              taskState.finishedAt = Date.now();
-              if (taskState.director) taskState.director.phase = "done";
-              taskState.step = "Response finished in the background.";
-              stopTaskTimer();
-              renderTaskHistory();
-            }
+            closeTaskHistory({ force: true });
             await refreshChats();
             renderMessages({ preserveScroll: true });
             showToast("Response finished in the background — loaded it now.", 3500);
@@ -14954,14 +15605,7 @@
             state.messages = msgs;
           }
           hidePauseBanner(true);
-          if (taskState.visible) {
-            taskState.status = "complete";
-            taskState.finishedAt = Date.now();
-            if (taskState.director) taskState.director.phase = "done";
-            taskState.step = "Task complete — response loaded from server.";
-            stopTaskTimer();
-            renderTaskHistory();
-          }
+          closeTaskHistory({ force: true });
           await refreshChats();
           renderMessages();
           showToast("Response was already finished — loaded it now.");
@@ -15072,20 +15716,15 @@
             if (taskState.visible) renderTaskHistory();
             if (state.showPartialResults) renderMessages();
           }
-          if ((chat.messages || []).length > prevMessageCount && !chat.pendingRun) {
+          const chatMsgs = Array.isArray(chat.messages) ? chat.messages : [];
+          const lastWatchedMsg = chatMsgs.length ? chatMsgs[chatMsgs.length - 1] : null;
+          if (!chat.pendingRun && (chatMsgs.length > prevMessageCount || (lastWatchedMsg && lastWatchedMsg.role !== "user"))) {
             state.partialPeers = {};
             hidePauseBanner(true);
+            closeTaskHistory({ force: true });
             state.chatId = chat.id;
             state.projectId = chat.projectId || null;
-            state.messages = chat.messages;
-            if (taskState.visible) {
-              taskState.status = "complete";
-              taskState.finishedAt = Date.now();
-              if (taskState.director) taskState.director.phase = "done";
-              taskState.step = "Task complete — all responses saved.";
-              stopTaskTimer();
-              renderTaskHistory();
-            }
+            state.messages = chatMsgs;
             renderSidebar();
             renderMessages();
           } else if (chat.pendingRun && chat.pendingRun.status === "paused") {
@@ -15288,27 +15927,27 @@
               (state.followUpMode && state.followUpParentChatId)
             )
           );
+          state.busy = false;
           state.runningChatId = null;
           state.runningClientRunId = null;
           state.runningPromptSnapshot = null;
           state.runningPartialPeers = {};
           state.viewDetachedFromRun = false;
           state.pendingRun = null;
+          const sendBtnDoneEl = document.getElementById("sendBtn");
+          if (sendBtnDoneEl) sendBtnDoneEl.disabled = false;
           if (!isActivelyReadingOtherChat) state.partialPeers = {};
           hidePauseBanner(true);
           state.projects = payload.projects || state.projects;
-          state.chats = payload.chats || state.chats;
+          state.chats = (payload.chats || state.chats || []).map((c) =>
+            (c && payload.chatId && c.id === payload.chatId)
+              ? { ...c, isRunning: false, isPaused: false, isInterrupted: false, hasAnswer: true }
+              : c
+          );
           if (payload.user) {
             state.user = payload.user;
             renderGuestAccountBox();
           }
-          taskState.status = "complete";
-          taskState.finishedAt = Date.now();
-          if (taskState.director) {
-            taskState.director.phase = "done";
-            if (payload.totalElapsedMs) taskState.director.elapsedMs = payload.totalElapsedMs;
-          }
-          taskState.step = "Task complete — all responses saved.";
           stopTaskTimer();
           closeTaskHistory({ force: true });
           if (!isActivelyReadingOtherChat) {
@@ -15323,6 +15962,7 @@
               const alreadyHas = payload.message.id && state.messages.some((m) => m && m.id === payload.message.id);
               if (!alreadyHas) state.messages.push(payload.message);
             }
+            closeTaskHistory({ force: true });
             renderSidebar();
             renderMessages({ scrollToLastAssistantTop: true });
           } else {
@@ -15350,16 +15990,38 @@
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
         const frames = buffer.split("\n\n");
         buffer = frames.pop() || "";
         for (const frame of frames) {
+          if (receivedDone) break;
           if (frame.trim()) handleFrame(frame);
         }
+        if (receivedDone) break;
       }
-      if (buffer.trim()) handleFrame(buffer);
+      if (!receivedDone && buffer.trim()) handleFrame(buffer);
       return { receivedDone, receivedPaused };
     }
+
+    // Universal tab/menu/focus watchdog: whenever switching tabs, menus, modes, or returning to the app, ensure Task History is gone if the prompt has been answered
+    const enforceAnsweredTaskHistoryCleanup = () => {
+      const hasServerRunningOnViewed = Boolean(
+        state.pendingRun &&
+        state.pendingRun.status === "running" &&
+        (!state.messages.length || state.messages[state.messages.length - 1]?.role === "user")
+      );
+      if (
+        isViewedPromptAlreadyAnswered() ||
+        (!state.busy && !hasServerRunningOnViewed && taskState.status !== "paused")
+      ) {
+        if (taskState.visible || document.getElementById("taskHistoryBox")?.classList.contains("show")) {
+          closeTaskHistory({ force: true });
+        }
+      }
+    };
+    document.addEventListener("click", () => { setTimeout(enforceAnsweredTaskHistoryCleanup, 0); }, true);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) enforceAnsweredTaskHistoryCleanup(); });
+    window.addEventListener("focus", enforceAnsweredTaskHistoryCleanup);
 
     async function resumePendingRun(chatId) {
       if (state.busy || !chatId) return;
@@ -15411,6 +16073,9 @@
         state.runningPartialPeers = {};
         state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        if (!state.pendingRun && state.messages.length && state.messages[state.messages.length - 1].role === "assistant" && !taskState.manualInspect) {
+          closeTaskHistory({ force: true });
+        }
         renderSidebar();
         if (!wasDetached) renderMessages({ preserveScroll: true });
       }
@@ -15461,6 +16126,9 @@
         state.runningChatId = null;
         state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        if (!state.pendingRun && state.messages.length && state.messages[state.messages.length - 1].role === "assistant" && !taskState.manualInspect) {
+          closeTaskHistory({ force: true });
+        }
         renderSidebar();
         if (!wasDetached) renderMessages({ preserveScroll: true });
       }
@@ -16706,6 +17374,9 @@
         state.runningClientRunId = null;
         state.viewDetachedFromRun = false;
         document.getElementById("sendBtn").disabled = false;
+        if (!state.pendingRun && state.messages.length && state.messages[state.messages.length - 1].role === "assistant" && !taskState.manualInspect) {
+          closeTaskHistory({ force: true });
+        }
         renderSidebar();
         if (!wasDetached) renderMessages({ preserveScroll: true });
       }
@@ -16835,7 +17506,13 @@
             if (chatData && chatData.chat) {
               state.projectId = chatData.chat.projectId || null;
               state.messages = chatData.chat.messages || [];
+              state.pendingRun = chatData.chat.pendingRun || null;
               state.partialPeers = (chatData.chat.pendingRun && chatData.chat.pendingRun.completedPeers) ? { ...chatData.chat.pendingRun.completedPeers } : {};
+              const lastSyncMsg = state.messages.length ? state.messages[state.messages.length - 1] : null;
+              if (!chatData.chat.pendingRun && lastSyncMsg && lastSyncMsg.role === "assistant" && !taskState.manualInspect) {
+                hidePauseBanner(true);
+                closeTaskHistory({ force: true });
+              }
               needMessagesRender = true;
             }
           }
@@ -17670,8 +18347,8 @@
         start: 78,
         end: 96,
         roman: "V",
-        title: "V. Full-Book PDFs, Five Modes & Exhaustive Depth",
-        caption: "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among five collaboration modes — Ask team, Debate, Review, Brainstorm, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
+        title: "V. Full-Book PDFs, Six Modes & Exhaustive Depth",
+        caption: "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among six collaboration modes: Synthesis, Debate, Brainstorm, Sophist for a four-round rhetorical clash, Games featuring Masquerade, Parody, and Ventriloquist, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
       },
       {
         start: 96,
@@ -19184,32 +19861,32 @@
         ctx.fillStyle = pal.accent;
         ctx.beginPath(); ctx.roundRect(sbX, thumbY, 6, thumbH, 3); ctx.fill();
       } else if (mvtIdx === 4) {
-        // Movement V: Full-Book Folio & Three Tempo Depths
+        // Movement V: Full-Book Folio, Six Collaboration Modes & Three Tempo Depths
         const p = Math.max(0.90, ease(localT * 7.0));
-        // Left: Open Engraved Book Folio
+        // Left: Open Engraved Book Folio (preserved intact, lifted cleanly to make room for Six Modes band below)
         ctx.globalAlpha = p;
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.ink;
         ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.roundRect(115, 185, 470, 360, 14); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(115, 132, 470, 342, 14); ctx.fill(); ctx.stroke();
         // Spine line
         ctx.strokeStyle = pal.border;
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(350, 198); ctx.lineTo(350, 532); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(350, 145); ctx.lineTo(350, 461); ctx.stroke();
         ctx.fillStyle = pal.accent;
         ctx.textAlign = "center";
         ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TYPESET PDFs & MONOGRAPHS", 232, 232);
-        ctx.fillText("750,000-CHAR CAPACITY", 468, 232);
+        ctx.fillText("TYPESET PDFs & MONOGRAPHS", 232, 174);
+        ctx.fillText("750,000-CHAR CAPACITY", 468, 174);
         ctx.fillStyle = pal.ink;
         ctx.font = "italic 20px 'Newsreader', Georgia, serif";
-        ctx.fillText("200+ Page Folio", 232, 264);
-        ctx.fillText("Intact & Uncut", 468, 264);
+        ctx.fillText("200+ Page Folio", 232, 205);
+        ctx.fillText("Intact & Uncut", 468, 205);
         ctx.fillStyle = pal.muted;
         ctx.globalAlpha = 0.25 * p;
-        for (let r = 0; r < 9; r++) {
-          ctx.fillRect(148, 294 + r * 22, 168, 7);
-          ctx.fillRect(382, 294 + r * 22, 168, 7);
+        for (let r = 0; r < 8; r++) {
+          ctx.fillRect(148, 234 + r * 26, 168, 7);
+          ctx.fillRect(382, 234 + r * 26, 168, 7);
         }
         // Right: Three Depth Tempos + Export Pills
         ctx.globalAlpha = p;
@@ -19219,21 +19896,21 @@
           { name: "Exhaustive", tempo: "Senza Misura", desc: "Zero time cutoffs & 16x continuation for full books", hi: true },
         ];
         depths.forEach((d, idx) => {
-          const dy = 185 + idx * 104;
+          const dy = 132 + idx * 96;
           ctx.fillStyle = pal.card;
           ctx.strokeStyle = d.hi ? pal.accent : pal.border;
           ctx.lineWidth = d.hi ? 2 : 1.4;
-          ctx.beginPath(); ctx.roundRect(640, dy, 525, 88, 13); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(640, dy, 525, 84, 13); ctx.fill(); ctx.stroke();
           ctx.textAlign = "left";
           ctx.fillStyle = pal.ink;
-          ctx.font = "600 20px 'Newsreader', Georgia, serif";
-          ctx.fillText(d.name, 666, dy + 35);
+          ctx.font = "600 19.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(d.name, 666, dy + 33);
           ctx.fillStyle = pal.accent;
           ctx.font = "italic 14px 'Newsreader', Georgia, serif";
-          ctx.fillText(`·  ${d.tempo}`, 775, dy + 35);
+          ctx.fillText(`·  ${d.tempo}`, 775, dy + 33);
           ctx.fillStyle = pal.muted;
-          ctx.font = "13.5px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(d.desc, 666, dy + 63);
+          ctx.font = "13.2px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(d.desc, 666, dy + 60);
         });
         // Export Trio
         ["Exact-Screen PDF", "Spoken Audio", "Direct Email Share"].forEach((lbl, idx) => {
@@ -19241,11 +19918,56 @@
           ctx.fillStyle = pal.mutedBg;
           ctx.strokeStyle = pal.border;
           ctx.lineWidth = 1.2;
-          ctx.beginPath(); ctx.roundRect(ex, 505, 168, 40, 20); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(ex, 434, 168, 40, 20); ctx.fill(); ctx.stroke();
           ctx.textAlign = "center";
           ctx.fillStyle = pal.ink;
           ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(lbl, ex + 84, 530);
+          ctx.fillText(lbl, ex + 84, 459);
+        });
+
+        // Lower Band: Six Collaboration Modes (Synthesis -> Debate -> Brainstorm -> Sophist -> Games -> Streamline)
+        ctx.globalAlpha = p;
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.accent;
+        ctx.lineWidth = 1.7;
+        ctx.beginPath(); ctx.roundRect(115, 492, 1050, 152, 14); ctx.fill(); ctx.stroke();
+        ctx.textAlign = "center";
+        ctx.fillStyle = pal.accent;
+        ctx.font = "700 11.2px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("SIX COLLABORATION MODES   ·   FROM UNIFIED SYNTHESIS TO RHETORICAL CLASH & PARLOR GAMES", cx, 518);
+
+        const sixModes = [
+          { name: "Synthesis", line1: "Unified Team", line2: "Director Essay", w: 146, at: 0.31 },
+          { name: "Debate", line1: "Counterpoints", line2: "& Verdict", w: 146, at: 0.37 },
+          { name: "Brainstorm", line1: "5 Angles Each", line2: "Top 3 Curated", w: 146, at: 0.43 },
+          { name: "Sophist", line1: "4-Round Clash", line2: "No Synthesis", w: 152, at: 0.49 },
+          { name: "Games", line1: "Masquerade · Parody", line2: "& Ventriloquist", w: 222, at: 0.58 },
+          { name: "Streamline", line1: "Auto-Routed", line2: "Best Single AI", w: 146, at: 0.70 },
+        ];
+        let activeModeHighlight = -1;
+        if (localT >= 0.29 && localT <= 0.79) {
+          for (let i = 0; i < sixModes.length; i++) {
+            if (localT >= sixModes[i].at) activeModeHighlight = i;
+          }
+        }
+        let curModeX = 136;
+        sixModes.forEach((md, idx) => {
+          const isHi = idx === activeModeHighlight;
+          const isNew = md.name === "Synthesis" || md.name === "Sophist" || md.name === "Games";
+          ctx.fillStyle = isHi ? pal.card : pal.mutedBg;
+          ctx.strokeStyle = isHi ? pal.accent : (isNew ? pal.accent : pal.border);
+          ctx.lineWidth = isHi ? 2.1 : (isNew ? 1.45 : 1.15);
+          ctx.beginPath(); ctx.roundRect(curModeX, 532, md.w, 96, 11); ctx.fill(); ctx.stroke();
+          const midMx = curModeX + md.w / 2;
+          ctx.textAlign = "center";
+          ctx.fillStyle = pal.ink;
+          ctx.font = "600 17.5px 'Newsreader', Georgia, serif";
+          ctx.fillText(md.name, midMx, 561);
+          ctx.fillStyle = isHi || md.name === "Games" ? pal.accent : pal.muted;
+          ctx.font = `${md.name === "Games" ? "700" : "600"} 11.4px 'Plus Jakarta Sans', sans-serif`;
+          ctx.fillText(md.line1, midMx, 587);
+          ctx.fillText(md.line2, midMx, 606);
+          curModeX += md.w + 10;
         });
       } else if (mvtIdx === 5) {
         // Movement VI: Cloud Version vs. Local Version Symmetrical Diptych + Cloud Sync
@@ -23265,21 +23987,50 @@
             const card = document.createElement("div");
             card.className = "guest-work-chat";
             const dt = c.updatedAt ? new Date(c.updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-            let msgsHtml = "";
-            for (const m of c.messages || []) {
-              if (m.role === "user") {
-                msgsHtml += `<div class="gw-msg gw-user"><strong>Prompt:</strong> ${escapeHtml(m.text || "").replace(/\n/g, "<br />")}</div>`;
-              } else {
-                msgsHtml += `<div class="gw-msg gw-ai"><div class="gw-ai-lbl">${escapeHtml(m.directorLabel || "AI Team")}</div><div class="md-body">${renderMarkdown(m.text || "")}</div></div>`;
-              }
-            }
             card.innerHTML = `
               <div class="gw-head">
                 <div class="gw-title">${escapeHtml(c.title || "Untitled chat")}</div>
                 <div class="gw-date">${escapeHtml(dt)}</div>
               </div>
-              <div class="gw-body">${msgsHtml || '<span class="host-muted">No messages</span>'}</div>
+              <div class="gw-body"></div>
             `;
+            const gwBody = card.querySelector(".gw-body");
+            const cMsgs = Array.isArray(c.messages) ? c.messages : [];
+            if (!cMsgs.length) {
+              gwBody.innerHTML = '<span class="host-muted">No messages</span>';
+            } else {
+              cMsgs.forEach((m, mIdx) => {
+                if (!m) return;
+                if (m.role === "user") {
+                  const uDiv = document.createElement("div");
+                  uDiv.className = "gw-msg gw-user";
+                  uDiv.innerHTML = `<strong>Prompt:</strong> ${escapeHtml(m.text || "").replace(/\n/g, "<br />")}`;
+                  gwBody.appendChild(uDiv);
+                } else {
+                  const aDiv = document.createElement("div");
+                  aDiv.className = "gw-msg gw-ai";
+                  const headRow = document.createElement("div");
+                  headRow.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;";
+                  const lbl = document.createElement("div");
+                  lbl.className = "gw-ai-lbl";
+                  lbl.style.marginBottom = "0";
+                  lbl.textContent = m.directorLabel || "AI Team";
+                  headRow.appendChild(lbl);
+                  headRow.appendChild(buildShareControl(m, mIdx, {
+                    chatId: c.id || "",
+                    guestId,
+                    chatTitle: c.title || "Guest Work",
+                    messages: cMsgs,
+                  }));
+                  const bodyDiv = document.createElement("div");
+                  bodyDiv.className = "md-body";
+                  bodyDiv.innerHTML = renderMarkdown(getEffectiveMessageMarkdown(m));
+                  aDiv.appendChild(headRow);
+                  aDiv.appendChild(bodyDiv);
+                  gwBody.appendChild(aDiv);
+                }
+              });
+            }
             box.appendChild(card);
           }
         }
