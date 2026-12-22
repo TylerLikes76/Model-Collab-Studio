@@ -35,7 +35,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.2.6";
+const APP_VERSION = "4.2.7";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -7516,10 +7516,15 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const includeKimi = !disabledSet.has("kimi") && Boolean(run.includeKimi);
     const includeErgo = !disabledSet.has("ergo") && Boolean(run.includeErgo);
     const customSecondaries = (Array.isArray(run.customSecondaries) ? run.customSecondaries : []).filter((c) => c && c.key && !disabledSet.has(c.key));
-    const scope = (run.scope && run.scope !== "all3" && disabledSet.has(run.scope)) ? "all3" : (run.scope || "all3");
-    const director = disabledSet.has(run.director)
-      ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || run.director || "gemini")
+    const scope = mode === "sophist"
+      ? "all3"
+      : ((run.scope && run.scope !== "all3" && disabledSet.has(run.scope)) ? "all3" : (run.scope || "all3"));
+    const rawRequestedLead = (mode === "sophist" && run.scope && run.scope !== "all3" && !disabledSet.has(run.scope))
+      ? run.scope
       : (run.director || "gemini");
+    const director = disabledSet.has(rawRequestedLead)
+      ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || rawRequestedLead || "gemini")
+      : rawRequestedLead;
     const customSecMap = {};
     for (const c of (Array.isArray(customSecondaries) ? customSecondaries : [])) {
       if (c && c.key && c.modelId) customSecMap[c.key] = c;
@@ -7897,7 +7902,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     }
     let curatedMedia = null;
     let assistantMsg;
-    if (scope !== "all3") {
+    if (scope !== "all3" && mode !== "sophist") {
       const singleLabel = prettyProviderName(scope);
       emit("plan", {
         chatId: chat.id,
@@ -8037,7 +8042,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const savedSophist = (run.sophistState && typeof run.sophistState === "object") ? run.sophistState : {};
       let activeOpener = (savedSophist.openerKey && allRosterKeys.includes(savedSophist.openerKey) && !initialDroppedSet.has(savedSophist.openerKey))
         ? savedSophist.openerKey
-        : (enabledCore.includes(director) && !initialDroppedSet.has(director))
+        : (allRosterKeys.includes(director) && !initialDroppedSet.has(director))
         ? director
         : (allRosterKeys.find((k) => !initialDroppedSet.has(k)) || enabledCore[0] || secondaryKeys[0] || director);
       let challengers = allRosterKeys.filter((k) => k !== activeOpener);
@@ -12794,16 +12799,26 @@ const server = http.createServer(async (req, res) => {
 
       let mode = String(body.mode || "ask");
       if (lockedEns && mode === "streamline") mode = "ask";
+      if (mode === "sophist" && lockedEns && lockedEns.scope !== "all3") {
+        lockedEns = null;
+      }
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
       const settings = loadSettings();
       const disabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
       authCtx.disabledModels = disabledSet;
-      const rawDirector = body.director || (lockedEns ? lockedEns.director : "gemini");
-      const preferredDirector = ["gemini", "codex", "claude"].includes(rawDirector) ? rawDirector : "gemini";
+      const incomingScopeRaw = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
+      const rawDirector = (mode === "sophist" && incomingScopeRaw !== "all3" && !body.director)
+        ? incomingScopeRaw
+        : ((mode === "sophist" && body.scope && body.scope !== "all3")
+            ? String(body.scope)
+            : (body.director || (lockedEns ? lockedEns.director : "gemini")));
+      const preferredDirector = (mode === "sophist" && (BUILTIN_MODEL_KEYS.has(rawDirector) || /^custom_[a-z0-9_]{1,52}$/.test(rawDirector)))
+        ? rawDirector
+        : (["gemini", "codex", "claude"].includes(rawDirector) ? rawDirector : "gemini");
       const director = disabledSet.has(preferredDirector)
         ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || preferredDirector)
         : preferredDirector;
-      let scope = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
+      let scope = mode === "sophist" ? "all3" : incomingScopeRaw;
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
       const isGuest = isGuestLike(reqUser);
       const isSub = isSubGuest(reqUser);

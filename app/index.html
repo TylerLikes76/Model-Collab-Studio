@@ -8894,14 +8894,44 @@
       const isSophist = state.mode === "sophist";
       const verb = isSophist ? "opens" : "directs";
       const names = { gemini: "Gemini", codex: "ChatGPT", claude: "Claude" };
+      if (isSophist && state.scope !== "all3") {
+        if (["gemini", "codex", "claude"].includes(state.scope) && state.submodels[state.scope] !== "disabled") {
+          state.director = state.scope;
+        }
+        state.scope = "all3";
+        document.querySelectorAll("#scopeToggle button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.scope === "all3");
+        });
+        const soloResetEl = document.getElementById("soloSecondarySelect");
+        if (soloResetEl) {
+          soloResetEl.value = "";
+          if (typeof fitSelectWidthToCurrentText === "function") fitSelectWidthToCurrentText(soloResetEl);
+        }
+        const scopeToggleEl = document.getElementById("scopeToggle");
+        if (scopeToggleEl) scopeToggleEl.style.opacity = "1";
+      }
       document.querySelectorAll("#directorToggle button[data-director]").forEach((b) => {
         const key = b.dataset.director;
+        b.classList.toggle("active", key === state.director);
         const span = b.querySelector("span");
         if (span && names[key]) span.textContent = `${names[key]} ${verb}`;
         b.title = isSophist
           ? `${names[key] || key} goes first (Round I Opening Case & Round III Rejoinder — no synthesis)`
           : `${names[key] || key} synthesizes and directs the team`;
       });
+      document.querySelectorAll("#scopeToggle button").forEach((b) => {
+        const sKey = b.dataset.scope;
+        if (sKey && sKey !== "all3") {
+          b.style.opacity = isSophist ? "0.55" : "";
+          b.title = isSophist
+            ? `Sophist always convenes the full team — tap to have ${names[sKey] || sKey} open Round I`
+            : "";
+        }
+      });
+      const dirToggleEl = document.getElementById("directorToggle");
+      if (dirToggleEl) dirToggleEl.style.opacity = (isSophist || state.scope === "all3") ? "1" : "0.4";
+      const soloSelEl = document.getElementById("soloSecondarySelect");
+      if (soloSelEl) soloSelEl.style.opacity = isSophist ? "0.45" : (state.scope === "all3" ? "1" : "0.4");
     }
 
     let pendingStreamlinePlan = null;
@@ -9106,6 +9136,22 @@
           showToast(`${PROVIDER_DISPLAY_NAMES[btn.dataset.scope] || btn.dataset.scope} is disabled in the sidebar model menu.`, 3000);
           return;
         }
+        if (state.mode === "sophist" && btn.dataset.scope !== "all3") {
+          const pickedOpener = btn.dataset.scope;
+          state.scope = "all3";
+          state.director = pickedOpener;
+          document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.toggle("active", b.dataset.scope === "all3"));
+          document.querySelectorAll("#directorToggle button").forEach((b) => b.classList.toggle("active", b.dataset.director === pickedOpener));
+          const soloResetEl = document.getElementById("soloSecondarySelect");
+          if (soloResetEl) {
+            soloResetEl.value = "";
+            fitSelectWidthToCurrentText(soloResetEl);
+          }
+          syncDirectorToggleRoleLabels();
+          syncMobileChrome();
+          showToast(`${PROVIDER_DISPLAY_NAMES[pickedOpener] || pickedOpener} opens Round I against the full team in Sophist mode.`, 2800);
+          return;
+        }
         document.querySelectorAll("#scopeToggle button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         const soloResetEl = document.getElementById("soloSecondarySelect");
@@ -9159,6 +9205,12 @@
       const picked = e.target.value;
       if (!picked) {
         document.getElementById("allScopeBtn").click();
+        return;
+      }
+      if (state.mode === "sophist") {
+        e.target.value = "";
+        fitSelectWidthToCurrentText(e.target);
+        showToast("Sophist mode always convenes the full active team across all 4 rounds.", 3200);
         return;
       }
       const isSub = !!(state.user && state.user.role === "subguest");
@@ -15662,12 +15714,17 @@
           return;
         }
       }
-      const rawDirectorCand = state.director || (inheritedEns && inheritedEns.director) || "gemini";
+      const rawEffectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
+      const effectiveMode = (inheritedEns && rawEffectiveMode === "streamline") ? "ask" : rawEffectiveMode;
+      const rawDirectorCand = (effectiveMode === "sophist" && effectiveScope && effectiveScope !== "all3" && ["gemini", "codex", "claude"].includes(effectiveScope))
+        ? effectiveScope
+        : (state.director || (inheritedEns && inheritedEns.director) || "gemini");
       const effectiveDirector = isModelDisabledInMenu(rawDirectorCand)
         ? (["gemini", "codex", "claude"].find((k) => !isModelDisabledInMenu(k)) || rawDirectorCand)
         : rawDirectorCand;
-      const rawEffectiveMode = (opts && opts.overrideMode) ? opts.overrideMode : state.mode;
-      const effectiveMode = (inheritedEns && rawEffectiveMode === "streamline") ? "ask" : rawEffectiveMode;
+      if (effectiveMode === "sophist") {
+        effectiveScope = "all3";
+      }
 
       const enabledPrimariesCount = ["gemini", "codex", "claude"].filter((k) => !isModelDisabledInMenu(k)).length;
       const enabledBuiltInSecsCount = [
