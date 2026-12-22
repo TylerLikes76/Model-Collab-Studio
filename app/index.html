@@ -14342,7 +14342,15 @@
           openAuthModal(getInitialRequestedAuthMode(false), false);
         }
       } catch {}
-      if (!state.cloudMode && data.version !== "4.2") {
+      const isPre42Engine = (() => {
+        const rawV = String(data.version || "").trim();
+        if (!rawV) return true;
+        const parts = rawV.split(".").map((n) => parseInt(n, 10));
+        const maj = Number.isFinite(parts[0]) ? parts[0] : 0;
+        const min = Number.isFinite(parts[1]) ? parts[1] : 0;
+        return maj < 4 || (maj === 4 && min < 2);
+      })();
+      if (!state.cloudMode && isPre42Engine) {
         const warn = document.createElement("div");
         warn.style.cssText =
           "background:var(--warn-bg);color:var(--warn);border-bottom:1px solid var(--warn-border);padding:10px 16px;font-size:13.5px;font-weight:600;text-align:center;";
