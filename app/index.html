@@ -9351,6 +9351,7 @@
       const routerCleanLabel = routerObj.label.replace(/\s*\((Primary|Primary 4|Secondary|Custom)\)\s*$/i, "");
 
       state.busy = true;
+      taskState.streamlineRouting = true;
       if (sendBtn) sendBtn.disabled = true;
       activeFetchController = new AbortController();
       openTaskHistory({
@@ -9358,6 +9359,7 @@
         depth: state.depth,
         fileCount: Array.isArray(activeFiles) ? activeFiles.length : 0,
         step: `Asking ${routerCleanLabel} which model is best for this task…`,
+        streamlineRouting: true,
       });
       taskState.director = { key: routerKey, label: routerCleanLabel, role: "solo", phase: "working" };
       taskState.models = [];
@@ -9409,6 +9411,7 @@
           showToast("Connection error during Streamline routing.");
         }
       } finally {
+        taskState.streamlineRouting = false;
         activeFetchController = null;
         state.busy = false;
         if (sendBtn) sendBtn.disabled = false;
@@ -10770,10 +10773,31 @@
       const loadedMsgs = Array.isArray(data.chat && data.chat.messages) ? data.chat.messages : [];
       const lastLoadedMsg = loadedMsgs.length ? loadedMsgs[loadedMsgs.length - 1] : null;
       const hasDeliveredAnswer = Boolean(!data.chat.pendingRun && lastLoadedMsg && lastLoadedMsg.role === "assistant");
+      if (
+        hasDeliveredAnswer &&
+        state.busy &&
+        !taskState.streamlineRouting &&
+        (state.runningChatId === id || (!state.viewDetachedFromRun && (!state.runningChatId || state.runningChatId === "__pending__")))
+      ) {
+        if (activeFetchController) {
+          try { activeFetchController.abort(); } catch {}
+          activeFetchController = null;
+        }
+        state.busy = false;
+        state.runningChatId = null;
+        state.runningClientRunId = null;
+        state.runningPromptSnapshot = null;
+        state.runningPartialPeers = {};
+        state.viewDetachedFromRun = false;
+        const sbEl = document.getElementById("sendBtn");
+        if (sbEl) sbEl.disabled = false;
+      }
       const hasServerRunning = Boolean(!hasDeliveredAnswer && data.chat.pendingRun && data.chat.pendingRun.status === "running" && (!data.runHealth || data.runHealth.isActiveOnServer !== false));
       const isRunningTarget = Boolean(
-        (state.busy && state.runningChatId && id === state.runningChatId)
-        || (state.busy && state.runningChatId === "__pending__" && hasServerRunning)
+        !hasDeliveredAnswer && (
+          (state.busy && state.runningChatId && id === state.runningChatId)
+          || (state.busy && state.runningChatId === "__pending__" && hasServerRunning)
+        )
       );
       if (isRunningTarget && state.runningChatId === "__pending__") {
         state.runningChatId = data.chat.id;
@@ -14114,10 +14138,13 @@
       box.innerHTML = "";
       const hasFinishedAnswer = Boolean(state.chatId && state.messages.some((x) => x && x.role === "assistant"));
       const lastViewedMsg = state.messages.length ? state.messages[state.messages.length - 1] : null;
-      const isViewedChatBusy = Boolean(state.busy && (!state.runningChatId || state.runningChatId === "__pending__" ? !state.viewDetachedFromRun : state.runningChatId === state.chatId));
-      if (!isViewedChatBusy && !state.pendingRun && lastViewedMsg && lastViewedMsg.role === "assistant" && !taskState.manualInspect && taskState.visible) {
-        closeTaskHistory({ force: true });
+      if (!state.viewDetachedFromRun && !taskState.streamlineRouting && !state.pendingRun && lastViewedMsg && lastViewedMsg.role === "assistant") {
+        releaseStaleBusyIfAnswered();
+        if (taskState.visible || document.getElementById("taskHistoryBox")?.classList.contains("show")) {
+          closeTaskHistory({ force: true });
+        }
       }
+      const isViewedChatBusy = Boolean(state.busy && (!state.runningChatId || state.runningChatId === "__pending__" ? !state.viewDetachedFromRun : state.runningChatId === state.chatId));
       const showAskMore = hasFinishedAnswer && !isViewedChatBusy;
       const composerAskMoreBtn = document.getElementById("composerAskMoreBtn");
       if (composerAskMoreBtn) composerAskMoreBtn.classList.toggle("hidden", !showAskMore);
@@ -15041,6 +15068,8 @@
 
     let activeFetchController = null;
     let taskTimerInterval = null;
+    let activeRunPollInFlight = false;
+    let activeRunPollTicks = 0;
     const taskState = {
       visible: false,
       status: "idle", // running | paused | complete
@@ -15050,6 +15079,7 @@
       depth: "auto",
       fileCount: 0,
       step: "",
+      streamlineRouting: false,
       director: null, // { key, label, role, phase: 'coordinator'|'synthesizing'|'done' }
       models: [],     // [{ key, label, role, status: 'waiting'|'done'|'error', elapsedMs }]
     };
@@ -15061,35 +15091,167 @@
       return `${mins}:${String(secs).padStart(2, "0")}`;
     }
 
+    function domShowsDeliveredAssistantAnswer() {
+      const inner = document.getElementById("messagesInner");
+      if (!inner) return false;
+      const rows = inner.querySelectorAll(":scope > .msg-row");
+      if (!rows.length) return false;
+      const lastRow = rows[rows.length - 1];
+      if (!lastRow || !lastRow.classList.contains("assistant")) return false;
+      if (lastRow.querySelector(".partial-card")) return false;
+      return true;
+    }
+
+    function isViewedPromptAlreadyAnswered() {
+      if (taskState.streamlineRouting) return false;
+      if (state.busy && state.viewDetachedFromRun) return false;
+      const lastViewed = (Array.isArray(state.messages) && state.messages.length)
+        ? state.messages[state.messages.length - 1]
+        : null;
+      if (state.pendingRun && (state.pendingRun.status === "running" || state.pendingRun.status === "paused")) {
+        if (!lastViewed || lastViewed.role === "user") return false;
+      }
+      if (lastViewed && lastViewed.role === "assistant") return true;
+      if ((!lastViewed || lastViewed.role !== "user") && domShowsDeliveredAssistantAnswer()) return true;
+      return false;
+    }
+
+    function releaseStaleBusyIfAnswered() {
+      if (taskState.streamlineRouting) return false;
+      if (state.viewDetachedFromRun) return false;
+      const lastViewed = (Array.isArray(state.messages) && state.messages.length)
+        ? state.messages[state.messages.length - 1]
+        : null;
+      const hasAnswerNow = Boolean(
+        !state.pendingRun &&
+        ((lastViewed && lastViewed.role === "assistant") || ((!lastViewed || lastViewed.role !== "user") && domShowsDeliveredAssistantAnswer()))
+      );
+      if (!hasAnswerNow) return false;
+      if (reconnectTimer) {
+        clearInterval(reconnectTimer);
+        reconnectTimer = null;
+      }
+      if (state.busy) {
+        const finishedId = state.runningChatId && state.runningChatId !== "__pending__" ? state.runningChatId : state.chatId;
+        if (activeFetchController) {
+          try { activeFetchController.abort(); } catch {}
+          activeFetchController = null;
+        }
+        state.busy = false;
+        state.runningChatId = null;
+        state.runningClientRunId = null;
+        state.runningPromptSnapshot = null;
+        state.runningPartialPeers = {};
+        state.partialPeers = {};
+        state.showPartialResults = false;
+        const sbEl = document.getElementById("sendBtn");
+        if (sbEl) sbEl.disabled = false;
+        if (finishedId && Array.isArray(state.chats)) {
+          state.chats = state.chats.map((c) =>
+            (c && c.id === finishedId)
+              ? { ...c, isRunning: false, isPaused: false, isInterrupted: false, hasAnswer: true }
+              : c
+          );
+        }
+      }
+      return true;
+    }
+
+    async function pollActiveRunCompletionOnce() {
+      if (activeRunPollInFlight || !state.busy || taskState.streamlineRouting) return;
+      const pollChatId = (state.runningChatId && state.runningChatId !== "__pending__")
+        ? state.runningChatId
+        : (!state.viewDetachedFromRun ? state.chatId : null);
+      if (!pollChatId || clientCancelledChatIds.has(pollChatId)) return;
+      activeRunPollInFlight = true;
+      try {
+        const res = await fetch(`/api/chats/${encodeURIComponent(pollChatId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const chat = data && data.chat;
+        if (!chat) return;
+        const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+        const lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+        if (!chat.pendingRun && lastMsg && lastMsg.role === "assistant") {
+          const wasDetached = Boolean(
+            state.viewDetachedFromRun && (
+              (state.chatId && state.chatId !== chat.id && state.messages.length > 0) ||
+              (state.followUpMode && state.followUpParentChatId)
+            )
+          );
+          if (activeFetchController) {
+            try { activeFetchController.abort(); } catch {}
+            activeFetchController = null;
+          }
+          if (reconnectTimer) {
+            clearInterval(reconnectTimer);
+            reconnectTimer = null;
+          }
+          state.busy = false;
+          state.runningChatId = null;
+          state.runningClientRunId = null;
+          state.runningPromptSnapshot = null;
+          state.runningPartialPeers = {};
+          state.viewDetachedFromRun = false;
+          state.pendingRun = null;
+          const sbEl = document.getElementById("sendBtn");
+          if (sbEl) sbEl.disabled = false;
+          if (Array.isArray(state.chats)) {
+            state.chats = state.chats.map((c) =>
+              (c && c.id === chat.id)
+                ? { ...c, isRunning: false, isPaused: false, isInterrupted: false, hasAnswer: true, messageCount: msgs.length, updatedAt: chat.updatedAt || c.updatedAt }
+                : c
+            );
+          }
+          hidePauseBanner(true);
+          closeTaskHistory({ force: true });
+          if (!wasDetached) {
+            state.partialPeers = {};
+            state.showPartialResults = false;
+            state.chatId = chat.id;
+            state.parentChatId = chat.parentChatId || null;
+            state.projectId = chat.projectId || null;
+            state.messages = msgs;
+            renderSidebar();
+            renderMessages({ scrollToLastAssistantTop: true });
+          } else {
+            renderSidebar();
+            const doneTitle = chat.title ? `“${chat.title.slice(0, 42)}”` : "your chat";
+            showInteractiveToast(`Response ready in ${doneTitle}`, "View Answer", () => openChat(chat.id), 14000);
+          }
+        }
+      } catch {
+        // Ignore transient poll errors while SSE or reconnect handles stream
+      } finally {
+        activeRunPollInFlight = false;
+      }
+    }
+
     function stopTaskTimer() {
       if (taskTimerInterval) {
         clearInterval(taskTimerInterval);
         taskTimerInterval = null;
       }
+      activeRunPollTicks = 0;
     }
 
     function startTaskTimer() {
       stopTaskTimer();
       taskTimerInterval = setInterval(() => {
-        if (taskState.status !== "running") return;
-        const pill = document.getElementById("taskTimerPill");
-        if (pill && taskState.startedAt) pill.textContent = formatElapsed(Date.now() - taskState.startedAt);
+        if (!state.viewDetachedFromRun && isViewedPromptAlreadyAnswered()) {
+          releaseStaleBusyIfAnswered();
+          closeTaskHistory({ force: true });
+          return;
+        }
+        if (taskState.status === "running") {
+          const pill = document.getElementById("taskTimerPill");
+          if (pill && taskState.startedAt) pill.textContent = formatElapsed(Date.now() - taskState.startedAt);
+        }
+        activeRunPollTicks += 1;
+        if (activeRunPollTicks % 3 === 0 && state.busy && !taskState.streamlineRouting) {
+          pollActiveRunCompletionOnce();
+        }
       }, 1000);
-    }
-
-    function isViewedPromptAlreadyAnswered() {
-      const lastViewed = (Array.isArray(state.messages) && state.messages.length)
-        ? state.messages[state.messages.length - 1]
-        : null;
-      if (!lastViewed || lastViewed.role !== "assistant") return false;
-      if (state.pendingRun && (state.pendingRun.status === "running" || state.pendingRun.status === "paused")) return false;
-      const activelyRunningThisChat = Boolean(
-        state.busy && (
-          (state.runningChatId && state.runningChatId !== "__pending__" && state.runningChatId === state.chatId) ||
-          ((!state.runningChatId || state.runningChatId === "__pending__") && !state.viewDetachedFromRun)
-        )
-      );
-      return !activelyRunningThisChat;
     }
 
     function renderTaskHistory() {
@@ -15101,9 +15263,11 @@
         taskState.status === "idle" ||
         isViewedPromptAlreadyAnswered()
       ) {
+        releaseStaleBusyIfAnswered();
         taskState.visible = false;
         taskState.minimized = false;
         taskState.manualInspect = false;
+        if (taskState.status !== "idle") taskState.status = "idle";
         stopTaskTimer();
         box.classList.remove("show", "complete", "minimized");
         return;
@@ -15311,10 +15475,11 @@
       }
     }
 
-    function openTaskHistory({ mode, depth, fileCount, step }) {
+    function openTaskHistory({ mode, depth, fileCount, step, streamlineRouting = false }) {
       if (typeof window.stopPromptDictation === "function") window.stopPromptDictation();
       const stopShowBtn = document.getElementById("taskStopShowBtn");
       if (stopShowBtn) stopShowBtn.disabled = false;
+      taskState.streamlineRouting = Boolean(streamlineRouting);
       taskState.visible = true;
       taskState.minimized = false;
       taskState.status = "running";
@@ -15333,17 +15498,20 @@
 
     function closeTaskHistory(opts = {}) {
       const force = Boolean(opts && opts.force);
-      if (state.busy && !force && taskState.status === "running" && !state.viewDetachedFromRun) {
+      if (state.busy && !force && taskState.status === "running" && !state.viewDetachedFromRun && !isViewedPromptAlreadyAnswered()) {
         renderTaskHistory();
         return;
       }
       const stopShowBtn = document.getElementById("taskStopShowBtn");
       if (stopShowBtn) stopShowBtn.disabled = false;
       stopTaskTimer();
+      taskState.streamlineRouting = false;
       taskState.manualInspect = false;
       taskState.visible = false;
       taskState.minimized = false;
       taskState.status = "idle";
+      const box = document.getElementById("taskHistoryBox");
+      if (box) box.classList.remove("show", "complete", "minimized");
       renderTaskHistory();
     }
 
@@ -15719,6 +15887,11 @@
           const chatMsgs = Array.isArray(chat.messages) ? chat.messages : [];
           const lastWatchedMsg = chatMsgs.length ? chatMsgs[chatMsgs.length - 1] : null;
           if (!chat.pendingRun && (chatMsgs.length > prevMessageCount || (lastWatchedMsg && lastWatchedMsg.role !== "user"))) {
+            if (reconnectTimer) {
+              clearInterval(reconnectTimer);
+              reconnectTimer = null;
+            }
+            state.pendingRun = null;
             state.partialPeers = {};
             hidePauseBanner(true);
             closeTaskHistory({ force: true });
@@ -15762,7 +15935,12 @@
           if (line.startsWith("data:")) dataLine += line.slice(5).trim();
         }
         if (!dataLine) return;
-        const payload = JSON.parse(dataLine);
+        let payload;
+        try {
+          payload = JSON.parse(dataLine);
+        } catch {
+          return;
+        }
 
         if (payload && payload.chatId && clientCancelledChatIds.has(payload.chatId)) return;
         if (state.runningClientRunId && clientCancelledRunIds.has(state.runningClientRunId)) return;
@@ -16003,25 +16181,54 @@
       return { receivedDone, receivedPaused };
     }
 
-    // Universal tab/menu/focus watchdog: whenever switching tabs, menus, modes, or returning to the app, ensure Task History is gone if the prompt has been answered
+    // Universal tab/menu/focus/DOM watchdog: whenever a finished answer renders or the user switches tabs, menus, modes, or returns to the app, immediately dismiss Task History
     const enforceAnsweredTaskHistoryCleanup = () => {
       const hasServerRunningOnViewed = Boolean(
         state.pendingRun &&
         state.pendingRun.status === "running" &&
         (!state.messages.length || state.messages[state.messages.length - 1]?.role === "user")
       );
-      if (
-        isViewedPromptAlreadyAnswered() ||
-        (!state.busy && !hasServerRunningOnViewed && taskState.status !== "paused")
-      ) {
+      if (isViewedPromptAlreadyAnswered()) {
+        const wasBusy = state.busy;
+        releaseStaleBusyIfAnswered();
         if (taskState.visible || document.getElementById("taskHistoryBox")?.classList.contains("show")) {
           closeTaskHistory({ force: true });
         }
+        if (wasBusy && !state.busy) {
+          hidePauseBanner(true);
+          renderSidebar();
+          renderMessages({ preserveScroll: true });
+        }
+        return;
+      }
+      if (!state.busy && !hasServerRunningOnViewed && taskState.status !== "paused") {
+        if (taskState.visible || document.getElementById("taskHistoryBox")?.classList.contains("show")) {
+          closeTaskHistory({ force: true });
+        }
+      }
+      if (state.busy && !taskState.streamlineRouting) {
+        pollActiveRunCompletionOnce();
       }
     };
     document.addEventListener("click", () => { setTimeout(enforceAnsweredTaskHistoryCleanup, 0); }, true);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) enforceAnsweredTaskHistoryCleanup(); });
     window.addEventListener("focus", enforceAnsweredTaskHistoryCleanup);
+    (() => {
+      const msgInnerEl = document.getElementById("messagesInner");
+      if (msgInnerEl && typeof MutationObserver !== "undefined") {
+        const obs = new MutationObserver(() => {
+          if (taskState.streamlineRouting || state.viewDetachedFromRun) return;
+          if (domShowsDeliveredAssistantAnswer() || isViewedPromptAlreadyAnswered()) {
+            const box = document.getElementById("taskHistoryBox");
+            if (taskState.visible || (box && box.classList.contains("show"))) {
+              releaseStaleBusyIfAnswered();
+              closeTaskHistory({ force: true });
+            }
+          }
+        });
+        obs.observe(msgInnerEl, { childList: true });
+      }
+    })();
 
     async function resumePendingRun(chatId) {
       if (state.busy || !chatId) return;
