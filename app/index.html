@@ -1922,6 +1922,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
       padding-top: 6px;
       border-top: 1px solid var(--border);
@@ -1930,6 +1931,8 @@
       font-size: 12px;
       font-weight: 600;
       color: var(--muted);
+      min-width: 0;
+      flex: 1 1 140px;
     }
     .task-action-btn {
       border: 1px solid var(--border);
@@ -1941,8 +1944,10 @@
       border-radius: 8px;
       cursor: pointer;
       flex-shrink: 0;
+      white-space: nowrap;
       transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
     }
+    .task-action-btn .stop-lbl-short { display: none; }
     .task-action-btn:hover { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger); }
     .task-action-btn.close-mode {
       border-color: var(--border);
@@ -2488,8 +2493,15 @@
       .task-history .task-status-badge.active { color: var(--accent); }
       .task-history .task-status-badge.waiting, .task-history .task-status-badge.error { color: var(--muted); }
       .task-history .task-status-badge.done { color: var(--muted); }
-      .task-history .task-history-foot { padding-top: 5px; }
-      .task-history .task-summary-text { font-size: 11.5px; }
+      .task-history { box-sizing: border-box; max-width: calc(100% - 16px); overflow: hidden; }
+      .task-history.minimized { gap: 6px; padding: 7px 10px; }
+      .task-history.minimized .task-history-title { font-size: 12px; gap: 6px; min-width: 0; white-space: nowrap; }
+      .task-history .task-history-foot { padding-top: 5px; gap: 6px; flex-wrap: wrap; }
+      .task-history .task-summary-text { font-size: 11.5px; min-width: 0; flex: 1 1 110px; }
+      .task-history .task-foot-actions { gap: 5px; margin-left: auto; max-width: 100%; }
+      .task-history .task-action-btn { padding: 4px 9px; font-size: 11.5px; border-radius: 7px; }
+      .task-history .task-action-btn .stop-lbl-full { display: none; }
+      .task-history .task-action-btn .stop-lbl-short { display: inline; }
       .pause-banner { font-size: 12px; gap: 8px; }
       .pause-actions { width: 100%; justify-content: flex-end; }
       .project-select { padding: 5px 8px; font-size: 12px; max-width: 155px; }
@@ -8083,7 +8095,7 @@
         <span class="task-summary-text" id="taskSummaryText">Preparing models…</span>
         <div class="task-foot-actions">
           <button type="button" class="task-action-btn close-mode" id="taskCheckBtn" style="display:none;">Check Status</button>
-          <button type="button" class="task-action-btn stop-progress-btn" id="taskStopShowBtn" style="display:none;">Stop and show current progress</button>
+          <button type="button" class="task-action-btn stop-progress-btn" id="taskStopShowBtn" style="display:none;" title="Stop and show current progress" aria-label="Stop and show current progress"><span class="stop-lbl-full">Stop and show current progress</span><span class="stop-lbl-short">Stop …</span></button>
           <button type="button" class="task-action-btn" id="taskActionBtn">Cancel</button>
         </div>
       </div>
@@ -13783,7 +13795,7 @@
         if (stopShowBtn) {
           stopShowBtn.style.display = "none";
           stopShowBtn.disabled = false;
-          stopShowBtn.textContent = "Stop and show current progress";
+          stopShowBtn.innerHTML = `<span class="stop-lbl-full">Stop and show current progress</span><span class="stop-lbl-short">Stop …</span>`;
         }
         if (closeBtn) {
           closeBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
@@ -13795,6 +13807,9 @@
         actionBtn.classList.remove("close-mode");
         if (stopShowBtn) {
           stopShowBtn.style.display = "";
+          if (!stopShowBtn.disabled) {
+            stopShowBtn.innerHTML = `<span class="stop-lbl-full">Stop and show current progress</span><span class="stop-lbl-short">Stop …</span>`;
+          }
         }
         if (checkTaskBtn) {
           checkTaskBtn.style.display = taskState.status === "running" ? "" : "none";
@@ -13817,6 +13832,8 @@
 
     function openTaskHistory({ mode, depth, fileCount, step }) {
       if (typeof window.stopPromptDictation === "function") window.stopPromptDictation();
+      const stopShowBtn = document.getElementById("taskStopShowBtn");
+      if (stopShowBtn) stopShowBtn.disabled = false;
       taskState.visible = true;
       taskState.minimized = false;
       taskState.status = "running";
@@ -13839,6 +13856,8 @@
         renderTaskHistory();
         return;
       }
+      const stopShowBtn = document.getElementById("taskStopShowBtn");
+      if (stopShowBtn) stopShowBtn.disabled = false;
       stopTaskTimer();
       taskState.visible = false;
       taskState.minimized = false;
