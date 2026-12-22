@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.4";
+const APP_VERSION = "4.3.5";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -172,6 +172,7 @@ const SUBMODELS = {
   },
   mistral: {
     "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
+    "5-flash": { cliArg: "mistral-5-flash", openrouterId: "mistralai/mistral-5-flash", label: "5 Flash" },
   },
   deepseek: {
     "v4-pro": { cliArg: "deepseek-v4-pro", openrouterId: "deepseek/deepseek-v4-pro", label: "V4 Pro" },
@@ -292,15 +293,66 @@ const BUILTIN_SECONDARY_META = {
 };
 
 const APPROVED_SECONDARY_CATALOG = [
-  { modelId: "qwen/qwen3-235b-a22b", label: "Qwen 3", note: "Multilingual breadth, cross-cultural context, and deep reasoning" },
-  { modelId: "meta-llama/llama-4-maverick", label: "Llama 4 Maverick", note: "Open-weights generalist analysis and alternative synthesis" },
-  { modelId: "cohere/command-a", label: "Cohere Command A", note: "Editorial clarity, enterprise research, and grounded analysis" },
-  { modelId: "google/gemma-3-27b-it", label: "Gemma 3", note: "Crisp open-weights analytical and creative perspective" },
-  { modelId: "amazon/nova-pro-v1", label: "Amazon Nova Pro", note: "Structured technical and comparative synthesis" },
-  { modelId: "nvidia/llama-3.1-nemotron-ultra-253b-v1", label: "Nemotron Ultra", note: "Scientific, mathematical, and formal logical rigor" },
-  { modelId: "ai21/jamba-large-1.7", label: "AI21 Jamba Large", note: "Long-context synthesis and editorial comparison" },
-  { modelId: "microsoft/phi-4", label: "Microsoft Phi-4", note: "Compact logic, STEM, and edge-case verification" },
+  { modelId: "qwen/qwen4-max", label: "Qwen 4 Max", note: "Alibaba's 1M-context Qwen 4 reasoning flagship for multilingual synthesis and deep analysis", familyRe: /^qwen\/qwen\d+(?:\.\d+)?-max$/i, minCreatedSec: 1794787200 },
+  { modelId: "meta/muse-wonder", label: "Meta Muse Wonder", note: "Meta's 1M-context frontier reasoning flagship (current generation succeeding Llama)", familyRe: /^meta\/muse-(?:wonder|apex|ultra|pro)(?:-[0-9.]+)?$/i, minCreatedSec: 1791763200 },
+  { modelId: "google/gemma-4-31b-it", label: "Gemma 4 31B", note: "Google DeepMind's current open-weight multimodal and reasoning flagship", familyRe: /^google\/gemma-(?:[4-9]|\d{2,})-(?:27b|3[0-9]b|[4-9][0-9]b)-it$/i, minCreatedSec: 1775088000 },
+  { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron 3.5 Super", note: "NVIDIA's 1M-context hybrid Mamba-Transformer reasoning and scientific rigor flagship", familyRe: /^nvidia\/nemotron-(?:3\.[5-9]|[4-9](?:\.\d+)?)-(?:super|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1792022400 },
+  { modelId: "cohere/command-a-plus", label: "Cohere Command A+", note: "Cohere's current enterprise reasoning, editorial clarity, and grounded research flagship", familyRe: /^cohere\/command-(?:a-plus|[b-z](?:-plus|-pro)?)$/i, minCreatedSec: 1790035200 },
+  { modelId: "z-ai/glm-5.3", label: "Z.ai GLM 5.3", note: "1M-context deep-reasoning flagship for analytical stress-testing and technical depth", familyRe: /^z-ai\/glm-(?:5\.[3-9]|[6-9](?:\.\d+)?)$/i, minCreatedSec: 1787011200 },
+  { modelId: "minimax/minimax-m3", label: "MiniMax M3", note: "1M-context native multimodal model built for sustained multi-turn reasoning and collaboration", familyRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)$/i, minCreatedSec: 1780185600 },
+  { modelId: "meta/muse-glimmer-1.5", label: "Meta Muse Glimmer 1.5", note: "Meta's open-weight 1M-context multimodal model for crisp synthesis and verification", familyRe: /^meta\/muse-glimmer-(?:1\.[5-9]|[2-9](?:\.\d+)?)$/i, minCreatedSec: 1797552000 },
 ];
+
+const LEGACY_QUICK_ADD_UPGRADES = {
+  "qwen/qwen3-235b-a22b": { modelId: "qwen/qwen4-max", label: "Qwen 4 Max", note: "Alibaba's 1M-context Qwen 4 reasoning flagship for multilingual synthesis and deep analysis" },
+  "meta-llama/llama-4-maverick": { modelId: "meta/muse-wonder", label: "Meta Muse Wonder", note: "Meta's 1M-context frontier reasoning flagship (current generation succeeding Llama)" },
+  "google/gemma-3-27b-it": { modelId: "google/gemma-4-31b-it", label: "Gemma 4 31B", note: "Google DeepMind's current open-weight multimodal and reasoning flagship" },
+  "cohere/command-a": { modelId: "cohere/command-a-plus", label: "Cohere Command A+", note: "Cohere's current enterprise reasoning, editorial clarity, and grounded research flagship" },
+  "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron 3.5 Super", note: "NVIDIA's 1M-context hybrid Mamba-Transformer reasoning and scientific rigor flagship" },
+  "amazon/nova-pro-v1": { modelId: "meta/muse-glimmer-1.5", label: "Meta Muse Glimmer 1.5", note: "Meta's open-weight 1M-context multimodal model for crisp synthesis and verification" },
+  "ai21/jamba-large-1.7": { modelId: "z-ai/glm-5.3", label: "Z.ai GLM 5.3", note: "1M-context deep-reasoning flagship for analytical stress-testing and technical depth" },
+  "microsoft/phi-4": { modelId: "minimax/minimax-m3", label: "MiniMax M3", note: "1M-context native multimodal model built for sustained multi-turn reasoning and collaboration" },
+};
+
+let dynamicSecondaryCatalogOverrides = {};
+
+function getDynamicApprovedSecondaryCatalog() {
+  return APPROVED_SECONDARY_CATALOG.map((slot) => {
+    const ov = dynamicSecondaryCatalogOverrides[slot.modelId];
+    return {
+      modelId: (ov && ov.modelId) || slot.modelId,
+      label: (ov && ov.label) || slot.label,
+      note: slot.note,
+    };
+  });
+}
+
+function updateDynamicSecondaryCatalogFromOpenRouter(catalog) {
+  if (!Array.isArray(catalog) || !catalog.length) return;
+  const nextOverrides = {};
+  for (const slot of APPROVED_SECONDARY_CATALOG) {
+    if (!slot.familyRe) continue;
+    let best = null;
+    let bestCreated = Number(slot.minCreatedSec || 0);
+    for (const m of catalog) {
+      if (!m || typeof m.id !== "string") continue;
+      const id = m.id.trim().toLowerCase();
+      if (id.includes(":")) continue;
+      if (!slot.familyRe.test(id)) continue;
+      if (typeof isEligibleChatModel === "function" && !isEligibleChatModel(m)) continue;
+      const created = Number(m.created || 0);
+      if (created > bestCreated) {
+        bestCreated = created;
+        best = m;
+      }
+    }
+    if (best && best.id.trim().toLowerCase() !== slot.modelId) {
+      const cleanLbl = String(best.name || "").replace(/^[^:]+:\s*/, "").trim().slice(0, 40) || slot.label;
+      nextOverrides[slot.modelId] = { modelId: best.id.trim().toLowerCase(), label: cleanLbl };
+    }
+  }
+  dynamicSecondaryCatalogOverrides = nextOverrides;
+}
 
 const OPENROUTER_MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{1,40}\/[a-z0-9][a-z0-9._:-]{1,80}$/i;
 
@@ -320,21 +372,28 @@ function sanitizeUserSecondaryConfig(raw) {
       }
     }
   }
+  const keyUpgradeMap = {};
   const custom = [];
   const seenKeys = new Set();
   const seenIds = new Set();
   if (Array.isArray(raw?.custom)) {
     for (const item of raw.custom) {
       if (!item || typeof item !== "object") continue;
-      const modelId = String(item.modelId || "").trim().toLowerCase();
-      if (!OPENROUTER_MODEL_ID_RE.test(modelId)) continue;
+      const rawModelId = String(item.modelId || "").trim().toLowerCase();
+      if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
+      const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
+      const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
       if (seenIds.has(modelId)) continue;
-      const key = typeof item.key === "string" && /^custom_[a-z0-9_]{1,52}$/.test(item.key) ? item.key : makeCustomSecondaryKey(modelId);
+      const oldKey = typeof item.key === "string" ? item.key : makeCustomSecondaryKey(rawModelId);
+      const key = legacyUpgrade
+        ? makeCustomSecondaryKey(modelId)
+        : (typeof item.key === "string" && /^custom_[a-z0-9_]{1,52}$/.test(item.key) ? item.key : makeCustomSecondaryKey(modelId));
+      if (legacyUpgrade && oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
       if (seenKeys.has(key)) continue;
-      const rawLabel = String(item.label || "").trim();
+      const rawLabel = legacyUpgrade ? legacyUpgrade.label : String(item.label || "").trim();
       const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
       const label = (rawLabel || fallbackLabel).slice(0, 40);
-      const note = String(item.note || "").trim().slice(0, 160);
+      const note = (legacyUpgrade ? legacyUpgrade.note : String(item.note || "").trim()).slice(0, 160);
       const addedAt = typeof item.addedAt === "string" ? item.addedAt.trim() : "";
       seenKeys.add(key);
       seenIds.add(modelId);
@@ -342,7 +401,12 @@ function sanitizeUserSecondaryConfig(raw) {
       if (custom.length >= 12) break;
     }
   }
-  const builtinCatalogIds = new Set(APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()));
+  const activeBuiltinCatalog = getDynamicApprovedSecondaryCatalog();
+  const builtinCatalogIds = new Set([
+    ...APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()),
+    ...activeBuiltinCatalog.map((x) => String(x.modelId || "").toLowerCase()),
+    ...Object.keys(LEGACY_QUICK_ADD_UPGRADES),
+  ]);
   const savedCatalog = [];
   const seenCatalogIds = new Set(builtinCatalogIds);
   const pushCatalogCandidate = (item) => {
@@ -364,7 +428,8 @@ function sanitizeUserSecondaryConfig(raw) {
   const removedCustomAt = {};
   if (raw?.removedCustomAt && typeof raw.removedCustomAt === "object") {
     for (const [mId, ts] of Object.entries(raw.removedCustomAt)) {
-      const cleanId = String(mId || "").trim().toLowerCase();
+      const rawId = String(mId || "").trim().toLowerCase();
+      const cleanId = LEGACY_QUICK_ADD_UPGRADES[rawId] ? LEGACY_QUICK_ADD_UPGRADES[rawId].modelId : rawId;
       if (OPENROUTER_MODEL_ID_RE.test(cleanId) && typeof ts === "string" && ts.trim()) {
         removedCustomAt[cleanId] = ts.trim();
       }
@@ -376,7 +441,8 @@ function sanitizeUserSecondaryConfig(raw) {
   if (Array.isArray(raw?.disabledModels)) {
     for (const k of raw.disabledModels) {
       if (typeof k !== "string") continue;
-      const cleanK = k.trim();
+      const rawK = k.trim();
+      const cleanK = keyUpgradeMap[rawK] || rawK;
       if (!cleanK || seenDisabled.has(cleanK)) continue;
       if (BUILTIN_MODEL_KEYS.has(cleanK) || /^custom_[a-z0-9_]{1,52}$/.test(cleanK)) {
         seenDisabled.add(cleanK);
@@ -398,13 +464,15 @@ function sanitizeUserSecondaryConfig(raw) {
 
 function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
   const modelId = String(modelIdRaw || "").trim().toLowerCase();
-  if (!modelId) return { ok: false, error: "Please enter an OpenRouter model ID (for example: qwen/qwen3-235b-a22b)." };
+  if (!modelId) return { ok: false, error: "Please enter an OpenRouter model ID (for example: qwen/qwen4-max)." };
   if (!OPENROUTER_MODEL_ID_RE.test(modelId)) {
-    return { ok: false, error: "Enter a valid OpenRouter model ID in provider/model format (e.g. qwen/qwen3-235b-a22b)." };
+    return { ok: false, error: "Enter a valid OpenRouter model ID in provider/model format (e.g. qwen/qwen4-max)." };
   }
-  const label = (String(labelRaw || "").trim() || (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ")).slice(0, 40);
-  const note = String(noteRaw || "").trim().slice(0, 160);
-  return { ok: true, item: { key: makeCustomSecondaryKey(modelId), label, modelId, note, addedAt: new Date().toISOString() } };
+  const upgraded = LEGACY_QUICK_ADD_UPGRADES[modelId] || null;
+  const finalId = upgraded ? upgraded.modelId : modelId;
+  const label = (String(labelRaw || "").trim() || (upgraded ? upgraded.label : (finalId.split("/")[1] || finalId).replace(/[-_]+/g, " "))).slice(0, 40);
+  const note = (String(noteRaw || "").trim() || (upgraded ? upgraded.note : "")).slice(0, 160);
+  return { ok: true, item: { key: makeCustomSecondaryKey(finalId), label, modelId: finalId, note, addedAt: new Date().toISOString() } };
 }
 
 function loadSettings() {
@@ -722,6 +790,7 @@ async function checkProviderModelUpdates(forceRefresh = false) {
     if (!r.ok) throw new Error(`OpenRouter catalog returned HTTP ${r.status}`);
     const j = await r.json();
     catalog = Array.isArray(j?.data) ? j.data : [];
+    updateDynamicSecondaryCatalogFromOpenRouter(catalog);
   } finally {
     clearTimeout(timer);
   }
@@ -2277,8 +2346,13 @@ function saveUserSecondaryConfig(reqUser, config, opts = {}) {
 
 function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
   const cfg = getUserSecondaryConfig(reqUser, settings);
-  const mergedCatalog = [...APPROVED_SECONDARY_CATALOG];
-  const seenCatalogIds = new Set(APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()));
+  const liveCatalog = getDynamicApprovedSecondaryCatalog();
+  const mergedCatalog = [...liveCatalog];
+  const seenCatalogIds = new Set([
+    ...liveCatalog.map((x) => String(x.modelId || "").toLowerCase()),
+    ...APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()),
+    ...Object.keys(LEGACY_QUICK_ADD_UPGRADES),
+  ]);
   for (const extra of [...(cfg.savedCatalog || []), ...(cfg.custom || [])]) {
     if (!extra || !extra.modelId) continue;
     const idLower = String(extra.modelId).toLowerCase();
@@ -16245,6 +16319,13 @@ setTimeout(() => {
     Promise.resolve()
   );
 }, 1200).unref?.();
+
+setTimeout(() => {
+  checkProviderModelUpdates(false).catch(() => {});
+}, 3500).unref?.();
+setInterval(() => {
+  checkProviderModelUpdates(false).catch(() => {});
+}, MODEL_UPDATES_CACHE_TTL_MS).unref?.();
 
 fs.watchFile(__filename, { interval: 1000 }, (curr, prev) => {
   if (restarting || curr.mtimeMs === prev.mtimeMs) return;

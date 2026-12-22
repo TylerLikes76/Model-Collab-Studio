@@ -7407,7 +7407,7 @@
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Infinitely Customizable Specialists · 300+ OpenRouter Models</span>
             <h3 class="welcome-diptych-title">Six Built-In Secondary Models — Plus Any Model You Choose</h3>
-            <p class="welcome-diptych-desc">Joining the process afterwards around the three Primary models, Secondary specialists contribute targeted analysis, live citations, and contrarian pushback without replacing your chosen Director — making them <strong>infinitely customizable</strong> inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>. Toggle the six built-in specialists on or off per prompt, swap submodels, or add <strong>Qwen</strong>, <strong>Meta Llama</strong>, <strong>Google Gemma</strong>, <strong>Cohere Command</strong>, <strong>Microsoft Phi</strong>, <strong>NVIDIA Nemotron</strong>, and hundreds of specialized OpenRouter architectures in seconds.</p>
+            <p class="welcome-diptych-desc">Joining the process afterwards around the three Primary models, Secondary specialists contribute targeted analysis, live citations, and contrarian pushback without replacing your chosen Director — making them <strong>infinitely customizable</strong> inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>. Toggle the six built-in specialists on or off per prompt, swap submodels, or add <strong>Qwen 4</strong>, <strong>Meta Muse</strong>, <strong>Gemma 4</strong>, <strong>Nemotron 3.5</strong>, <strong>Cohere Command A+</strong>, <strong>Z.ai GLM 5.3</strong>, <strong>MiniMax M3</strong>, and hundreds of current OpenRouter architectures in seconds.</p>
             <div class="welcome-chip-cloud" aria-label="Built-in and Custom Secondary Models">
               <span class="welcome-chip-pill">DeepSeek</span>
               <span class="welcome-chip-pill">Grok</span>
@@ -7415,9 +7415,9 @@
               <span class="welcome-chip-pill">Mistral</span>
               <span class="welcome-chip-pill">Kimi</span>
               <span class="welcome-chip-pill">Amazon Ergo</span>
-              <span class="welcome-chip-pill custom-pill">+ Alibaba Qwen</span>
-              <span class="welcome-chip-pill custom-pill">+ Meta Llama</span>
-              <span class="welcome-chip-pill custom-pill">+ Gemma · Cohere · Phi · 300+ More</span>
+              <span class="welcome-chip-pill custom-pill">+ Qwen 4 Max</span>
+              <span class="welcome-chip-pill custom-pill">+ Meta Muse Wonder</span>
+              <span class="welcome-chip-pill custom-pill">+ Gemma 4 · Nemotron 3.5 · GLM 5.3 · 300+ More</span>
             </div>
           </article>
         </div>
@@ -7434,7 +7434,7 @@
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Edition II · Runs Privately on Your Own Computer</span>
             <h3 class="welcome-diptych-title">The Local Version (+ Optional Cloud Sync)</h3>
-            <p class="welcome-diptych-desc">Runs directly on your own Mac, Windows PC, or Linux desktop at <span class="welcome-code-pill">http://localhost:3847</span>. Drives your existing personal <strong>Gemini</strong>, <strong>ChatGPT</strong>, and <strong>Claude</strong> CLI subscriptions directly for Primary Directors while using OpenRouter for Secondary specialists like <strong>DeepSeek</strong>, <strong>Grok</strong>, or <strong>Qwen</strong> — with one-click <strong>Cloud Sync</strong> to merge projects and Archive across both editions under the same email.</p>
+            <p class="welcome-diptych-desc">Runs directly on your own Mac, Windows PC, or Linux desktop at <span class="welcome-code-pill">http://localhost:3847</span>. Drives your existing personal <strong>Gemini</strong>, <strong>ChatGPT</strong>, and <strong>Claude</strong> CLI subscriptions directly for Primary Directors while using OpenRouter for Secondary specialists like <strong>DeepSeek</strong>, <strong>Grok</strong>, or <strong>Qwen 4</strong> — with one-click <strong>Cloud Sync</strong> to merge projects, Archive, and your chosen models across both editions under the same email.</p>
           </article>
         </div>
 
@@ -7454,7 +7454,7 @@
             <ol class="welcome-step-list">
               <li class="welcome-step-item"><span class="welcome-step-num">1</span><span><strong>Fork the Repository &amp; Connect Render:</strong> Fork the GitHub repository to your own free GitHub account and connect it to a Web Service on <strong>Render</strong> using the included <span class="welcome-code-pill">render.yaml</span>, <span class="welcome-code-pill">Dockerfile</span>, and plain-English <span class="welcome-code-pill">DEPLOY_GUIDE.txt</span> (attach a <span class="welcome-code-pill">/data</span> disk and optional custom domain).</span></li>
               <li class="welcome-step-item"><span class="welcome-step-num">2</span><span><strong>Add Your API &amp; Email Keys:</strong> Add your own <span class="welcome-code-pill">OPENROUTER_API_KEY</span> in Render (or inside <strong>Host Control Panel</strong>), plus an optional <strong>Resend</strong> key if you want automatic invitation emails and one-click emailed briefs.</span></li>
-              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Become the Host &amp; Invite Your Circle:</strong> Open your new URL and register via <strong>Create Account</strong> — the first account automatically becomes the <strong>Host</strong>, ready to customize Secondary models (like <strong>Qwen</strong> or <strong>Llama</strong>) and invite your own Guests.</span></li>
+              <li class="welcome-step-item"><span class="welcome-step-num">3</span><span><strong>Become the Host &amp; Invite Your Circle:</strong> Open your new URL and register via <strong>Create Account</strong> — the first account automatically becomes the <strong>Host</strong>, ready to customize Secondary models (like <strong>Qwen 4</strong> or <strong>Meta Muse</strong>) and invite your own Guests.</span></li>
             </ol>
           </article>
         </div>
@@ -8117,6 +8117,7 @@
         <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
         <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
           <option value="large-4" selected>Large 4 (default)</option>
+          <option value="5-flash">5 Flash</option>
           <option value="disabled">Mistral off</option>
         </select>
       </div>
@@ -23628,10 +23629,10 @@
         </div>
         <form class="host-invite-card" data-sec-add-form="1">
           <div class="host-invite-title">Add Any OpenRouter Model</div>
-          <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen3-235b-a22b</code> or <code>meta-llama/llama-4-maverick</code>) to add it to your secondary lineup.</div>
+          <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen4-max</code> or <code>meta/muse-wonder</code>) to add it to your secondary lineup.</div>
           <div class="sec-custom-form">
-            <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. qwen/qwen3-235b-a22b)" required />
-            <input type="text" class="auth-input" name="label" placeholder="Display name (e.g. Qwen 3)" maxlength="40" />
+            <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. qwen/qwen4-max)" required />
+            <input type="text" class="auth-input" name="label" placeholder="Display name (e.g. Qwen 4 Max)" maxlength="40" />
           </div>
           <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
             <input type="text" class="auth-input" name="note" style="flex:1; min-width:220px;" placeholder="Optional specialty lens (e.g. Multilingual & scientific reasoning)" maxlength="160" />
