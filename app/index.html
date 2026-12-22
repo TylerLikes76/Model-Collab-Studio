@@ -656,6 +656,11 @@
       flex-direction: column;
       gap: 1px;
     }
+    .sidebar.has-custom-split .chat-list {
+      flex: 0 0 var(--sidebar-chats-h, 240px);
+      height: var(--sidebar-chats-h, 240px);
+      min-height: 68px;
+    }
     .side-section-label {
       font-size: 14.5px;
       font-weight: 700;
@@ -791,19 +796,82 @@
     .icon-btn:hover { opacity: 1; background: rgba(0,0,0,0.06); color: var(--text); }
     .icon-btn.del:hover { color: var(--danger); background: var(--danger-bg); }
 
+    .sidebar-resizer {
+      position: relative;
+      flex: 0 0 12px;
+      height: 12px;
+      margin-top: 22px;
+      cursor: ns-resize;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 4;
+    }
+    .sidebar.has-custom-split .sidebar-resizer {
+      margin-top: 2px;
+    }
+    .sidebar-resizer::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: var(--border);
+      transform: translateY(-50%);
+      transition: background 0.15s ease, height 0.15s ease;
+    }
+    .sidebar-resizer-grip {
+      position: relative;
+      width: 32px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--sidebar);
+      border: 1px solid var(--border);
+      box-shadow: 0 0 0 3px var(--sidebar);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+    .sidebar-resizer:hover::before,
+    .sidebar-resizer:focus-visible::before,
+    .sidebar-resizer.is-dragging::before {
+      background: var(--accent);
+      height: 1.5px;
+    }
+    .sidebar-resizer:hover .sidebar-resizer-grip,
+    .sidebar-resizer:focus-visible .sidebar-resizer-grip,
+    .sidebar-resizer.is-dragging .sidebar-resizer-grip {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      transform: scaleX(1.12);
+    }
+    .sidebar-resizer:focus-visible {
+      outline: none;
+    }
+    body.is-resizing-sidebar,
+    body.is-resizing-sidebar * {
+      cursor: ns-resize !important;
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
     .sidebar-foot {
-      margin-top: 28px;
+      margin-top: 0;
       flex: 1 999 auto;
       min-height: calc(182px + env(safe-area-inset-bottom));
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior: contain;
       touch-action: pan-y;
-      padding: 14px 16px max(14px, env(safe-area-inset-bottom));
-      border-top: 1px solid var(--border);
+      padding: 10px 16px max(14px, env(safe-area-inset-bottom));
       display: flex;
       flex-direction: column;
       gap: 6px;
+    }
+    .sidebar.has-custom-split .sidebar-foot {
+      flex: 1 1 0;
+      min-height: calc(88px + env(safe-area-inset-bottom));
     }
     .models-heading {
       font-size: 13.3px;
@@ -2572,9 +2640,23 @@
       .chat-list {
         min-height: 96px;
       }
+      .sidebar.has-custom-split .chat-list {
+        min-height: 60px;
+      }
+      .sidebar-resizer {
+        margin-top: 18px;
+        flex: 0 0 16px;
+        height: 16px;
+      }
+      .sidebar.has-custom-split .sidebar-resizer {
+        margin-top: 2px;
+      }
       .sidebar-foot {
-        margin-top: 26px;
+        margin-top: 0;
         min-height: calc(178px + env(safe-area-inset-bottom));
+      }
+      .sidebar.has-custom-split .sidebar-foot {
+        min-height: calc(84px + env(safe-area-inset-bottom));
       }
       .backdrop.show { display: block; }
       .topbar {
@@ -7991,7 +8073,8 @@
       <button type="button" class="hidden" id="mobileDrawerInviteSubBtn">Invite Sub-Guest</button>
     </div>
     <div class="chat-list" id="chatList"></div>
-    <div class="sidebar-foot">
+    <div class="sidebar-resizer" id="sidebarSplitHandle" role="separator" aria-orientation="horizontal" aria-label="Drag up or down to resize chats and model selection (double-click to reset)" tabindex="0" title="Drag up or down to resize Chats and Models (double-click to reset)"><span class="sidebar-resizer-grip" aria-hidden="true"></span></div>
+    <div class="sidebar-foot" id="sidebarFoot">
       <div class="models-heading">Primary Models</div>
       <div class="model-row">
         <span class="model-label" id="dockGeminiHead"><span class="dot"></span>Gemini</span>
@@ -8504,6 +8587,9 @@
         if (!raw) return;
         const parsed = JSON.parse(raw);
         if (!parsed || typeof parsed !== "object") return;
+        if (typeof parsed.prefsUpdatedAt === "string" && parsed.prefsUpdatedAt) {
+          state.lastAppliedModelPrefsAt = parsed.prefsUpdatedAt;
+        }
         if (parsed.submodels && typeof parsed.submodels === "object") {
           for (const [k, v] of Object.entries(parsed.submodels)) {
             if (typeof v === "string" && v) {
@@ -8520,13 +8606,16 @@
       } catch {}
     }
 
-    function savePersistedModelMenuState(syncServer = false) {
+    function savePersistedModelMenuState(syncServer = false, explicitPrefsAt = "") {
+      const prefsAt = explicitPrefsAt || (syncServer ? new Date().toISOString() : (state.lastAppliedModelPrefsAt || ""));
+      if (prefsAt) state.lastAppliedModelPrefsAt = prefsAt;
       try {
         localStorage.setItem(
           MODEL_MENU_STORAGE_KEY,
           JSON.stringify({
             submodels: { ...state.submodels },
             disabledCustom: { ...(state.disabledCustomSecondaries || {}) },
+            prefsUpdatedAt: prefsAt,
           })
         );
       } catch {}
@@ -8537,7 +8626,12 @@
           body: JSON.stringify({
             action: "set_disabled_models",
             disabledModels: getDisabledModelKeys(),
+            selectedSubmodels: { ...state.submodels },
           }),
+        }).then((r) => r.json()).then((d) => {
+          if (d && d.secondaryModels && d.secondaryModels.prefsUpdatedAt) {
+            savePersistedModelMenuState(false, d.secondaryModels.prefsUpdatedAt);
+          }
         }).catch(() => {});
       }
     }
@@ -17659,6 +17753,9 @@
         if (!res.ok) return;
         const data = await res.json();
         if (state.busy) return;
+        if (data && data.modelsState && typeof applySyncedModelsState === "function") {
+          applySyncedModelsState(data.modelsState);
+        }
         const nextProjects = Array.isArray(data.projects) ? data.projects : [];
         const nextChats = Array.isArray(data.chats) ? data.chats : [];
         const nextFolders = Array.isArray(data.archiveFolders) ? data.archiveFolders : (state.archiveFolders || []);
@@ -23377,26 +23474,73 @@
       state.secondaryModels = {
         hiddenBuiltin: Array.isArray(payload.hiddenBuiltin) ? payload.hiddenBuiltin : [],
         custom: Array.isArray(payload.custom) ? payload.custom : [],
+        savedCatalog: Array.isArray(payload.savedCatalog) ? payload.savedCatalog : [],
         disabledModels: Array.isArray(payload.disabledModels) ? payload.disabledModels : [],
+        selectedSubmodels: (payload.selectedSubmodels && typeof payload.selectedSubmodels === "object") ? payload.selectedSubmodels : {},
+        prefsUpdatedAt: typeof payload.prefsUpdatedAt === "string" ? payload.prefsUpdatedAt : "",
         builtinMeta: payload.builtinMeta || state.secondaryModels.builtinMeta || {},
         approvedCatalog: Array.isArray(payload.approvedCatalog) ? payload.approvedCatalog : (state.secondaryModels.approvedCatalog || []),
       };
       let hasLocalMenuPref = false;
       try { hasLocalMenuPref = Boolean(localStorage.getItem(MODEL_MENU_STORAGE_KEY)); } catch {}
-      if (!hasLocalMenuPref && Array.isArray(payload.disabledModels)) {
-        for (const k of payload.disabledModels) {
-          if (Object.prototype.hasOwnProperty.call(SUBMODEL_SELECT_IDS, k)) {
-            state.submodels[k] = "disabled";
-            state.userManuallyPickedSubmodel[k] = true;
-          } else if (typeof k === "string" && k.startsWith("custom_")) {
-            if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
-            state.disabledCustomSecondaries[k] = true;
+      const incomingPrefsMs = payload.prefsUpdatedAt ? (Date.parse(payload.prefsUpdatedAt) || 0) : 0;
+      const localPrefsMs = state.lastAppliedModelPrefsAt ? (Date.parse(state.lastAppliedModelPrefsAt) || 0) : 0;
+      const shouldApplyServerPrefs = !hasLocalMenuPref || (incomingPrefsMs > 0 && incomingPrefsMs > localPrefsMs + 250);
+      if (shouldApplyServerPrefs) {
+        const disSet = new Set(Array.isArray(payload.disabledModels) ? payload.disabledModels : []);
+        const selSubs = (payload.selectedSubmodels && typeof payload.selectedSubmodels === "object") ? payload.selectedSubmodels : {};
+        for (const [pKey, selVal] of Object.entries(selSubs)) {
+          if (Object.prototype.hasOwnProperty.call(SUBMODEL_SELECT_IDS, pKey) && typeof selVal === "string" && selVal) {
+            const cat = state.submodelsCatalog?.[pKey];
+            if (selVal === "disabled" || !cat || cat[selVal]) {
+              state.submodels[pKey] = selVal;
+              state.userManuallyPickedSubmodel[pKey] = true;
+            }
           }
+        }
+        for (const pKey of Object.keys(SUBMODEL_SELECT_IDS)) {
+          if (disSet.has(pKey)) {
+            state.submodels[pKey] = "disabled";
+            state.userManuallyPickedSubmodel[pKey] = true;
+          } else if (incomingPrefsMs > 0 && state.submodels[pKey] === "disabled" && selSubs[pKey] !== "disabled") {
+            const fallbackKey = (selSubs[pKey] && (!state.submodelsCatalog?.[pKey] || state.submodelsCatalog[pKey][selSubs[pKey]])) ? selSubs[pKey] : (state.defaults?.[pKey] || Object.keys(state.submodelsCatalog?.[pKey] || {})[0]);
+            if (fallbackKey) state.submodels[pKey] = fallbackKey;
+          }
+        }
+        const nextDisabledCustom = {};
+        for (const k of disSet) {
+          if (typeof k === "string" && k.startsWith("custom_")) nextDisabledCustom[k] = true;
+        }
+        state.disabledCustomSecondaries = nextDisabledCustom;
+        if (incomingPrefsMs > 0) {
+          savePersistedModelMenuState(false, payload.prefsUpdatedAt);
         }
       }
       syncSecondaryModelsUi();
       syncDisabledModelsUi();
       renderAllSecondaryManagers();
+    }
+
+    function applySyncedModelsState(ms) {
+      if (!ms || typeof ms !== "object") return;
+      const sig = JSON.stringify(ms);
+      if (state.lastSyncedModelsSig === sig) return;
+      state.lastSyncedModelsSig = sig;
+      if (ms.submodels || ms.defaults) {
+        applySubmodelsAndDefaults(ms.submodels || state.submodelsCatalog, ms.defaults || state.defaults, false);
+      }
+      if (ms.secondaryModels) {
+        applyUserSecondaryModels(ms.secondaryModels);
+      }
+      if (ms.openrouter || ms.clis) {
+        applyAllApiStatus({
+          openrouter: ms.openrouter,
+          ...(ms.clis || {}),
+        });
+      }
+      if (document.getElementById("hostModal")?.classList.contains("open") && typeof checkHostModelUpdates === "function" && !isGuestLikeUser(state.user)) {
+        checkHostModelUpdates(false);
+      }
     }
 
     async function postSecondaryModelAction(body) {
@@ -23447,10 +23591,10 @@
                 <div class="sec-model-name">${escapeHtml(item.label)} <span class="host-badge ok" style="margin-left:6px;">Custom</span></div>
                 <div class="sec-model-desc"><code>${escapeHtml(item.modelId)}</code>${item.note ? ` · ${escapeHtml(item.note)}` : ""}</div>
               </div>
-              <button type="button" class="cancel-btn" data-sec-remove-custom="${escapeHtml(item.key)}">Delete</button>
+              <button type="button" class="cancel-btn" data-sec-remove-custom="${escapeHtml(item.key)}" title="Remove from active lineup (returns to Quick-Add models below)">Remove</button>
             </div>
           `).join("")
-        : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No custom secondary models added yet. Pick from the approved catalog below or add any safe OpenRouter model ID.</div>`;
+        : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No custom secondary models active right now. Pick from the Quick-Add models below or add any OpenRouter model ID.</div>`;
 
       const catalogHtml = (cfg.approvedCatalog || []).map((item) => {
         const added = customIds.has(item.modelId);
@@ -23479,7 +23623,7 @@
         </div>
         <div class="host-invite-card">
           <div class="host-invite-title">Quick-Add OpenRouter Models</div>
-          <div class="host-invite-sub">One-click additions from popular OpenRouter models (powered by your active OpenRouter key).</div>
+          <div class="host-invite-sub">One-click additions from popular OpenRouter models and any custom models you&rsquo;ve previously added &mdash; removing an added model returns it here ready to re-add anytime.</div>
           <div class="sec-catalog-grid">${catalogHtml}</div>
         </div>
         <form class="host-invite-card" data-sec-add-form="1">
@@ -23513,7 +23657,7 @@
           btn.disabled = true;
           try {
             await postSecondaryModelAction({ action: "remove_custom", key: btn.dataset.secRemoveCustom });
-            showToast("Secondary model removed.", 2500);
+            showToast("Removed from active lineup — returned to Quick-Add models below.", 3000);
           } catch (err) {
             showToast(err.message, 3500);
             btn.disabled = false;
@@ -23540,10 +23684,10 @@
       const resetBtn = containerEl.querySelector("[data-sec-reset]");
       if (resetBtn) {
         resetBtn.onclick = async () => {
-          if (!confirm("Restore all 5 built-in Secondary Models and remove your custom additions?")) return;
+          if (!confirm("Restore all 6 built-in Secondary Models and return your custom additions to Quick-Add below?")) return;
           try {
             await postSecondaryModelAction({ action: "reset" });
-            showToast("Secondary Models reset to defaults.", 2800);
+            showToast("Secondary Models reset — custom additions remain available in Quick-Add below.", 3200);
           } catch (err) {
             showToast(err.message, 3500);
           }
@@ -25362,6 +25506,9 @@
       function applySyncedLists(data) {
         if (!data) return;
         const prevActive = state.chatId ? state.chats.find((c) => c.id === state.chatId) : null;
+        if (data && data.modelsState && typeof applySyncedModelsState === "function") {
+          applySyncedModelsState(data.modelsState);
+        }
         const prevCount = prevActive ? Number(prevActive.messageCount || 0) : 0;
         let changed = false;
         if (Array.isArray(data.projects)) {
@@ -25522,6 +25669,127 @@
       }, 20000);
 
       window.CloudSync = { updateUi, openModal, closeModal };
+    })();
+
+    (() => {
+      const SPLIT_STORAGE_KEY = "mcs_sidebar_split_ratio_v1";
+      const sidebarEl = document.getElementById("sidebar");
+      const chatListEl = document.getElementById("chatList");
+      const handleEl = document.getElementById("sidebarSplitHandle");
+      const footEl = document.getElementById("sidebarFoot");
+      if (!sidebarEl || !chatListEl || !handleEl || !footEl) return;
+
+      let savedRatio = null;
+      try {
+        const raw = localStorage.getItem(SPLIT_STORAGE_KEY);
+        if (raw !== null) {
+          const num = parseFloat(raw);
+          if (Number.isFinite(num) && num >= 0.08 && num <= 0.88) savedRatio = num;
+        }
+      } catch {}
+
+      const measureAvailableBodyHeight = () => {
+        const sbRect = sidebarEl.getBoundingClientRect();
+        const listRect = chatListEl.getBoundingClientRect();
+        const handleH = handleEl.getBoundingClientRect().height || 12;
+        const topOffset = Math.max(0, listRect.top - sbRect.top);
+        return Math.max(180, sbRect.height - topOffset - handleH);
+      };
+
+      const applyRatio = (ratio, persist = false) => {
+        if (ratio === null || !Number.isFinite(ratio)) {
+          savedRatio = null;
+          sidebarEl.classList.remove("has-custom-split");
+          sidebarEl.style.removeProperty("--sidebar-chats-h");
+          if (persist) {
+            try { localStorage.removeItem(SPLIT_STORAGE_KEY); } catch {}
+          }
+          return;
+        }
+        const avail = measureAvailableBodyHeight();
+        const minChatsPx = window.innerWidth <= 900 ? 60 : 68;
+        const minFootPx = window.innerWidth <= 900 ? 84 : 92;
+        const maxChatsPx = Math.max(minChatsPx + 20, avail - minFootPx);
+        const clampedRatio = Math.min(0.88, Math.max(0.08, ratio));
+        const targetPx = Math.round(Math.min(maxChatsPx, Math.max(minChatsPx, avail * clampedRatio)));
+        savedRatio = avail > 0 ? (targetPx / avail) : clampedRatio;
+        sidebarEl.classList.add("has-custom-split");
+        sidebarEl.style.setProperty("--sidebar-chats-h", `${targetPx}px`);
+        if (persist) {
+          try { localStorage.setItem(SPLIT_STORAGE_KEY, savedRatio.toFixed(4)); } catch {}
+        }
+      };
+
+      if (savedRatio !== null) {
+        requestAnimationFrame(() => applyRatio(savedRatio, false));
+      }
+
+      window.addEventListener("resize", () => {
+        if (savedRatio !== null) applyRatio(savedRatio, false);
+      });
+
+      let dragging = false;
+      let activePointerId = null;
+
+      const updateFromClientY = (clientY) => {
+        const listTop = chatListEl.getBoundingClientRect().top;
+        const avail = measureAvailableBodyHeight();
+        const desiredPx = clientY - listTop - 4;
+        const nextRatio = avail > 0 ? (desiredPx / avail) : 0.45;
+        applyRatio(nextRatio, false);
+      };
+
+      const stopDrag = () => {
+        if (!dragging) return;
+        dragging = false;
+        activePointerId = null;
+        handleEl.classList.remove("is-dragging");
+        document.body.classList.remove("is-resizing-sidebar");
+        if (savedRatio !== null) {
+          try { localStorage.setItem(SPLIT_STORAGE_KEY, savedRatio.toFixed(4)); } catch {}
+        }
+      };
+
+      handleEl.addEventListener("pointerdown", (e) => {
+        if (e.button && e.button !== 0) return;
+        e.preventDefault();
+        dragging = true;
+        activePointerId = e.pointerId;
+        handleEl.classList.add("is-dragging");
+        document.body.classList.add("is-resizing-sidebar");
+        try { handleEl.setPointerCapture(e.pointerId); } catch {}
+        updateFromClientY(e.clientY);
+      });
+
+      handleEl.addEventListener("pointermove", (e) => {
+        if (!dragging || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+        e.preventDefault();
+        updateFromClientY(e.clientY);
+      });
+
+      handleEl.addEventListener("pointerup", stopDrag);
+      handleEl.addEventListener("pointercancel", stopDrag);
+      window.addEventListener("mouseup", stopDrag);
+
+      handleEl.addEventListener("dblclick", (e) => {
+        e.preventDefault();
+        applyRatio(null, true);
+        if (typeof showToast === "function") showToast("Sidebar split reset to default.", 1800);
+      });
+
+      handleEl.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          e.preventDefault();
+          const avail = measureAvailableBodyHeight();
+          const curH = chatListEl.getBoundingClientRect().height;
+          const step = e.shiftKey ? 48 : 22;
+          const nextPx = curH + (e.key === "ArrowDown" ? step : -step);
+          applyRatio(avail > 0 ? (nextPx / avail) : 0.45, true);
+        } else if (e.key === "Home" || e.key === "0" || e.key === "Backspace") {
+          e.preventDefault();
+          applyRatio(null, true);
+        }
+      });
     })();
 
   </script>

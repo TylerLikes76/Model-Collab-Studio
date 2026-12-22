@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.3";
+const APP_VERSION = "4.3.4";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -335,12 +335,42 @@ function sanitizeUserSecondaryConfig(raw) {
       const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
       const label = (rawLabel || fallbackLabel).slice(0, 40);
       const note = String(item.note || "").trim().slice(0, 160);
+      const addedAt = typeof item.addedAt === "string" ? item.addedAt.trim() : "";
       seenKeys.add(key);
       seenIds.add(modelId);
-      custom.push({ key, label, modelId, note });
+      custom.push(addedAt ? { key, label, modelId, note, addedAt } : { key, label, modelId, note });
       if (custom.length >= 12) break;
     }
   }
+  const builtinCatalogIds = new Set(APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()));
+  const savedCatalog = [];
+  const seenCatalogIds = new Set(builtinCatalogIds);
+  const pushCatalogCandidate = (item) => {
+    if (!item || typeof item !== "object") return;
+    const modelId = String(item.modelId || "").trim().toLowerCase();
+    if (!OPENROUTER_MODEL_ID_RE.test(modelId) || seenCatalogIds.has(modelId)) return;
+    const rawLabel = String(item.label || "").trim();
+    const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
+    const label = (rawLabel || fallbackLabel).slice(0, 40);
+    const note = String(item.note || "").trim().slice(0, 160);
+    seenCatalogIds.add(modelId);
+    if (savedCatalog.length < 80) savedCatalog.push({ modelId, label, note });
+  };
+  if (Array.isArray(raw?.savedCatalog)) {
+    for (const item of raw.savedCatalog) pushCatalogCandidate(item);
+  }
+  for (const item of custom) pushCatalogCandidate(item);
+
+  const removedCustomAt = {};
+  if (raw?.removedCustomAt && typeof raw.removedCustomAt === "object") {
+    for (const [mId, ts] of Object.entries(raw.removedCustomAt)) {
+      const cleanId = String(mId || "").trim().toLowerCase();
+      if (OPENROUTER_MODEL_ID_RE.test(cleanId) && typeof ts === "string" && ts.trim()) {
+        removedCustomAt[cleanId] = ts.trim();
+      }
+    }
+  }
+
   const disabledModels = [];
   const seenDisabled = new Set();
   if (Array.isArray(raw?.disabledModels)) {
@@ -354,7 +384,16 @@ function sanitizeUserSecondaryConfig(raw) {
       }
     }
   }
-  return { hiddenBuiltin, custom, disabledModels };
+  const selectedSubmodels = {};
+  if (raw?.selectedSubmodels && typeof raw.selectedSubmodels === "object") {
+    for (const [pKey, subVal] of Object.entries(raw.selectedSubmodels)) {
+      if (BUILTIN_MODEL_KEYS.has(pKey) && typeof subVal === "string" && subVal.trim()) {
+        selectedSubmodels[pKey] = subVal.trim().slice(0, 80);
+      }
+    }
+  }
+  const prefsUpdatedAt = typeof raw?.prefsUpdatedAt === "string" ? raw.prefsUpdatedAt.trim() : "";
+  return { hiddenBuiltin, custom, savedCatalog, removedCustomAt, disabledModels, selectedSubmodels, prefsUpdatedAt };
 }
 
 function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
@@ -365,7 +404,7 @@ function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
   }
   const label = (String(labelRaw || "").trim() || (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ")).slice(0, 40);
   const note = String(noteRaw || "").trim().slice(0, 160);
-  return { ok: true, item: { key: makeCustomSecondaryKey(modelId), label, modelId, note } };
+  return { ok: true, item: { key: makeCustomSecondaryKey(modelId), label, modelId, note, addedAt: new Date().toISOString() } };
 }
 
 function loadSettings() {
@@ -383,9 +422,13 @@ function loadSettings() {
     kimiEnabled: false,
     ergoEnabled: false,
     customSubmodels: {},
+    removedSubmodelsAt: {},
     defaultSubmodels: {},
+    defaultsUpdatedAt: "",
+    providerFlagsUpdatedAt: "",
+    openrouterUpdatedAt: "",
     dismissedModelUpdateIds: [],
-    secondaryModels: { hiddenBuiltin: [], custom: [] },
+    secondaryModels: sanitizeUserSecondaryConfig(null),
     cloudSync: sanitizeCloudSync(null),
     resend: null,
     googleOAuth: null,
@@ -393,8 +436,17 @@ function loadSettings() {
   try {
     if (!fs.existsSync(SETTINGS_PATH)) return defaults;
     const parsed = JSON.parse(fs.readFileSync(SETTINGS_PATH, "utf8"));
+    const cleanRemovedSubs = {};
+    if (parsed.removedSubmodelsAt && typeof parsed.removedSubmodelsAt === "object") {
+      for (const [rk, ts] of Object.entries(parsed.removedSubmodelsAt)) {
+        if (typeof rk === "string" && rk.includes(":") && typeof ts === "string" && ts.trim()) {
+          cleanRemovedSubs[rk] = ts.trim();
+        }
+      }
+    }
     return {
       openrouterApiKey: (typeof parsed.openrouterApiKey === "string" && parsed.openrouterApiKey.trim()) || envOR,
+      openrouterUpdatedAt: typeof parsed.openrouterUpdatedAt === "string" ? parsed.openrouterUpdatedAt : "",
       mistralEnabled: Boolean(parsed.mistralEnabled),
       deepseekApiKey: CLOUD_MODE ? "" : ((typeof parsed.deepseekApiKey === "string" && parsed.deepseekApiKey.trim()) || envDS),
       deepseekEnabled: Boolean(parsed.deepseekEnabled),
@@ -403,8 +455,11 @@ function loadSettings() {
       perplexityEnabled: Boolean(parsed.perplexityEnabled),
       kimiEnabled: Boolean(parsed.kimiEnabled),
       ergoEnabled: Boolean(parsed.ergoEnabled),
+      providerFlagsUpdatedAt: typeof parsed.providerFlagsUpdatedAt === "string" ? parsed.providerFlagsUpdatedAt : "",
       customSubmodels: sanitizeCustomSubmodels(parsed.customSubmodels),
+      removedSubmodelsAt: cleanRemovedSubs,
       defaultSubmodels: sanitizeDefaultSubmodels(parsed.defaultSubmodels, parsed.customSubmodels),
+      defaultsUpdatedAt: typeof parsed.defaultsUpdatedAt === "string" ? parsed.defaultsUpdatedAt : "",
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
       secondaryModels: sanitizeUserSecondaryConfig(parsed.secondaryModels),
       cloudSync: sanitizeCloudSync(parsed.cloudSync),
@@ -2201,30 +2256,72 @@ function getUserSecondaryConfig(reqUser, settings = loadSettings()) {
   return sanitizeUserSecondaryConfig(settings?.secondaryModels);
 }
 
-function saveUserSecondaryConfig(reqUser, config) {
+function saveUserSecondaryConfig(reqUser, config, opts = {}) {
   const clean = sanitizeUserSecondaryConfig(config);
   if (isGuestLike(reqUser)) {
     const users = loadUsers();
     const guest = users.guests.find((g) => g.id === reqUser.id);
     if (!guest) return clean;
     guest.secondaryModels = clean;
-    saveUsers(users);
+    saveUsers(users, opts);
     return clean;
   }
   const settings = loadSettings();
   settings.secondaryModels = clean;
   saveSettings(settings);
+  if (!CLOUD_MODE && !opts.skipSyncTrigger) {
+    scheduleLocalCloudSync("models", 1200);
+  }
   return clean;
 }
 
 function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
   const cfg = getUserSecondaryConfig(reqUser, settings);
+  const mergedCatalog = [...APPROVED_SECONDARY_CATALOG];
+  const seenCatalogIds = new Set(APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()));
+  for (const extra of [...(cfg.savedCatalog || []), ...(cfg.custom || [])]) {
+    if (!extra || !extra.modelId) continue;
+    const idLower = String(extra.modelId).toLowerCase();
+    if (seenCatalogIds.has(idLower)) continue;
+    seenCatalogIds.add(idLower);
+    mergedCatalog.push({ modelId: idLower, label: extra.label || idLower, note: extra.note || "Custom OpenRouter addition" });
+  }
   return {
     hiddenBuiltin: cfg.hiddenBuiltin,
     custom: cfg.custom,
+    savedCatalog: cfg.savedCatalog || [],
     disabledModels: Array.isArray(cfg.disabledModels) ? cfg.disabledModels : [],
+    selectedSubmodels: cfg.selectedSubmodels || {},
+    prefsUpdatedAt: cfg.prefsUpdatedAt || "",
     builtinMeta: BUILTIN_SECONDARY_META,
-    approvedCatalog: APPROVED_SECONDARY_CATALOG,
+    approvedCatalog: mergedCatalog,
+  };
+}
+
+function buildLiveModelsSnapshot(reqUser, settings = loadSettings()) {
+  const isGuest = isGuestLike(reqUser);
+  const isSub = isSubGuest(reqUser);
+  const subHasDonated = isSub && Math.max(0, Math.floor(Number(reqUser.donatedHostCredits || 0))) > 0;
+  const hasOR = isSub
+    ? Boolean((reqUser.apiMode === "host" || !reqUser.guestOpenrouterApiKey) && subHasDonated ? settings.openrouterApiKey : reqUser.guestOpenrouterApiKey)
+    : isGuest
+      ? Boolean(reqUser.apiMode === "guest" ? reqUser.guestOpenrouterApiKey : settings.openrouterApiKey)
+      : Boolean(settings.openrouterApiKey);
+  const hasDS = (CLOUD_MODE || isGuest) ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
+  const hasGK = (CLOUD_MODE || isGuest) ? hasOR : Boolean(settings.grokApiKey || hasOR);
+  return {
+    openrouter: { available: hasOR },
+    clis: {
+      mistral: { available: hasOR, enabled: Boolean((isGuest ? hasOR : settings.mistralEnabled) && hasOR) },
+      deepseek: { available: hasDS, enabled: Boolean((isGuest ? false : settings.deepseekEnabled) && hasDS), directKey: Boolean(!CLOUD_MODE && !isGuest && settings.deepseekApiKey) },
+      grok: { available: hasGK, enabled: Boolean((isGuest ? false : settings.grokEnabled) && hasGK), directKey: Boolean(!CLOUD_MODE && !isGuest && settings.grokApiKey) },
+      perplexity: { available: hasOR, enabled: Boolean((isGuest ? false : settings.perplexityEnabled) && hasOR) },
+      kimi: { available: hasOR, enabled: Boolean((isGuest ? false : settings.kimiEnabled) && hasOR) },
+      ergo: { available: hasOR, enabled: Boolean((isGuest ? false : settings.ergoEnabled) && hasOR) },
+    },
+    submodels: getEffectiveSubmodels(settings),
+    defaults: getEffectiveDefaults(settings),
+    secondaryModels: buildUserSecondaryPayload(reqUser, settings),
   };
 }
 
@@ -2852,6 +2949,254 @@ function mergeResendSettingsSync(curRaw, incRaw) {
   return incMs > curMs ? inc : cur;
 }
 
+function mergeSecondaryConfigsForSync(curRaw, incRaw) {
+  const cur = sanitizeUserSecondaryConfig(curRaw);
+  const inc = sanitizeUserSecondaryConfig(incRaw);
+
+  const mergedRemoved = { ...(cur.removedCustomAt || {}) };
+  for (const [mId, ts] of Object.entries(inc.removedCustomAt || {})) {
+    if (!mergedRemoved[mId] || toSyncEpochMs(ts) > toSyncEpochMs(mergedRemoved[mId])) {
+      mergedRemoved[mId] = ts;
+    }
+  }
+
+  const byId = new Map();
+  const ingestCustom = (list, isInc) => {
+    for (const item of (list || [])) {
+      if (!item || !item.modelId) continue;
+      const id = String(item.modelId).toLowerCase();
+      const prev = byId.get(id);
+      if (!prev) {
+        byId.set(id, { ...item, modelId: id });
+      } else {
+        const prevMs = toSyncEpochMs(prev.addedAt) || 1;
+        const nextMs = toSyncEpochMs(item.addedAt) || 1;
+        if (nextMs > prevMs || (isInc && nextMs === prevMs && (item.note || "").length > (prev.note || "").length)) {
+          byId.set(id, { ...prev, ...item, modelId: id, addedAt: nextMs >= prevMs ? (item.addedAt || prev.addedAt) : prev.addedAt });
+        }
+      }
+    }
+  };
+  ingestCustom(cur.custom, false);
+  ingestCustom(inc.custom, true);
+
+  const mergedCustom = [];
+  for (const [id, item] of byId.entries()) {
+    const addedMs = toSyncEpochMs(item.addedAt) || 1;
+    const removedMs = toSyncEpochMs(mergedRemoved[id]) || 0;
+    if (removedMs > addedMs) continue;
+    mergedCustom.push(item);
+    if (mergedCustom.length >= 12) break;
+  }
+
+  const mergedSavedCatalog = [
+    ...(cur.savedCatalog || []),
+    ...(inc.savedCatalog || []),
+    ...(cur.custom || []),
+    ...(inc.custom || []),
+  ];
+
+  const curPrefMs = toSyncEpochMs(cur.prefsUpdatedAt);
+  const incPrefMs = toSyncEpochMs(inc.prefsUpdatedAt);
+  const winnerPrefs = incPrefMs > curPrefMs ? inc : cur;
+  const loserPrefs = incPrefMs > curPrefMs ? cur : inc;
+  const hasAnyPrefTs = curPrefMs > 0 || incPrefMs > 0;
+
+  const hiddenBuiltin = hasAnyPrefTs
+    ? winnerPrefs.hiddenBuiltin
+    : Array.from(new Set([...(cur.hiddenBuiltin || []), ...(inc.hiddenBuiltin || [])]));
+  const disabledModels = hasAnyPrefTs
+    ? winnerPrefs.disabledModels
+    : Array.from(new Set([...(cur.disabledModels || []), ...(inc.disabledModels || [])]));
+  const selectedSubmodels = hasAnyPrefTs
+    ? { ...(loserPrefs.selectedSubmodels || {}), ...(winnerPrefs.selectedSubmodels || {}) }
+    : { ...(inc.selectedSubmodels || {}), ...(cur.selectedSubmodels || {}) };
+  const prefsUpdatedAt = incPrefMs > curPrefMs ? inc.prefsUpdatedAt : cur.prefsUpdatedAt;
+
+  return sanitizeUserSecondaryConfig({
+    hiddenBuiltin,
+    custom: mergedCustom,
+    savedCatalog: mergedSavedCatalog,
+    removedCustomAt: mergedRemoved,
+    disabledModels,
+    selectedSubmodels,
+    prefsUpdatedAt,
+  });
+}
+
+function buildModelsSyncPayload(settings, users, syncActor) {
+  const isGuestActor = Boolean(syncActor && syncActor.role === "guest");
+  if (isGuestActor && !syncActor.isLocalPeer) {
+    const guest = (users?.guests || []).find((g) =>
+      (syncActor.id && g.id === syncActor.id) ||
+      (syncActor.email && normSyncEmail(g.email) === normSyncEmail(syncActor.email))
+    );
+    return {
+      scope: "guest",
+      secondaryModels: sanitizeUserSecondaryConfig(guest?.secondaryModels),
+    };
+  }
+  if (isGuestActor && syncActor.isLocalPeer) {
+    return {
+      scope: "guest",
+      secondaryModels: sanitizeUserSecondaryConfig(settings?.secondaryModels),
+    };
+  }
+  return {
+    scope: "host",
+    secondaryModels: sanitizeUserSecondaryConfig(settings?.secondaryModels),
+    customSubmodels: sanitizeCustomSubmodels(settings?.customSubmodels),
+    removedSubmodelsAt: settings?.removedSubmodelsAt || {},
+    defaultSubmodels: sanitizeDefaultSubmodels(settings?.defaultSubmodels, settings?.customSubmodels),
+    defaultsUpdatedAt: settings?.defaultsUpdatedAt || "",
+    providerFlags: {
+      mistralEnabled: Boolean(settings?.mistralEnabled),
+      deepseekEnabled: Boolean(settings?.deepseekEnabled),
+      grokEnabled: Boolean(settings?.grokEnabled),
+      perplexityEnabled: Boolean(settings?.perplexityEnabled),
+      kimiEnabled: Boolean(settings?.kimiEnabled),
+      ergoEnabled: Boolean(settings?.ergoEnabled),
+      updatedAt: settings?.providerFlagsUpdatedAt || "",
+    },
+    openrouterApiKey: typeof settings?.openrouterApiKey === "string" ? settings.openrouterApiKey.trim() : "",
+    openrouterUpdatedAt: settings?.openrouterUpdatedAt || "",
+  };
+}
+
+function applyIncomingModelsSync(settings, users, incRaw, syncActor) {
+  if (!incRaw || typeof incRaw !== "object") return { settingsChanged: false, usersChanged: false };
+  const isGuestActor = Boolean(syncActor && syncActor.role === "guest");
+  if (isGuestActor && !syncActor.isLocalPeer) {
+    const guest = (users?.guests || []).find((g) =>
+      (syncActor.id && g.id === syncActor.id) ||
+      (syncActor.email && normSyncEmail(g.email) === normSyncEmail(syncActor.email))
+    );
+    if (!guest) return { settingsChanged: false, usersChanged: false };
+    const prevSec = JSON.stringify(sanitizeUserSecondaryConfig(guest.secondaryModels));
+    const mergedSec = mergeSecondaryConfigsForSync(guest.secondaryModels, incRaw.secondaryModels);
+    const usersChanged = prevSec !== JSON.stringify(mergedSec);
+    if (usersChanged) guest.secondaryModels = mergedSec;
+    return { settingsChanged: false, usersChanged };
+  }
+
+  const beforeJson = JSON.stringify({
+    sec: settings.secondaryModels,
+    cs: settings.customSubmodels,
+    rs: settings.removedSubmodelsAt,
+    ds: settings.defaultSubmodels,
+    du: settings.defaultsUpdatedAt,
+    or: settings.openrouterApiKey,
+    ou: settings.openrouterUpdatedAt,
+    pf: [settings.mistralEnabled, settings.deepseekEnabled, settings.grokEnabled, settings.perplexityEnabled, settings.kimiEnabled, settings.ergoEnabled, settings.providerFlagsUpdatedAt],
+    dm: settings.dismissedModelUpdateIds,
+  });
+
+  settings.secondaryModels = mergeSecondaryConfigsForSync(settings.secondaryModels, incRaw.secondaryModels);
+
+  if (!isGuestActor && incRaw.scope !== "guest") {
+    const mergedRemovedSubs = { ...(settings.removedSubmodelsAt || {}) };
+    if (incRaw.removedSubmodelsAt && typeof incRaw.removedSubmodelsAt === "object") {
+      for (const [rk, ts] of Object.entries(incRaw.removedSubmodelsAt)) {
+        if (typeof rk === "string" && rk.includes(":") && typeof ts === "string" && ts.trim()) {
+          if (!mergedRemovedSubs[rk] || toSyncEpochMs(ts) > toSyncEpochMs(mergedRemovedSubs[rk])) {
+            mergedRemovedSubs[rk] = ts.trim();
+          }
+        }
+      }
+    }
+    settings.removedSubmodelsAt = mergedRemovedSubs;
+
+    const curSubs = sanitizeCustomSubmodels(settings.customSubmodels);
+    const incSubs = sanitizeCustomSubmodels(incRaw.customSubmodels);
+    const providers = new Set([...Object.keys(curSubs), ...Object.keys(incSubs)]);
+    const nextCustomSubs = {};
+    const activeCustomOrIds = new Set();
+    for (const provider of providers) {
+      if (!SUBMODELS[provider]) continue;
+      const curT = curSubs[provider] || {};
+      const incT = incSubs[provider] || {};
+      const keys = new Set([...Object.keys(curT), ...Object.keys(incT)]);
+      const kept = {};
+      for (const k of keys) {
+        const a = curT[k];
+        const b = incT[k];
+        const aMs = toSyncEpochMs(a?.addedAt) || (a ? 1 : 0);
+        const bMs = toSyncEpochMs(b?.addedAt) || (b ? 1 : 0);
+        const addedMs = Math.max(aMs, bMs);
+        const removedMs = toSyncEpochMs(mergedRemovedSubs[`${provider}:${k}`]) || 0;
+        if (removedMs > addedMs) continue;
+        const chosen = bMs > aMs ? { ...(a || {}), ...b } : { ...(b || {}), ...(a || {}) };
+        kept[k] = chosen;
+        if (chosen.openrouterId) activeCustomOrIds.add(String(chosen.openrouterId));
+      }
+      if (Object.keys(kept).length > 0) nextCustomSubs[provider] = kept;
+    }
+    settings.customSubmodels = sanitizeCustomSubmodels(nextCustomSubs);
+
+    if (activeCustomOrIds.size > 0) {
+      const dSet = new Set(settings.dismissedModelUpdateIds || []);
+      for (const id of activeCustomOrIds) dSet.add(id);
+      settings.dismissedModelUpdateIds = Array.from(dSet);
+    }
+
+    const curDefMs = toSyncEpochMs(settings.defaultsUpdatedAt);
+    const incDefMs = toSyncEpochMs(incRaw.defaultsUpdatedAt);
+    const mergedDefsRaw = incDefMs > curDefMs
+      ? { ...(settings.defaultSubmodels || {}), ...(incRaw.defaultSubmodels || {}) }
+      : { ...(incRaw.defaultSubmodels || {}), ...(settings.defaultSubmodels || {}) };
+    settings.defaultSubmodels = sanitizeDefaultSubmodels(mergedDefsRaw, settings.customSubmodels);
+    if (incDefMs > curDefMs) settings.defaultsUpdatedAt = incRaw.defaultsUpdatedAt;
+
+    const incOrKey = typeof incRaw.openrouterApiKey === "string" ? incRaw.openrouterApiKey.trim() : "";
+    const curOrKey = typeof settings.openrouterApiKey === "string" ? settings.openrouterApiKey.trim() : "";
+    const curOrMs = toSyncEpochMs(settings.openrouterUpdatedAt);
+    const incOrMs = toSyncEpochMs(incRaw.openrouterUpdatedAt);
+    if (incOrKey && (!curOrKey || incOrMs > curOrMs)) {
+      settings.openrouterApiKey = incOrKey;
+      if (incRaw.openrouterUpdatedAt) settings.openrouterUpdatedAt = incRaw.openrouterUpdatedAt;
+    }
+
+    if (incRaw.providerFlags && typeof incRaw.providerFlags === "object") {
+      const pf = incRaw.providerFlags;
+      const curPfMs = toSyncEpochMs(settings.providerFlagsUpdatedAt);
+      const incPfMs = toSyncEpochMs(pf.updatedAt);
+      const hasOR = Boolean(settings.openrouterApiKey);
+      const hasDS = Boolean((!CLOUD_MODE && settings.deepseekApiKey) || hasOR);
+      const hasGK = Boolean((!CLOUD_MODE && settings.grokApiKey) || hasOR);
+      if (curPfMs === 0 && incPfMs === 0) {
+        settings.mistralEnabled = Boolean((settings.mistralEnabled || pf.mistralEnabled) && hasOR);
+        settings.deepseekEnabled = Boolean((settings.deepseekEnabled || pf.deepseekEnabled) && hasDS);
+        settings.grokEnabled = Boolean((settings.grokEnabled || pf.grokEnabled) && hasGK);
+        settings.perplexityEnabled = Boolean((settings.perplexityEnabled || pf.perplexityEnabled) && hasOR);
+        settings.kimiEnabled = Boolean((settings.kimiEnabled || pf.kimiEnabled) && hasOR);
+        settings.ergoEnabled = Boolean((settings.ergoEnabled || pf.ergoEnabled) && hasOR);
+      } else if (incPfMs > curPfMs) {
+        settings.mistralEnabled = Boolean(pf.mistralEnabled && hasOR);
+        settings.deepseekEnabled = Boolean(pf.deepseekEnabled && hasDS);
+        settings.grokEnabled = Boolean(pf.grokEnabled && hasGK);
+        settings.perplexityEnabled = Boolean(pf.perplexityEnabled && hasOR);
+        settings.kimiEnabled = Boolean(pf.kimiEnabled && hasOR);
+        settings.ergoEnabled = Boolean(pf.ergoEnabled && hasOR);
+        settings.providerFlagsUpdatedAt = pf.updatedAt || "";
+      }
+    }
+    modelUpdatesCache = { checkedAt: 0, payload: null };
+  }
+
+  const afterJson = JSON.stringify({
+    sec: settings.secondaryModels,
+    cs: settings.customSubmodels,
+    rs: settings.removedSubmodelsAt,
+    ds: settings.defaultSubmodels,
+    du: settings.defaultsUpdatedAt,
+    or: settings.openrouterApiKey,
+    ou: settings.openrouterUpdatedAt,
+    pf: [settings.mistralEnabled, settings.deepseekEnabled, settings.grokEnabled, settings.perplexityEnabled, settings.kimiEnabled, settings.ergoEnabled, settings.providerFlagsUpdatedAt],
+    dm: settings.dismissedModelUpdateIds,
+  });
+  return { settingsChanged: beforeJson !== afterJson, usersChanged: false };
+}
+
 async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
   if (CLOUD_MODE) return { ok: false, error: "Only available in Local Version." };
   if (cloudSyncInFlight && !force) return cloudSyncInFlight;
@@ -2873,6 +3218,7 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
       };
       const localInvitesSync = buildInvitesSyncPayload(localUsers, localSyncActor);
       const localResendSync = localSyncActor.role === "host" ? sanitizeResendSyncObj(settings.resend) : null;
+      const localModelsSync = buildModelsSyncPayload(settings, localUsers, localSyncActor);
       const resp = await postCloudJson(
         `${cs.cloudUrl}/api/sync/merge`,
         { Authorization: `Bearer ${cs.token}` },
@@ -2880,6 +3226,7 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
           email: cs.email,
           store: localStore,
           invitesSync: localInvitesSync,
+          modelsSync: localModelsSync,
           ...(localResendSync ? { resendSync: localResendSync } : {}),
           client: "local",
           reason,
@@ -2905,27 +3252,33 @@ async function runLocalCloudSync({ force = false, reason = "auto" } = {}) {
         saveStore(finalStore, null, { skipSyncTrigger: true });
       }
       let usersChanged = false;
+      const freshUsers = loadUsers();
       if (data.invitesSync && typeof data.invitesSync === "object") {
-        const freshUsers = loadUsers();
         usersChanged = mergeInvitesSyncIntoUsers(freshUsers, data.invitesSync, localSyncActor);
         if (usersChanged) {
           saveUsers(freshUsers, { skipSyncTrigger: true });
         }
       }
-      const changed = storeChanged || usersChanged;
       const syncedAt = data.syncedAt || new Date().toISOString();
       const latestSettings = loadSettings();
+      let modelsChanged = false;
+      if (data.modelsSync && typeof data.modelsSync === "object") {
+        const mRes = applyIncomingModelsSync(latestSettings, freshUsers, data.modelsSync, localSyncActor);
+        modelsChanged = Boolean(mRes.settingsChanged || mRes.usersChanged);
+        if (mRes.usersChanged) saveUsers(freshUsers, { skipSyncTrigger: true });
+      }
       if (localSyncActor.role === "host" && data.resendSync) {
         const mergedResend = mergeResendSettingsSync(latestSettings.resend, data.resendSync);
         if (mergedResend) latestSettings.resend = mergedResend;
       }
+      const changed = storeChanged || usersChanged || modelsChanged;
       latestSettings.cloudSync = {
         ...sanitizeCloudSync(latestSettings.cloudSync),
         lastSyncAt: syncedAt,
         lastError: "",
       };
       saveSettings(latestSettings);
-      return { ok: true, syncedAt, changed, usersChanged, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
+      return { ok: true, syncedAt, changed, usersChanged, modelsChanged, cloudSync: summarizeCloudSync(latestSettings.cloudSync) };
     } catch (err) {
       const detail = (err && (err.code || (err.cause && err.cause.code) || err.message)) || "network error";
       const errMsg = `Could not reach Cloud Version: ${detail}`;
@@ -11848,15 +12201,27 @@ const server = http.createServer(async (req, res) => {
           saveUsers(cloudUsers, { skipSyncTrigger: true });
         }
       }
+      const cloudSettings = loadSettings();
+      let cloudSettingsDirty = false;
+      if (body.modelsSync && typeof body.modelsSync === "object" && (!reqUser || reqUser.role === "host" || reqUser.role === "guest")) {
+        const mRes = applyIncomingModelsSync(cloudSettings, cloudUsers, body.modelsSync, cloudActor);
+        if (mRes.settingsChanged) cloudSettingsDirty = true;
+        if (mRes.usersChanged) saveUsers(cloudUsers, { skipSyncTrigger: true });
+      }
       let mergedResendSync = null;
       if (cloudActor.role === "host") {
-        const cloudSettings = loadSettings();
         mergedResendSync = mergeResendSettingsSync(cloudSettings.resend, body.resendSync);
         if (mergedResendSync && JSON.stringify(cloudSettings.resend || null) !== JSON.stringify(mergedResendSync)) {
           cloudSettings.resend = mergedResendSync;
-          saveSettings(cloudSettings);
+          cloudSettingsDirty = true;
         }
       }
+      if (cloudSettingsDirty) {
+        saveSettings(cloudSettings);
+      }
+      const mergedModelsSync = (!reqUser || reqUser.role === "host" || reqUser.role === "guest")
+        ? buildModelsSyncPayload(cloudSettings, cloudUsers, cloudActor)
+        : null;
       const mergedInvitesSync = (!reqUser || reqUser.role === "host" || reqUser.role === "guest")
         ? buildInvitesSyncPayload(cloudUsers, cloudActor)
         : null;
@@ -11866,6 +12231,7 @@ const server = http.createServer(async (req, res) => {
         syncedAt: new Date().toISOString(),
         store: merged,
         ...(mergedInvitesSync ? { invitesSync: mergedInvitesSync } : {}),
+        ...(mergedModelsSync ? { modelsSync: mergedModelsSync } : {}),
         ...(mergedResendSync ? { resendSync: mergedResendSync } : {}),
       });
       return;
@@ -11919,11 +12285,13 @@ const server = http.createServer(async (req, res) => {
         const syncResult = await runLocalCloudSync({ force: true, reason: "connect" });
         const store = loadStore(null);
         const syncedUsers = loadUsers();
+        const postSyncSettings = loadSettings();
         sendJson(res, 200, {
           ok: true,
           syncOk: Boolean(syncResult && syncResult.ok),
           syncError: syncResult && !syncResult.ok ? syncResult.error : "",
-          cloudSync: summarizeCloudSync(loadSettings().cloudSync),
+          cloudSync: summarizeCloudSync(postSyncSettings.cloudSync),
+          modelsState: buildLiveModelsSnapshot(reqUser, postSyncSettings),
           projects: store.projects,
           chats: summarizeChats(store.chats),
           archiveFolders: store.archiveFolders || [],
@@ -11943,10 +12311,12 @@ const server = http.createServer(async (req, res) => {
       const syncResult = await runLocalCloudSync({ force: true, reason: "manual" });
       const store = loadStore(null);
       const syncedUsers = loadUsers();
+      const postSyncSettings = loadSettings();
       sendJson(res, syncResult.ok ? 200 : 502, {
         ok: Boolean(syncResult.ok),
         error: syncResult.ok ? "" : (syncResult.error || "Sync failed."),
-        cloudSync: summarizeCloudSync(loadSettings().cloudSync),
+        cloudSync: summarizeCloudSync(postSyncSettings.cloudSync),
+        modelsState: buildLiveModelsSnapshot(reqUser, postSyncSettings),
         projects: store.projects,
         chats: summarizeChats(store.chats),
         archiveFolders: store.archiveFolders || [],
@@ -12380,6 +12750,7 @@ const server = http.createServer(async (req, res) => {
           } else {
             key = slugifyModelKey(id);
             label = cleanModelShortLabel(item?.name || item?.shortLabel || id, id);
+            const nowAdoptIso = new Date().toISOString();
             if (!settings.customSubmodels[provider] || typeof settings.customSubmodels[provider] !== "object") {
               settings.customSubmodels[provider] = {};
             }
@@ -12387,11 +12758,16 @@ const server = http.createServer(async (req, res) => {
               cliArg: id.split("/")[1] || id,
               openrouterId: id,
               label,
+              addedAt: nowAdoptIso,
             };
+            if (settings.removedSubmodelsAt && settings.removedSubmodelsAt[`${provider}:${key}`]) {
+              delete settings.removedSubmodelsAt[`${provider}:${key}`];
+            }
           }
           const makeDefault = item?.setAsDefault === true || globalSetAsDefault;
           if (makeDefault) {
             settings.defaultSubmodels[provider] = key;
+            settings.defaultsUpdatedAt = new Date().toISOString();
             if (!defaultChangedProviders.includes(provider)) defaultChangedProviders.push(provider);
           }
           dismissedSet.add(id);
@@ -12399,6 +12775,7 @@ const server = http.createServer(async (req, res) => {
         }
         settings.dismissedModelUpdateIds = Array.from(dismissedSet);
         saveSettings(settings);
+        if (!CLOUD_MODE) scheduleLocalCloudSync("models", 1200);
         modelUpdatesCache = { checkedAt: 0, payload: null };
         sendJson(res, 200, {
           ok: true,
@@ -12429,7 +12806,9 @@ const server = http.createServer(async (req, res) => {
           sendJson(res, 400, { error: "Submodel is not in this provider lineup yet." });
           return;
         }
+        settings.defaultsUpdatedAt = new Date().toISOString();
         saveSettings(settings);
+        if (!CLOUD_MODE) scheduleLocalCloudSync("models", 1200);
         modelUpdatesCache = { checkedAt: 0, payload: null };
         sendJson(res, 200, {
           ok: true,
@@ -12451,23 +12830,31 @@ const server = http.createServer(async (req, res) => {
         }
         const settings = loadSettings();
         const defaultChangedProviders = [];
+        const nowRemIso = new Date().toISOString();
         if (settings.customSubmodels?.[provider] && settings.customSubmodels[provider][key]) {
           const removedOrId = settings.customSubmodels[provider][key]?.openrouterId || id;
           delete settings.customSubmodels[provider][key];
           if (Object.keys(settings.customSubmodels[provider]).length === 0) {
             delete settings.customSubmodels[provider];
           }
+          if (!settings.removedSubmodelsAt || typeof settings.removedSubmodelsAt !== "object") {
+            settings.removedSubmodelsAt = {};
+          }
+          settings.removedSubmodelsAt[`${provider}:${key}`] = nowRemIso;
           if (removedOrId) {
+            // Return removed model to former potential status rather than blacklisting it
             const dismissedSet = new Set(settings.dismissedModelUpdateIds || []);
-            dismissedSet.add(removedOrId);
+            dismissedSet.delete(removedOrId);
             settings.dismissedModelUpdateIds = Array.from(dismissedSet);
           }
         }
         if (settings.defaultSubmodels?.[provider] === key) {
           delete settings.defaultSubmodels[provider];
+          settings.defaultsUpdatedAt = nowRemIso;
           defaultChangedProviders.push(provider);
         }
         saveSettings(settings);
+        if (!CLOUD_MODE) scheduleLocalCloudSync("models", 1200);
         modelUpdatesCache = { checkedAt: 0, payload: null };
         sendJson(res, 200, {
           ok: true,
@@ -12852,6 +13239,7 @@ const server = http.createServer(async (req, res) => {
         const settings = loadSettings();
         const cfg = getUserSecondaryConfig(reqUser, settings);
         const action = String(body.action || "").trim();
+        const nowIso = new Date().toISOString();
         if (action === "toggle_builtin") {
           const key = String(body.key || "").trim();
           if (!BUILTIN_SECONDARY_KEYS.includes(key)) {
@@ -12861,7 +13249,7 @@ const server = http.createServer(async (req, res) => {
           const hide = Boolean(body.hidden);
           const set = new Set(cfg.hiddenBuiltin);
           if (hide) set.add(key); else set.delete(key);
-          saveUserSecondaryConfig(reqUser, { ...cfg, hiddenBuiltin: Array.from(set) });
+          saveUserSecondaryConfig(reqUser, { ...cfg, hiddenBuiltin: Array.from(set), prefsUpdatedAt: nowIso });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
@@ -12879,13 +13267,33 @@ const server = http.createServer(async (req, res) => {
             sendJson(res, 400, { error: "That secondary model is already in your lineup." });
             return;
           }
-          saveUserSecondaryConfig(reqUser, { ...cfg, custom: [...cfg.custom, check.item] });
+          const nextRemoved = { ...(cfg.removedCustomAt || {}) };
+          delete nextRemoved[check.item.modelId];
+          const nextSavedCatalog = [...(cfg.savedCatalog || []), { modelId: check.item.modelId, label: check.item.label, note: check.item.note }];
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            custom: [...cfg.custom, { ...check.item, addedAt: nowIso }],
+            savedCatalog: nextSavedCatalog,
+            removedCustomAt: nextRemoved,
+          });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
         if (action === "remove_custom") {
           const key = String(body.key || "").trim();
-          saveUserSecondaryConfig(reqUser, { ...cfg, custom: cfg.custom.filter((c) => c.key !== key) });
+          const removedItem = cfg.custom.find((c) => c.key === key);
+          const nextRemoved = { ...(cfg.removedCustomAt || {}) };
+          const nextSavedCatalog = [...(cfg.savedCatalog || [])];
+          if (removedItem && removedItem.modelId) {
+            nextRemoved[removedItem.modelId] = nowIso;
+            nextSavedCatalog.push({ modelId: removedItem.modelId, label: removedItem.label, note: removedItem.note });
+          }
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            custom: cfg.custom.filter((c) => c.key !== key),
+            savedCatalog: nextSavedCatalog,
+            removedCustomAt: nextRemoved,
+          });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
@@ -12901,12 +13309,38 @@ const server = http.createServer(async (req, res) => {
               nextDisabled.push(k);
             }
           }
-          saveUserSecondaryConfig(reqUser, { ...cfg, disabledModels: nextDisabled });
+          const nextSelectedSubs = { ...(cfg.selectedSubmodels || {}) };
+          if (body.selectedSubmodels && typeof body.selectedSubmodels === "object") {
+            for (const [pKey, subVal] of Object.entries(body.selectedSubmodels)) {
+              if (BUILTIN_MODEL_KEYS.has(pKey) && typeof subVal === "string" && subVal.trim()) {
+                nextSelectedSubs[pKey] = subVal.trim().slice(0, 80);
+              }
+            }
+          }
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            disabledModels: nextDisabled,
+            selectedSubmodels: nextSelectedSubs,
+            prefsUpdatedAt: nowIso,
+          });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
         if (action === "reset") {
-          saveUserSecondaryConfig(reqUser, { hiddenBuiltin: [], custom: [], disabledModels: cfg.disabledModels || [] });
+          const nextRemoved = { ...(cfg.removedCustomAt || {}) };
+          const nextSavedCatalog = [...(cfg.savedCatalog || []), ...(cfg.custom || [])];
+          for (const item of (cfg.custom || [])) {
+            if (item && item.modelId) nextRemoved[item.modelId] = nowIso;
+          }
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            hiddenBuiltin: [],
+            custom: [],
+            savedCatalog: nextSavedCatalog,
+            removedCustomAt: nextRemoved,
+            disabledModels: cfg.disabledModels || [],
+            prefsUpdatedAt: nowIso,
+          });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
@@ -12923,13 +13357,16 @@ const server = http.createServer(async (req, res) => {
       const provider = url.pathname.slice("/api/settings/".length);
       const body = await readBody(req);
       const settings = loadSettings();
+      const nowSetIso = new Date().toISOString();
 
       if (provider === "openrouter") {
         if (typeof body.apiKey === "string") {
           const hadKey = Boolean(settings.openrouterApiKey);
           settings.openrouterApiKey = body.apiKey.trim();
+          settings.openrouterUpdatedAt = nowSetIso;
           if (settings.openrouterApiKey && !hadKey) {
             settings.mistralEnabled = true;
+            settings.providerFlagsUpdatedAt = nowSetIso;
           }
           if (!settings.openrouterApiKey) {
             settings.mistralEnabled = false;
@@ -12938,6 +13375,7 @@ const server = http.createServer(async (req, res) => {
             settings.ergoEnabled = false;
             if (CLOUD_MODE || !settings.deepseekApiKey) settings.deepseekEnabled = false;
             if (CLOUD_MODE || !settings.grokApiKey) settings.grokEnabled = false;
+            settings.providerFlagsUpdatedAt = nowSetIso;
           }
         }
       } else if (provider === "deepseek") {
@@ -12945,22 +13383,27 @@ const server = http.createServer(async (req, res) => {
           settings.deepseekApiKey = body.apiKey.trim();
           if (settings.deepseekApiKey && !("enabled" in body)) settings.deepseekEnabled = true;
           if (!settings.deepseekApiKey && !settings.openrouterApiKey) settings.deepseekEnabled = false;
+          settings.providerFlagsUpdatedAt = nowSetIso;
         }
         if (typeof body.enabled === "boolean") {
           settings.deepseekEnabled = body.enabled && Boolean((!CLOUD_MODE && settings.deepseekApiKey) || settings.openrouterApiKey);
+          settings.providerFlagsUpdatedAt = nowSetIso;
         }
       } else if (provider === "grok") {
         if (!CLOUD_MODE && typeof body.apiKey === "string") {
           settings.grokApiKey = body.apiKey.trim();
           if (settings.grokApiKey && !("enabled" in body)) settings.grokEnabled = true;
           if (!settings.grokApiKey && !settings.openrouterApiKey) settings.grokEnabled = false;
+          settings.providerFlagsUpdatedAt = nowSetIso;
         }
         if (typeof body.enabled === "boolean") {
           settings.grokEnabled = body.enabled && Boolean((!CLOUD_MODE && settings.grokApiKey) || settings.openrouterApiKey);
+          settings.providerFlagsUpdatedAt = nowSetIso;
         }
       } else if (provider === "mistral" || provider === "perplexity" || provider === "kimi" || provider === "ergo") {
         if (typeof body.enabled === "boolean") {
           settings[`${provider}Enabled`] = body.enabled && Boolean(settings.openrouterApiKey);
+          settings.providerFlagsUpdatedAt = nowSetIso;
         }
       } else {
         sendJson(res, 404, { error: "Unknown provider" });
@@ -12968,6 +13411,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       saveSettings(settings);
+      if (!CLOUD_MODE) scheduleLocalCloudSync("models", 1200);
       const hasOR = Boolean(settings.openrouterApiKey);
       const hasDS = CLOUD_MODE ? hasOR : Boolean(settings.deepseekApiKey || hasOR);
       const hasGK = CLOUD_MODE ? hasOR : Boolean(settings.grokApiKey || hasOR);
@@ -13146,10 +13590,12 @@ const server = http.createServer(async (req, res) => {
                 .map(summarizeGuestForHost),
               welcomeInvites: listWelcomeInvitesForUser(usersSnapshot, reqUser),
             };
+      const freshSettingsForChats = loadSettings();
       sendJson(res, 200, {
         projects: store.projects,
         chats: summarizeChats(store.chats),
         archiveFolders: store.archiveFolders || [],
+        modelsState: buildLiveModelsSnapshot(reqUser, freshSettingsForChats),
         ...invitePayload,
       });
       return;
