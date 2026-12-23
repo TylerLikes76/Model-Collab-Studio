@@ -403,6 +403,20 @@
     .opt-reset-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 8px; cursor: pointer; }
     .opt-reset-btn:hover { color: var(--danger); border-color: var(--danger); }
     .mode-pill-ico { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1.5px; display: inline-block; flex-shrink: 0; }
+    .red-team-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    .red-team-bar.hidden { display: none !important; }
+    .red-team-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; text-transform: uppercase; flex-shrink: 0; }
+    .red-team-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 1; }
+    .red-team-chip { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease; }
+    .red-team-chip:hover { color: var(--text); border-color: var(--accent); }
+    .red-team-chip.active { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 700; }
+    .red-team-hint { font-size: 11px; color: var(--muted); font-style: italic; white-space: nowrap; }
+    .tertiary-heading-toggle { appearance: none; border: none; background: transparent; padding: 0; margin: 0; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: inherit; font: inherit; }
+    .tertiary-heading-toggle:hover .models-heading { color: var(--text); }
+    .tertiary-chev { font-size: 10px; color: var(--muted); transition: transform 0.15s ease; display: inline-block; }
+    .tertiary-heading-toggle.open .tertiary-chev { transform: rotate(90deg); }
+    .tertiary-count-pill { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
+    .tertiary-count-pill.has-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .streamline-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
     .streamline-bar.hidden { display: none; }
     .streamline-bar-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -953,85 +967,7 @@
       accent-color: #5f748e;
       cursor: pointer;
     }
-    .grok-stance-qbtn {
-      width: 15px;
-      height: 15px;
-      padding: 0;
-      margin-left: -2px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--muted);
-      font-size: 9.5px;
-      font-weight: 700;
-      line-height: 1;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      opacity: 0.78;
-      transition: opacity 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
-    }
-    .grok-stance-qbtn:hover,
-    .grok-stance-qbtn.is-open {
-      opacity: 1;
-      border-color: #b7b1a4;
-      color: var(--text);
-      background: var(--muted-bg);
-    }
-    html[data-theme="midnight"] .grok-stance-qbtn:hover,
-    html[data-theme="obsidian"] .grok-stance-qbtn:hover,
-    html[data-theme="midnight"] .grok-stance-qbtn.is-open,
-    html[data-theme="obsidian"] .grok-stance-qbtn.is-open {
-      border-color: var(--accent);
-      color: var(--text);
-      background: var(--muted-bg);
-    }
-    .grok-stance-qbtn.is-armed,
-    .grok-stance-qbtn.is-armed:hover {
-      opacity: 1;
-      border-color: var(--accent);
-      background: var(--accent-soft);
-      color: var(--accent);
-    }
-    @keyframes grokStanceReveal {
-      from { opacity: 0; transform: translateY(-2px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-    .grok-stance-row {
-      display: flex;
-      align-items: flex-start;
-      gap: 7px;
-      margin: -1px 0 2px 6px;
-      padding: 4px 8px 4px 9px;
-      border-left: 2px solid var(--border);
-      border-radius: 0 7px 7px 0;
-      font-size: 11px;
-      line-height: 1.32;
-      font-weight: 500;
-      color: var(--muted);
-      cursor: pointer;
-      user-select: none;
-      animation: grokStanceReveal 0.14s ease-out;
-      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-    }
-    .grok-stance-row:hover {
-      color: var(--text);
-      border-left-color: #b7b1a4;
-      background: rgba(127, 127, 127, 0.06);
-    }
-    .grok-stance-row.active {
-      color: var(--accent);
-      border-left-color: var(--accent);
-      background: var(--accent-soft);
-      font-weight: 600;
-    }
-    .grok-stance-row .model-check {
-      margin-top: 1.5px;
-      flex-shrink: 0;
-      accent-color: var(--accent);
-    }
+
     .or-btn {
       display: flex;
       align-items: center;
@@ -6521,6 +6457,7 @@
         transform: rotate(180deg);
       }
       .composer.reading-collapsed:not(.mobile-opts-open) .mode-pills,
+      .composer.reading-collapsed:not(.mobile-opts-open) .red-team-bar,
       .composer.reading-collapsed:not(.mobile-opts-open) .games-bar,
       .composer.reading-collapsed:not(.mobile-opts-open) .streamline-bar {
         display: none !important;
@@ -7215,7 +7152,7 @@
               </button>
             </div>
           </div>
-          <div class="welcome-film-caption"><span class="welcome-film-caption-inner" id="welcomeFilmCaption">Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. <span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span> convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.</span></div>
+          <div class="welcome-film-caption"><span class="welcome-film-caption-inner" id="welcomeFilmCaption">Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. <span class="mc-app-wordmark" style="font-size:0.93em;">Model Collab Studio</span> convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.</span></div>
           <div class="welcome-film-controls">
             <div class="welcome-film-transport-row">
               <button type="button" class="welcome-ctl-btn" id="welcomeFilmPlayBtn" title="Play or pause film">
@@ -7346,15 +7283,15 @@
               <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v8"/><path d="M10.5 7L5.8 15.6"/><path d="M13.5 7l4.7 8.6"/></svg>
             </div>
             <h3 class="welcome-folio-title">Director Synthesis &amp; Raw Dissents</h3>
-            <p class="welcome-folio-desc">Run <strong>Gemini</strong>, <strong>ChatGPT</strong>, and <strong>Claude</strong> alongside <strong>DeepSeek</strong>, <strong>Grok</strong>, <strong>Perplexity</strong>, <strong>Mistral</strong>, <strong>Kimi</strong>, and <strong>Amazon Ergo</strong> in parallel. Your chosen Director composes one unified brief while keeping every model’s unedited reply card intact below.</p>
+            <p class="welcome-folio-desc">Run <strong>Gemini</strong>, <strong>ChatGPT</strong>, and <strong>Claude</strong> alongside active Secondary specialists (<strong>Qwen</strong>, <strong>Kimi</strong>, <strong>Perplexity</strong>) and six on-demand Tertiary specialists (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, <strong>GLM</strong>). Your chosen Director composes one unified brief while keeping every model’s unedited reply card intact below.</p>
           </article>
           <article class="welcome-folio-card">
             <div class="welcome-folio-head">
               <span class="welcome-folio-numeral">II.</span>
               <svg class="welcome-folio-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M12 12l8-4.5"/><path d="M12 12v9"/><path d="M12 12L4 7.5"/></svg>
             </div>
-            <h3 class="welcome-folio-title">Contrarian Red-Teaming &amp; Triangulation</h3>
-            <p class="welcome-folio-desc"><strong>Grok</strong> pressure-tests consensus blind spots and social-media counterarguments (with a subtle toggle when you want its natural voice), <strong>Perplexity</strong> grounds claims in live web sources, and rival architectures expose hallucinations immediately.</p>
+            <h3 class="welcome-folio-title">Innate Red-Teaming &amp; Triangulation</h3>
+            <p class="welcome-folio-desc">In Synthesis mode, an innate <strong>Red Team</strong> selector designates one or two models (whether <strong>Grok</strong>, <strong>DeepSeek</strong>, <strong>Mistral</strong>, or another peer) as a legalized scoffer against consensus blind spots, while <strong>Perplexity</strong> grounds claims in live web sources.</p>
           </article>
           <article class="welcome-folio-card">
             <div class="welcome-folio-head">
@@ -7392,7 +7329,7 @@
       </section>
 
       <section class="welcome-folio-section" aria-label="Primary Directors versus Customizable Secondary Models">
-        <div class="welcome-section-divider"><span>✦ &nbsp; Primary Directors vs. Infinite Custom Secondary Models &nbsp; ✦</span></div>
+        <div class="welcome-section-divider"><span>✦ &nbsp; 3 Primary Directors · 3 Active Secondaries · 6 On-Demand Tertiaries &nbsp; ✦</span></div>
         <div class="welcome-diptych-grid">
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Fixed Ensemble Core · The Only Directors</span>
@@ -7405,19 +7342,20 @@
             </div>
           </article>
           <article class="welcome-diptych-card">
-            <span class="welcome-diptych-kicker">Infinitely Customizable Specialists · 300+ OpenRouter Models</span>
-            <h3 class="welcome-diptych-title">Six Built-In Secondary Models — Plus Any Model You Choose</h3>
-            <p class="welcome-diptych-desc">Joining the process afterwards around the three Primary models, Secondary specialists contribute targeted analysis, live citations, and contrarian pushback without replacing your chosen Director — making them <strong>infinitely customizable</strong> inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>. Toggle the six built-in specialists on or off per prompt, swap submodels, or add <strong>Qwen 4</strong>, <strong>Meta Muse</strong>, <strong>Gemma 4</strong>, <strong>Nemotron 3.5</strong>, <strong>Cohere Command A+</strong>, <strong>Z.ai GLM 5.3</strong>, <strong>MiniMax M3</strong>, and hundreds of current OpenRouter architectures in seconds.</p>
-            <div class="welcome-chip-cloud" aria-label="Built-in and Custom Secondary Models">
-              <span class="welcome-chip-pill">DeepSeek</span>
-              <span class="welcome-chip-pill">Grok</span>
-              <span class="welcome-chip-pill">Perplexity</span>
-              <span class="welcome-chip-pill">Mistral</span>
+            <span class="welcome-diptych-kicker">Fluid 3 + 6 Specialist Hierarchy · 300+ OpenRouter Models</span>
+            <h3 class="welcome-diptych-title">Three Secondary &amp; Six Tertiary Specialists — Plus Reserve Pool</h3>
+            <p class="welcome-diptych-desc">Three top-value <strong>Secondary Models</strong> (<strong>Qwen</strong>, <strong>Kimi</strong>, and <strong>Perplexity</strong>) join every prompt by default, while six collapsible <strong>Tertiary Models</strong> (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, and <strong>GLM</strong>) stand ready on demand with identical specialist behavior when switched on. Promote, demote, or swap any model from the Reserve Pool (<strong>Gemma</strong>, <strong>Nemotron</strong>, <strong>Cohere</strong>, <strong>Nova</strong>, <strong>Llama</strong>, <strong>Ergo</strong>, or any OpenRouter slug) inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>.</p>
+            <div class="welcome-chip-cloud" aria-label="Secondary, Tertiary, and Reserve Pool Models">
+              <span class="welcome-chip-pill">Qwen</span>
               <span class="welcome-chip-pill">Kimi</span>
-              <span class="welcome-chip-pill">Amazon Ergo</span>
-              <span class="welcome-chip-pill custom-pill">+ Qwen 4 Max</span>
-              <span class="welcome-chip-pill custom-pill">+ Meta Muse Wonder</span>
-              <span class="welcome-chip-pill custom-pill">+ Gemma 4 · Nemotron 3.5 · GLM 5.3 · 300+ More</span>
+              <span class="welcome-chip-pill">Perplexity</span>
+              <span class="welcome-chip-pill">Grok</span>
+              <span class="welcome-chip-pill">Mistral</span>
+              <span class="welcome-chip-pill">Muse</span>
+              <span class="welcome-chip-pill">MiniMax</span>
+              <span class="welcome-chip-pill">DeepSeek</span>
+              <span class="welcome-chip-pill">GLM</span>
+              <span class="welcome-chip-pill custom-pill">+ Gemma · Nemotron · Cohere · Nova · Llama · Ergo · 300+ More</span>
             </div>
           </article>
         </div>
@@ -8111,63 +8049,69 @@
       </div>
       <div class="models-heading-row">
         <div class="models-heading" style="margin-top:0;">Secondary Models</div>
-        <button type="button" class="models-customize-link" id="sidebarCustomizeSecBtn" title="Add or remove Secondary Models in your Control Panel">Customize</button>
+        <button type="button" class="models-customize-link" id="sidebarCustomizeSecBtn" title="Promote, demote, add, or swap Secondary &amp; Tertiary Models in your Control Panel">Customize</button>
       </div>
-      <div class="model-row" data-builtin-sec="mistral">
-        <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
-        <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
-          <option value="large-4" selected>Large 4 (default)</option>
-          <option value="5-flash">5 Flash</option>
-          <option value="disabled">Mistral off</option>
-        </select>
+      <div id="secondaryModelsDockRows"></div>
+      <div class="models-heading-row" id="tertiaryModelsHeadingRow" style="margin-top:6px;">
+        <button type="button" class="tertiary-heading-toggle" id="tertiaryModelsToggleBtn" aria-expanded="false" aria-controls="tertiaryModelsDockRows" title="Show or hide Tertiary Models (behave identically to Secondary Models when turned on)">
+          <span class="tertiary-chev" aria-hidden="true">&#9656;</span>
+          <span class="models-heading" style="margin-top:0;">Tertiary Models</span>
+          <span class="tertiary-count-pill" id="tertiaryActiveCountPill">0/6</span>
+        </button>
       </div>
-      <div class="model-row" data-builtin-sec="deepseek">
-        <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (independent deep-reasoning &amp; analytical perspective)"><span class="dot"></span>DeepSeek</span>
-        <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
-          <option value="v4-pro" selected>V4 Pro (default)</option>
-          <option value="v4-flash">V4.1 Flash</option>
-          <option value="disabled">DeepSeek off</option>
-        </select>
-        <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key" aria-label="Optional direct DeepSeek API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
+      <div id="tertiaryModelsDockRows" class="hidden"></div>
+      <div id="builtinSecondaryStash" class="hidden">
+        <div class="model-row" data-builtin-sec="mistral">
+          <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
+          <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
+            <option value="5-flash" selected>5 Flash (default)</option>
+            <option value="large-4">Large 4</option>
+            <option value="disabled">Mistral off</option>
+          </select>
+        </div>
+        <div class="model-row" data-builtin-sec="deepseek">
+          <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (independent deep-reasoning &amp; analytical perspective)"><span class="dot"></span>DeepSeek</span>
+          <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
+            <option value="v4-pro" selected>V4 Pro (default)</option>
+            <option value="v4-flash">V4.1 Flash</option>
+            <option value="disabled">DeepSeek off</option>
+          </select>
+          <button class="key-btn" id="deepseekKeyBtn" title="Optional direct DeepSeek API key" aria-label="Optional direct DeepSeek API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
+        </div>
+        <div class="model-row" data-builtin-sec="grok">
+          <span class="model-label" id="dockGrokHead" title="Grok (unvarnished analytical judgment &amp; public-discourse lens)"><span class="dot"></span>Grok</span>
+          <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
+            <option value="grok-4.7" selected>4.7 (default)</option>
+            <option value="grok-4.3">4.3</option>
+            <option value="disabled">Grok off</option>
+          </select>
+          <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key" aria-label="Optional direct Grok (xAI) API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
+        </div>
+        <div class="model-row" data-builtin-sec="perplexity">
+          <span class="model-label" id="dockPerplexityHead" title="Perplexity (multi-step live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
+          <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
+            <option value="sonar-pro-search" selected>Sonar Pro Search (default)</option>
+            <option value="sonar">Sonar</option>
+            <option value="disabled">Perplexity off</option>
+          </select>
+        </div>
+        <div class="model-row" data-builtin-sec="kimi">
+          <span class="model-label" id="dockKimiHead" title="Kimi (long-manuscript synthesis &amp; coding)"><span class="dot"></span>Kimi</span>
+          <select id="kimiSubmodel" class="submodel-select" title="Choose Kimi model">
+            <option value="k3.1-pro" selected>K3.1 Pro (default)</option>
+            <option value="k3">K3</option>
+            <option value="disabled">Kimi off</option>
+          </select>
+        </div>
+        <div class="model-row" data-builtin-sec="ergo">
+          <span class="model-label" id="dockErgoHead" title="Ergo (systems engineering &amp; deep reasoning)"><span class="dot"></span>Ergo</span>
+          <select id="ergoSubmodel" class="submodel-select" title="Choose Ergo model">
+            <option value="ergo-1.0" selected>1.0 (default)</option>
+            <option value="disabled">Ergo off</option>
+          </select>
+        </div>
       </div>
-      <div class="model-row" data-builtin-sec="grok">
-        <span class="model-label" id="dockGrokHead" title="Grok (contrarian &amp; social media lens)"><span class="dot"></span><span>Grok</span><button type="button" class="grok-stance-qbtn hidden" id="grokStanceToggleBtn" aria-expanded="false" aria-controls="grokBeYourselfWrap" aria-label="Grok stance option" title="Soften Grok's contrarian edge for your next prompt">?</button></span>
-        <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
-          <option value="grok-4.7" selected>Grok 4.7 (default)</option>
-          <option value="grok-4.3">Grok 4.3</option>
-          <option value="disabled">Grok off</option>
-        </select>
-        <button class="key-btn" id="grokKeyBtn" title="Optional direct Grok (xAI) API key" aria-label="Optional direct Grok (xAI) API key"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></button>
-      </div>
-      <label class="grok-stance-row hidden" id="grokBeYourselfWrap" title="Applies to your next prompt only: tells Grok to give its candid natural judgment—free to agree when consensus is right—instead of reflexively attacking the consensus view, then resets back to Contrarian afterward.">
-        <input type="checkbox" id="grokBeYourselfCheck" class="model-check" />
-        <span>Be yourself this time, not just an attack dog against the consensus view</span>
-      </label>
-      <div class="model-row" data-builtin-sec="perplexity">
-        <span class="model-label" id="dockPerplexityHead" title="Perplexity (live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
-        <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
-          <option value="sonar" selected>Sonar (default)</option>
-          <option value="sonar-pro-search">Sonar Pro Search</option>
-          <option value="disabled">Perplexity off</option>
-        </select>
-      </div>
-      <div class="model-row" data-builtin-sec="kimi">
-        <span class="model-label" id="dockKimiHead" title="Kimi (long-manuscript synthesis &amp; coding)"><span class="dot"></span>Kimi</span>
-        <select id="kimiSubmodel" class="submodel-select" title="Choose Kimi model">
-          <option value="k3.1-pro" selected>K3.1 Pro (default)</option>
-          <option value="k3">K3</option>
-          <option value="disabled">Kimi off</option>
-        </select>
-      </div>
-      <div class="model-row" data-builtin-sec="ergo">
-        <span class="model-label" id="dockErgoHead" title="Amazon Ergo (systems engineering &amp; deep reasoning)"><span class="dot"></span>Ergo</span>
-        <select id="ergoSubmodel" class="submodel-select" title="Choose Amazon Ergo model">
-          <option value="ergo-1.0" selected>Ergo 1.0 (default)</option>
-          <option value="disabled">Ergo off</option>
-        </select>
-      </div>
-      <div id="customSecondaryDockRows"></div>
-      <button class="or-btn off" id="openrouterKeyBtn" title="Paste one OpenRouter API key to unlock Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo all at once">
+      <button class="or-btn off" id="openrouterKeyBtn" title="Paste one OpenRouter API key to unlock Secondary and Tertiary Models all at once">
         <span class="or-left"><span class="dot"></span><span id="openrouterKeyLabel">OpenRouter Key (All-in-One)</span></span>
         <span style="display:inline-flex;align-items:center;"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:middle;"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg></span>
       </button>
@@ -8228,14 +8172,13 @@
             <button data-director="codex"><svg class="dir-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#10A37F" d="M22.28 9.82a5.98 5.98 0 0 0-.52-4.91 6.05 6.05 0 0 0-6.51-2.9A6.07 6.07 0 0 0 4.98 4.18a5.98 5.98 0 0 0-4 2.9 6.05 6.05 0 0 0 .74 7.1 5.98 5.98 0 0 0 .51 4.91 6.05 6.05 0 0 0 6.51 2.9A5.98 5.98 0 0 0 13.26 24a6.06 6.06 0 0 0 5.77-4.21 5.99 5.99 0 0 0 4-2.9 6.06 6.06 0 0 0-.75-7.07ZM13.26 22.43a4.48 4.48 0 0 1-2.88-1.04l.14-.08 4.78-2.76a.8.8 0 0 0 .39-.68v-6.74l2.02 1.17a.07.07 0 0 1 .04.05v5.58a4.5 4.5 0 0 1-4.49 4.5ZM3.6 18.3a4.47 4.47 0 0 1-.54-3.01l.14.09 4.78 2.76a.77.77 0 0 0 .78 0l5.84-3.37v2.33a.08.08 0 0 1-.03.06L9.74 19.95a4.5 4.5 0 0 1-6.14-1.65ZM2.34 7.9a4.49 4.49 0 0 1 2.37-1.97V11.6a.77.77 0 0 0 .39.68l5.81 3.35-2.02 1.17a.08.08 0 0 1-.07 0l-4.83-2.79A4.5 4.5 0 0 1 2.34 7.9Zm16.6 3.86-5.84-3.37 2.02-1.16a.08.08 0 0 1 .07 0l4.83 2.79a4.49 4.49 0 0 1-.68 8.1v-5.68a.79.79 0 0 0-.4-.68Zm2.01-3.02-.14-.09-4.77-2.78a.78.78 0 0 0-.79 0L9.41 9.23V6.9a.07.07 0 0 1 .03-.06l4.83-2.79a4.5 4.5 0 0 1 6.68 4.69ZM8.31 12.86l-2.02-1.16a.08.08 0 0 1-.04-.06V6.07a4.5 4.5 0 0 1 7.38-3.45l-.14.08-4.78 2.76a.8.8 0 0 0-.4.68v6.72Zm1.1-2.37 2.6-1.5 2.6 1.5v3l-2.6 1.5-2.6-1.5v-3Z"/></svg><span>ChatGPT directs</span></button>
             <button data-director="claude"><svg class="dir-icon" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#D97757" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="2.5" x2="12" y2="21.5"/><line x1="2.5" y1="12" x2="21.5" y2="12"/><line x1="5.3" y1="5.3" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="5.3" y2="18.7"/></g></svg><span>Claude directs</span></button>
           </div>
-          <select id="soloSecondarySelect" class="project-select" title="Ask a single Secondary Model directly">
+          <select id="soloSecondarySelect" class="project-select" title="Ask a single Secondary or Tertiary Model directly">
             <option value="">Secondary solo</option>
+            <option value="kimi">Kimi (solo)</option>
+            <option value="perplexity">Perplexity (solo)</option>
+            <option value="grok">Grok (solo)</option>
             <option value="mistral">Mistral (solo)</option>
             <option value="deepseek">DeepSeek (solo)</option>
-            <option value="grok">Grok (solo)</option>
-            <option value="perplexity">Perplexity (solo)</option>
-            <option value="kimi">Kimi (solo)</option>
-            <option value="ergo">Amazon Ergo (solo)</option>
           </select>
         </div>
       </div>
@@ -8361,6 +8304,12 @@
             <input type="file" id="fileUploadInput" class="hidden" multiple />
           </label>
         </div>
+        </div>
+
+        <div class="red-team-bar" id="redTeamBar" title="Innate Synthesis Red Team ('Legalized Scoffer'): Auto picks for you, or select 1–2 active peers to challenge polite consensus">
+          <span class="red-team-left">Red Team</span>
+          <div class="red-team-chips" id="redTeamChips"></div>
+          <span class="red-team-hint" id="redTeamHint">Legalized scoffer (pick 1–2 or Auto)</span>
         </div>
 
         <div class="games-bar hidden" id="gamesBar">
@@ -8502,8 +8451,9 @@
       deepseekHasKey: false,
       includeGrok: false,
       grokHasKey: false,
-      grokBeYourself: false,
-      grokStanceOpen: false,
+      redTeamMode: "auto",
+      redTeamModels: [],
+      tertiarySectionOpen: (() => { try { return localStorage.getItem("mcs_tertiary_open") === "1"; } catch { return false; } })(),
       includePerplexity: false,
       perplexityHasKey: false,
       includeKimi: false,
@@ -8514,10 +8464,10 @@
         gemini: "orchestrator-carbon",
         claude: "fable-5-2",
         codex: "gpt-6.3-astra",
-        mistral: "large-4",
+        mistral: "5-flash",
         deepseek: "v4-pro",
         grok: "grok-4.7",
-        perplexity: "sonar",
+        perplexity: "sonar-pro-search",
         kimi: "k3.1-pro",
         ergo: "ergo-1.0",
       },
@@ -8702,62 +8652,21 @@
         }
       }
       updateAllScopeLabel();
-      if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
+      if (typeof syncTertiaryHeaderCount === "function") syncTertiaryHeaderCount();
+      if (typeof syncRedTeamUi === "function") syncRedTeamUi();
       if (typeof syncStreamlineUi === "function") syncStreamlineUi();
       if (typeof syncGamesUi === "function") syncGamesUi();
     }
 
-    function setGrokBeYourself(val, collapse = false) {
-      state.grokBeYourself = Boolean(val);
-      if (collapse) state.grokStanceOpen = false;
-      syncGrokStanceUi();
-    }
-
-    function syncGrokStanceUi() {
-      const wrap = document.getElementById("grokBeYourselfWrap");
-      const qbtn = document.getElementById("grokStanceToggleBtn");
-      const head = document.getElementById("dockGrokHead");
-      const chk = document.getElementById("grokBeYourselfCheck");
-      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
-      const grokReady = Boolean(state.grokHasKey) && !hiddenSet.has("grok") && state.submodels.grok !== "disabled";
-      if (!grokReady) state.grokStanceOpen = false;
-      const armed = Boolean(state.grokBeYourself);
-      const open = grokReady && Boolean(state.grokStanceOpen);
-      if (qbtn) {
-        qbtn.classList.toggle("hidden", !grokReady);
-        qbtn.classList.toggle("is-open", open && !armed);
-        qbtn.classList.toggle("is-armed", armed);
-        qbtn.setAttribute("aria-expanded", open ? "true" : "false");
-        qbtn.title = armed
-          ? "'Be yourself this time' enabled for next prompt (click to show or hide)"
-          : (open ? "Hide Grok stance option" : "Soften Grok's contrarian edge for your next prompt");
-      }
-      if (wrap) {
-        wrap.classList.toggle("hidden", !open);
-        wrap.classList.toggle("active", armed);
-      }
-      if (chk) chk.checked = armed;
-      if (head) {
-        head.title = armed
-          ? "Grok — 'Be yourself this time' active for next prompt"
-          : "Grok (contrarian & social media lens)";
-      }
-    }
-
-    const grokStanceToggleBtnEl = document.getElementById("grokStanceToggleBtn");
-    if (grokStanceToggleBtnEl) {
-      grokStanceToggleBtnEl.onclick = (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        state.grokStanceOpen = !state.grokStanceOpen;
-        syncGrokStanceUi();
-      };
-    }
-
-    const grokBeYourselfCheckEl = document.getElementById("grokBeYourselfCheck");
-    if (grokBeYourselfCheckEl) {
-      grokBeYourselfCheckEl.onchange = (e) => {
-        setGrokBeYourself(Boolean(e.target.checked));
+    const tertiaryToggleBtnEl = document.getElementById("tertiaryModelsToggleBtn");
+    if (tertiaryToggleBtnEl) {
+      tertiaryToggleBtnEl.onclick = () => {
+        state.tertiarySectionOpen = !state.tertiarySectionOpen;
+        try { localStorage.setItem("mcs_tertiary_open", state.tertiarySectionOpen ? "1" : "0"); } catch {}
+        const rowsWrap = document.getElementById("tertiaryModelsDockRows");
+        if (rowsWrap) rowsWrap.classList.toggle("hidden", !state.tertiarySectionOpen);
+        tertiaryToggleBtnEl.classList.toggle("open", Boolean(state.tertiarySectionOpen));
+        tertiaryToggleBtnEl.setAttribute("aria-expanded", state.tertiarySectionOpen ? "true" : "false");
       };
     }
 
@@ -8908,8 +8817,8 @@
 
     async function promptOpenRouterKey() {
       const msg = state.cloudMode
-        ? "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key powers all Primary and Secondary models (Gemini, ChatGPT, Claude, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo).\n\nLeave blank and click OK to remove the saved key:"
-        : "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key unlocks Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo all at once.\n\nLeave blank and click OK to remove the saved key:";
+        ? "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key powers all Primary, Secondary, and Tertiary models across OpenRouter.\n\nLeave blank and click OK to remove the saved key:"
+        : "Paste your OpenRouter API key (from openrouter.ai/keys).\nOne key unlocks all Secondary and Tertiary models (Qwen, Kimi, Perplexity, Grok, Mistral, Muse, MiniMax, DeepSeek, GLM, and more) all at once.\n\nLeave blank and click OK to remove the saved key:";
       const raw = prompt(msg);
       if (raw === null) return false;
       const res = await fetch("/api/settings/openrouter", {
@@ -9074,7 +8983,7 @@
     document.addEventListener("pointerdown", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
         if (window.innerWidth <= 860) {
-          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #gamesBar, #streamlineBar")) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #redTeamBar, #gamesBar, #streamlineBar")) {
             closeMobileOptsPanel();
           }
         } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
@@ -9085,18 +8994,18 @@
     document.addEventListener("click", (e) => {
       if (composerBoxEl && composerBoxEl.classList.contains("mobile-opts-open")) {
         if (window.innerWidth <= 860) {
-          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #gamesBar, #streamlineBar")) {
+          if (!e.target.closest("#mobileOptsToggleBtn, .mobile-composer-bar, .mode-pills, #redTeamBar, #gamesBar, #streamlineBar")) {
             closeMobileOptsPanel();
           }
         } else if (!e.target.closest(".composer-wrap, #streamlineModal")) {
           closeMobileOptsPanel();
         }
       }
-      if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle, .game-type-pill")) {
+      if (e.target.closest("#scopeToggle, #directorToggle, .mode-pill, #depthToggle, .game-type-pill, .red-team-chip")) {
         setTimeout(() => { syncMobileChrome(); }, 0);
       }
       const clickedPill = e.target.closest(".mode-pill");
-      const keepOptsOpenForSubBar = clickedPill && (clickedPill.dataset.mode === "games" || clickedPill.dataset.mode === "streamline");
+      const keepOptsOpenForSubBar = clickedPill && (clickedPill.dataset.mode === "ask" || clickedPill.dataset.mode === "games" || clickedPill.dataset.mode === "streamline");
       if (window.innerWidth <= 860 && !keepOptsOpenForSubBar && (e.target.closest("#depthToggle button") || clickedPill)) {
         setTimeout(() => { closeMobileOptsPanel(); }, 80);
       }
@@ -9139,6 +9048,7 @@
         state.mode = btn.dataset.mode;
         document.getElementById("promptInput").placeholder = (state.mode === "games" ? getGamesPlaceholder() : placeholders[state.mode]) || "Enter prompt";
         syncDirectorToggleRoleLabels();
+        syncRedTeamUi();
         syncGamesUi();
         syncMobileChrome();
         syncStreamlineUi();
@@ -9199,21 +9109,111 @@
         { key: "grok", name: "Grok", role: "secondary", ok: !hiddenSet.has("grok") && state.grokHasKey && state.includeGrok },
         { key: "perplexity", name: "Perplexity", role: "secondary", ok: !hiddenSet.has("perplexity") && state.perplexityHasKey && state.includePerplexity },
         { key: "kimi", name: "Kimi", role: "secondary", ok: !hiddenSet.has("kimi") && state.kimiHasKey && state.includeKimi },
-        { key: "ergo", name: "Amazon Ergo", role: "secondary", ok: !hiddenSet.has("ergo") && state.ergoHasKey && state.includeErgo },
+        { key: "ergo", name: "Ergo", role: "secondary", ok: !hiddenSet.has("ergo") && state.ergoHasKey && state.includeErgo },
       ];
-      const list = rawList
-        .filter((item) => item.ok && !isModelDisabledInMenu(item.key))
-        .map(({ key, name, role }) => ({ key, name, role }));
+      const byKey = new Map();
+      for (const item of rawList) {
+        if (item.ok && !isModelDisabledInMenu(item.key)) {
+          byKey.set(item.key, { key: item.key, name: item.name, role: item.role });
+        }
+      }
       const custom = state.secondaryModels && Array.isArray(state.secondaryModels.custom) ? state.secondaryModels.custom : [];
       if (state.openrouterHasKey) {
         for (const c of custom) {
           if (c && c.key && !isModelDisabledInMenu(c.key)) {
             const disp = typeof getSecondaryModelDisplayParts === "function" ? getSecondaryModelDisplayParts(c) : { familyLabel: c.familyLabel || c.label || c.key };
-            list.push({ key: c.key, name: disp.familyLabel, role: "custom" });
+            byKey.set(c.key, { key: c.key, name: disp.familyLabel, role: "custom" });
           }
         }
       }
+      const orderedKeys = [
+        "gemini", "codex", "claude",
+        ...(Array.isArray(state.secondaryModels?.secondaryOrder) ? state.secondaryModels.secondaryOrder : []),
+        ...(Array.isArray(state.secondaryModels?.tertiaryOrder) ? state.secondaryModels.tertiaryOrder : []),
+        ...byKey.keys(),
+      ];
+      const seen = new Set();
+      const list = [];
+      for (const k of orderedKeys) {
+        if (byKey.has(k) && !seen.has(k)) {
+          seen.add(k);
+          list.push(byKey.get(k));
+        }
+      }
       return list;
+    }
+
+    function getAvailableRedTeamPeers() {
+      const allActive = getAvailableGameModels();
+      const primaryActive = allActive.filter((m) => m.role === "primary");
+      const effDir = primaryActive.length
+        ? (primaryActive.some((m) => m.key === state.director) ? state.director : primaryActive[0].key)
+        : (allActive[0]?.key || state.director);
+      return allActive.filter((m) => m.key !== effDir);
+    }
+
+    function syncRedTeamUi() {
+      const bar = document.getElementById("redTeamBar");
+      const chipsWrap = document.getElementById("redTeamChips");
+      const hintEl = document.getElementById("redTeamHint");
+      if (!bar || !chipsWrap) return;
+      const show = state.mode === "ask" && state.scope === "all3";
+      bar.classList.toggle("hidden", !show);
+      if (!show) return;
+      const peers = getAvailableRedTeamPeers();
+      const peerKeySet = new Set(peers.map((p) => p.key));
+      state.redTeamModels = (Array.isArray(state.redTeamModels) ? state.redTeamModels : []).filter((k) => peerKeySet.has(k)).slice(0, 2);
+      if (state.redTeamMode === "manual" && state.redTeamModels.length === 0) {
+        state.redTeamMode = "auto";
+      }
+      chipsWrap.innerHTML = "";
+      const makeChip = (label, isActive, title, onClick) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `red-team-chip${isActive ? " active" : ""}`;
+        btn.textContent = label;
+        if (title) btn.title = title;
+        btn.onclick = onClick;
+        return btn;
+      };
+      chipsWrap.appendChild(makeChip("Auto", state.redTeamMode === "auto", "Automatically assign 1–2 active peers as Legalized Scoffer for this Synthesis prompt", () => {
+        state.redTeamMode = "auto";
+        state.redTeamModels = [];
+        syncRedTeamUi();
+      }));
+      for (const peer of peers) {
+        const isSel = state.redTeamMode === "manual" && state.redTeamModels.includes(peer.key);
+        chipsWrap.appendChild(makeChip(peer.name, isSel, `Designate ${peer.name} as Red Team ('Legalized Scoffer') — select 1 or 2 models`, () => {
+          if (state.redTeamMode !== "manual") {
+            state.redTeamMode = "manual";
+            state.redTeamModels = [peer.key];
+          } else if (state.redTeamModels.includes(peer.key)) {
+            state.redTeamModels = state.redTeamModels.filter((k) => k !== peer.key);
+            if (!state.redTeamModels.length) state.redTeamMode = "auto";
+          } else {
+            const next = [...state.redTeamModels, peer.key];
+            state.redTeamModels = next.length > 2 ? next.slice(next.length - 2) : next;
+          }
+          syncRedTeamUi();
+        }));
+      }
+      if (peers.length > 0) {
+        chipsWrap.appendChild(makeChip("None", state.redTeamMode === "none", "Disable Red Team stress-testing for this Synthesis prompt", () => {
+          state.redTeamMode = "none";
+          state.redTeamModels = [];
+          syncRedTeamUi();
+        }));
+      }
+      if (hintEl) {
+        if (state.redTeamMode === "none") {
+          hintEl.textContent = "No Red Team scoffer";
+        } else if (state.redTeamMode === "manual" && state.redTeamModels.length) {
+          const pickedNames = state.redTeamModels.map((k) => peers.find((p) => p.key === k)?.name || k).join(" + ");
+          hintEl.textContent = `${pickedNames} as Legalized Scoffer`;
+        } else {
+          hintEl.textContent = "Legalized scoffer (Auto or pick 1–2)";
+        }
+      }
     }
 
     function getEffectiveGamePlayers() {
@@ -9378,31 +9378,11 @@
     let pendingStreamlinePlan = null;
 
     function getStreamlineCandidates() {
-      const hiddenSet = new Set(state.secondaryModels?.hiddenBuiltin || []);
-      const rawList = [
-        { key: "gemini", label: "Gemini (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
-        { key: "codex", label: "ChatGPT (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
-        { key: "claude", label: "Claude (Primary)", ok: !state.cloudMode || state.openrouterHasKey },
-        { key: "mistral", label: "Mistral (Secondary)", ok: !hiddenSet.has("mistral") && state.mistralHasKey },
-        { key: "deepseek", label: "DeepSeek (Secondary)", ok: !hiddenSet.has("deepseek") && state.deepseekHasKey },
-        { key: "grok", label: "Grok (Secondary)", ok: !hiddenSet.has("grok") && state.grokHasKey },
-        { key: "perplexity", label: "Perplexity (Secondary)", ok: !hiddenSet.has("perplexity") && state.perplexityHasKey },
-        { key: "kimi", label: "Kimi (Secondary)", ok: !hiddenSet.has("kimi") && state.kimiHasKey },
-        { key: "ergo", label: "Amazon Ergo (Secondary)", ok: !hiddenSet.has("ergo") && state.ergoHasKey },
-      ];
-      const list = rawList
-        .filter((item) => item.ok && !isModelDisabledInMenu(item.key))
-        .map(({ key, label }) => ({ key, label }));
-      const custom = state.secondaryModels && Array.isArray(state.secondaryModels.custom) ? state.secondaryModels.custom : [];
-      if (state.openrouterHasKey) {
-        for (const c of custom) {
-          if (c && c.key && !isModelDisabledInMenu(c.key)) {
-            const disp = typeof getSecondaryModelDisplayParts === "function" ? getSecondaryModelDisplayParts(c) : { familyLabel: c.familyLabel || c.label || c.key };
-            list.push({ key: c.key, label: `${disp.familyLabel} (Custom)` });
-          }
-        }
-      }
-      return list;
+      const tertSet = new Set(state.secondaryModels?.tertiaryOrder || []);
+      return getAvailableGameModels().map((m) => ({
+        key: m.key,
+        label: `${m.name} (${m.role === "primary" ? "Primary" : (tertSet.has(m.key) ? "Tertiary" : "Secondary")})`,
+      }));
     }
 
     function closeStreamlineModal() {
@@ -9572,6 +9552,7 @@
         document.querySelectorAll("#directorToggle button").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
         state.director = btn.dataset.director;
+        syncRedTeamUi();
       };
     });
 
@@ -9614,6 +9595,7 @@
         document.getElementById("scopeToggle").style.opacity = "1";
         document.getElementById("directorToggle").style.opacity = state.scope === "all3" ? "1" : "0.4";
         if (soloResetEl) soloResetEl.style.opacity = state.scope === "all3" ? "1" : "0.4";
+        syncRedTeamUi();
       };
     });
 
@@ -11035,9 +11017,12 @@
       }
       state.gameType = "masquerade";
       state.gamePlayers = null;
+      state.redTeamMode = "auto";
+      state.redTeamModels = [];
       document.querySelectorAll(".mode-pill").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
       document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
       syncDirectorToggleRoleLabels();
+      syncRedTeamUi();
       syncGamesUi();
       syncMobileChrome();
       syncStreamlineUi();
@@ -16804,11 +16789,11 @@
         grok: "Grok",
         perplexity: "Perplexity",
         kimi: "Kimi",
-        ergo: "Amazon Ergo",
+        ergo: "Ergo",
       };
       const customList = (state.secondaryModels && Array.isArray(state.secondaryModels.custom)) ? state.secondaryModels.custom : [];
       for (const c of customList) {
-        if (c && c.key) friendly[c.key] = c.label || c.modelId || c.key;
+        if (c && c.key) friendly[c.key] = c.familyLabel || c.label || c.modelId || c.key;
       }
       if (ens.scope && ens.scope !== "all3") {
         const cleanLbl = String(ens.directorLabel || "").replace(/\s*\((?:Solo|Director|First Speaker)[^)]*\)\s*$/i, "").trim();
@@ -17577,7 +17562,6 @@
         if (isModelDisabledInMenu(k)) reqSubmodels[k] = "disabled";
       }
 
-      const grokBeYourselfThisTurn = Boolean(state.grokBeYourself);
       try {
         const res = await fetch("/api/run", {
           method: "POST",
@@ -17593,6 +17577,10 @@
               parodyTarget: state.parodyTarget || "claude",
               gamePlayers: activeGamePlayers,
             } : {}),
+            ...(effectiveMode === "ask" && effectiveScope === "all3" ? {
+              redTeamMode: state.redTeamMode || "auto",
+              redTeamModels: Array.isArray(state.redTeamModels) ? state.redTeamModels.slice(0, 2) : [],
+            } : {}),
             depth: state.depth,
             director: effectiveDirector,
             scope: effectiveScope,
@@ -17605,7 +17593,6 @@
             includePerplexity: !isModelDisabledInMenu("perplexity") && (gamePlayerSet ? gamePlayerSet.has("perplexity") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includePerplexity) : Boolean(state.includePerplexity))),
             includeKimi: !isModelDisabledInMenu("kimi") && (gamePlayerSet ? gamePlayerSet.has("kimi") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeKimi) : Boolean(state.includeKimi))),
             includeErgo: !isModelDisabledInMenu("ergo") && (gamePlayerSet ? gamePlayerSet.has("ergo") : (inheritedEns && inheritedEns.scope === "all3" ? Boolean(inheritedEns.includeErgo) : Boolean(state.includeErgo))),
-            grokBeYourself: grokBeYourselfThisTurn,
             customSecondaryKeys: (gamePlayerSet
               ? ((state.secondaryModels && Array.isArray(state.secondaryModels.custom))
                   ? state.secondaryModels.custom.map((c) => c.key).filter((k) => gamePlayerSet.has(k))
@@ -17652,9 +17639,6 @@
             return;
           }
           throw new Error(errMsg);
-        }
-        if (grokBeYourselfThisTurn || state.grokStanceOpen) {
-          setGrokBeYourself(false, true);
         }
 
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
@@ -17882,7 +17866,7 @@
       if (orBtn) {
         orBtn.classList.toggle("hidden", isGuestLike);
         if (state.cloudMode) {
-          orBtn.title = "Paste one OpenRouter API key to power all models (Gemini, ChatGPT, Claude, Mistral, DeepSeek, Grok, Perplexity, Kimi, and Amazon Ergo)";
+          orBtn.title = "Paste one OpenRouter API key to power all Primary, Secondary, and Tertiary models";
         }
       }
       const csBtn = document.getElementById("cloudSyncBtn");
@@ -18627,21 +18611,21 @@
         end: 18,
         roman: "I",
         title: "I. Beyond the Single Oracle",
-        caption: "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.",
+        caption: "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
       },
       {
         start: 18,
         end: 36,
         roman: "II",
-        title: "II. Primary Directors & Infinite Custom Secondary Models",
-        caption: "Three fixed Primary Models — Gemini, ChatGPT, and Claude — always work together at the core of every prompt, while you choose one of them to serve as the Director. Afterward, six built-in Secondary specialists join the process — DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo — and the Secondary roster is infinitely customizable through OpenRouter with models such as Qwen, Llama, Gemma, Cohere, Phi, and Nemotron.",
+        title: "II. The 3 · 3 · 6 Model Hierarchy & OpenRouter Pool",
+        caption: "Three fixed Primary Models — Gemini, ChatGPT, and Claude — anchor every prompt while one serves as Director. Three active Secondary specialists — Qwen, Kimi, and Perplexity — join by default, backed by six on-demand Tertiary specialists including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, plus an expandable OpenRouter reserve pool.",
       },
       {
         start: 36,
         end: 54,
         roman: "III",
-        title: "III. Contrarian Red-Teaming & Triangulation",
-        caption: "Within each consultation, Grok pressure-tests consensus blind spots and public counterarguments, with a single-click toggle whenever its natural voice is preferred. Perplexity grounds empirical claims in live web sources, while side-by-side comparison across rival architectures exposes unsupported claims immediately.",
+        title: "III. Innate Red-Teaming & Source Triangulation",
+        caption: "In Synthesis mode, an innate Red Team role designates one or two models — whether Grok, DeepSeek, Mistral, or another peer — as a legalized scoffer to challenge polite consensus and blind spots. Meanwhile, Perplexity grounds empirical claims in live web sources, and rival architectures expose unsupported claims immediately.",
       },
       {
         start: 54,
@@ -19754,24 +19738,27 @@
         { name: "Gemini", role: "Director", primary: true },
         { name: "ChatGPT", role: "Primary", primary: true },
         { name: "Claude", role: "Primary", primary: true },
-        { name: "Grok", role: "Contrarian", warn: true },
-        { name: "DeepSeek", role: "Reasoning" },
-        { name: "Perplexity", role: "Live Web", ok: true },
-        { name: "Mistral", role: "Specialist" },
-        { name: "Kimi", role: "Long-Context" },
-        { name: "Amazon Ergo", role: "Specialist" },
+        { name: "Qwen", role: "Secondary", secondary: true },
+        { name: "Kimi", role: "Secondary", secondary: true },
+        { name: "Perplexity", role: "Live Web", secondary: true },
+        { name: "Grok", role: "Tertiary" },
+        { name: "Mistral", role: "Tertiary" },
+        { name: "Muse", role: "Tertiary" },
+        { name: "MiniMax", role: "Tertiary" },
+        { name: "DeepSeek", role: "Tertiary" },
+        { name: "GLM", role: "Tertiary" },
       ];
 
       if (mvtIdx === 0) {
-        // Movement I: Lone oracle flattening vs 9-model harmonic constellation
+        // Movement I: Lone oracle flattening vs 12-model 3-3-6 harmonic constellation
         const splitP = Math.max(0.90, ease(localT * 7.0));
-        const leftX = 300, rightX = 855, midY = 395;
+        const leftX = 292, rightX = 856, midY = 396;
         // Left: Single Chatbot box
         ctx.globalAlpha = 0.92;
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.border;
         ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.roundRect(110, 235, 380, 310, 14); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.roundRect(104, 235, 376, 310, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.muted;
         ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText("SINGLE CHATBOT", leftX, 274);
@@ -19785,150 +19772,161 @@
         for (let x = 0; x <= 280; x += 4) {
           const damp = Math.max(0.06, 1 - x / 220);
           const y = 398 + Math.sin(x * 0.08 + t * 3) * 38 * damp;
-          if (x === 0) ctx.moveTo(160 + x, y); else ctx.lineTo(160 + x, y);
+          if (x === 0) ctx.moveTo(152 + x, y); else ctx.lineTo(152 + x, y);
         }
         ctx.stroke();
         ctx.fillStyle = pal.muted;
         ctx.font = "14px 'Plus Jakarta Sans', sans-serif";
         ctx.fillText("Nuance & minority dissents sanded flat", leftX, 495);
 
-        // Right: 9-Model Constellation
+        // Right: 12-Model Constellation
         ctx.globalAlpha = splitP;
-        const rad = 162 + 6 * Math.sin(t * 0.9);
-        // Chords
+        const rad = 176 + 5 * Math.sin(t * 0.9);
         ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.15;
-        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 1.1;
+        ctx.globalAlpha = 0.25;
         for (let i = 0; i < providers.length; i++) {
-          const a1 = -Math.PI / 2 + (i * Math.PI * 2) / providers.length + t * 0.08;
+          const a1 = -Math.PI / 2 + (i * Math.PI * 2) / providers.length + t * 0.07;
           const x1 = rightX + rad * Math.cos(a1), y1 = midY + rad * Math.sin(a1);
           ctx.beginPath(); ctx.moveTo(rightX, midY); ctx.lineTo(x1, y1); ctx.stroke();
-          const a2 = -Math.PI / 2 + (((i + 3) % providers.length) * Math.PI * 2) / providers.length + t * 0.08;
+          const a2 = -Math.PI / 2 + (((i + 4) % providers.length) * Math.PI * 2) / providers.length + t * 0.07;
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(rightX + rad * Math.cos(a2), midY + rad * Math.sin(a2)); ctx.stroke();
         }
         ctx.globalAlpha = 1;
         ctx.fillStyle = pal.accent;
-        ctx.beginPath(); ctx.arc(rightX, midY, 38, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(rightX, midY, 42, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = "#ffffff";
-        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("9 MODELS", rightX, midY - 3);
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("12 MODELS", rightX, midY - 4);
         ctx.font = "italic 12px 'Newsreader', Georgia, serif";
-        ctx.fillText("in parallel", rightX, midY + 14);
+        ctx.fillText("3 · 3 · 6", rightX, midY + 13);
 
         providers.forEach((p, idx) => {
-          const ang = -Math.PI / 2 + (idx * Math.PI * 2) / providers.length + t * 0.08;
+          const ang = -Math.PI / 2 + (idx * Math.PI * 2) / providers.length + t * 0.07;
           const nx = rightX + rad * Math.cos(ang);
           const ny = midY + rad * Math.sin(ang);
           ctx.fillStyle = pal.card;
-          ctx.strokeStyle = p.primary ? pal.accent : pal.ink;
-          ctx.lineWidth = p.primary ? 2 : 1.2;
-          ctx.beginPath(); ctx.roundRect(nx - 48, ny - 18, 96, 36, 18); ctx.fill(); ctx.stroke();
+          ctx.strokeStyle = p.primary ? pal.accent : (p.secondary ? pal.ok : pal.border);
+          ctx.lineWidth = p.primary ? 2.1 : (p.secondary ? 1.6 : 1.15);
+          ctx.beginPath(); ctx.roundRect(nx - 45, ny - 16, 90, 32, 16); ctx.fill(); ctx.stroke();
           ctx.fillStyle = pal.ink;
-          ctx.font = `${p.primary ? "700" : "600"} 12.5px 'Plus Jakarta Sans', sans-serif`;
+          ctx.font = `${p.primary ? "700" : "600"} 11.8px 'Plus Jakarta Sans', sans-serif`;
           ctx.fillText(p.name, nx, ny + 4);
         });
       } else if (mvtIdx === 1) {
-        // Movement II: 3 Fixed Primary Directors vs. 6 Built-In + Infinite Custom Secondary Models
+        // Movement II: 3 Fixed Primary Directors · 3 Active Secondary Models · 6 On-Demand Tertiary Models + Reserve Pool
         const p = Math.max(0.92, ease(localT * 7.0));
         ctx.globalAlpha = p;
-        // Tier 1: Fixed Primary Models & Directors
+        ctx.textAlign = "center";
+
+        // Tier 1: 3 Fixed Primary Directors
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.accent;
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.roundRect(140, 136, 1000, 165, 15); ctx.fill(); ctx.stroke();
-        ctx.textAlign = "center";
+        ctx.beginPath(); ctx.roundRect(120, 126, 1040, 134, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.accent;
-        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TIER I  ·  THREE FIXED PRIMARY MODELS   (ALL THREE RUN TOGETHER — CHOOSE ONE AS DIRECTOR)", cx, 168);
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER I  ·  THREE FIXED PRIMARY DIRECTORS   (ALWAYS ACTIVE — CHOOSE ONE AS DIRECTOR)", cx, 152);
         const primaries = [
-          { name: "Gemini", sub: "Default Director · Always Active" },
-          { name: "ChatGPT", sub: "Always Active · Selectable as Director" },
-          { name: "Claude", sub: "Always Active · Selectable as Director" },
+          { name: "Gemini", sub: "Carbon · Default Director" },
+          { name: "ChatGPT", sub: "6.3 Astra · Primary & Director" },
+          { name: "Claude", sub: "Fable 5.2 · Primary & Director" },
         ];
         primaries.forEach((pm, idx) => {
-          const px = 176 + idx * 316;
+          const px = 152 + idx * 332;
           ctx.fillStyle = pal.mutedBg;
           ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1.8;
-          ctx.beginPath(); ctx.roundRect(px, 188, 296, 92, 12); ctx.fill(); ctx.stroke();
+          ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.roundRect(px, 166, 312, 78, 11); ctx.fill(); ctx.stroke();
           ctx.fillStyle = pal.ink;
-          ctx.font = "600 22px 'Newsreader', Georgia, serif";
-          ctx.fillText(pm.name, px + 148, 226);
+          ctx.font = "600 20px 'Newsreader', Georgia, serif";
+          ctx.fillText(pm.name, px + 156, 198);
           ctx.fillStyle = pal.muted;
-          ctx.font = "12.6px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(pm.sub, px + 148, 254);
+          ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(pm.sub, px + 156, 224);
         });
 
-        // Connecting harmonic vertical lines + sequential step pill
-        ctx.strokeStyle = pal.accent;
-        ctx.globalAlpha = 0.28 * p;
-        ctx.lineWidth = 1.4;
-        for (let c = 0; c < 6; c++) {
-          const lx = 215 + c * 170;
-          ctx.beginPath(); ctx.moveTo(lx, 301); ctx.lineTo(lx, 344); ctx.stroke();
-        }
-        ctx.globalAlpha = p;
-        ctx.fillStyle = pal.mutedBg;
-        ctx.strokeStyle = pal.accent;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath(); ctx.roundRect(cx - 215, 310, 430, 24, 12); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = pal.accent;
-        ctx.font = "700 10.8px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("THEN SECONDARY SPECIALISTS JOIN AFTERWARDS  ↓", cx, 326);
+        // Tier 2: 3 Active Secondary Specialists
+        ctx.fillStyle = pal.card;
+        ctx.strokeStyle = pal.ok;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.roundRect(120, 276, 1040, 128, 14); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pal.ok;
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER II  ·  THREE ACTIVE SECONDARY SPECIALISTS   (ON BY DEFAULT · FLUID & PROMOTABLE)", cx, 302);
+        const secondaries = [
+          { name: "Qwen", sub: "4 Max · 1M-Context Reasoning" },
+          { name: "Kimi", sub: "K3.1 Pro · Long-Manuscript & Code" },
+          { name: "Perplexity", sub: "Sonar Pro Search · Live Citations" },
+        ];
+        secondaries.forEach((sm, idx) => {
+          const sx = 152 + idx * 332;
+          ctx.fillStyle = pal.bg;
+          ctx.strokeStyle = pal.ok;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.roundRect(sx, 316, 312, 72, 11); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = pal.ink;
+          ctx.font = "700 17px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(sm.name, sx + 156, 346);
+          ctx.fillStyle = pal.muted;
+          ctx.font = "12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(sm.sub, sx + 156, 370);
+        });
 
-        // Tier 2: Infinitely Customizable Secondary Specialists
-        ctx.globalAlpha = p;
+        // Tier 3: 6 Collapsible On-Demand Tertiary Specialists + Reserve Pool
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.ink;
-        ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.roundRect(110, 344, 1060, 296, 15); ctx.fill(); ctx.stroke();
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.roundRect(120, 420, 1040, 224, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.ink;
-        ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TIER II  ·  INFINITELY CUSTOMIZABLE SECONDARY MODELS   (6 BUILT-IN + 300+ VIA OPENROUTER)", cx, 376);
-
-        const builtIns = ["DeepSeek", "Grok", "Perplexity", "Mistral", "Kimi", "Amazon Ergo"];
-        builtIns.forEach((nm, idx) => {
-          const bx = 138 + idx * 169;
+        ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
+        ctx.fillText("TIER III  ·  SIX ON-DEMAND TERTIARY MODELS   (COLLAPSIBLE · IDENTICAL PROMPT BEHAVIOR WHEN ENABLED)", cx, 446);
+        const tertiaries = [
+          { name: "Grok", sub: "4.7" },
+          { name: "Mistral", sub: "5 Flash" },
+          { name: "Muse", sub: "Wonder" },
+          { name: "MiniMax", sub: "M4" },
+          { name: "DeepSeek", sub: "V4 Pro" },
+          { name: "GLM", sub: "5.3" },
+        ];
+        tertiaries.forEach((tm, idx) => {
+          const tx = 144 + idx * 168;
           ctx.fillStyle = pal.bg;
           ctx.strokeStyle = pal.border;
           ctx.lineWidth = 1.3;
-          ctx.beginPath(); ctx.roundRect(bx, 396, 156, 62, 11); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.roundRect(tx, 462, 152, 66, 10); ctx.fill(); ctx.stroke();
           ctx.fillStyle = pal.ink;
-          ctx.font = "700 14px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(nm, bx + 78, 424);
+          ctx.font = "700 14.5px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(tm.name, tx + 76, 490);
           ctx.fillStyle = pal.muted;
           ctx.font = "italic 12px 'Newsreader', Georgia, serif";
-          ctx.fillText("Built-In Specialist", bx + 78, 444);
+          ctx.fillText(tm.sub, tx + 76, 511);
         });
 
         ctx.fillStyle = pal.accent;
-        ctx.font = "italic 500 17px 'Newsreader', Georgia, serif";
-        ctx.fillText("Add, Swap, Rename, or Toggle Any OpenRouter Model in Host or Guest Control Panel:", cx, 496);
-
-        const customModels = ["+ Alibaba Qwen", "+ Meta Llama", "+ Google Gemma", "+ Cohere Command", "+ Microsoft Phi", "+ NVIDIA Nemotron"];
-        customModels.forEach((cm, idx) => {
-          const mx = 138 + idx * 169;
+        ctx.font = "italic 500 15.5px 'Newsreader', Georgia, serif";
+        ctx.fillText("OpenRouter Reserve Pool — Promote or Swap Into Secondary or Tertiary Anytime:", cx, 558);
+        const reserveModels = ["+ Gemma 4", "+ Nemotron 3.5", "+ Cohere A+", "+ Nova 2", "+ Llama 4", "+ Ergo 1.0"];
+        reserveModels.forEach((cm, idx) => {
+          const mx = 144 + idx * 168;
           ctx.save();
           ctx.setLineDash([5, 4]);
           ctx.fillStyle = pal.card;
           ctx.strokeStyle = pal.accent;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.roundRect(mx, 516, 156, 56, 28); ctx.fill(); ctx.stroke();
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.roundRect(mx, 574, 152, 46, 23); ctx.fill(); ctx.stroke();
           ctx.restore();
           ctx.fillStyle = pal.accent;
-          ctx.font = "700 12.5px 'Plus Jakarta Sans', sans-serif";
-          ctx.fillText(cm, mx + 78, 549);
+          ctx.font = "700 12px 'Plus Jakarta Sans', sans-serif";
+          ctx.fillText(cm, mx + 76, 601);
         });
-        ctx.fillStyle = pal.muted;
-        ctx.font = "600 12.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("ALL THREE PRIMARIES WORK TOGETHER — CHOOSE ONE DIRECTOR AMONG THEM, THEN SECONDARIES JOIN", cx, 614);
       } else if (mvtIdx === 2) {
-        // Movement III: Contrarian Red-Teaming & Source Triangulation
+        // Movement III: Innate Red-Teaming ('Legalized Scoffer') & Source Triangulation
         const p = Math.max(0.90, ease(localT * 7.0));
         const tri = [
           { x: 330, y: 265, title: "Consensus Thesis", sub: "Gemini · ChatGPT · Claude", col: pal.accent, desc: "Maps structural core & shared reasoning" },
-          { x: 950, y: 265, title: "Contrarian Stress-Test", sub: "Grok · Red-Team Lens", col: pal.warn, desc: "Attacks weak assumptions & social blind spots" },
-          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · DeepSeek · Qwen · Kimi", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
+          { x: 950, y: 265, title: "Red Team ('Legalized Scoffer')", sub: "1–2 Chosen Peers · e.g. Grok, DeepSeek, Mistral", col: pal.warn, desc: "Innate Synthesis role challenging polite consensus" },
+          { x: 640, y: 545, title: "Live Cited Evidence & Deep Cross-Check", sub: "Perplexity · Qwen · Kimi · Specialists", col: pal.ok, desc: "Exposes bluffs, verifies citations & maps fault lines" },
         ];
         // Intersecting triangle chords
         ctx.strokeStyle = pal.ink;
@@ -20498,7 +20496,7 @@
 
           ctx.fillStyle = pal.muted;
           ctx.font = "italic 17px 'Newsreader', Georgia, serif";
-          ctx.fillText("Nine Frontier AI Minds in Counterpoint · Open Source (MIT) · Cloud & Local Editions", cx, 268);
+          ctx.fillText("Twelve Frontier AI Minds in Counterpoint · Open Source (MIT) · Cloud & Local Editions", cx, 268);
 
           const staffX = cx - 330;
           const staffW = 660;
@@ -22378,7 +22376,7 @@
         "Explore the informational Welcome Page & watch the brief introductory film:",
         welcomeUrl,
         "",
-        "Model Collab Studio convenes Gemini, ChatGPT, and Claude in parallel alongside DeepSeek, Grok, Perplexity, Mistral, Kimi, Amazon Ergo, and customizable specialists like Qwen or Llama — composing one unified Director synthesis above while keeping every model's raw, unedited dissent intact below.",
+        "Model Collab Studio convenes Gemini, ChatGPT, and Claude in parallel alongside active Secondary specialists (Qwen, Kimi, Perplexity), six on-demand Tertiary specialists (Grok, Mistral, Muse, MiniMax, DeepSeek, GLM), and 300+ OpenRouter architectures — composing one unified Director synthesis above while keeping every model's raw, unedited dissent intact below.",
         "",
         "From the Welcome Page, you can request a Guest login anytime (which notifies the Host right away) — or download the free MIT open-source files on GitHub to run your own independent copy."
       );
@@ -23389,7 +23387,7 @@
       nemotron: { familyLabel: "Nemotron", variants: [{ modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" }, { modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" }, { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" }] },
       cohere: { familyLabel: "Cohere", variants: [{ modelId: "cohere/command-a-plus", variantLabel: "Command A+" }, { modelId: "cohere/command-a", variantLabel: "Command A" }] },
       glm: { familyLabel: "GLM", variants: [{ modelId: "z-ai/glm-5.3", variantLabel: "5.3" }, { modelId: "z-ai/glm-5.3-flash", variantLabel: "5.3 Flash" }] },
-      minimax: { familyLabel: "MiniMax", variants: [{ modelId: "minimax/minimax-m3", variantLabel: "M3" }, { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" }] },
+      minimax: { familyLabel: "MiniMax", variants: [{ modelId: "minimax/minimax-m4", variantLabel: "M4" }, { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" }, { modelId: "minimax/minimax-m3", variantLabel: "M3" }] },
       nova: { familyLabel: "Nova", variants: [{ modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" }] },
       llama: { familyLabel: "Llama", variants: [{ modelId: "meta-llama/llama-4-maverick", variantLabel: "4 Maverick" }, { modelId: "meta-llama/llama-4-scout", variantLabel: "4 Scout" }] },
     };
@@ -23455,102 +23453,197 @@
       return list;
     }
 
+    function resolveClientTierOrders(cfg) {
+      const hiddenSet = new Set(cfg.hiddenBuiltin || []);
+      const builtinKeys = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].filter((k) => !hiddenSet.has(k));
+      const customByKey = new Map((cfg.custom || []).filter((c) => c && c.key).map((c) => [c.key, c]));
+      const activeSet = new Set([...builtinKeys, ...customByKey.keys()]);
+      const defaultSec = ["custom_qwen", "kimi", "perplexity"];
+      const defaultTert = ["grok", "mistral", "custom_muse", "custom_minimax", "deepseek", "custom_glm"];
+      const rawSec = Array.isArray(cfg.secondaryOrder) && cfg.secondaryOrder.length ? cfg.secondaryOrder : defaultSec;
+      const rawTert = Array.isArray(cfg.tertiaryOrder) && cfg.tertiaryOrder.length ? cfg.tertiaryOrder : defaultTert;
+      const secOrder = [];
+      const tertOrder = [];
+      const placed = new Set();
+      for (const k of rawSec) {
+        if (activeSet.has(k) && !placed.has(k)) { placed.add(k); secOrder.push(k); }
+      }
+      for (const k of rawTert) {
+        if (activeSet.has(k) && !placed.has(k)) { placed.add(k); tertOrder.push(k); }
+      }
+      for (const k of activeSet) {
+        if (!placed.has(k)) {
+          placed.add(k);
+          if (defaultTert.includes(k) && !defaultSec.includes(k)) tertOrder.push(k);
+          else secOrder.push(k);
+        }
+      }
+      return { secOrder, tertOrder, customByKey, hiddenSet };
+    }
+
+    function buildCustomDockRowElement(item) {
+      const row = document.createElement("div");
+      row.className = "model-row";
+      const isDis = isModelDisabledInMenu(item.key);
+      const okCls = isDis ? "disabled" : (state.openrouterHasKey ? "ok" : "off");
+      const parts = getSecondaryModelDisplayParts(item);
+      const variants = getVariantsForSecondaryItem(item);
+      const activeId = String(item.modelId || "").trim().toLowerCase();
+      const optionsHtml = variants.map((v, idx) => {
+        const isSel = !isDis && v.modelId === activeId;
+        const optText = idx === 0 && variants.length > 1 ? `${v.variantLabel} (default)` : v.variantLabel;
+        return `<option value="${escapeHtml(v.modelId)}" ${isSel ? "selected" : ""}>${escapeHtml(optText)}</option>`;
+      }).join("") + `<option value="disabled" ${isDis ? "selected" : ""}>${escapeHtml(parts.familyLabel)} off</option>`;
+      row.innerHTML = `
+        <span class="model-label ${okCls}" title="${escapeHtml(item.note || `${parts.familyLabel} (${parts.variantLabel})`)}"><span class="dot"></span>${escapeHtml(parts.familyLabel)}</span>
+        <select class="submodel-select" data-custom-sec-key="${escapeHtml(item.key)}" title="Choose ${escapeHtml(parts.familyLabel)} model">
+          ${optionsHtml}
+        </select>
+      `;
+      const selEl = row.querySelector("select");
+      if (selEl) {
+        selEl.onchange = async (e) => {
+          const val = e.target.value;
+          if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
+          if (val === "disabled") {
+            state.disabledCustomSecondaries[item.key] = true;
+            savePersistedModelMenuState(true);
+            syncSecondaryModelsUi();
+            syncDisabledModelsUi();
+            return;
+          }
+          delete state.disabledCustomSecondaries[item.key];
+          if (val && val !== activeId) {
+            item.modelId = val;
+            const nextParts = getSecondaryModelDisplayParts({ ...item, familyId: parts.familyId, familyLabel: "", variantLabel: "", modelId: val });
+            item.variantLabel = nextParts.variantLabel;
+            item.label = `${parts.familyLabel} · ${nextParts.variantLabel}`;
+            savePersistedModelMenuState(false);
+            syncSecondaryModelsUi();
+            syncDisabledModelsUi();
+            try {
+              await postSecondaryModelAction({ action: "set_custom_variant", key: item.key, modelId: val });
+            } catch (err) {
+              if (typeof showToast === "function") showToast(err.message, 3200);
+            }
+          } else {
+            savePersistedModelMenuState(true);
+            syncSecondaryModelsUi();
+            syncDisabledModelsUi();
+          }
+        };
+      }
+      return row;
+    }
+
+    function syncTertiaryHeaderCount() {
+      const cfg = state.secondaryModels || { hiddenBuiltin: [], custom: [] };
+      const { tertOrder } = resolveClientTierOrders(cfg);
+      const headingRow = document.getElementById("tertiaryModelsHeadingRow");
+      const toggleBtn = document.getElementById("tertiaryModelsToggleBtn");
+      const rowsWrap = document.getElementById("tertiaryModelsDockRows");
+      const pill = document.getElementById("tertiaryActiveCountPill");
+      if (headingRow) headingRow.classList.toggle("hidden", tertOrder.length === 0);
+      const keyReadyMap = {
+        mistral: state.mistralHasKey,
+        deepseek: state.deepseekHasKey,
+        grok: state.grokHasKey,
+        perplexity: state.perplexityHasKey,
+        kimi: state.kimiHasKey,
+        ergo: state.ergoHasKey,
+      };
+      const activeCount = tertOrder.filter((k) => {
+        const hasK = Object.prototype.hasOwnProperty.call(keyReadyMap, k) ? Boolean(keyReadyMap[k]) : Boolean(state.openrouterHasKey);
+        return hasK && !isModelDisabledInMenu(k);
+      }).length;
+      if (pill) {
+        pill.textContent = `${activeCount}/${tertOrder.length}`;
+        pill.classList.toggle("has-active", activeCount > 0);
+      }
+      if (toggleBtn) {
+        toggleBtn.classList.toggle("open", Boolean(state.tertiarySectionOpen));
+        toggleBtn.setAttribute("aria-expanded", state.tertiarySectionOpen ? "true" : "false");
+      }
+      if (rowsWrap) {
+        rowsWrap.classList.toggle("hidden", !state.tertiarySectionOpen || tertOrder.length === 0);
+      }
+    }
+
     function syncSecondaryModelsUi() {
       const cfg = state.secondaryModels || { hiddenBuiltin: [], custom: [] };
-      const hiddenSet = new Set(cfg.hiddenBuiltin || []);
+      const { secOrder, tertOrder, customByKey, hiddenSet } = resolveClientTierOrders(cfg);
       const incMap = [
         ["mistral", "mistralHasKey", "includeMistral", "Mistral"],
         ["deepseek", "deepseekHasKey", "includeDeepSeek", "DeepSeek"],
         ["grok", "grokHasKey", "includeGrok", "Grok"],
         ["perplexity", "perplexityHasKey", "includePerplexity", "Perplexity"],
         ["kimi", "kimiHasKey", "includeKimi", "Kimi"],
-        ["ergo", "ergoHasKey", "includeErgo", "Amazon Ergo"],
+        ["ergo", "ergoHasKey", "includeErgo", "Ergo"],
       ];
-      for (const [key, hasKeyField, incField] of incMap) {
+      const builtinLabelMap = {};
+      const stash = document.getElementById("builtinSecondaryStash");
+      for (const [key, hasKeyField, incField, label] of incMap) {
+        builtinLabelMap[key] = label;
         const isHidden = hiddenSet.has(key);
         state[incField] = Boolean(state[hasKeyField]) && !isHidden;
         const row = document.querySelector(`.model-row[data-builtin-sec="${key}"]`);
-        if (row) row.classList.toggle("hidden", isHidden);
-      }
-      if (typeof syncGrokStanceUi === "function") syncGrokStanceUi();
-      const customDock = document.getElementById("customSecondaryDockRows");
-      if (customDock) {
-        customDock.innerHTML = "";
-        for (const item of (cfg.custom || [])) {
-          const row = document.createElement("div");
-          row.className = "model-row";
-          const isDis = isModelDisabledInMenu(item.key);
-          const okCls = isDis ? "disabled" : (state.openrouterHasKey ? "ok" : "off");
-          const parts = getSecondaryModelDisplayParts(item);
-          const variants = getVariantsForSecondaryItem(item);
-          const activeId = String(item.modelId || "").trim().toLowerCase();
-          const optionsHtml = variants.map((v, idx) => {
-            const isSel = !isDis && v.modelId === activeId;
-            const optText = idx === 0 && variants.length > 1 ? `${v.variantLabel} (default)` : v.variantLabel;
-            return `<option value="${escapeHtml(v.modelId)}" ${isSel ? "selected" : ""}>${escapeHtml(optText)}</option>`;
-          }).join("") + `<option value="disabled" ${isDis ? "selected" : ""}>${escapeHtml(parts.familyLabel)} off</option>`;
-          row.innerHTML = `
-            <span class="model-label ${okCls}" title="${escapeHtml(item.note || `${parts.familyLabel} (${parts.variantLabel})`)}"><span class="dot"></span>${escapeHtml(parts.familyLabel)}</span>
-            <select class="submodel-select" data-custom-sec-key="${escapeHtml(item.key)}" title="Choose ${escapeHtml(parts.familyLabel)} model">
-              ${optionsHtml}
-            </select>
-          `;
-          const selEl = row.querySelector("select");
-          if (selEl) {
-            selEl.onchange = async (e) => {
-              const val = e.target.value;
-              if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
-              if (val === "disabled") {
-                state.disabledCustomSecondaries[item.key] = true;
-                savePersistedModelMenuState(true);
-                syncSecondaryModelsUi();
-                syncDisabledModelsUi();
-                return;
-              }
-              delete state.disabledCustomSecondaries[item.key];
-              if (val && val !== activeId) {
-                item.modelId = val;
-                const nextParts = getSecondaryModelDisplayParts({ ...item, familyId: parts.familyId, familyLabel: "", variantLabel: "", modelId: val });
-                item.variantLabel = nextParts.variantLabel;
-                item.label = `${parts.familyLabel} · ${nextParts.variantLabel}`;
-                savePersistedModelMenuState(false);
-                syncSecondaryModelsUi();
-                syncDisabledModelsUi();
-                try {
-                  await postSecondaryModelAction({ action: "set_custom_variant", key: item.key, modelId: val });
-                } catch (err) {
-                  if (typeof showToast === "function") showToast(err.message, 3200);
-                }
-              } else {
-                savePersistedModelMenuState(true);
-                syncSecondaryModelsUi();
-                syncDisabledModelsUi();
-              }
-            };
-          }
-          customDock.appendChild(row);
+        if (row) {
+          row.classList.toggle("hidden", isHidden);
+          if (isHidden && stash && row.parentElement !== stash) stash.appendChild(row);
         }
       }
+      const secDock = document.getElementById("secondaryModelsDockRows");
+      const tertDock = document.getElementById("tertiaryModelsDockRows");
+      const mountTierRows = (container, keys) => {
+        if (!container) return;
+        Array.from(container.children).forEach((ch) => {
+          if (ch.hasAttribute("data-builtin-sec")) {
+            if (stash) stash.appendChild(ch);
+          } else {
+            ch.remove();
+          }
+        });
+        for (const k of keys) {
+          if (customByKey.has(k)) {
+            container.appendChild(buildCustomDockRowElement(customByKey.get(k)));
+          } else {
+            const bRow = document.querySelector(`.model-row[data-builtin-sec="${k}"]`);
+            if (bRow) {
+              bRow.classList.remove("hidden");
+              container.appendChild(bRow);
+            }
+          }
+        }
+      };
+      mountTierRows(secDock, secOrder);
+      mountTierRows(tertDock, tertOrder);
+      syncTertiaryHeaderCount();
+
       const soloSel = document.getElementById("soloSecondarySelect");
       if (soloSel) {
         const prevVal = soloSel.value;
         soloSel.innerHTML = `<option value="">Secondary solo</option>`;
-        for (const [key, , , label] of incMap) {
-          if (hiddenSet.has(key)) continue;
-          const opt = document.createElement("option");
-          opt.value = key;
-          opt.textContent = `${label} (solo)`;
-          if (state.submodels[key] === "disabled") opt.disabled = true;
-          soloSel.appendChild(opt);
-        }
-        for (const item of (cfg.custom || [])) {
-          const parts = getSecondaryModelDisplayParts(item);
-          const opt = document.createElement("option");
-          opt.value = item.key;
-          opt.textContent = `${parts.familyLabel} (solo)`;
-          if (isModelDisabledInMenu(item.key)) opt.disabled = true;
-          soloSel.appendChild(opt);
-        }
+        const appendSoloGroup = (groupLabel, keys) => {
+          if (!keys.length) return;
+          const grp = document.createElement("optgroup");
+          grp.label = groupLabel;
+          for (const k of keys) {
+            const opt = document.createElement("option");
+            opt.value = k;
+            if (customByKey.has(k)) {
+              const parts = getSecondaryModelDisplayParts(customByKey.get(k));
+              opt.textContent = `${parts.familyLabel} (solo)`;
+              if (isModelDisabledInMenu(k)) opt.disabled = true;
+            } else {
+              opt.textContent = `${builtinLabelMap[k] || k} (solo)`;
+              if (state.submodels[k] === "disabled") opt.disabled = true;
+            }
+            grp.appendChild(opt);
+          }
+          soloSel.appendChild(grp);
+        };
+        appendSoloGroup("Secondary Models", secOrder);
+        appendSoloGroup("Tertiary Models", tertOrder);
         if (Array.from(soloSel.options).some((o) => o.value === prevVal)) {
           soloSel.value = prevVal;
         } else {
@@ -23567,12 +23660,17 @@
         }
       }
       updateAllScopeLabel();
+      if (typeof syncRedTeamUi === "function") syncRedTeamUi();
+      if (typeof syncStreamlineUi === "function") syncStreamlineUi();
       if (typeof syncGamesUi === "function") syncGamesUi();
     }
 
     function applyUserSecondaryModels(payload) {
       if (!payload || typeof payload !== "object") return;
       state.secondaryModels = {
+        tierSchemaVersion: Number(payload.tierSchemaVersion || 2),
+        secondaryOrder: Array.isArray(payload.secondaryOrder) ? payload.secondaryOrder : [],
+        tertiaryOrder: Array.isArray(payload.tertiaryOrder) ? payload.tertiaryOrder : [],
         hiddenBuiltin: Array.isArray(payload.hiddenBuiltin) ? payload.hiddenBuiltin : [],
         custom: Array.isArray(payload.custom) ? payload.custom : [],
         savedCatalog: Array.isArray(payload.savedCatalog) ? payload.savedCatalog : [],
@@ -23652,7 +23750,7 @@
         body: JSON.stringify(body),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not update secondary models.");
+      if (!res.ok) throw new Error(data.error || "Could not update models.");
       if (data.secondaryModels) applyUserSecondaryModels(data.secondaryModels);
       return data;
     }
@@ -23660,111 +23758,148 @@
     function renderSecondaryModelsManager(containerEl) {
       if (!containerEl) return;
       const cfg = state.secondaryModels || { hiddenBuiltin: [], custom: [], builtinMeta: {}, approvedCatalog: [] };
-      const hiddenSet = new Set(cfg.hiddenBuiltin || []);
+      const { secOrder, tertOrder, customByKey, hiddenSet } = resolveClientTierOrders(cfg);
       const customList = cfg.custom || [];
-      const customIds = new Set(customList.map((c) => c.modelId));
-      const builtinOrder = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"];
+      const customIds = new Set(customList.map((c) => String(c.modelId || "").toLowerCase()));
+      const customFamilies = new Set(customList.map((c) => getSecondaryModelDisplayParts(c).familyId));
       const fallbackMeta = {
         mistral: { label: "Mistral", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
         deepseek: { label: "DeepSeek", desc: "Independent deep reasoning, structural nuance, and analytical perspective" },
-        grok: { label: "Grok", desc: "Frank contrarian takes and public-discourse angle (with 'Be yourself this time' toggle)" },
-        perplexity: { label: "Perplexity", desc: "Live web fact-checking, dates, and verifiable citations" },
+        grok: { label: "Grok", desc: "Unvarnished analytical judgment and live public-discourse insight" },
+        perplexity: { label: "Perplexity", desc: "Multi-step live web search, primary-source verification, and citations" },
         kimi: { label: "Kimi", desc: "Long-document structural synthesis and technical depth" },
-        ergo: { label: "Amazon Ergo", desc: "Systems architecture and formal logical verification" },
+        ergo: { label: "Ergo", desc: "Systems architecture and formal logical verification" },
       };
-      const activeBuiltinHtml = builtinOrder.map((key) => {
-        const meta = (cfg.builtinMeta && cfg.builtinMeta[key]) || fallbackMeta[key];
-        const isHidden = hiddenSet.has(key);
-        return `
-          <div class="sec-model-item ${isHidden ? "is-hidden" : ""}">
-            <div class="sec-model-meta">
-              <div class="sec-model-name">${escapeHtml(meta.label)} ${isHidden ? `<span class="host-badge neutral" style="margin-left:6px;">Removed</span>` : `<span class="host-badge ok" style="margin-left:6px;">Active</span>`}</div>
-              <div class="sec-model-desc">${escapeHtml(meta.desc || "")}</div>
-            </div>
-            <button type="button" class="${isHidden ? "share-btn" : "cancel-btn"}" data-sec-toggle="${key}" data-sec-hide="${isHidden ? "0" : "1"}">${isHidden ? "Restore" : "Remove"}</button>
-          </div>
-        `;
-      }).join("");
 
-      const customFamilies = new Set(customList.map((c) => getSecondaryModelDisplayParts(c).familyId));
-      const customHtml = customList.length
-        ? customList.map((item) => {
-            const parts = getSecondaryModelDisplayParts(item);
-            return `
+      const renderTierItem = (key, tierName) => {
+        const isDis = isModelDisabledInMenu(key);
+        if (customByKey.has(key)) {
+          const item = customByKey.get(key);
+          const parts = getSecondaryModelDisplayParts(item);
+          return `
             <div class="sec-model-item">
               <div class="sec-model-meta">
-                <div class="sec-model-name">${escapeHtml(parts.familyLabel)} <span class="host-badge ok" style="margin-left:6px;">${escapeHtml(parts.variantLabel)}</span></div>
+                <div class="sec-model-name">${escapeHtml(parts.familyLabel)} <span class="host-badge ${isDis ? "neutral" : "ok"}" style="margin-left:6px;">${escapeHtml(parts.variantLabel)}${isDis ? " · Off" : ""}</span></div>
                 <div class="sec-model-desc"><code>${escapeHtml(item.modelId)}</code>${item.note ? ` · ${escapeHtml(item.note)}` : ""}</div>
               </div>
-              <button type="button" class="cancel-btn" data-sec-remove-custom="${escapeHtml(item.key)}" title="Remove from active lineup (returns to Quick-Add models below)">Remove</button>
+              <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap;">
+                ${tierName === "tertiary" ? `<button type="button" class="share-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="secondary" data-tier-key="${escapeHtml(key)}" title="Promote to Secondary Models (enabled by default)">&uarr; Secondary</button>` : `<button type="button" class="archive-tab-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="tertiary" data-tier-key="${escapeHtml(key)}" title="Move to collapsible Tertiary Models">&darr; Tertiary</button>`}
+                <button type="button" class="cancel-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="pool" data-tier-key="${escapeHtml(key)}" title="Return to Reserve Pool below">Pool</button>
+              </div>
             </div>
           `;
-          }).join("")
-        : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No custom secondary models active right now. Pick from the Quick-Add models below or add any OpenRouter model ID.</div>`;
-
-      const catalogHtml = (cfg.approvedCatalog || []).map((item) => {
-        const parts = getSecondaryModelDisplayParts(item);
-        const added = customIds.has(item.modelId) || customFamilies.has(parts.familyId);
+        }
+        const meta = (cfg.builtinMeta && cfg.builtinMeta[key]) || fallbackMeta[key] || { label: key, desc: "" };
+        const activeVer = getActiveModelLabel(key);
         return `
-          <div class="sec-catalog-card">
+          <div class="sec-model-item">
             <div class="sec-model-meta">
-              <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(parts.familyLabel)}</div>
-              <div class="sec-model-desc" style="font-size:11px;">${escapeHtml(item.note || item.modelId)}</div>
+              <div class="sec-model-name">${escapeHtml(meta.label)} <span class="host-badge ${isDis ? "neutral" : "ok"}" style="margin-left:6px;">${escapeHtml(isDis ? "Off" : (activeVer || "Active"))}</span></div>
+              <div class="sec-model-desc">${escapeHtml(meta.desc || "")}</div>
             </div>
-            <button type="button" class="${added ? "archive-tab-btn" : "share-btn"}" style="flex-shrink:0; height:28px; padding:0 9px; font-size:11.5px;" ${added ? "disabled" : `data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(parts.familyLabel)}" data-sec-quick-note="${escapeHtml(item.note || "")}"`}>${added ? 'Added <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : "+ Add"}</button>
+            <div style="display:flex; gap:6px; flex-shrink:0; flex-wrap:wrap;">
+              ${tierName === "tertiary" ? `<button type="button" class="share-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="secondary" data-tier-key="${escapeHtml(key)}" title="Promote to Secondary Models (enabled by default)">&uarr; Secondary</button>` : `<button type="button" class="archive-tab-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="tertiary" data-tier-key="${escapeHtml(key)}" title="Move to collapsible Tertiary Models">&darr; Tertiary</button>`}
+              <button type="button" class="cancel-btn" style="height:28px; padding:0 9px; font-size:11.5px;" data-set-tier="pool" data-tier-key="${escapeHtml(key)}" title="Return to Reserve Pool below">Pool</button>
+            </div>
           </div>
         `;
-      }).join("");
+      };
+
+      const secListHtml = secOrder.length
+        ? secOrder.map((k) => renderTierItem(k, "secondary")).join("")
+        : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No Secondary Models assigned. Promote a Tertiary or Reserve Pool model below.</div>`;
+      const tertListHtml = tertOrder.length
+        ? tertOrder.map((k) => renderTierItem(k, "tertiary")).join("")
+        : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No Tertiary Models assigned. Demote a Secondary model or add one from the Reserve Pool below.</div>`;
+
+      const poolBuiltinCards = ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"]
+        .filter((k) => hiddenSet.has(k))
+        .map((k) => {
+          const meta = (cfg.builtinMeta && cfg.builtinMeta[k]) || fallbackMeta[k] || { label: k, desc: "" };
+          return `
+            <div class="sec-catalog-card">
+              <div class="sec-model-meta">
+                <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(meta.label)}</div>
+                <div class="sec-model-desc" style="font-size:11px;">${escapeHtml(meta.desc || "")}</div>
+              </div>
+              <div style="display:flex; gap:5px; flex-shrink:0;">
+                <button type="button" class="share-btn" style="height:27px; padding:0 8px; font-size:11px;" data-set-tier="secondary" data-tier-key="${escapeHtml(k)}">+ Secondary</button>
+                <button type="button" class="archive-tab-btn" style="height:27px; padding:0 8px; font-size:11px;" data-set-tier="tertiary" data-tier-key="${escapeHtml(k)}">+ Tertiary</button>
+              </div>
+            </div>
+          `;
+        });
+
+      const poolCatalogCards = (cfg.approvedCatalog || [])
+        .filter((item) => {
+          const parts = getSecondaryModelDisplayParts(item);
+          return !customIds.has(String(item.modelId || "").toLowerCase()) && !customFamilies.has(parts.familyId);
+        })
+        .map((item) => {
+          const parts = getSecondaryModelDisplayParts(item);
+          return `
+            <div class="sec-catalog-card">
+              <div class="sec-model-meta">
+                <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(parts.familyLabel)}</div>
+                <div class="sec-model-desc" style="font-size:11px;">${escapeHtml(item.note || item.modelId)}</div>
+              </div>
+              <div style="display:flex; gap:5px; flex-shrink:0;">
+                <button type="button" class="share-btn" style="height:27px; padding:0 8px; font-size:11px;" data-pool-add-tier="secondary" data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(parts.familyLabel)}" data-sec-quick-note="${escapeHtml(item.note || "")}">+ Secondary</button>
+                <button type="button" class="archive-tab-btn" style="height:27px; padding:0 8px; font-size:11px;" data-pool-add-tier="tertiary" data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(parts.familyLabel)}" data-sec-quick-note="${escapeHtml(item.note || "")}">+ Tertiary</button>
+              </div>
+            </div>
+          `;
+        });
+
+      const catalogHtml = [...poolBuiltinCards, ...poolCatalogCards].join("") || `<div class="host-muted" style="font-size:12.5px;">All catalog families are currently in your Secondary or Tertiary tiers.</div>`;
 
       containerEl.innerHTML = `
         <div class="host-invite-card">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-            <div class="host-invite-title" style="margin:0;">Customize Secondary Models</div>
-            <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset to Defaults</button>
+            <div class="host-invite-title" style="margin:0;">3 &middot; 3 &middot; 6 Model Hierarchy (Secondary &amp; Tertiary)</div>
+            <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset 3 &middot; 3 &middot; 6 Defaults</button>
           </div>
-          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed.</strong> Your Secondary Models lineup is saved personally to your account—remove any built-in secondary model you don&rsquo;t want, or add any model available on OpenRouter.</div>
-          <div class="archive-section-title" style="margin-top:10px;">Built-In Secondary Models</div>
-          <div class="sec-model-list">${activeBuiltinHtml}</div>
-          <div class="archive-section-title" style="margin-top:16px;">Your Added Secondary Models</div>
-          <div class="sec-model-list">${customHtml}</div>
+          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed.</strong> Promote or demote any specialist fluidly between <strong>Secondary Models</strong> (visible and enabled by default) and <strong>Tertiary Models</strong> (collapsible in the sidebar and identical in prompt behavior when switched on), or park models in the <strong>Reserve Pool</strong> below.</div>
+          <div class="archive-section-title" style="margin-top:10px;">Secondary Models (${secOrder.length}) &mdash; Active Tier</div>
+          <div class="sec-model-list">${secListHtml}</div>
+          <div class="archive-section-title" style="margin-top:16px;">Tertiary Models (${tertOrder.length}) &mdash; Collapsible On-Demand Tier</div>
+          <div class="sec-model-list">${tertListHtml}</div>
         </div>
         <div class="host-invite-card">
-          <div class="host-invite-title">Quick-Add OpenRouter Models</div>
-          <div class="host-invite-sub">One-click additions from popular OpenRouter models and any custom models you&rsquo;ve previously added &mdash; removing an added model returns it here ready to re-add anytime.</div>
+          <div class="host-invite-title">Reserve Pool &mdash; Quick-Add Models</div>
+          <div class="host-invite-sub">One-click promotion into Secondary or Tertiary. Any model moved to Pool returns here intact with potential status preserved.</div>
           <div class="sec-catalog-grid">${catalogHtml}</div>
         </div>
         <form class="host-invite-card" data-sec-add-form="1">
           <div class="host-invite-title">Add Any OpenRouter Model</div>
-          <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen4-max</code> or <code>meta/muse-wonder</code>) to add it to your secondary lineup.</div>
+          <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen4-max</code> or <code>minimax/minimax-m4</code>) to add it directly to Secondary or Tertiary.</div>
           <div class="sec-custom-form">
-            <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. qwen/qwen4-max)" required />
-            <input type="text" class="auth-input" name="label" placeholder="Display name (e.g. Qwen 4 Max)" maxlength="40" />
+            <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. google/gemma-4-31b-it)" required />
+            <input type="text" class="auth-input" name="label" placeholder="Display name (e.g. Gemma)" maxlength="40" />
           </div>
           <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
-            <input type="text" class="auth-input" name="note" style="flex:1; min-width:220px;" placeholder="Optional specialty lens (e.g. Multilingual & scientific reasoning)" maxlength="160" />
+            <input type="text" class="auth-input" name="note" style="flex:1; min-width:200px;" placeholder="Optional specialty lens" maxlength="160" />
+            <select name="tier" class="auth-input" style="width:auto; min-width:140px;">
+              <option value="secondary">Add to Secondary</option>
+              <option value="tertiary">Add to Tertiary</option>
+            </select>
             <button type="submit" class="send-btn" style="padding:8px 15px;">Add Model</button>
           </div>
           <div class="auth-error" data-sec-error="1" style="margin-top:6px;"></div>
         </form>
       `;
 
-      containerEl.querySelectorAll("[data-sec-toggle]").forEach((btn) => {
+      containerEl.querySelectorAll("[data-set-tier]").forEach((btn) => {
         btn.onclick = async () => {
           btn.disabled = true;
+          const tier = btn.dataset.setTier;
+          const key = btn.dataset.tierKey;
           try {
-            await postSecondaryModelAction({ action: "toggle_builtin", key: btn.dataset.secToggle, hidden: btn.dataset.secHide === "1" });
-          } catch (err) {
-            showToast(err.message, 3500);
-            btn.disabled = false;
-          }
-        };
-      });
-      containerEl.querySelectorAll("[data-sec-remove-custom]").forEach((btn) => {
-        btn.onclick = async () => {
-          btn.disabled = true;
-          try {
-            await postSecondaryModelAction({ action: "remove_custom", key: btn.dataset.secRemoveCustom });
-            showToast("Removed from active lineup — returned to Quick-Add models below.", 3000);
+            await postSecondaryModelAction({ action: "set_model_tier", key, tier });
+            const msg = tier === "pool"
+              ? "Moved to Reserve Pool below — ready to re-add anytime."
+              : (tier === "secondary" ? "Promoted to Secondary Models." : "Moved to Tertiary Models.");
+            showToast(msg, 2800);
           } catch (err) {
             showToast(err.message, 3500);
             btn.disabled = false;
@@ -23774,14 +23909,16 @@
       containerEl.querySelectorAll("[data-sec-quick-add]").forEach((btn) => {
         btn.onclick = async () => {
           btn.disabled = true;
+          const targetTier = btn.dataset.poolAddTier || "secondary";
           try {
             await postSecondaryModelAction({
               action: "add_custom",
+              tier: targetTier,
               modelId: btn.dataset.secQuickAdd,
               label: btn.dataset.secQuickLabel,
               note: btn.dataset.secQuickNote,
             });
-            showToast(`Added ${btn.dataset.secQuickLabel} to your Secondary Models.`, 2800);
+            showToast(`Added ${btn.dataset.secQuickLabel} to ${targetTier === "tertiary" ? "Tertiary" : "Secondary"} Models.`, 2800);
           } catch (err) {
             showToast(err.message, 3500);
             btn.disabled = false;
@@ -23791,10 +23928,10 @@
       const resetBtn = containerEl.querySelector("[data-sec-reset]");
       if (resetBtn) {
         resetBtn.onclick = async () => {
-          if (!confirm("Restore all 6 built-in Secondary Models and return your custom additions to Quick-Add below?")) return;
+          if (!confirm("Reset to the default 3 Secondary + 6 Tertiary hierarchy and return extra additions to the Reserve Pool?")) return;
           try {
             await postSecondaryModelAction({ action: "reset" });
-            showToast("Secondary Models reset — custom additions remain available in Quick-Add below.", 3200);
+            showToast("3 · 3 · 6 hierarchy restored — extra models remain available in the Reserve Pool.", 3200);
           } catch (err) {
             showToast(err.message, 3500);
           }
@@ -23809,9 +23946,10 @@
           const modelId = addForm.elements.modelId.value.trim();
           const label = addForm.elements.label.value.trim();
           const note = addForm.elements.note.value.trim();
+          const tier = addForm.elements.tier ? addForm.elements.tier.value : "secondary";
           try {
-            await postSecondaryModelAction({ action: "add_custom", modelId, label, note });
-            showToast(`Added ${label || modelId} to your Secondary Models.`, 2800);
+            await postSecondaryModelAction({ action: "add_custom", tier, modelId, label, note });
+            showToast(`Added ${label || modelId} to ${tier === "tertiary" ? "Tertiary" : "Secondary"} Models.`, 2800);
           } catch (err) {
             if (errEl) errEl.textContent = err.message;
           }

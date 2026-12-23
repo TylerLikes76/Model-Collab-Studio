@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.6";
+const APP_VERSION = "4.3.7";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -171,27 +171,27 @@ const SUBMODELS = {
     "gpt-5.4-mini": { cliArg: "gpt-5.4-mini", openrouterId: "openai/gpt-5.4-mini", label: "5.4 Mini" },
   },
   mistral: {
-    "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
     "5-flash": { cliArg: "mistral-5-flash", openrouterId: "mistralai/mistral-5-flash", label: "5 Flash" },
+    "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
   },
   deepseek: {
     "v4-pro": { cliArg: "deepseek-v4-pro", openrouterId: "deepseek/deepseek-v4-pro", label: "V4 Pro" },
     "v4-flash": { cliArg: "deepseek-flash", openrouterId: "deepseek/deepseek-v4.1-flash", label: "V4.1 Flash" },
   },
   grok: {
-    "grok-4.7": { cliArg: "grok-4.7", openrouterId: "x-ai/grok-4.7", label: "Grok 4.7" },
-    "grok-4.3": { cliArg: "grok-4.3", openrouterId: "x-ai/grok-4.3", label: "Grok 4.3" },
+    "grok-4.7": { cliArg: "grok-4.7", openrouterId: "x-ai/grok-4.7", label: "4.7" },
+    "grok-4.3": { cliArg: "grok-4.3", openrouterId: "x-ai/grok-4.3", label: "4.3" },
   },
   perplexity: {
-    "sonar": { cliArg: "sonar", openrouterId: "perplexity/sonar", label: "Sonar" },
     "sonar-pro-search": { cliArg: "sonar-pro-search", openrouterId: "perplexity/sonar-pro-search", label: "Sonar Pro Search" },
+    "sonar": { cliArg: "sonar", openrouterId: "perplexity/sonar", label: "Sonar" },
   },
   kimi: {
     "k3.1-pro": { cliArg: "kimi-k3.1-pro", openrouterId: "moonshotai/kimi-k3.1-pro", label: "K3.1 Pro" },
     "k3": { cliArg: "kimi-k3", openrouterId: "moonshotai/kimi-k3", label: "K3" },
   },
   ergo: {
-    "ergo-1.0": { cliArg: "ergo-1.0", openrouterId: "amazon/ergo-1.0", label: "Ergo 1.0" },
+    "ergo-1.0": { cliArg: "ergo-1.0", openrouterId: "amazon/ergo-1.0", label: "1.0" },
   },
 };
 
@@ -199,10 +199,10 @@ const DEFAULT_SUBMODELS = {
   gemini: "orchestrator-carbon",
   claude: "fable-5-2",
   codex: "gpt-6.3-astra",
-  mistral: "large-4",
+  mistral: "5-flash",
   deepseek: "v4-pro",
   grok: "grok-4.7",
-  perplexity: "sonar",
+  perplexity: "sonar-pro-search",
   kimi: "k3.1-pro",
   ergo: "ergo-1.0",
 };
@@ -286,11 +286,22 @@ const BUILTIN_SECONDARY_KEYS = ["mistral", "deepseek", "grok", "perplexity", "ki
 const BUILTIN_SECONDARY_META = {
   mistral: { key: "mistral", label: "Mistral", roleTag: "Continental European Historical, Literary & Philosophical Specialist", desc: "Continental European historical, literary, philosophical, and multilingual lens" },
   deepseek: { key: "deepseek", label: "DeepSeek", roleTag: "Independent Deep-Reasoning & Analytical Specialist", desc: "Independent deep reasoning, structural nuance, and analytical perspective" },
-  grok: { key: "grok", label: "Grok", roleTag: "Contrarian & Social Media Specialist", desc: "Frank contrarian takes and public-discourse angle (with 'Be yourself this time' toggle)" },
-  perplexity: { key: "perplexity", label: "Perplexity", roleTag: "Live Web Fact-Check & Citation Scout", desc: "Live web fact-checking, dates, and verifiable citations" },
+  grok: { key: "grok", label: "Grok", roleTag: "Candid Analytical & Public-Discourse Specialist", desc: "Unvarnished analytical judgment and live public-discourse insight" },
+  perplexity: { key: "perplexity", label: "Perplexity", roleTag: "Live Web Fact-Check & Citation Scout", desc: "Multi-step live web search, primary-source verification, and citations" },
   kimi: { key: "kimi", label: "Kimi", roleTag: "Long-Manuscript & Coding Specialist", desc: "Long-document structural synthesis and technical depth" },
-  ergo: { key: "ergo", label: "Amazon Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
+  ergo: { key: "ergo", label: "Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
 };
+
+const TIER_SCHEMA_VERSION = 2;
+const TIER_SCHEMA_MIGRATION_TS = "2026-12-23T06:00:00.000Z";
+const DEFAULT_SECONDARY_ORDER = ["custom_qwen", "kimi", "perplexity"];
+const DEFAULT_TERTIARY_ORDER = ["grok", "mistral", "custom_muse", "custom_minimax", "deepseek", "custom_glm"];
+const DEFAULT_SEEDED_CUSTOM_FAMILIES = [
+  { key: "custom_qwen", familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", label: "Qwen · 4 Max", modelId: "qwen/qwen4-max", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)" },
+  { key: "custom_muse", familyId: "muse", familyLabel: "Muse", variantLabel: "Wonder", label: "Muse · Wonder", modelId: "meta/muse-wonder", note: "Meta's 1M-context frontier reasoning family (Wonder, Glimmer 1.5, Spark Open)" },
+  { key: "custom_minimax", familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", label: "MiniMax · M4", modelId: "minimax/minimax-m4", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)" },
+  { key: "custom_glm", familyId: "glm", familyLabel: "GLM", variantLabel: "5.3", label: "GLM · 5.3", modelId: "z-ai/glm-5.3", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)" },
+];
 
 const SECONDARY_FAMILY_SPECS = {
   qwen: {
@@ -365,8 +376,9 @@ const SECONDARY_FAMILY_SPECS = {
     matchRe: /^minimax\//i,
     variantScanRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)[a-z0-9._-]*$/i,
     variants: [
-      { modelId: "minimax/minimax-m3", variantLabel: "M3" },
+      { modelId: "minimax/minimax-m4", variantLabel: "M4" },
       { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" },
+      { modelId: "minimax/minimax-m3", variantLabel: "M3" },
     ],
   },
   nova: {
@@ -461,7 +473,7 @@ const APPROVED_SECONDARY_CATALOG = [
   { familyId: "nemotron", familyLabel: "Nemotron", variantLabel: "3.5 Super", modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)", familyRe: /^nvidia\/nemotron-(?:3\.[5-9]|[4-9](?:\.\d+)?)-(?:super|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1792022400 },
   { familyId: "cohere", familyLabel: "Cohere", variantLabel: "Command A+", modelId: "cohere/command-a-plus", label: "Cohere", note: "Enterprise reasoning, editorial clarity & grounded research (Command A+, Command A)", familyRe: /^cohere\/command-(?:a-plus|[b-z](?:-plus|-pro)?)$/i, minCreatedSec: 1790035200 },
   { familyId: "glm", familyLabel: "GLM", variantLabel: "5.3", modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)", familyRe: /^z-ai\/glm-(?:5\.[3-9]|[6-9](?:\.\d+)?)$/i, minCreatedSec: 1787011200 },
-  { familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M3", modelId: "minimax/minimax-m3", label: "MiniMax", note: "1M-context native multimodal collaboration family (M3, M3.1 Flash)", familyRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)$/i, minCreatedSec: 1780185600 },
+  { familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)", familyRe: /^minimax\/minimax-m(?:[4-9](?:\.\d+)?)$/i, minCreatedSec: 1796256000 },
   { familyId: "nova", familyLabel: "Nova", variantLabel: "2 Lite", modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family", familyRe: /^amazon\/nova-(?:[2-9]|premier)[a-z0-9._-]*$/i, minCreatedSec: 1770000000 },
   { familyId: "llama", familyLabel: "Llama", variantLabel: "4 Maverick", modelId: "meta-llama/llama-4-maverick", label: "Llama", note: "Meta's open-weights Llama family (4 Maverick, 4 Scout)", familyRe: /^meta-llama\/llama-[4-9][a-z0-9._-]*$/i, minCreatedSec: 1743811200 },
 ];
@@ -473,7 +485,7 @@ const LEGACY_QUICK_ADD_UPGRADES = {
   "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)" },
   "amazon/nova-pro-v1": { modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family" },
   "ai21/jamba-large-1.7": { modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)" },
-  "microsoft/phi-4": { modelId: "minimax/minimax-m3", label: "MiniMax", note: "1M-context native multimodal collaboration family (M3, M3.1 Flash)" },
+  "microsoft/phi-4": { modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)" },
 };
 
 let dynamicSecondaryCatalogOverrides = {};
@@ -554,53 +566,62 @@ function makeCustomSecondaryKey(modelIdOrFamily) {
 }
 
 function sanitizeUserSecondaryConfig(raw) {
+  const needsTierMigration = !raw || typeof raw !== "object" || Number(raw.tierSchemaVersion || 0) < TIER_SCHEMA_VERSION;
   const hiddenBuiltin = [];
   const seenHidden = new Set();
-  if (Array.isArray(raw?.hiddenBuiltin)) {
-    for (const k of raw.hiddenBuiltin) {
-      if (typeof k === "string" && BUILTIN_SECONDARY_KEYS.includes(k) && !seenHidden.has(k)) {
-        seenHidden.add(k);
-        hiddenBuiltin.push(k);
-      }
+  const rawHiddenSource = needsTierMigration
+    ? Array.from(new Set([...(Array.isArray(raw?.hiddenBuiltin) ? raw.hiddenBuiltin : []), "ergo"]))
+    : (Array.isArray(raw?.hiddenBuiltin) ? raw.hiddenBuiltin : []);
+  for (const k of rawHiddenSource) {
+    if (typeof k === "string" && BUILTIN_SECONDARY_KEYS.includes(k) && !seenHidden.has(k)) {
+      seenHidden.add(k);
+      hiddenBuiltin.push(k);
     }
   }
   const keyUpgradeMap = {};
   const extraCollapsedVariants = [];
   const byFamilyKey = new Map();
-  if (Array.isArray(raw?.custom)) {
-    for (const item of raw.custom) {
-      if (!item || typeof item !== "object") continue;
-      const rawModelId = String(item.modelId || "").trim().toLowerCase();
-      if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
-      const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
-      const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
-      const parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
-      const key = `custom_${String(parts.familyId || "model").replace(/[^a-z0-9_]+/g, "_").slice(0, 44)}`;
-      const oldKey = typeof item.key === "string" ? item.key.trim() : "";
-      if (oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
-      const catSlot = APPROVED_SECONDARY_CATALOG.find((s) => s.familyId === parts.familyId);
-      const note = (legacyUpgrade ? legacyUpgrade.note : (String(item.note || "").trim() || (catSlot ? catSlot.note : ""))).slice(0, 160);
-      const addedAt = typeof item.addedAt === "string" ? item.addedAt.trim() : "";
-      const entry = {
-        key,
-        familyId: parts.familyId,
-        familyLabel: parts.familyLabel,
-        variantLabel: parts.variantLabel,
-        label: parts.fullLabel,
-        modelId,
-        note,
-        ...(addedAt ? { addedAt } : {}),
-      };
-      if (!byFamilyKey.has(key)) {
-        if (byFamilyKey.size < 12) byFamilyKey.set(key, entry);
-      } else {
-        const prev = byFamilyKey.get(key);
-        extraCollapsedVariants.push({ modelId: prev.modelId, label: prev.label, note: prev.note });
-        extraCollapsedVariants.push({ modelId: entry.modelId, label: entry.label, note: entry.note });
-        const prevMs = Date.parse(prev.addedAt || "") || 0;
-        const nextMs = Date.parse(entry.addedAt || "") || 0;
-        if (nextMs > prevMs) byFamilyKey.set(key, entry);
+  const rawCustomList = Array.isArray(raw?.custom) ? [...raw.custom] : [];
+  if (needsTierMigration) {
+    for (const seed of DEFAULT_SEEDED_CUSTOM_FAMILIES) {
+      if (!rawCustomList.some((c) => c && (c.key === seed.key || String(c.familyId || "").toLowerCase() === seed.familyId || String(c.modelId || "").toLowerCase().startsWith(seed.modelId.split("/")[0] + "/")))) {
+        rawCustomList.push({ ...seed, addedAt: TIER_SCHEMA_MIGRATION_TS });
       }
+    }
+  }
+  for (const item of rawCustomList) {
+    if (!item || typeof item !== "object") continue;
+    let rawModelId = String(item.modelId || "").trim().toLowerCase();
+    if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
+    if (needsTierMigration && rawModelId === "minimax/minimax-m3") rawModelId = "minimax/minimax-m4";
+    const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
+    const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
+    const parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
+    const key = `custom_${String(parts.familyId || "model").replace(/[^a-z0-9_]+/g, "_").slice(0, 44)}`;
+    const oldKey = typeof item.key === "string" ? item.key.trim() : "";
+    if (oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
+    const catSlot = APPROVED_SECONDARY_CATALOG.find((s) => s.familyId === parts.familyId);
+    const note = (legacyUpgrade ? legacyUpgrade.note : (String(item.note || "").trim() || (catSlot ? catSlot.note : ""))).slice(0, 160);
+    const addedAt = typeof item.addedAt === "string" && item.addedAt.trim() ? item.addedAt.trim() : TIER_SCHEMA_MIGRATION_TS;
+    const entry = {
+      key,
+      familyId: parts.familyId,
+      familyLabel: parts.familyLabel,
+      variantLabel: parts.variantLabel,
+      label: parts.fullLabel,
+      modelId,
+      note,
+      ...(addedAt ? { addedAt } : {}),
+    };
+    if (!byFamilyKey.has(key)) {
+      if (byFamilyKey.size < 16) byFamilyKey.set(key, entry);
+    } else {
+      const prev = byFamilyKey.get(key);
+      extraCollapsedVariants.push({ modelId: prev.modelId, label: prev.label, note: prev.note });
+      extraCollapsedVariants.push({ modelId: entry.modelId, label: entry.label, note: entry.note });
+      const prevMs = Date.parse(prev.addedAt || "") || 0;
+      const nextMs = Date.parse(entry.addedAt || "") || 0;
+      if (nextMs > prevMs) byFamilyKey.set(key, entry);
     }
   }
   const custom = Array.from(byFamilyKey.values());
@@ -636,41 +657,101 @@ function sanitizeUserSecondaryConfig(raw) {
   for (const item of extraCollapsedVariants) pushCatalogCandidate(item);
   for (const item of custom) pushCatalogCandidate(item);
 
+  const seededIds = new Set(DEFAULT_SEEDED_CUSTOM_FAMILIES.flatMap((s) => [s.modelId, `family:${s.familyId}`]));
   const removedCustomAt = {};
   if (raw?.removedCustomAt && typeof raw.removedCustomAt === "object") {
     for (const [mId, ts] of Object.entries(raw.removedCustomAt)) {
       const rawId = String(mId || "").trim().toLowerCase();
       const cleanId = LEGACY_QUICK_ADD_UPGRADES[rawId] ? LEGACY_QUICK_ADD_UPGRADES[rawId].modelId : rawId;
+      if (needsTierMigration && seededIds.has(cleanId)) continue;
       if ((OPENROUTER_MODEL_ID_RE.test(cleanId) || /^family:[a-z0-9_]+$/.test(cleanId)) && typeof ts === "string" && ts.trim()) {
         removedCustomAt[cleanId] = ts.trim();
       }
     }
   }
 
+  const activeNonPrimarySet = new Set([
+    ...BUILTIN_SECONDARY_KEYS.filter((k) => !seenHidden.has(k)),
+    ...custom.map((c) => c.key),
+  ]);
+  const secondaryOrder = [];
+  const tertiaryOrder = [];
+  const placedTierKeys = new Set();
+  const rawSecOrder = needsTierMigration ? DEFAULT_SECONDARY_ORDER : (Array.isArray(raw?.secondaryOrder) ? raw.secondaryOrder : DEFAULT_SECONDARY_ORDER);
+  const rawTertOrder = needsTierMigration ? DEFAULT_TERTIARY_ORDER : (Array.isArray(raw?.tertiaryOrder) ? raw.tertiaryOrder : DEFAULT_TERTIARY_ORDER);
+  for (const rk of rawSecOrder) {
+    const k = keyUpgradeMap[String(rk || "").trim()] || String(rk || "").trim();
+    if (k && activeNonPrimarySet.has(k) && !placedTierKeys.has(k)) {
+      placedTierKeys.add(k);
+      secondaryOrder.push(k);
+    }
+  }
+  for (const rk of rawTertOrder) {
+    const k = keyUpgradeMap[String(rk || "").trim()] || String(rk || "").trim();
+    if (k && activeNonPrimarySet.has(k) && !placedTierKeys.has(k)) {
+      placedTierKeys.add(k);
+      tertiaryOrder.push(k);
+    }
+  }
+  for (const k of activeNonPrimarySet) {
+    if (!placedTierKeys.has(k)) {
+      placedTierKeys.add(k);
+      if (DEFAULT_TERTIARY_ORDER.includes(k) && !DEFAULT_SECONDARY_ORDER.includes(k)) {
+        tertiaryOrder.push(k);
+      } else {
+        secondaryOrder.push(k);
+      }
+    }
+  }
+
   const disabledModels = [];
   const seenDisabled = new Set();
-  if (Array.isArray(raw?.disabledModels)) {
-    for (const k of raw.disabledModels) {
-      if (typeof k !== "string") continue;
-      const rawK = k.trim();
-      const cleanK = keyUpgradeMap[rawK] || rawK;
-      if (!cleanK || seenDisabled.has(cleanK)) continue;
-      if (BUILTIN_MODEL_KEYS.has(cleanK) || /^custom_[a-z0-9_]{1,52}$/.test(cleanK)) {
-        seenDisabled.add(cleanK);
-        disabledModels.push(cleanK);
-      }
+  const rawDisabledList = needsTierMigration
+    ? [
+        ...(Array.isArray(raw?.disabledModels) ? raw.disabledModels.filter((k) => PRIMARY_MODEL_KEYS.has(String(k || "").trim())) : []),
+        ...tertiaryOrder,
+      ]
+    : (Array.isArray(raw?.disabledModels) ? raw.disabledModels : []);
+  for (const k of rawDisabledList) {
+    if (typeof k !== "string") continue;
+    const rawK = k.trim();
+    const cleanK = keyUpgradeMap[rawK] || rawK;
+    if (!cleanK || seenDisabled.has(cleanK)) continue;
+    if (BUILTIN_MODEL_KEYS.has(cleanK) || /^custom_[a-z0-9_]{1,52}$/.test(cleanK)) {
+      seenDisabled.add(cleanK);
+      disabledModels.push(cleanK);
     }
   }
   const selectedSubmodels = {};
   if (raw?.selectedSubmodels && typeof raw.selectedSubmodels === "object") {
     for (const [pKey, subVal] of Object.entries(raw.selectedSubmodels)) {
       if (BUILTIN_MODEL_KEYS.has(pKey) && typeof subVal === "string" && subVal.trim()) {
+        if (needsTierMigration && (subVal.trim() === "disabled" && !PRIMARY_MODEL_KEYS.has(pKey))) continue;
         selectedSubmodels[pKey] = subVal.trim().slice(0, 80);
       }
     }
   }
-  const prefsUpdatedAt = typeof raw?.prefsUpdatedAt === "string" ? raw.prefsUpdatedAt.trim() : "";
-  return { hiddenBuiltin, custom, savedCatalog, removedCustomAt, disabledModels, selectedSubmodels, prefsUpdatedAt };
+  if (needsTierMigration) {
+    for (const tKey of tertiaryOrder) {
+      if (BUILTIN_MODEL_KEYS.has(tKey)) selectedSubmodels[tKey] = "disabled";
+    }
+  }
+  let prefsUpdatedAt = typeof raw?.prefsUpdatedAt === "string" ? raw.prefsUpdatedAt.trim() : "";
+  if (needsTierMigration && (!prefsUpdatedAt || (Date.parse(prefsUpdatedAt) || 0) < Date.parse(TIER_SCHEMA_MIGRATION_TS))) {
+    prefsUpdatedAt = TIER_SCHEMA_MIGRATION_TS;
+  }
+  return {
+    tierSchemaVersion: TIER_SCHEMA_VERSION,
+    secondaryOrder,
+    tertiaryOrder,
+    hiddenBuiltin,
+    custom,
+    savedCatalog,
+    removedCustomAt,
+    disabledModels,
+    selectedSubmodels,
+    prefsUpdatedAt,
+  };
 }
 
 function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
@@ -736,16 +817,19 @@ function loadSettings() {
         }
       }
     }
-    return {
-      openrouterApiKey: (typeof parsed.openrouterApiKey === "string" && parsed.openrouterApiKey.trim()) || envOR,
+    const effOrKey = (typeof parsed.openrouterApiKey === "string" && parsed.openrouterApiKey.trim()) || envOR;
+    const hadOldTierSchema = !parsed.secondaryModels || Number(parsed.secondaryModels.tierSchemaVersion || 0) < TIER_SCHEMA_VERSION;
+    const migratedSec = sanitizeUserSecondaryConfig(parsed.secondaryModels);
+    const loadedObj = {
+      openrouterApiKey: effOrKey,
       openrouterUpdatedAt: typeof parsed.openrouterUpdatedAt === "string" ? parsed.openrouterUpdatedAt : "",
-      mistralEnabled: Boolean(parsed.mistralEnabled),
+      mistralEnabled: hadOldTierSchema && effOrKey ? true : Boolean(parsed.mistralEnabled),
       deepseekApiKey: CLOUD_MODE ? "" : ((typeof parsed.deepseekApiKey === "string" && parsed.deepseekApiKey.trim()) || envDS),
-      deepseekEnabled: Boolean(parsed.deepseekEnabled),
+      deepseekEnabled: hadOldTierSchema && (effOrKey || parsed.deepseekApiKey || envDS) ? true : Boolean(parsed.deepseekEnabled),
       grokApiKey: CLOUD_MODE ? "" : ((typeof parsed.grokApiKey === "string" && parsed.grokApiKey.trim()) || envGK),
-      grokEnabled: Boolean(parsed.grokEnabled),
-      perplexityEnabled: Boolean(parsed.perplexityEnabled),
-      kimiEnabled: Boolean(parsed.kimiEnabled),
+      grokEnabled: hadOldTierSchema && (effOrKey || parsed.grokApiKey || envGK) ? true : Boolean(parsed.grokEnabled),
+      perplexityEnabled: hadOldTierSchema && effOrKey ? true : Boolean(parsed.perplexityEnabled),
+      kimiEnabled: hadOldTierSchema && effOrKey ? true : Boolean(parsed.kimiEnabled),
       ergoEnabled: Boolean(parsed.ergoEnabled),
       providerFlagsUpdatedAt: typeof parsed.providerFlagsUpdatedAt === "string" ? parsed.providerFlagsUpdatedAt : "",
       customSubmodels: sanitizeCustomSubmodels(parsed.customSubmodels),
@@ -753,7 +837,7 @@ function loadSettings() {
       defaultSubmodels: sanitizeDefaultSubmodels(parsed.defaultSubmodels, parsed.customSubmodels),
       defaultsUpdatedAt: typeof parsed.defaultsUpdatedAt === "string" ? parsed.defaultsUpdatedAt : "",
       dismissedModelUpdateIds: Array.isArray(parsed.dismissedModelUpdateIds) ? parsed.dismissedModelUpdateIds.filter((x) => typeof x === "string") : [],
-      secondaryModels: sanitizeUserSecondaryConfig(parsed.secondaryModels),
+      secondaryModels: migratedSec,
       cloudSync: sanitizeCloudSync(parsed.cloudSync),
       resend: (parsed.resend && typeof parsed.resend === "object" && typeof parsed.resend.apiKey === "string" && parsed.resend.apiKey.trim())
         ? {
@@ -770,6 +854,10 @@ function loadSettings() {
           }
         : null,
     };
+    if (hadOldTierSchema) {
+      try { saveSettings(loadedObj); } catch {}
+    }
+    return loadedObj;
   } catch {
     return defaults;
   }
@@ -827,9 +915,9 @@ const SUBMODEL_FALLBACK_ORDER = {
   gemini: ["orchestrator-carbon", "orchestrator-neon", "orchestrator-argon", "gemini-4-hydrogen"],
   deepseek: ["v4-pro", "v4-flash"],
   grok: ["grok-4.7", "grok-4.3"],
-  perplexity: ["sonar", "sonar-pro-search"],
+  perplexity: ["sonar-pro-search", "sonar"],
   kimi: ["k3.1-pro", "k3"],
-  mistral: ["large-4"],
+  mistral: ["5-flash", "large-4"],
   ergo: ["ergo-1.0"],
 };
 
@@ -2621,6 +2709,9 @@ function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
     });
   }
   return {
+    tierSchemaVersion: cfg.tierSchemaVersion || TIER_SCHEMA_VERSION,
+    secondaryOrder: Array.isArray(cfg.secondaryOrder) ? cfg.secondaryOrder : DEFAULT_SECONDARY_ORDER,
+    tertiaryOrder: Array.isArray(cfg.tertiaryOrder) ? cfg.tertiaryOrder : DEFAULT_TERTIARY_ORDER,
     hiddenBuiltin: cfg.hiddenBuiltin,
     custom: cfg.custom,
     savedCatalog: cfg.savedCatalog || [],
@@ -3326,7 +3417,7 @@ function mergeSecondaryConfigsForSync(curRaw, incRaw) {
     );
     if (removedMs > addedMs) continue;
     mergedCustom.push(item);
-    if (mergedCustom.length >= 12) break;
+    if (mergedCustom.length >= 16) break;
   }
 
   const mergedSavedCatalog = [
@@ -3351,9 +3442,14 @@ function mergeSecondaryConfigsForSync(curRaw, incRaw) {
   const selectedSubmodels = hasAnyPrefTs
     ? { ...(loserPrefs.selectedSubmodels || {}), ...(winnerPrefs.selectedSubmodels || {}) }
     : { ...(inc.selectedSubmodels || {}), ...(cur.selectedSubmodels || {}) };
+  const secondaryOrder = Array.from(new Set([...(winnerPrefs.secondaryOrder || []), ...(loserPrefs.secondaryOrder || [])]));
+  const tertiaryOrder = Array.from(new Set([...(winnerPrefs.tertiaryOrder || []), ...(loserPrefs.tertiaryOrder || [])])).filter((k) => !secondaryOrder.includes(k));
   const prefsUpdatedAt = incPrefMs > curPrefMs ? inc.prefsUpdatedAt : cur.prefsUpdatedAt;
 
   return sanitizeUserSecondaryConfig({
+    tierSchemaVersion: TIER_SCHEMA_VERSION,
+    secondaryOrder,
+    tertiaryOrder,
     hiddenBuiltin,
     custom: mergedCustom,
     savedCatalog: mergedSavedCatalog,
@@ -5130,7 +5226,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
       grok: "Grok",
       perplexity: "Perplexity",
       kimi: "Kimi",
-      ergo: "Amazon Ergo",
+      ergo: "Ergo",
     };
     const disLbl = customSpec?.label || customSpec?.modelId || disNames[modelKey] || modelKey;
     return {
@@ -5161,7 +5257,7 @@ async function runModel(modelKey, prompt, submodelChoice, timeoutSeconds = 600, 
     grok: "Grok",
     perplexity: "Perplexity",
     kimi: "Kimi",
-    ergo: "Amazon Ergo",
+    ergo: "Ergo",
   };
   const displayName = displayNames[modelKey] || modelKey;
   if (!displayNames[modelKey]) {
@@ -7679,8 +7775,46 @@ function depthInstruction(depth) {
   return "\n\nDEPTH & COMPLETENESS GUIDANCE — AUTO: Err generously on the side of flexibility, clarity, and completeness rather than rushing or cutting corners. Give the question the full, well-structured treatment it naturally deserves.";
 }
 
+function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = []) {
+  const peers = Array.isArray(candidatePeers) ? candidatePeers.filter(Boolean) : [];
+  if (!peers.length) return [];
+  const cleanMode = String(redTeamMode || "auto").toLowerCase();
+  if (cleanMode === "none") return [];
+  if (cleanMode === "manual" && Array.isArray(redTeamModels) && redTeamModels.length) {
+    const validManual = [];
+    for (const k of redTeamModels) {
+      const ck = String(k || "").trim();
+      if (ck && peers.includes(ck) && !validManual.includes(ck)) validManual.push(ck);
+      if (validManual.length >= 2) break;
+    }
+    if (validManual.length > 0) return validManual;
+  }
+  // Auto Red Team selection: silent backend affinity gives Grok higher draw weight when active without making it automatic
+  const targetCount = peers.length >= 7 ? 2 : 1;
+  const pool = peers.map((k) => ({
+    key: k,
+    weight: k === "grok" ? 2.35 : (k === "perplexity" ? 0.25 : 1.0),
+  }));
+  const chosen = [];
+  while (chosen.length < targetCount && pool.length > 0) {
+    const totalW = pool.reduce((sum, item) => sum + item.weight, 0);
+    let roll = Math.random() * totalW;
+    let pickedIdx = pool.length - 1;
+    for (let i = 0; i < pool.length; i++) {
+      roll -= pool[i].weight;
+      if (roll <= 0) {
+        pickedIdx = i;
+        break;
+      }
+    }
+    chosen.push(pool[pickedIdx].key);
+    pool.splice(pickedIdx, 1);
+  }
+  return chosen;
+}
+
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
-  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, grokBeYourself = false, customSecondaries = [] } = teamFlags || {};
+  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, redTeamMode = "auto", redTeamModels = [], resolvedRedTeamModels = null, customSecondaries = [] } = teamFlags || {};
   const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
   const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
   const lengthNote = depthInstruction(depth);
@@ -7701,14 +7835,22 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const customSecList = Array.isArray(customSecondaries) ? customSecondaries.filter((c) => c && c.key && c.modelId) : [];
   for (const c of customSecList) secondaryKeys.push(c.key);
 
-  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
-  for (const c of customSecList) primaryNameMap[c.key] = c.label || c.modelId;
+  const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
+  for (const c of customSecList) primaryNameMap[c.key] = c.familyLabel || c.label || c.modelId;
   const effectiveDirector = enabledCore.length > 0
     ? (enabledCore.includes(director) ? director : enabledCore[0])
     : (secondaryKeys.includes(director) ? director : (secondaryKeys[0] || director));
   const directorName = primaryNameMap[effectiveDirector] || "Gemini";
   const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
   const peers = [...corePeers, ...secondaryKeys.filter((k) => k !== effectiveDirector)];
+
+  const activeRedTeamKeys = (mode === "ask" && peers.length > 0)
+    ? (Array.isArray(resolvedRedTeamModels)
+        ? resolvedRedTeamModels.filter((k) => peers.includes(k)).slice(0, 2)
+        : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels))
+    : [];
+  const redTeamSet = new Set(activeRedTeamKeys);
+  const activeRedTeamNames = activeRedTeamKeys.map((k) => primaryNameMap[k] || k);
 
   const enabledPrimaryNames = enabledCore.map((k) => primaryNameMap[k] || k);
   const primaryLabel =
@@ -7720,11 +7862,11 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const otherCountWords = ["zero", "other", "other two", "other three"];
   const otherPrimaryCount = otherCountWords[Math.max(0, enabledCore.length - 1)] || `other ${enabledCore.length - 1}`;
   const hasSecondary = secondaryKeys.length > 0;
-  const secNameMap = { mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+  const secNameMap = { mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
   const customRoleTags = {};
   for (const c of customSecList) {
-    secNameMap[c.key] = c.label || c.modelId;
-    customRoleTags[c.key] = c.note || "Custom Specialist";
+    secNameMap[c.key] = c.familyLabel || c.label || c.modelId;
+    customRoleTags[c.key] = c.note || "Specialist";
   }
   const secondaryNames = secondaryKeys.map((k) => secNameMap[k] || k);
   const secondarySet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...customSecList.map((c) => c.key)]);
@@ -7732,51 +7874,55 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const formatPanelBlock = (results) => {
     const coreResults = results.filter((r) => !secondarySet.has(r.model));
     const secResults = results.filter((r) => secondarySet.has(r.model));
-    let block = coreResults.map((r) => `=== PRIMARY MODEL: ${r.label} ===\n${r.text}`).join("\n\n");
+    let block = coreResults
+      .map((r) => `=== PRIMARY MODEL: ${r.label}${redTeamSet.has(r.model) ? " [DESIGNATED RED TEAM / LEGALIZED SCOFFER]" : ""} ===\n${r.text}`)
+      .join("\n\n");
     if (secResults.length) {
       const roleTags = {
         mistral: "Continental European Historical, Literary & Philosophical Specialist",
         deepseek: "Independent Deep-Reasoning & Analytical Specialist",
-        grok: grokBeYourself ? "Candid Independent Voice & Public-Discourse Specialist" : "Contrarian & Social Media Specialist",
+        grok: "Candid Analytical & Public-Discourse Specialist",
         perplexity: "Live Web Fact-Check & Citation Scout",
         kimi: "Long-Manuscript & Coding Specialist",
         ergo: "Systems Engineering & Deep Reasoning Specialist",
         ...customRoleTags,
       };
       block +=
-        "\n\n--- SECONDARY MODELS (SPECIALIST APPENDIX) ---\n\n" +
+        "\n\n--- SECONDARY & TERTIARY MODELS (SPECIALIST APPENDIX) ---\n\n" +
         secResults
-          .map((r) => `=== SECONDARY APPENDIX: ${r.label} (${roleTags[r.model] || "Specialist"}) ===\n${r.text}`)
+          .map((r) => `=== SPECIALIST APPENDIX: ${r.label} (${redTeamSet.has(r.model) ? `RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : (roleTags[r.model] || "Specialist")}) ===\n${r.text}`)
           .join("\n\n");
     }
     return block;
   };
 
-  const secondaryRule = hasSecondary
-    ? `\n\nSECONDARY MODELS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants—including any user-added custom secondary models for their distinct perspective or domain lens. ONLY include or mention a Secondary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a Secondary Model's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any Secondary Model appendix altogether if none of them made a real contribution.`
+  const redTeamDirectorRule = activeRedTeamNames.length
+    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${activeRedTeamNames.join(" and ")} served as the designated Red Team ("legalized scoffer") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Directly engage and answer their sharpest Red Team objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
     : "";
 
-  const directorVoiceRule = `\n\nIMPORTANT DIRECTOR ROLE: You are ${directorName}, acting as BOTH an independent thinker and the Director of ${primaryLabel}. Do NOT act as a faceless neutral moderator who only summarizes the ${otherPrimaryCount} primary AIs. Structure your reply so that:\n1. First, ${primaryLabel} do the heavy lifting: deliver the substantive synthesis and consensus points shared across them.\n2. Then, in a clearly labeled section (e.g., "Where Each Primary AI Stands"), explicitly give ${directorName}'s OWN particular read, original emphasis, or independent argument alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle—so the user can clearly see ${directorName}'s own voice as well as the others.${secondaryRule}`;
+  const secondaryRule = hasSecondary
+    ? `\n\nSECONDARY & TERTIARY SPECIALISTS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants for their distinct perspective or domain lens (except where one is explicitly designated above as Red Team, whose strongest substantive challenge you should address). ONLY include or mention a Secondary/Tertiary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a specialist's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any specialist appendix altogether if none of them made a real contribution.`
+    : "";
+
+  const directorVoiceRule = `\n\nIMPORTANT DIRECTOR ROLE: You are ${directorName}, acting as BOTH an independent thinker and the Director of ${primaryLabel}. Do NOT act as a faceless neutral moderator who only summarizes the ${otherPrimaryCount} primary AIs. Structure your reply so that:\n1. First, ${primaryLabel} do the heavy lifting: deliver the substantive synthesis and consensus points shared across them.\n2. Then, in a clearly labeled section (e.g., "Where Each Primary AI Stands"), explicitly give ${directorName}'s OWN particular read, original emphasis, or independent argument alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle—so the user can clearly see ${directorName}'s own voice as well as the others.${redTeamDirectorRule}${secondaryRule}`;
 
   const secNoteStyle = isExhaustive
     ? "Be thorough where your special lens genuinely adds insight, and concise if it only partially applies"
     : "Keep it sharp, focused, and concise (around 150-300 words)";
 
   const secondaryPrompts = {
-    mistral: `You are being consulted as a secondary specialist appendix for your Continental European historical, philosophical, literary, and multilingual perspective. Do NOT duplicate a generic summary—focus strictly on distinct European intellectual, historical, cultural, literary, or linguistic nuances and counterpoints that enrich or challenge standard Anglo-American framing. If the topic genuinely has little dimension where that lens adds distinct value, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    deepseek: `You are being consulted as a secondary specialist appendix for your own independent reasoning, analytical rigor, and fresh perspective. Answer naturally in your own voice without adopting any prescribed cultural persona or self-consciously framing your reply as a "non-Western lens." Do NOT duplicate a generic summary—focus strictly on substantive insights, overlooked nuances, structural distinctions, or historical, philosophical, literary, or technical angles that add genuine value beyond a standard overview. If you have nothing genuinely distinct to add beyond the obvious, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    grok: grokBeYourself
-      ? `You are being consulted as a secondary specialist appendix—and for this prompt the user specifically asked you to "be yourself this time, not just an attack dog against the consensus view." Give your genuine, candid, unvarnished take in your own natural voice: you are completely free to agree with the mainstream or consensus view wherever it is actually right, refine it where it needs nuance, push back only where something truly doesn't hold up, and bring in any live social-media or public-discourse insight only if it naturally applies. Do NOT manufacture contrarian opposition for its own sake and do NOT write a generic textbook summary—just give your sharpest honest judgment. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`
-      : `You are being consulted as a secondary specialist appendix for TWO specific strengths: (1) frank, unfiltered, contrarian takes that challenge polite consensus or hidden sacred cows, and (2) insight into the social media / online public-discourse dimension of the matter (how this plays out on X/social media, viral narratives, cultural undercurrents, or audience/reputational dynamics, wherever applicable). Do NOT write a generic summary—deliver only the sharpest contrarian pushback and any genuinely relevant social media angle (skip the social media angle if it doesn't apply here). ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    perplexity: `You are being consulted as a secondary specialist appendix as a live web-grounded fact-checker and bibliography/citation scout. Verify key historical dates, primary texts, editions, attributions, or recent scholarship relevant to the user's question, and supply concrete verifiable sources/URLs. Flag any common myths or easy-to-hallucinate details. Keep it tight, factual, and source-backed:${lengthNote}\n\n${fullTask}`,
-    kimi: `You are being consulted as a secondary specialist appendix for deep long-document structural synthesis and technical/app-building rigor. Focus strictly on subtle structural patterns, cross-textual connections, or architectural/coding insights that other models might miss. If the topic doesn't call for long-text synthesis or technical depth, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
-    ergo: `You are being consulted as a secondary specialist appendix for rigorous systems engineering, app-building architecture, and structured logical verification. Focus strictly on concrete technical edge cases, implementation architecture, or formal logical gaps. If the topic is purely literary, historical, or non-technical, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    mistral: `You are being consulted as a specialist appendix for your Continental European historical, philosophical, literary, and multilingual perspective. Do NOT duplicate a generic summary—focus strictly on distinct European intellectual, historical, cultural, literary, or linguistic nuances and counterpoints that enrich or challenge standard Anglo-American framing. If the topic genuinely has little dimension where that lens adds distinct value, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    deepseek: `You are being consulted as a specialist appendix for your own independent reasoning, analytical rigor, and fresh perspective. Answer naturally in your own voice without adopting any prescribed cultural persona or self-consciously framing your reply as a "non-Western lens." Do NOT duplicate a generic summary—focus strictly on substantive insights, overlooked nuances, structural distinctions, or historical, philosophical, literary, or technical angles that add genuine value beyond a standard overview. If you have nothing genuinely distinct to add beyond the obvious, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    grok: `You are being consulted as a specialist appendix for your candid, independent analytical judgment and live public-discourse insight. Give your sharpest honest assessment in your own natural voice: agree where the strongest evidence points, refine where standard framing misses real-world nuance, push back only where a premise genuinely fails, and note any public-discourse or cultural dimension only when it naturally applies. Do NOT manufacture contrarian opposition for its own sake and do NOT write a generic summary. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    perplexity: `You are being consulted as a specialist appendix as a live web-grounded fact-checker and bibliography/citation scout. Verify key historical dates, primary texts, editions, attributions, or recent scholarship relevant to the user's question, and supply concrete verifiable sources/URLs. Flag any common myths or easy-to-hallucinate details. Keep it tight, factual, and source-backed:${lengthNote}\n\n${fullTask}`,
+    kimi: `You are being consulted as a specialist appendix for deep long-document structural synthesis and technical/app-building rigor. Focus strictly on subtle structural patterns, cross-textual connections, or architectural/coding insights that other models might miss. If the topic doesn't call for long-text synthesis or technical depth, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
+    ergo: `You are being consulted as a specialist appendix for rigorous systems engineering, app-building architecture, and structured logical verification. Focus strictly on concrete technical edge cases, implementation architecture, or formal logical gaps. If the topic is purely literary, historical, or non-technical, keep your note to 2-3 crisp sentences. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`,
   };
   for (const c of customSecList) {
     const lens = c.note
       ? `your designated specialty lens: ${c.note}`
       : `a distinct, non-redundant perspective, overlooked detail, or analytical counterpoint that complements the Primary Models`;
-    secondaryPrompts[c.key] = `You are being consulted as a custom secondary specialist appendix (${c.label || c.modelId}) for ${lens}. Do NOT duplicate a generic summary—focus strictly on what adds genuine value beyond a standard answer. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`;
+    secondaryPrompts[c.key] = `You are being consulted as a specialist appendix (${c.familyLabel || c.label || c.modelId}) for ${lens}. Do NOT duplicate a generic summary—focus strictly on what adds genuine value beyond a standard answer. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`;
   }
 
   if (mode === "debate") {
@@ -7833,17 +7979,31 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     ? "Provide the briefest complete contribution"
     : "Provide a clear, insightful contribution";
 
+  const askPeerPrompts = {
+    codex: `${contribStyle} focused on logic, precision, and accuracy for:${lengthNote}\n\n${fullTask}`,
+    claude: `${contribStyle} focused on nuance, clarity, and philosophical/editorial depth for:${lengthNote}\n\n${fullTask}`,
+    gemini: `${contribStyle} focused on structure, big-picture framing, and creative angles for:${lengthNote}\n\n${fullTask}`,
+    ...secondaryPrompts,
+  };
+  for (const rtKey of activeRedTeamKeys) {
+    const rtName = primaryNameMap[rtKey] || rtKey;
+    if (!secondarySet.has(rtKey)) {
+      askPeerPrompts[rtKey] = `${contribStyle} as ${rtName}, while ALSO serving for this Synthesis consultation as the designated RED TEAM ("Legalized Scoffer"). Alongside your substantive primary analysis, explicitly challenge polite consensus: expose fragile assumptions, unexamined sacred cows, steelmanned counterarguments, overlooked historical or empirical counter-evidence, and real-world failure modes so the Director cannot settle for a complacent answer:${lengthNote}\n\n${fullTask}`;
+    } else {
+      const rtStyle = isExhaustive
+        ? "Develop your Red Team stress-test thoroughly and rigorously at full length"
+        : "Keep it sharp, incisive, and high-signal (around 180-340 words)";
+      askPeerPrompts[rtKey] = `For this Synthesis consultation, you (${rtName}) have been designated as the panel's RED TEAM ("Legalized Scoffer"). Your job is NOT to write a generic overview or nod along with conventional wisdom—it is to pressure-test what a polite consensus is most likely to get wrong, gloss over, or take for granted. Strike straight at hidden assumptions, sacred cows, fragile inferences, overlooked counter-evidence, and the strongest public or scholarly counterarguments (without manufacturing theatrical contrarianism where a fact is indisputable—aim for the sharpest honest dissent and stress-test). ${rtStyle}:${lengthNote}\n\n${fullTask}`;
+    }
+  }
+
   return {
     director: effectiveDirector,
     peers,
-    peerPrompts: {
-      codex: `${contribStyle} focused on logic, precision, and accuracy for:${lengthNote}\n\n${fullTask}`,
-      claude: `${contribStyle} focused on nuance, clarity, and philosophical/editorial depth for:${lengthNote}\n\n${fullTask}`,
-      gemini: `${contribStyle} focused on structure, big-picture framing, and creative angles for:${lengthNote}\n\n${fullTask}`,
-      ...secondaryPrompts,
-    },
+    redTeamModels: activeRedTeamKeys,
+    peerPrompts: askPeerPrompts,
     synthPrompt: (results) =>
-      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as secondary specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis and consensus across the Primary Models, and then explicitly gives ${directorName}'s own particular take alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle.${directorVoiceRule}${lengthNote}`,
+      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis and consensus across the Primary Models, directly tests that thesis against the strongest Red Team counterarguments${activeRedTeamNames.length ? ` raised by ${activeRedTeamNames.join(" and ")}` : ""}, and then explicitly gives ${directorName}'s own particular take alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle.${directorVoiceRule}${lengthNote}`,
   };
 }
 
@@ -8240,7 +8400,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       submodels: run.submodels,
     });
     runAuthCtx.disabledModels = disabledSet;
-    const { mode, depth, submodels, prompt, files, grokBeYourself = false, disableAutoMedia = false } = run;
+    const { mode, depth, submodels, prompt, files, redTeamMode = "auto", redTeamModels = [], disableAutoMedia = false } = run;
     const includeGemini = !disabledSet.has("gemini") && (run.includeGemini !== false);
     const includeClaude = !disabledSet.has("claude") && (run.includeClaude !== false);
     const includeCodex = !disabledSet.has("codex") && (run.includeCodex !== false);
@@ -8277,7 +8437,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         if (c.familyLabel && c.variantLabel) return `${c.familyLabel} · ${c.variantLabel}`;
         return parseSecondaryModelParts(c.modelId, c.label || "").fullLabel;
       }
-      const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
+      const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
       const sub = resolveSubmodel(p, submodels[p]);
       return `${names[p] || p} · ${sub.label}`;
     };
@@ -9067,8 +9227,6 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             let specialWeaponNote = "";
             if (peerKey === "perplexity") {
               specialWeaponNote = "\n- Weaponize concrete, verifiable live-web facts, dates, primary texts, and citations to puncture weak claims in the Opening Case and fortify your contrary brief.";
-            } else if (peerKey === "grok" && !grokBeYourself) {
-              specialWeaponNote = "\n- Bring your sharpest, most unvarnished contrarian edge (and any live public-discourse or cultural reality that exposes blind spots in the Opening Case).";
             } else if (customSecMap[peerKey]?.note) {
               specialWeaponNote = `\n- Bring the full force of your distinctive angle (${customSecMap[peerKey].note}) to win the clash.`;
             }
@@ -10364,9 +10522,19 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includePerplexity: Boolean(includePerplexity),
         includeKimi: Boolean(includeKimi),
         includeErgo: Boolean(includeErgo),
-        grokBeYourself: Boolean(grokBeYourself),
+        redTeamMode,
+        redTeamModels,
+        resolvedRedTeamModels: Array.isArray(run.resolvedRedTeamModels) ? run.resolvedRedTeamModels : null,
         customSecondaries: Object.values(customSecMap),
       });
+      const activeRedTeamList = Array.isArray(plan.redTeamModels) ? plan.redTeamModels : [];
+      const activeRedTeamSet = new Set(activeRedTeamList);
+      if (mode === "ask" && !Array.isArray(run.resolvedRedTeamModels)) {
+        run.resolvedRedTeamModels = activeRedTeamList;
+        saveChatPending(chatId, (c) => {
+          if (c.pendingRun) c.pendingRun.resolvedRedTeamModels = activeRedTeamList;
+        }, user);
+      }
       let activeDirector = plan.director || director;
       const completedMap = {};
       for (const [savedKey, savedRes] of Object.entries(run.completedPeers || {})) {
@@ -10581,7 +10749,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         includePerplexity: Boolean(includePerplexity) && !droppedAllKeys.has("perplexity"),
         includeKimi: Boolean(includeKimi) && !droppedAllKeys.has("kimi"),
         includeErgo: Boolean(includeErgo) && !droppedAllKeys.has("ergo"),
-        grokBeYourself: Boolean(grokBeYourself),
+        redTeamMode,
+        redTeamModels,
+        resolvedRedTeamModels: activeRedTeamList,
         customSecondaries: Object.values(customSecMap).filter((c) => c && !droppedAllKeys.has(c.key)),
       });
 
@@ -10724,6 +10894,17 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ...peerResults.map((r) => r.model).filter(Boolean),
       ])];
       const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
+      const taggedPanelists = peerResults.map((pr) => {
+        if (mode === "ask" && pr && activeRedTeamSet.has(pr.model)) {
+          const baseLbl = String(pr.label || pr.model);
+          return {
+            ...pr,
+            isRedTeam: true,
+            label: /Red Team/i.test(baseLbl) ? baseLbl : `${baseLbl} · Red Team`,
+          };
+        }
+        return pr;
+      });
       assistantMsg = {
         id: crypto.randomUUID(),
         role: "assistant",
@@ -10732,12 +10913,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         scope: "all3",
         director: activeDirector,
         directorLabel,
+        ...(mode === "ask" && activeRedTeamList.length ? { redTeamModels: activeRedTeamList.filter((k) => k !== activeDirector) } : {}),
         billingSource: runAuthCtx.billingSource,
         essayTitle: finalParsed.essayTitle,
         essaySubtitle: finalParsed.essaySubtitle,
         text: finalParsed.bodyText,
         ok: finalResult.ok,
-        panelists: peerResults,
+        panelists: taggedPanelists,
         ensemble: {
           scope: "all3",
           director: activeDirector,
@@ -13584,6 +13766,94 @@ const server = http.createServer(async (req, res) => {
         const cfg = getUserSecondaryConfig(reqUser, settings);
         const action = String(body.action || "").trim();
         const nowIso = new Date().toISOString();
+        if (action === "set_model_tier") {
+          const targetTier = String(body.tier || "secondary").trim().toLowerCase();
+          if (!["secondary", "tertiary", "pool"].includes(targetTier)) {
+            sendJson(res, 400, { error: "Invalid tier target." });
+            return;
+          }
+          let key = String(body.key || "").trim();
+          let nextCustom = [...cfg.custom];
+          const nextHidden = new Set(cfg.hiddenBuiltin || []);
+          const nextRemoved = { ...(cfg.removedCustomAt || {}) };
+          const nextSavedCatalog = [...(cfg.savedCatalog || [])];
+          let nextDisabled = new Set(cfg.disabledModels || []);
+          const nextSelectedSubs = { ...(cfg.selectedSubmodels || {}) };
+
+          if (!key && body.modelId) {
+            const check = validateCustomSecondaryInput(body.modelId, body.label, body.note);
+            if (!check.ok) {
+              sendJson(res, 400, { error: check.error });
+              return;
+            }
+            key = check.item.key;
+            const exIdx = nextCustom.findIndex((c) => c.key === key || c.familyId === check.item.familyId);
+            if (exIdx >= 0) {
+              nextCustom[exIdx] = { ...nextCustom[exIdx], ...check.item, addedAt: nowIso };
+            } else {
+              if (nextCustom.length >= 16) {
+                sendJson(res, 400, { error: "You can have up to 16 added model families active across Secondary and Tertiary. Move one to the Reserve Pool first." });
+                return;
+              }
+              nextCustom.push({ ...check.item, addedAt: nowIso });
+            }
+            delete nextRemoved[check.item.modelId];
+            delete nextRemoved[`family:${check.item.familyId}`];
+            nextSavedCatalog.push({ modelId: check.item.modelId, label: check.item.label, note: check.item.note });
+          }
+
+          const isBuiltin = BUILTIN_SECONDARY_KEYS.includes(key);
+          const customItem = nextCustom.find((c) => c.key === key);
+          if (!isBuiltin && !customItem) {
+            sendJson(res, 400, { error: "Model not found." });
+            return;
+          }
+
+          let nextSecOrder = (cfg.secondaryOrder || []).filter((k) => k !== key);
+          let nextTertOrder = (cfg.tertiaryOrder || []).filter((k) => k !== key);
+
+          if (targetTier === "pool") {
+            if (isBuiltin) {
+              nextHidden.add(key);
+            } else if (customItem) {
+              nextCustom = nextCustom.filter((c) => c.key !== key);
+              if (customItem.modelId) nextRemoved[customItem.modelId] = nowIso;
+              if (customItem.familyId) nextRemoved[`family:${customItem.familyId}`] = nowIso;
+              nextSavedCatalog.push({ modelId: customItem.modelId, label: customItem.label, note: customItem.note });
+            }
+            nextDisabled.delete(key);
+          } else if (targetTier === "secondary") {
+            if (isBuiltin) nextHidden.delete(key);
+            nextSecOrder.push(key);
+            nextDisabled.delete(key);
+            if (isBuiltin && nextSelectedSubs[key] === "disabled") {
+              delete nextSelectedSubs[key];
+            }
+          } else if (targetTier === "tertiary") {
+            const wasInPool = isBuiltin ? nextHidden.has(key) : !cfg.custom.some((c) => c.key === key);
+            if (isBuiltin) nextHidden.delete(key);
+            nextTertOrder.push(key);
+            if (wasInPool) {
+              nextDisabled.add(key);
+              if (isBuiltin) nextSelectedSubs[key] = "disabled";
+            }
+          }
+
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            secondaryOrder: nextSecOrder,
+            tertiaryOrder: nextTertOrder,
+            hiddenBuiltin: Array.from(nextHidden),
+            custom: nextCustom,
+            savedCatalog: nextSavedCatalog,
+            removedCustomAt: nextRemoved,
+            disabledModels: Array.from(nextDisabled),
+            selectedSubmodels: nextSelectedSubs,
+            prefsUpdatedAt: nowIso,
+          });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
         if (action === "toggle_builtin") {
           const key = String(body.key || "").trim();
           if (!BUILTIN_SECONDARY_KEYS.includes(key)) {
@@ -13592,8 +13862,35 @@ const server = http.createServer(async (req, res) => {
           }
           const hide = Boolean(body.hidden);
           const set = new Set(cfg.hiddenBuiltin);
-          if (hide) set.add(key); else set.delete(key);
-          saveUserSecondaryConfig(reqUser, { ...cfg, hiddenBuiltin: Array.from(set), prefsUpdatedAt: nowIso });
+          let nextSecOrder = (cfg.secondaryOrder || []).filter((k) => k !== key);
+          let nextTertOrder = (cfg.tertiaryOrder || []).filter((k) => k !== key);
+          const nextDisabled = new Set(cfg.disabledModels || []);
+          const nextSelectedSubs = { ...(cfg.selectedSubmodels || {}) };
+          if (hide) {
+            set.add(key);
+            nextDisabled.delete(key);
+          } else {
+            set.delete(key);
+            const targetTier = String(body.tier || "secondary").toLowerCase() === "tertiary" ? "tertiary" : "secondary";
+            if (targetTier === "tertiary") {
+              nextTertOrder.push(key);
+              nextDisabled.add(key);
+              nextSelectedSubs[key] = "disabled";
+            } else {
+              nextSecOrder.push(key);
+              nextDisabled.delete(key);
+              if (nextSelectedSubs[key] === "disabled") delete nextSelectedSubs[key];
+            }
+          }
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            secondaryOrder: nextSecOrder,
+            tertiaryOrder: nextTertOrder,
+            hiddenBuiltin: Array.from(set),
+            disabledModels: Array.from(nextDisabled),
+            selectedSubmodels: nextSelectedSubs,
+            prefsUpdatedAt: nowIso,
+          });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
         }
@@ -13603,13 +13900,10 @@ const server = http.createServer(async (req, res) => {
             sendJson(res, 400, { error: check.error });
             return;
           }
+          const targetTier = String(body.tier || "secondary").toLowerCase() === "tertiary" ? "tertiary" : "secondary";
           const existingIdx = cfg.custom.findIndex((c) => c.key === check.item.key || c.familyId === check.item.familyId);
-          if (existingIdx < 0 && cfg.custom.length >= 12) {
-            sendJson(res, 400, { error: "You can add up to 12 custom secondary model families. Remove one before adding another." });
-            return;
-          }
-          if (existingIdx >= 0 && cfg.custom[existingIdx].modelId === check.item.modelId) {
-            sendJson(res, 400, { error: `${check.item.familyLabel} (${check.item.variantLabel}) is already active in your lineup.` });
+          if (existingIdx < 0 && cfg.custom.length >= 16) {
+            sendJson(res, 400, { error: "You can have up to 16 added model families across Secondary and Tertiary. Move one to the Reserve Pool first." });
             return;
           }
           const nextCustom = [...cfg.custom];
@@ -13618,15 +13912,29 @@ const server = http.createServer(async (req, res) => {
           } else {
             nextCustom.push({ ...check.item, addedAt: nowIso });
           }
+          const nextSecOrder = (cfg.secondaryOrder || []).filter((k) => k !== check.item.key);
+          const nextTertOrder = (cfg.tertiaryOrder || []).filter((k) => k !== check.item.key);
+          const nextDisabled = new Set(cfg.disabledModels || []);
+          if (targetTier === "tertiary") {
+            nextTertOrder.push(check.item.key);
+            nextDisabled.add(check.item.key);
+          } else {
+            nextSecOrder.push(check.item.key);
+            nextDisabled.delete(check.item.key);
+          }
           const nextRemoved = { ...(cfg.removedCustomAt || {}) };
           delete nextRemoved[check.item.modelId];
           delete nextRemoved[`family:${check.item.familyId}`];
           const nextSavedCatalog = [...(cfg.savedCatalog || []), { modelId: check.item.modelId, label: check.item.label, note: check.item.note }];
           saveUserSecondaryConfig(reqUser, {
             ...cfg,
+            secondaryOrder: nextSecOrder,
+            tertiaryOrder: nextTertOrder,
             custom: nextCustom,
             savedCatalog: nextSavedCatalog,
             removedCustomAt: nextRemoved,
+            disabledModels: Array.from(nextDisabled),
+            prefsUpdatedAt: nowIso,
           });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
@@ -13635,7 +13943,7 @@ const server = http.createServer(async (req, res) => {
           const key = String(body.key || "").trim();
           const idx = cfg.custom.findIndex((c) => c.key === key);
           if (idx < 0) {
-            sendJson(res, 404, { error: "Secondary model not found in your active lineup." });
+            sendJson(res, 404, { error: "Model not found in your active lineup." });
             return;
           }
           const check = validateCustomSecondaryInput(body.modelId, "", cfg.custom[idx].note || "");
@@ -13675,9 +13983,13 @@ const server = http.createServer(async (req, res) => {
           }
           saveUserSecondaryConfig(reqUser, {
             ...cfg,
+            secondaryOrder: (cfg.secondaryOrder || []).filter((k) => k !== key),
+            tertiaryOrder: (cfg.tertiaryOrder || []).filter((k) => k !== key),
             custom: cfg.custom.filter((c) => c.key !== key),
             savedCatalog: nextSavedCatalog,
             removedCustomAt: nextRemoved,
+            disabledModels: (cfg.disabledModels || []).filter((k) => k !== key),
+            prefsUpdatedAt: nowIso,
           });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
@@ -13712,18 +14024,33 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         if (action === "reset") {
+          const seededKeys = new Set(DEFAULT_SEEDED_CUSTOM_FAMILIES.map((s) => s.key));
           const nextRemoved = { ...(cfg.removedCustomAt || {}) };
           const nextSavedCatalog = [...(cfg.savedCatalog || []), ...(cfg.custom || [])];
           for (const item of (cfg.custom || [])) {
-            if (item && item.modelId) nextRemoved[item.modelId] = nowIso;
+            if (item && item.modelId && !seededKeys.has(item.key)) {
+              nextRemoved[item.modelId] = nowIso;
+              if (item.familyId) nextRemoved[`family:${item.familyId}`] = nowIso;
+            }
+          }
+          for (const s of DEFAULT_SEEDED_CUSTOM_FAMILIES) {
+            delete nextRemoved[s.modelId];
+            delete nextRemoved[`family:${s.familyId}`];
+          }
+          const resetSelectedSubs = {};
+          for (const tKey of DEFAULT_TERTIARY_ORDER) {
+            if (BUILTIN_MODEL_KEYS.has(tKey)) resetSelectedSubs[tKey] = "disabled";
           }
           saveUserSecondaryConfig(reqUser, {
-            ...cfg,
-            hiddenBuiltin: [],
-            custom: [],
+            tierSchemaVersion: TIER_SCHEMA_VERSION,
+            secondaryOrder: [...DEFAULT_SECONDARY_ORDER],
+            tertiaryOrder: [...DEFAULT_TERTIARY_ORDER],
+            hiddenBuiltin: ["ergo"],
+            custom: DEFAULT_SEEDED_CUSTOM_FAMILIES.map((s) => ({ ...s, addedAt: nowIso })),
             savedCatalog: nextSavedCatalog,
             removedCustomAt: nextRemoved,
-            disabledModels: cfg.disabledModels || [],
+            disabledModels: [...DEFAULT_TERTIARY_ORDER],
+            selectedSubmodels: resetSelectedSubs,
             prefsUpdatedAt: nowIso,
           });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
@@ -14776,22 +15103,22 @@ const server = http.createServer(async (req, res) => {
         includeClaude = !disabledSet.has("claude") && body.includeClaude !== false;
         includeCodex = !disabledSet.has("codex") && body.includeCodex !== false;
         includeMistral = Boolean(
-          !disabledSet.has("mistral") && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : (!isGuest && settings.mistralEnabled))
+          !disabledSet.has("mistral") && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : true)
         );
         includeDeepSeek = Boolean(
-          !disabledSet.has("deepseek") && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : (!isGuest && settings.deepseekEnabled))
+          !disabledSet.has("deepseek") && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : true)
         );
         includeGrok = Boolean(
-          !disabledSet.has("grok") && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : (!isGuest && settings.grokEnabled))
+          !disabledSet.has("grok") && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : true)
         );
         includePerplexity = Boolean(
-          !disabledSet.has("perplexity") && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : (!isGuest && settings.perplexityEnabled))
+          !disabledSet.has("perplexity") && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : true)
         );
         includeKimi = Boolean(
-          !disabledSet.has("kimi") && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : (!isGuest && settings.kimiEnabled))
+          !disabledSet.has("kimi") && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : true)
         );
         includeErgo = Boolean(
-          !disabledSet.has("ergo") && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : (!isGuest && settings.ergoEnabled))
+          !disabledSet.has("ergo") && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : true)
         );
       }
 
@@ -14937,6 +15264,12 @@ const server = http.createServer(async (req, res) => {
           return;
         }
       }
+      const redTeamMode = ["auto", "manual", "none"].includes(String(body.redTeamMode || "").toLowerCase())
+        ? String(body.redTeamMode).toLowerCase()
+        : "auto";
+      const redTeamModels = Array.isArray(body.redTeamModels)
+        ? body.redTeamModels.map((k) => String(k || "").trim()).filter(Boolean).slice(0, 2)
+        : [];
       chat.pendingRun = {
         clientRunId: clientRunId || "",
         startedAt: Date.now(),
@@ -14954,7 +15287,8 @@ const server = http.createServer(async (req, res) => {
         includePerplexity,
         includeKimi,
         includeErgo,
-        grokBeYourself: Boolean(body.grokBeYourself),
+        redTeamMode,
+        redTeamModels,
         customSecondaries,
         disabledModels: Array.from(disabledSet),
         submodels,
@@ -16271,9 +16605,9 @@ function getWelcomeSampleEssayPayload() {
 }
 
 const WELCOME_FILM_NARRATION_SCRIPTS = [
-  "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes nine frontier AI architectures on the same question, archival packet, policy bill, or book-length manuscript at once — presenting one unified Director synthesis above, with every model's raw, unedited dissent preserved below.",
-  "Three fixed Primary Models, Gemini, ChatGPT, and Claude, always work together at the core of every prompt, while you choose one of them to serve as the Director. Afterward, six built-in Secondary specialists join the process: DeepSeek, Grok, Perplexity, Mistral, Kimi, and Amazon Ergo, and the Secondary roster is infinitely customizable through OpenRouter with models such as Qwen, Llama, Gemma, Cohere, Phi, and Nemotron.",
-  "Within each consultation, Grok pressure-tests consensus blind spots and public counterarguments, with a single-click toggle whenever its natural voice is preferred. Perplexity grounds empirical claims in live web sources, while side-by-side comparison across rival architectures exposes unsupported claims immediately.",
+  "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
+  "Three fixed Primary Models, Gemini, ChatGPT, and Claude, anchor every prompt while one serves as Director. Three active Secondary specialists — Qwen, Kimi, and Perplexity — join by default, backed by six on-demand Tertiary specialists including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, plus an expandable OpenRouter reserve pool.",
+  "In Synthesis mode, an innate Red Team role designates one or two models — whether Grok, DeepSeek, Mistral, or another peer — as a legalized scoffer to challenge polite consensus and blind spots. Meanwhile, Perplexity grounds empirical claims in live web sources, and rival architectures expose unsupported claims immediately.",
   "Inside the workspace, a finished response is presented as a structured scholarly essay rather than a brief chat reply. At the top stands an essayistic title, subtitle, and framing thesis, followed by Part One's unified core synthesis under numbered headings, Part Two's comparison of where the Primary models diverge, and Secondary specialist critiques — with clickable cards at the bottom revealing each model's complete individual response.",
   "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among six collaboration modes: Synthesis, Debate, Brainstorm, Sophist for a four-round rhetorical clash, Games featuring Masquerade, Parody, and Ventriloquist, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
   "Model Collab Studio is available in two editions. The Cloud Version runs in any browser on phone, tablet, Mac, or PC through one OpenRouter key, hosting isolated private workspaces for invited Guests. The Local Version runs directly on a personal computer, uniting Gemini, ChatGPT, and Claude subscriptions with OpenRouter specialists, and Cloud Sync keeps both editions consolidated under the same email.",
