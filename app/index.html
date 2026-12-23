@@ -3238,6 +3238,96 @@
       font-size: 11px;
       font-weight: 600;
     }
+    .archive-chat-family {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .archive-subchat-list {
+      margin-left: 20px;
+      padding-left: 12px;
+      border-left: 2px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .archive-subchat-list.hidden { display: none !important; }
+    .archive-card.is-subchat {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--muted-bg);
+    }
+    .archive-card.is-subchat .archive-card-title {
+      font-size: 13.5px;
+    }
+    .archive-subchat-glyph {
+      color: var(--muted);
+      font-weight: 500;
+      margin-right: 5px;
+    }
+    .archive-subchat-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.13s ease, background 0.13s ease;
+    }
+    .archive-subchat-toggle:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .archive-parent-lineage-tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: var(--muted-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .archive-reader-subchats {
+      margin-top: 22px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .archive-reader-subchats-title {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .archive-reader-lineage-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 8px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--muted-bg);
+      color: var(--accent);
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .archive-reader-lineage-btn:hover { border-color: var(--accent); background: var(--accent-soft); }
     .archive-card-actions {
       display: inline-flex;
       align-items: center;
@@ -9951,7 +10041,28 @@
       if (document.getElementById("archiveModal").classList.contains("open")) renderArchiveModal();
     }
 
+    function collectClientDescendantChatIds(chatsList, rootId) {
+      const ids = new Set();
+      if (!rootId || !Array.isArray(chatsList)) return ids;
+      const queue = [rootId];
+      const visited = new Set([rootId]);
+      while (queue.length) {
+        const curId = queue.shift();
+        for (const item of chatsList) {
+          if (item && item.id && item.parentChatId === curId && !visited.has(item.id)) {
+            visited.add(item.id);
+            ids.add(item.id);
+            queue.push(item.id);
+          }
+        }
+      }
+      return ids;
+    }
+
+    const collapsedArchiveParentChatIds = new Set();
+
     async function setChatArchived(c, archived) {
+      const preDescendantIds = collectClientDescendantChatIds(state.chats || [], c.id);
       const res = await fetch(`/api/chats/${encodeURIComponent(c.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -9961,14 +10072,18 @@
       const data = await res.json();
       state.projects = data.projects || state.projects;
       state.chats = data.chats || [];
-      if (archived && state.chatId === c.id) {
+      const postDescendantIds = collectClientDescendantChatIds(state.chats, c.id);
+      const affectedSubCount = Math.max(preDescendantIds.size, postDescendantIds.size);
+      if (archived && state.chatId && (state.chatId === c.id || preDescendantIds.has(state.chatId) || postDescendantIds.has(state.chatId))) {
         state.chatId = null;
+        state.parentChatId = null;
         state.messages = [];
         renderMessages();
       }
       renderSidebar();
       if (document.getElementById("archiveModal").classList.contains("open")) renderArchiveModal();
-      showToast(archived ? "Saved to Archive." : "Restored from Archive.");
+      const subSuffix = affectedSubCount > 0 ? ` (with ${affectedSubCount} subchat${affectedSubCount === 1 ? "" : "s"})` : "";
+      showToast(archived ? `Saved to Archive${subSuffix}.` : `Restored from Archive${subSuffix}.`);
     }
 
     async function setProjectArchived(p, archived) {
@@ -10054,7 +10169,21 @@
     function updateArchiveBadge() {
       const archivedProjects = state.projects.filter((p) => p.archived);
       const archivedChats = state.chats.filter((c) => c.archived);
-      const total = archivedProjects.length + archivedChats.length;
+      const allChatsById = new Map((state.chats || []).map((c) => [c.id, c]));
+      const archivedIds = new Set(archivedChats.map((c) => c.id));
+      const hasArchivedAnc = (c) => {
+        const visited = new Set([c.id]);
+        let curId = c.parentChatId;
+        while (curId && !visited.has(curId)) {
+          visited.add(curId);
+          if (archivedIds.has(curId)) return true;
+          const anc = allChatsById.get(curId);
+          curId = anc ? anc.parentChatId : null;
+        }
+        return false;
+      };
+      const topArchivedChats = archivedChats.filter((c) => !hasArchivedAnc(c));
+      const total = archivedProjects.length + topArchivedChats.length;
       const label = total > 0 ? `(${total})` : "";
       const badge = document.getElementById("archiveCountBadge");
       if (badge) {
@@ -10166,7 +10295,7 @@
       pinFilled: `<svg class="archive-svg-ico" width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`,
     };
 
-    async function openArchiveChatReader(c, fromProject = null) {
+    async function openArchiveChatReader(c, fromProject = null, fromParentChat = null) {
       state.archiveReaderProject = fromProject || null;
       const modal = document.getElementById("archiveReaderModal");
       const headTitle = document.getElementById("archiveReaderHeadTitle");
@@ -10176,9 +10305,13 @@
       const shareBtn = document.getElementById("archiveReaderShareBtn");
       const wsBtn = document.getElementById("archiveReaderWorkspaceBtn");
 
-      backBtn.textContent = fromProject ? `← ${fromProject.name}` : "← Archive";
+      const resolvedParentSummary = fromParentChat || ((c && c.parentChatId) ? (state.chats || []).find((x) => x.id === c.parentChatId && x.archived) : null);
+      backBtn.textContent = fromParentChat
+        ? `← ${fromParentChat.title || "Parent chat"}`
+        : (fromProject ? `← ${fromProject.name}` : "← Archive");
       backBtn.onclick = () => {
-        if (fromProject) openArchiveProjectReader(fromProject);
+        if (fromParentChat) openArchiveChatReader(fromParentChat, fromProject, null);
+        else if (fromProject) openArchiveProjectReader(fromProject);
         else closeArchiveReader();
       };
       headTitle.textContent = c.title || "Untitled chat";
@@ -10203,13 +10336,21 @@
         const folderObj = (state.archiveFolders || []).find((f) => f.id === (chat.archiveFolderId || c.archiveFolderId));
         const dateStr = chat.updatedAt ? new Date(chat.updatedAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
         const msgs = Array.isArray(chat.messages) ? chat.messages : [];
+        const parentId = chat.parentChatId || c.parentChatId || null;
+        const parentObj = parentId ? (state.chats || []).find((x) => x.id === parentId) : resolvedParentSummary;
+        const descSubIds = collectClientDescendantChatIds(state.chats || [], chat.id || c.id);
+        const childSubchats = (state.chats || [])
+          .filter((x) => x && x.archived && descSubIds.has(x.id))
+          .sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
 
         let bodyHtml = `
-          <div class="archive-reader-kicker">Archived Document${folderObj ? ` · ${escapeHtml(folderObj.name)}` : ""}</div>
+          ${parentObj ? `<button type="button" class="archive-reader-lineage-btn" id="archiveReaderParentJumpBtn">↳ Subchat of ${escapeHtml(parentObj.title || "Parent chat")}</button>` : ""}
+          <div class="archive-reader-kicker">${parentObj ? "Archived Subchat" : "Archived Document"}${folderObj ? ` · ${escapeHtml(folderObj.name)}` : ""}</div>
           <h1 class="archive-reader-h1">${escapeHtml(title)}</h1>
           <div class="archive-reader-meta">
             ${dateStr ? `<span>${escapeHtml(dateStr)}</span>` : ""}
             <span>${msgs.length} message${msgs.length === 1 ? "" : "s"}</span>
+            ${childSubchats.length ? `<span>${childSubchats.length} subchat${childSubchats.length === 1 ? "" : "s"}</span>` : ""}
             ${folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}
           </div>
         `;
@@ -10241,6 +10382,47 @@
           }
         }
         sheet.innerHTML = bodyHtml;
+        if (parentObj) {
+          const jumpBtn = sheet.querySelector("#archiveReaderParentJumpBtn");
+          if (jumpBtn) {
+            jumpBtn.onclick = () => {
+              if (parentObj.archived) openArchiveChatReader(parentObj, fromProject, null);
+              else {
+                closeArchiveReader();
+                closeArchiveModal();
+                openChat(parentObj.id);
+              }
+            };
+          }
+        }
+        if (childSubchats.length) {
+          const subsSec = document.createElement("div");
+          subsSec.className = "archive-reader-subchats";
+          subsSec.innerHTML = `<div class="archive-reader-subchats-title">Subchats (${childSubchats.length})</div>`;
+          for (const sub of childSubchats) {
+            const row = document.createElement("div");
+            row.className = "archive-card is-subchat";
+            const dt = sub.updatedAt ? new Date(sub.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+            row.innerHTML = `<div class="archive-card-main"><div class="archive-card-title"><span class="archive-subchat-glyph">↳</span>${escapeHtml(sub.title || "Untitled subchat")}</div><div class="archive-card-sub"><span>${escapeHtml(dt)}</span></div></div><div class="archive-card-actions"></div>`;
+            const openSub = () => openArchiveChatReader(sub, fromProject, { id: chat.id || c.id, title });
+            row.querySelector(".archive-card-main").onclick = openSub;
+            const acts = row.querySelector(".archive-card-actions");
+            const oBtn = document.createElement("button");
+            oBtn.type = "button";
+            oBtn.className = "archive-open-btn";
+            oBtn.textContent = "Open";
+            oBtn.onclick = openSub;
+            const sBtn = document.createElement("button");
+            sBtn.type = "button";
+            sBtn.className = "share-btn";
+            sBtn.textContent = "Share";
+            sBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(sub, sBtn); };
+            acts.appendChild(oBtn);
+            acts.appendChild(sBtn);
+            subsSec.appendChild(row);
+          }
+          sheet.appendChild(subsSec);
+        }
 
         const listenBtnArch = document.getElementById("archiveReaderListenBtn");
         if (listenBtnArch) {
@@ -10338,40 +10520,80 @@
       }
 
       const pChats = state.chats.filter((c) => c.projectId === p.id);
+      const pChatMap = new Map(pChats.map((c) => [c.id, c]));
+      const findProjRootId = (chatItem) => {
+        let rootId = null;
+        const visited = new Set([chatItem.id]);
+        let curId = chatItem.parentChatId;
+        while (curId && !visited.has(curId)) {
+          visited.add(curId);
+          if (pChatMap.has(curId)) rootId = curId;
+          const nxt = pChatMap.get(curId);
+          curId = nxt ? nxt.parentChatId : null;
+        }
+        return rootId;
+      };
+      const pSubsByRoot = new Map();
+      const pTopChats = [];
+      for (const c of pChats) {
+        const rId = findProjRootId(c);
+        if (rId) {
+          if (!pSubsByRoot.has(rId)) pSubsByRoot.set(rId, []);
+          pSubsByRoot.get(rId).push(c);
+        } else {
+          pTopChats.push(c);
+        }
+      }
       const folderObj = (state.archiveFolders || []).find((f) => f.id === p.archiveFolderId);
       sheet.innerHTML = `
         <div class="archive-reader-kicker">Archived Project${folderObj ? ` · ${escapeHtml(folderObj.name)}` : ""}</div>
         <h1 class="archive-reader-h1">${escapeHtml(p.name || "Archived Project")}</h1>
         <div class="archive-reader-meta">
-          <span>${pChats.length} chat${pChats.length === 1 ? "" : "s"}</span>
+          <span>${pTopChats.length} chat${pTopChats.length === 1 ? "" : "s"}${pChats.length > pTopChats.length ? ` · ${pChats.length - pTopChats.length} subchat${pChats.length - pTopChats.length === 1 ? "" : "s"}` : ""}</span>
           ${folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}
         </div>
         <div id="archiveReaderProjectList" style="display:flex; flex-direction:column; gap:10px;"></div>
       `;
       const listEl = sheet.querySelector("#archiveReaderProjectList");
-      if (!pChats.length) {
+      const buildProjChatRow = (c, isSub = false, parentRef = null) => {
+        const row = document.createElement("div");
+        row.className = "archive-card" + (isSub ? " is-subchat" : "");
+        const dt = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+        row.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${isSub ? `<span class="archive-subchat-glyph">↳</span>` : ""}${escapeHtml(c.title || "Untitled chat")}</div><div class="archive-card-sub">${dt}</div></div><div class="archive-card-actions"></div>`;
+        const openFn = () => openArchiveChatReader(c, p, parentRef);
+        row.querySelector(".archive-card-main").onclick = openFn;
+        const actions = row.querySelector(".archive-card-actions");
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "archive-open-btn";
+        openBtn.textContent = "Open";
+        openBtn.onclick = openFn;
+        const sBtn = document.createElement("button");
+        sBtn.type = "button";
+        sBtn.className = "share-btn";
+        sBtn.textContent = "Share";
+        sBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(c, sBtn); };
+        actions.appendChild(openBtn);
+        actions.appendChild(sBtn);
+        return row;
+      };
+      if (!pTopChats.length) {
         listEl.innerHTML = `<div class="archive-empty">No chats inside this archived project.</div>`;
       } else {
-        for (const c of pChats) {
-          const row = document.createElement("div");
-          row.className = "archive-card";
-          const dt = c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
-          row.innerHTML = `<div class="archive-card-main"><div class="archive-card-title">${escapeHtml(c.title || "Untitled chat")}</div><div class="archive-card-sub">${dt}</div></div><div class="archive-card-actions"></div>`;
-          row.querySelector(".archive-card-main").onclick = () => openArchiveChatReader(c, p);
-          const actions = row.querySelector(".archive-card-actions");
-          const openBtn = document.createElement("button");
-          openBtn.type = "button";
-          openBtn.className = "archive-open-btn";
-          openBtn.textContent = "Open";
-          openBtn.onclick = () => openArchiveChatReader(c, p);
-          const sBtn = document.createElement("button");
-          sBtn.type = "button";
-          sBtn.className = "share-btn";
-          sBtn.textContent = "Share";
-          sBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(c, sBtn); };
-          actions.appendChild(openBtn);
-          actions.appendChild(sBtn);
-          listEl.appendChild(row);
+        for (const c of pTopChats) {
+          const subs = (pSubsByRoot.get(c.id) || []).sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+          if (!subs.length) {
+            listEl.appendChild(buildProjChatRow(c, false, null));
+          } else {
+            const fam = document.createElement("div");
+            fam.className = "archive-chat-family";
+            fam.appendChild(buildProjChatRow(c, false, null));
+            const subWrap = document.createElement("div");
+            subWrap.className = "archive-subchat-list";
+            for (const sub of subs) subWrap.appendChild(buildProjChatRow(sub, true, c));
+            fam.appendChild(subWrap);
+            listEl.appendChild(fam);
+          }
         }
       }
       modal.classList.add("open");
@@ -10386,6 +10608,32 @@
       box.innerHTML = "";
       const archivedProjects = state.projects.filter((p) => p.archived);
       const archivedChats = state.chats.filter((c) => c.archived);
+      const allChatsById = new Map((state.chats || []).map((c) => [c.id, c]));
+      const archivedChatById = new Map(archivedChats.map((c) => [c.id, c]));
+      const findHighestArchivedAncestorId = (chatObj) => {
+        if (!chatObj || !chatObj.parentChatId) return null;
+        let highestId = null;
+        const visited = new Set([chatObj.id]);
+        let curId = chatObj.parentChatId;
+        while (curId && !visited.has(curId)) {
+          visited.add(curId);
+          if (archivedChatById.has(curId)) highestId = curId;
+          const anc = allChatsById.get(curId);
+          curId = anc ? anc.parentChatId : null;
+        }
+        return highestId;
+      };
+      const archivedSubsByRootId = new Map();
+      const topLevelArchivedChats = [];
+      for (const c of archivedChats) {
+        const rootArchId = findHighestArchivedAncestorId(c);
+        if (rootArchId) {
+          if (!archivedSubsByRootId.has(rootArchId)) archivedSubsByRootId.set(rootArchId, []);
+          archivedSubsByRootId.get(rootArchId).push(c);
+        } else {
+          topLevelArchivedChats.push(c);
+        }
+      }
       const folders = Array.isArray(state.archiveFolders) ? state.archiveFolders : [];
       const folderMap = new Map(folders.map((f) => [f.id, f]));
 
@@ -10394,8 +10642,19 @@
       }
 
       const allItems = [
-        ...archivedProjects.map((p) => ({ kind: "project", item: p, title: p.name || "Untitled project", updatedAt: p.updatedAt || p.createdAt || "", folderId: p.archiveFolderId || null, pinned: Boolean(p.archivePinned) })),
-        ...archivedChats.map((c) => ({ kind: "chat", item: c, title: c.title || "Untitled chat", updatedAt: c.updatedAt || c.createdAt || "", folderId: c.archiveFolderId || null, pinned: Boolean(c.archivePinned) })),
+        ...archivedProjects.map((p) => ({ kind: "project", item: p, title: p.name || "Untitled project", updatedAt: p.updatedAt || p.createdAt || "", folderId: p.archiveFolderId || null, pinned: Boolean(p.archivePinned), subchats: [] })),
+        ...topLevelArchivedChats.map((c) => {
+          const subs = (archivedSubsByRootId.get(c.id) || []).slice().sort((a, b) => (a.createdAt || "").localeCompare(b.createdAt || ""));
+          return {
+            kind: "chat",
+            item: c,
+            title: c.title || "Untitled chat",
+            updatedAt: c.updatedAt || c.createdAt || "",
+            folderId: c.archiveFolderId || null,
+            pinned: Boolean(c.archivePinned),
+            subchats: subs,
+          };
+        }),
       ];
 
       const folderBar = document.createElement("div");
@@ -10654,7 +10913,11 @@
         if (state.archiveTypeFilter === "chats" && entry.kind !== "chat") return false;
         if (state.archiveTypeFilter === "projects" && entry.kind !== "project") return false;
         if (state.archiveTypeFilter === "pinned" && !entry.pinned) return false;
-        if (q && !entry.title.toLowerCase().includes(q)) return false;
+        if (q) {
+          const selfMatch = entry.title.toLowerCase().includes(q);
+          const subMatch = Array.isArray(entry.subchats) && entry.subchats.some((sc) => String(sc.title || "").toLowerCase().includes(q));
+          if (!selfMatch && !subMatch) return false;
+        }
         return true;
       });
 
@@ -10674,10 +10937,73 @@
         return;
       }
 
+      const buildArchiveSubchatRow = (subChat, parentChat) => {
+        const card = document.createElement("div");
+        card.className = "archive-card is-subchat";
+        const main = document.createElement("div");
+        main.className = "archive-card-main";
+        const dt = subChat.updatedAt ? new Date(subChat.updatedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+        main.innerHTML = `<div class="archive-card-title"><span class="archive-subchat-glyph">↳</span>${escapeHtml(subChat.title || "Untitled subchat")}</div><div class="archive-card-sub"><span>${escapeHtml(dt || "Subchat")}</span></div>`;
+        main.onclick = () => openArchiveChatReader(subChat, null, parentChat);
+        card.appendChild(main);
+
+        const actions = document.createElement("div");
+        actions.className = "archive-card-actions";
+
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "archive-open-btn";
+        openBtn.textContent = "Open";
+        openBtn.title = "Read subchat in independent archive view";
+        openBtn.onclick = () => openArchiveChatReader(subChat, null, parentChat);
+        actions.appendChild(openBtn);
+
+        const renBtn = document.createElement("button");
+        renBtn.type = "button";
+        renBtn.className = "share-btn";
+        renBtn.innerHTML = ARCHIVE_SVG.edit;
+        renBtn.title = "Rename subchat";
+        renBtn.setAttribute("aria-label", "Rename subchat");
+        renBtn.onclick = () => renameArchivedItem("chat", subChat);
+        actions.appendChild(renBtn);
+
+        const shareBtn = document.createElement("button");
+        shareBtn.type = "button";
+        shareBtn.className = "share-btn";
+        shareBtn.textContent = "Share";
+        shareBtn.onclick = (e) => { e.stopPropagation(); shareChatFromList(subChat, shareBtn); };
+        actions.appendChild(shareBtn);
+
+        const restoreBtn = document.createElement("button");
+        restoreBtn.type = "button";
+        restoreBtn.className = "share-btn";
+        restoreBtn.textContent = "Restore";
+        restoreBtn.title = "Restore this subchat to workspace";
+        restoreBtn.onclick = () => setChatArchived(subChat, false);
+        actions.appendChild(restoreBtn);
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "cancel-btn";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => deleteChatById(subChat);
+        actions.appendChild(delBtn);
+
+        card.appendChild(actions);
+        return card;
+      };
+
       const buildArchiveCard = (entry, showFolderTag) => {
         const card = document.createElement("div");
         card.className = "archive-card";
         const folderObj = entry.folderId ? folderMap.get(entry.folderId) : null;
+        const subs = Array.isArray(entry.subchats) ? entry.subchats : [];
+        const visibleSubs = q && !entry.title.toLowerCase().includes(q)
+          ? subs.filter((sc) => String(sc.title || "").toLowerCase().includes(q))
+          : subs;
+        const activeParentForStandaloneSub = (entry.kind === "chat" && entry.item.parentChatId && !archivedChatById.has(entry.item.parentChatId))
+          ? allChatsById.get(entry.item.parentChatId)
+          : null;
 
         const main = document.createElement("div");
         main.className = "archive-card-main";
@@ -10691,8 +11017,32 @@
           subText = dt;
           main.onclick = () => openArchiveChatReader(entry.item);
         }
-        main.innerHTML = `<div class="archive-card-title">${escapeHtml(entry.title)}</div><div class="archive-card-sub"><span>${escapeHtml(subText)}</span>${showFolderTag && folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}</div>`;
+        main.innerHTML = `<div class="archive-card-title">${activeParentForStandaloneSub ? `<span class="archive-subchat-glyph">↳</span>` : ""}${escapeHtml(entry.title)}</div><div class="archive-card-sub"><span>${escapeHtml(subText)}</span>${activeParentForStandaloneSub ? `<span class="archive-parent-lineage-tag">Subchat of ${escapeHtml(activeParentForStandaloneSub.title || "chat")}</span>` : ""}${showFolderTag && folderObj ? `<span class="archive-folder-tag">${escapeHtml(folderObj.name)}</span>` : ""}</div>`;
         card.appendChild(main);
+
+        let subWrapEl = null;
+        if (subs.length > 0) {
+          const subMetaEl = main.querySelector(".archive-card-sub");
+          const toggleSubBtn = document.createElement("button");
+          toggleSubBtn.type = "button";
+          toggleSubBtn.className = "archive-subchat-toggle";
+          const isCollapsedNow = !q && collapsedArchiveParentChatIds.has(entry.item.id);
+          const syncSubToggleLabel = (collapsed) => {
+            toggleSubBtn.textContent = `${collapsed ? "▸" : "▾"} ${subs.length} subchat${subs.length === 1 ? "" : "s"}`;
+            toggleSubBtn.title = collapsed ? "Show subchats under this archived chat" : "Hide subchats under this archived chat";
+            toggleSubBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+          };
+          syncSubToggleLabel(isCollapsedNow);
+          toggleSubBtn.onclick = (e) => {
+            e.stopPropagation();
+            const nextCollapsed = !collapsedArchiveParentChatIds.has(entry.item.id);
+            if (nextCollapsed) collapsedArchiveParentChatIds.add(entry.item.id);
+            else collapsedArchiveParentChatIds.delete(entry.item.id);
+            syncSubToggleLabel(nextCollapsed);
+            if (subWrapEl) subWrapEl.classList.toggle("hidden", nextCollapsed);
+          };
+          if (subMetaEl) subMetaEl.appendChild(toggleSubBtn);
+        }
 
         const actions = document.createElement("div");
         actions.className = "archive-card-actions";
@@ -10756,6 +11106,7 @@
         restoreBtn.type = "button";
         restoreBtn.className = "share-btn";
         restoreBtn.textContent = "Restore";
+        restoreBtn.title = subs.length ? `Restore chat and its ${subs.length} subchat${subs.length === 1 ? "" : "s"}` : "Restore from Archive";
         restoreBtn.onclick = () => entry.kind === "project" ? setProjectArchived(entry.item, false) : setChatArchived(entry.item, false);
         actions.appendChild(restoreBtn);
 
@@ -10767,7 +11118,18 @@
         actions.appendChild(delBtn);
 
         card.appendChild(actions);
-        return card;
+        if (!visibleSubs.length) return card;
+
+        const familyWrap = document.createElement("div");
+        familyWrap.className = "archive-chat-family";
+        familyWrap.appendChild(card);
+        subWrapEl = document.createElement("div");
+        subWrapEl.className = "archive-subchat-list" + (!q && collapsedArchiveParentChatIds.has(entry.item.id) ? " hidden" : "");
+        for (const sc of visibleSubs) {
+          subWrapEl.appendChild(buildArchiveSubchatRow(sc, entry.item));
+        }
+        familyWrap.appendChild(subWrapEl);
+        return familyWrap;
       };
 
       if (state.archiveGroupByFolder && folders.length && state.archiveFilterFolder === "all") {

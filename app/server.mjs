@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.4.1";
+const APP_VERSION = "4.4.2";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -3044,6 +3044,56 @@ function sanitizeLoadedChat(rawChat, deletedIds) {
   return c;
 }
 
+function collectDescendantChats(chatsList, rootId) {
+  const out = [];
+  if (!rootId || !Array.isArray(chatsList) || !chatsList.length) return out;
+  const seen = new Set([rootId]);
+  const queue = [rootId];
+  while (queue.length) {
+    const curId = queue.shift();
+    for (const c of chatsList) {
+      if (c && c.id && c.parentChatId === curId && !seen.has(c.id)) {
+        seen.add(c.id);
+        out.push(c);
+        queue.push(c.id);
+      }
+    }
+  }
+  return out;
+}
+
+function findArchivedAncestorChat(chatsList, chatObj) {
+  if (!chatObj || !chatObj.parentChatId || !Array.isArray(chatsList)) return null;
+  const byId = new Map(chatsList.filter((c) => c && c.id).map((c) => [c.id, c]));
+  const visited = new Set([chatObj.id]);
+  let curId = chatObj.parentChatId;
+  while (curId && !visited.has(curId)) {
+    visited.add(curId);
+    const anc = byId.get(curId);
+    if (!anc) break;
+    if (anc.archived) return anc;
+    curId = anc.parentChatId || null;
+  }
+  return null;
+}
+
+function reconcileArchivedParentSubchats(chatsList) {
+  if (!Array.isArray(chatsList) || !chatsList.length) return false;
+  let changed = false;
+  const nowIso = new Date().toISOString();
+  for (const c of chatsList) {
+    if (!c || c.archived || c.unarchivedIndependently || !c.parentChatId) continue;
+    const archAnc = findArchivedAncestorChat(chatsList, c);
+    if (archAnc) {
+      c.archived = true;
+      c.archiveFolderId = archAnc.archiveFolderId || c.archiveFolderId || null;
+      if (!c.metaUpdatedAt) c.metaUpdatedAt = nowIso;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 const _storeReadCache = new Map();
 function loadStore(user = null) {
   const storePath = getStorePathForUser(user);
@@ -3069,8 +3119,15 @@ function loadStore(user = null) {
         deletedIds,
       };
     }
+    const migratedSubchats = reconcileArchivedParentSubchats(result.chats);
+    if (migratedSubchats) {
+      try {
+        fs.writeFileSync(storePath, JSON.stringify(result, null, 2), "utf8");
+      } catch {}
+    }
+    const finalSt = fs.existsSync(storePath) ? fs.statSync(storePath) : st;
     if (_storeReadCache.size > 24) _storeReadCache.clear();
-    _storeReadCache.set(storePath, { mtimeMs: st.mtimeMs, size: st.size, value: structuredClone(result) });
+    _storeReadCache.set(storePath, { mtimeMs: finalSt.mtimeMs, size: finalSt.size, value: structuredClone(result) });
     return result;
   } catch {
     return empty;
@@ -3251,6 +3308,7 @@ function mergeStores(baseStore, incomingStore) {
       archiveFolderId: c.archiveFolderId && validFolderIds.has(c.archiveFolderId) ? c.archiveFolderId : null,
     }))
     .sort((x, y) => isoMs(y.updatedAt || y.createdAt) - isoMs(x.updatedAt || x.createdAt));
+  reconcileArchivedParentSubchats(chats);
 
   const blockedSet = new Set([
     ...(Array.isArray(a.blockedMediaUrls) ? a.blockedMediaUrls : []),
@@ -14964,19 +15022,53 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { error: "Chat not found" });
         return;
       }
+      const nowIso = new Date().toISOString();
+      const descendantSubchats = collectDescendantChats(store.chats, chat.id);
       if ("projectId" in body) {
         const pid = body.projectId ? String(body.projectId) : null;
         chat.projectId = pid && store.projects.some((p) => p.id === pid) ? pid : null;
+        for (const sub of descendantSubchats) {
+          sub.projectId = chat.projectId;
+          sub.metaUpdatedAt = nowIso;
+        }
       }
       if (typeof body.title === "string" && body.title.trim()) {
         chat.title = body.title.trim().slice(0, 80);
       }
       if (typeof body.archived === "boolean") {
         chat.archived = body.archived;
+        if (body.archived) {
+          delete chat.unarchivedIndependently;
+          for (const sub of descendantSubchats) {
+            sub.archived = true;
+            delete sub.unarchivedIndependently;
+            if (!("archiveFolderId" in body)) {
+              sub.archiveFolderId = chat.archiveFolderId || null;
+            }
+            sub.metaUpdatedAt = nowIso;
+          }
+        } else {
+          if (findArchivedAncestorChat(store.chats, chat)) {
+            chat.unarchivedIndependently = true;
+          } else {
+            delete chat.unarchivedIndependently;
+          }
+          for (const sub of descendantSubchats) {
+            sub.archived = false;
+            delete sub.unarchivedIndependently;
+            sub.metaUpdatedAt = nowIso;
+          }
+        }
       }
       if ("archiveFolderId" in body) {
         const fid = body.archiveFolderId ? String(body.archiveFolderId) : null;
         chat.archiveFolderId = fid && (store.archiveFolders || []).some((f) => f.id === fid) ? fid : null;
+        for (const sub of descendantSubchats) {
+          if (sub.archived) {
+            sub.archiveFolderId = chat.archiveFolderId;
+            sub.metaUpdatedAt = nowIso;
+          }
+        }
       }
       const touchedNonPinField =
         ("projectId" in body) ||
@@ -14986,7 +15078,6 @@ const server = http.createServer(async (req, res) => {
       if (typeof body.archivePinned === "boolean") {
         chat.archivePinned = body.archivePinned;
       }
-      const nowIso = new Date().toISOString();
       chat.metaUpdatedAt = nowIso;
       if (touchedNonPinField) {
         chat.updatedAt = nowIso;
