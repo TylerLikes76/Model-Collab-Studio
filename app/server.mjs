@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.4.0";
+const APP_VERSION = "4.4.1";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -150,16 +150,19 @@ const SESSION_SECRET = loadOrCreateSessionSecret();
 
 const SUBMODELS = {
   gemini: {
-    "orchestrator-neon": { cliArg: "Orchestrator (Neon)", openrouterId: "google/gemini-4-neon", label: "Neon" },
     "orchestrator-carbon": { cliArg: "Orchestrator (Carbon)", openrouterId: "google/gemini-4-carbon", label: "Carbon" },
+    "orchestrator-neon": { cliArg: "Orchestrator (Neon)", openrouterId: "google/gemini-4-neon", label: "Neon" },
     "orchestrator-argon": { cliArg: "Orchestrator (Argon)", openrouterId: "google/gemini-4-argon", label: "Argon" },
-    "gemini-4-neon": { cliArg: "gemini-4-neon", openrouterId: "google/gemini-4-neon", label: "Gemini 4 Neon" },
+    "gemini-helium": { cliArg: "gemini-helium", openrouterId: "google/gemini-helium", label: "Helium" },
     "gemini-4-carbon": { cliArg: "gemini-4-carbon", openrouterId: "google/gemini-4-carbon", label: "Gemini 4 Carbon" },
+    "gemini-4-neon": { cliArg: "gemini-4-neon", openrouterId: "google/gemini-4-neon", label: "Gemini 4 Neon" },
     "gemini-4-hydrogen": { cliArg: "gemini-4-hydrogen", openrouterId: "google/gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
   },
   claude: {
     "fable-5-2": { cliArg: "claude-fable-5-2", openrouterId: "anthropic/claude-fable-5.2", label: "Fable 5.2" },
+    "opus-5-6": { cliArg: "claude-opus-5-6", openrouterId: "anthropic/claude-opus-5.6", label: "Opus 5.6" },
     "opus-5-5": { cliArg: "claude-opus-5-5", openrouterId: "anthropic/claude-opus-5.5", label: "Opus 5.5" },
+    "sonnet-5-6": { cliArg: "claude-sonnet-5-6", openrouterId: "anthropic/claude-sonnet-5.6", label: "Sonnet 5.6" },
     "sonnet-5-5": { cliArg: "claude-sonnet-5-5", openrouterId: "anthropic/claude-sonnet-5.5", label: "Sonnet 5.5" },
     "haiku-5-5": { cliArg: "claude-haiku-5-5", openrouterId: "anthropic/claude-haiku-5.5", label: "Haiku 5.5" },
   },
@@ -171,19 +174,22 @@ const SUBMODELS = {
     "gpt-5.4-mini": { cliArg: "gpt-5.4-mini", openrouterId: "openai/gpt-5.4-mini", label: "5.4 Mini" },
   },
   mistral: {
-    "5-flash": { cliArg: "mistral-5-flash", openrouterId: "mistralai/mistral-5-flash", label: "5 Flash" },
     "large-4": { cliArg: "mistral-large-4-0", openrouterId: "mistralai/mistral-large-4-0", label: "Large 4" },
+    "5-flash": { cliArg: "mistral-5-flash", openrouterId: "mistralai/mistral-5-flash", label: "5 Flash" },
   },
   deepseek: {
+    "v4-pro-0813": { cliArg: "deepseek-v4-pro-0813", openrouterId: "deepseek/deepseek-v4-pro-0813", label: "V4 Pro 0813" },
     "v4-pro": { cliArg: "deepseek-v4-pro", openrouterId: "deepseek/deepseek-v4-pro", label: "V4 Pro" },
     "v4-flash": { cliArg: "deepseek-flash", openrouterId: "deepseek/deepseek-v4.1-flash", label: "V4.1 Flash" },
   },
   grok: {
     "grok-4.7": { cliArg: "grok-4.7", openrouterId: "x-ai/grok-4.7", label: "4.7" },
+    "grok-4.6": { cliArg: "grok-4.6", openrouterId: "x-ai/grok-4.6", label: "4.6" },
     "grok-4.3": { cliArg: "grok-4.3", openrouterId: "x-ai/grok-4.3", label: "4.3" },
   },
   perplexity: {
     "sonar-pro-search": { cliArg: "sonar-pro-search", openrouterId: "perplexity/sonar-pro-search", label: "Sonar Pro Search" },
+    "sonar-reasoning-pro": { cliArg: "sonar-reasoning-pro", openrouterId: "perplexity/sonar-reasoning-pro", label: "Sonar Reasoning Pro" },
     "sonar": { cliArg: "sonar", openrouterId: "perplexity/sonar", label: "Sonar" },
   },
   kimi: {
@@ -199,8 +205,8 @@ const DEFAULT_SUBMODELS = {
   gemini: "orchestrator-carbon",
   claude: "fable-5-2",
   codex: "gpt-6.3-astra",
-  mistral: "5-flash",
-  deepseek: "v4-pro",
+  mistral: "large-4",
+  deepseek: "v4-pro-0813",
   grok: "grok-4.7",
   perplexity: "sonar-pro-search",
   kimi: "k3.1-pro",
@@ -292,14 +298,14 @@ const BUILTIN_SECONDARY_META = {
   ergo: { key: "ergo", label: "Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
 };
 
-const TIER_SCHEMA_VERSION = 3;
-const TIER_SCHEMA_MIGRATION_TS = "2026-12-23T07:10:00.000Z";
+const TIER_SCHEMA_VERSION = 4;
+const TIER_SCHEMA_MIGRATION_TS = "2026-12-23T18:30:00.000Z";
 const DEFAULT_SECONDARY_ORDER = ["custom_qwen", "kimi", "perplexity"];
 const DEFAULT_TERTIARY_ORDER = ["grok", "mistral", "custom_muse", "custom_minimax", "deepseek", "custom_glm"];
 const DEFAULT_SEEDED_CUSTOM_FAMILIES = [
-  { key: "custom_qwen", familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", label: "Qwen · 4 Max", modelId: "qwen/qwen4-max", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)" },
+  { key: "custom_qwen", familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", label: "Qwen · 4 Max", modelId: "qwen/qwen4-max", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.7 Plus, 3.8 Flash)" },
   { key: "custom_muse", familyId: "muse", familyLabel: "Muse", variantLabel: "Wonder", label: "Muse · Wonder", modelId: "meta/muse-wonder", note: "Meta's 1M-context frontier reasoning family (Wonder, Glimmer 1.5, Spark Open)" },
-  { key: "custom_minimax", familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", label: "MiniMax · M4", modelId: "minimax/minimax-m4", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)" },
+  { key: "custom_minimax", familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", label: "MiniMax · M4", modelId: "minimax/minimax-m4", note: "1M-context native multimodal & agentic reasoning family (M4, M3, M3.1 Flash)" },
   { key: "custom_glm", familyId: "glm", familyLabel: "GLM", variantLabel: "5.3", label: "GLM · 5.3", modelId: "z-ai/glm-5.3", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)" },
 ];
 
@@ -312,9 +318,9 @@ const SECONDARY_FAMILY_SPECS = {
     variants: [
       { modelId: "qwen/qwen4-max", variantLabel: "4 Max" },
       { modelId: "qwen/qwen4-35b-a3b", variantLabel: "4 35B A3B" },
-      { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" },
       { modelId: "qwen/qwen3.7-plus", variantLabel: "3.7 Plus" },
       { modelId: "qwen/qwen3.6-plus", variantLabel: "3.6 Plus" },
+      { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" },
     ],
   },
   muse: {
@@ -343,10 +349,10 @@ const SECONDARY_FAMILY_SPECS = {
     familyId: "nemotron",
     familyLabel: "Nemotron",
     matchRe: /^nvidia\/.*nemotron/i,
-    variantScanRe: /^nvidia\/nemotron-(?:3(?:\.\d+)?|[4-9](?:\.\d+)?)-(?:super|ultra|lightning)[a-z0-9._-]*$/i,
+    variantScanRe: /^nvidia\/nemotron-(?:3(?:\.\d+)?|[4-9](?:\.\d+)?)-(?:ultra|super|lightning)[a-z0-9._-]*$/i,
     variants: [
-      { modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" },
       { modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" },
+      { modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" },
       { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" },
     ],
   },
@@ -377,17 +383,19 @@ const SECONDARY_FAMILY_SPECS = {
     variantScanRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)[a-z0-9._-]*$/i,
     variants: [
       { modelId: "minimax/minimax-m4", variantLabel: "M4" },
-      { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" },
       { modelId: "minimax/minimax-m3", variantLabel: "M3" },
+      { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" },
     ],
   },
   nova: {
     familyId: "nova",
     familyLabel: "Nova",
     matchRe: /^amazon\/nova/i,
-    variantScanRe: /^amazon\/nova-(?:[2-9]|premier)[a-z0-9._-]*$/i,
+    variantScanRe: /^amazon\/nova-(?:[2-9]|premier|pro)[a-z0-9._-]*$/i,
     variants: [
       { modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" },
+      { modelId: "amazon/nova-premier-v1", variantLabel: "Premier 1.0" },
+      { modelId: "amazon/nova-pro-v1", variantLabel: "Pro 1.0" },
     ],
   },
   llama: {
@@ -467,25 +475,25 @@ function parseSecondaryModelParts(modelIdRaw, rawLabel = "") {
 }
 
 const APPROVED_SECONDARY_CATALOG = [
-  { familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)", familyRe: /^qwen\/qwen\d+(?:\.\d+)?-max$/i, minCreatedSec: 1794787200 },
+  { familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.7 Plus, 3.8 Flash)", familyRe: /^qwen\/qwen\d+(?:\.\d+)?-max$/i, minCreatedSec: 1794787200 },
   { familyId: "muse", familyLabel: "Muse", variantLabel: "Wonder", modelId: "meta/muse-wonder", label: "Muse", note: "Meta's 1M-context frontier reasoning family (Wonder, Glimmer 1.5, Spark Open)", familyRe: /^meta\/muse-(?:wonder|apex|ultra|pro)(?:-[0-9.]+)?$/i, minCreatedSec: 1791763200 },
   { familyId: "gemma", familyLabel: "Gemma", variantLabel: "4 31B", modelId: "google/gemma-4-31b-it", label: "Gemma", note: "Google DeepMind's open-weight multimodal & reasoning family (4 31B, 4 26B A4B)", familyRe: /^google\/gemma-(?:[4-9]|\d{2,})-(?:27b|3[0-9]b|[4-9][0-9]b)-it$/i, minCreatedSec: 1775088000 },
-  { familyId: "nemotron", familyLabel: "Nemotron", variantLabel: "3.5 Super", modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)", familyRe: /^nvidia\/nemotron-(?:3\.[5-9]|[4-9](?:\.\d+)?)-(?:super|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1792022400 },
+  { familyId: "nemotron", familyLabel: "Nemotron", variantLabel: "3 Ultra 550B", modelId: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron", note: "NVIDIA's 550B frontier reasoning MoE family (3 Ultra 550B, 3.5 Super, 3.5 Lightning)", familyRe: /^nvidia\/nemotron-(?:3(?:\.[5-9])?|[4-9](?:\.\d+)?)-ultra[a-z0-9._-]*$/i, minCreatedSec: 1780531200 },
   { familyId: "cohere", familyLabel: "Cohere", variantLabel: "Command A+", modelId: "cohere/command-a-plus", label: "Cohere", note: "Enterprise reasoning, editorial clarity & grounded research (Command A+, Command A)", familyRe: /^cohere\/command-(?:a-plus|[b-z](?:-plus|-pro)?)$/i, minCreatedSec: 1790035200 },
   { familyId: "glm", familyLabel: "GLM", variantLabel: "5.3", modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)", familyRe: /^z-ai\/glm-(?:5\.[3-9]|[6-9](?:\.\d+)?)$/i, minCreatedSec: 1787011200 },
-  { familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)", familyRe: /^minimax\/minimax-m(?:[4-9](?:\.\d+)?)$/i, minCreatedSec: 1796256000 },
-  { familyId: "nova", familyLabel: "Nova", variantLabel: "2 Lite", modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family", familyRe: /^amazon\/nova-(?:[2-9]|premier)[a-z0-9._-]*$/i, minCreatedSec: 1770000000 },
-  { familyId: "llama", familyLabel: "Llama", variantLabel: "4 Maverick", modelId: "meta-llama/llama-4-maverick", label: "Llama", note: "Meta's open-weights Llama family (4 Maverick, 4 Scout)", familyRe: /^meta-llama\/llama-[4-9][a-z0-9._-]*$/i, minCreatedSec: 1743811200 },
+  { familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M4", modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3, M3.1 Flash)", familyRe: /^minimax\/minimax-m(?:[4-9](?:\.\d+)?)$/i, minCreatedSec: 1796256000 },
+  { familyId: "nova", familyLabel: "Nova", variantLabel: "2 Lite", modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family", familyRe: /^amazon\/nova-(?:[2-9]-(?:pro|premier)|[3-9])[a-z0-9._-]*$/i, minCreatedSec: 1795000000 },
+  { familyId: "llama", familyLabel: "Llama", variantLabel: "4 Maverick", modelId: "meta-llama/llama-4-maverick", label: "Llama", note: "Meta's open-weights Llama family (4 Maverick, 4 Scout)", familyRe: /^meta-llama\/llama-[4-9]-(?:behemoth|maverick|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1743811200 },
 ];
 
 const LEGACY_QUICK_ADD_UPGRADES = {
-  "qwen/qwen3-235b-a22b": { modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)" },
+  "qwen/qwen3-235b-a22b": { modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.7 Plus, 3.8 Flash)" },
   "google/gemma-3-27b-it": { modelId: "google/gemma-4-31b-it", label: "Gemma", note: "Google DeepMind's open-weight multimodal & reasoning family (4 31B, 4 26B A4B)" },
   "cohere/command-a": { modelId: "cohere/command-a-plus", label: "Cohere", note: "Enterprise reasoning, editorial clarity & grounded research (Command A+, Command A)" },
-  "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)" },
+  "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3-ultra-550b-a55b", label: "Nemotron", note: "NVIDIA's 550B frontier reasoning MoE family (3 Ultra 550B, 3.5 Super, 3.5 Lightning)" },
   "amazon/nova-pro-v1": { modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family" },
   "ai21/jamba-large-1.7": { modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)" },
-  "microsoft/phi-4": { modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3.1 Flash, M3)" },
+  "microsoft/phi-4": { modelId: "minimax/minimax-m4", label: "MiniMax", note: "1M-context native multimodal & agentic reasoning family (M4, M3, M3.1 Flash)" },
 };
 
 let dynamicSecondaryCatalogOverrides = {};
@@ -531,6 +539,20 @@ function updateDynamicSecondaryCatalogFromOpenRouter(catalog) {
       nextOverrides[slot.modelId] = { modelId: best.id.trim().toLowerCase(), label: cleanLbl };
     }
   }
+function scoreSecondaryVariantPower(modelIdRaw, variantLabelRaw = "") {
+  const s = `${modelIdRaw || ""} ${variantLabelRaw || ""}`.toLowerCase();
+  let score = 0;
+  if (/\b(?:max|ultra|wonder|premier|apex|behemoth)\b/.test(s)) score += 420;
+  else if (/\b(?:large|pro|maverick|a-plus|a\+|super)\b/.test(s)) score += 260;
+  else if (/\b(?:plus|glimmer)\b/.test(s)) score += 140;
+  const bMatch = s.match(/\b(\d{2,4})b\b/);
+  if (bMatch) score += Math.min(350, Number(bMatch[1]) || 0);
+  if (/\b(?:flash|lightning|lite|mini|nano|micro|tiny|small|haiku|instant|spark|ember|scout)\b/.test(s)) {
+    score -= 320;
+  }
+  return score;
+}
+
   const nextFamVars = {};
   for (const [famId, spec] of Object.entries(SECONDARY_FAMILY_SPECS)) {
     if (!spec.variantScanRe) continue;
@@ -543,9 +565,14 @@ function updateDynamicSecondaryCatalogFromOpenRouter(catalog) {
       if (/(?:embed|rerank|transcribe|tts|asr|voice|audio|image|video|guard|decider|moderation)/i.test(id)) continue;
       if (typeof isEligibleChatModel === "function" && !isEligibleChatModel(m)) continue;
       const parts = parseSecondaryModelParts(id, m.name || "");
-      found.push({ modelId: id, variantLabel: parts.variantLabel, created: Number(m.created || 0) });
+      found.push({
+        modelId: id,
+        variantLabel: parts.variantLabel,
+        power: scoreSecondaryVariantPower(id, parts.variantLabel),
+        created: Number(m.created || 0),
+      });
     }
-    found.sort((a, b) => b.created - a.created);
+    found.sort((a, b) => (b.power - a.power) || (b.created - a.created));
     if (found.length) nextFamVars[famId] = found.slice(0, 8).map(({ modelId, variantLabel }) => ({ modelId, variantLabel }));
   }
   dynamicSecondaryCatalogOverrides = nextOverrides;
@@ -568,6 +595,8 @@ function makeCustomSecondaryKey(modelIdOrFamily) {
 function sanitizeUserSecondaryConfig(raw) {
   const prevSchemaVer = Number(raw?.tierSchemaVersion || 0);
   const needsInitialTierSeed = !raw || typeof raw !== "object" || prevSchemaVer < 2;
+  const needsActiveTertiaryMigration = !raw || typeof raw !== "object" || prevSchemaVer < 3;
+  const needsPowerDefaultMigration = !raw || typeof raw !== "object" || prevSchemaVer < 4;
   const needsTierMigration = !raw || typeof raw !== "object" || prevSchemaVer < TIER_SCHEMA_VERSION;
   const hiddenBuiltin = [];
   const seenHidden = new Set();
@@ -597,8 +626,19 @@ function sanitizeUserSecondaryConfig(raw) {
     if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
     if (needsInitialTierSeed && rawModelId === "minimax/minimax-m3") rawModelId = "minimax/minimax-m4";
     const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
-    const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
-    const parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
+    let modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
+    let parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
+    if (needsPowerDefaultMigration) {
+      const famSpec = SECONDARY_FAMILY_SPECS[parts.familyId];
+      if (famSpec && Array.isArray(famSpec.variants) && famSpec.variants[0]?.modelId) {
+        const topId = famSpec.variants[0].modelId.toLowerCase();
+        if (modelId !== topId) {
+          extraCollapsedVariants.push({ modelId, label: parts.fullLabel, note: String(item.note || "") });
+          modelId = topId;
+          parts = parseSecondaryModelParts(modelId, "");
+        }
+      }
+    }
     const key = `custom_${String(parts.familyId || "model").replace(/[^a-z0-9_]+/g, "_").slice(0, 44)}`;
     const oldKey = typeof item.key === "string" ? item.key.trim() : "";
     if (oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
@@ -708,7 +748,7 @@ function sanitizeUserSecondaryConfig(raw) {
 
   const disabledModels = [];
   const seenDisabled = new Set();
-  const rawDisabledList = needsTierMigration
+  const rawDisabledList = needsActiveTertiaryMigration
     ? (Array.isArray(raw?.disabledModels) ? raw.disabledModels.filter((k) => PRIMARY_MODEL_KEYS.has(String(k || "").trim())) : [])
     : (Array.isArray(raw?.disabledModels) ? raw.disabledModels : []);
   for (const k of rawDisabledList) {
@@ -721,12 +761,29 @@ function sanitizeUserSecondaryConfig(raw) {
       disabledModels.push(cleanK);
     }
   }
+  const legacySubKeyMap = {
+    "deepseek-v4-pro-0813": "v4-pro-0813",
+    "claude-opus-5.6": "opus-5-6",
+    "claude-sonnet-5.6": "sonnet-5-6",
+  };
   const selectedSubmodels = {};
   if (raw?.selectedSubmodels && typeof raw.selectedSubmodels === "object") {
     for (const [pKey, subVal] of Object.entries(raw.selectedSubmodels)) {
       if (BUILTIN_MODEL_KEYS.has(pKey) && typeof subVal === "string" && subVal.trim()) {
-        if (needsTierMigration && (subVal.trim() === "disabled" && !PRIMARY_MODEL_KEYS.has(pKey))) continue;
-        selectedSubmodels[pKey] = subVal.trim().slice(0, 80);
+        const cleanVal = legacySubKeyMap[subVal.trim()] || subVal.trim();
+        if (needsActiveTertiaryMigration && (cleanVal === "disabled" && !PRIMARY_MODEL_KEYS.has(pKey))) continue;
+        if (needsPowerDefaultMigration && cleanVal !== "disabled") {
+          selectedSubmodels[pKey] = DEFAULT_SUBMODELS[pKey];
+          continue;
+        }
+        selectedSubmodels[pKey] = cleanVal.slice(0, 80);
+      }
+    }
+  }
+  if (needsPowerDefaultMigration) {
+    for (const pKey of BUILTIN_MODEL_KEYS) {
+      if (!seenDisabled.has(pKey) && selectedSubmodels[pKey] !== "disabled") {
+        selectedSubmodels[pKey] = DEFAULT_SUBMODELS[pKey];
       }
     }
   }
@@ -865,10 +922,17 @@ function getEffectiveSubmodels(settings = loadSettings()) {
   const merged = {};
   for (const provider of Object.keys(SUBMODELS)) {
     merged[provider] = { ...SUBMODELS[provider] };
+    const builtinOrIds = new Set(
+      Object.values(SUBMODELS[provider])
+        .map((m) => String(m?.openrouterId || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
     const custom = settings?.customSubmodels?.[provider];
     if (custom && typeof custom === "object") {
       for (const [k, v] of Object.entries(custom)) {
         if (v && typeof v === "object" && typeof v.openrouterId === "string" && typeof v.label === "string") {
+          const orIdLower = v.openrouterId.trim().toLowerCase();
+          if (merged[provider][k] || builtinOrIds.has(orIdLower)) continue;
           merged[provider][k] = {
             cliArg: typeof v.cliArg === "string" && v.cliArg ? v.cliArg : (v.openrouterId.split("/")[1] || v.openrouterId),
             openrouterId: v.openrouterId,
@@ -899,19 +963,25 @@ function resolveSubmodel(provider, requestedKey) {
   const allSubs = getEffectiveSubmodels(settings);
   const allDefs = getEffectiveDefaults(settings);
   const table = allSubs[provider];
-  const key = table && table[requestedKey] ? requestedKey : allDefs[provider];
+  const legacyMap = {
+    "deepseek-v4-pro-0813": "v4-pro-0813",
+    "claude-opus-5.6": "opus-5-6",
+    "claude-sonnet-5.6": "sonnet-5-6",
+  };
+  const mappedReq = legacyMap[requestedKey] || requestedKey;
+  const key = table && table[mappedReq] ? mappedReq : allDefs[provider];
   return { key, ...table[key] };
 }
 
 const SUBMODEL_FALLBACK_ORDER = {
   codex: ["gpt-6.3-astra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-5.4-mini"],
-  claude: ["fable-5-2", "opus-5-5", "sonnet-5-5", "haiku-5-5"],
-  gemini: ["orchestrator-carbon", "orchestrator-neon", "orchestrator-argon", "gemini-4-hydrogen"],
-  deepseek: ["v4-pro", "v4-flash"],
-  grok: ["grok-4.7", "grok-4.3"],
-  perplexity: ["sonar-pro-search", "sonar"],
+  claude: ["fable-5-2", "opus-5-6", "opus-5-5", "sonnet-5-6", "sonnet-5-5", "haiku-5-5"],
+  gemini: ["orchestrator-carbon", "orchestrator-neon", "orchestrator-argon", "gemini-helium", "gemini-4-hydrogen"],
+  deepseek: ["v4-pro-0813", "v4-pro", "v4-flash"],
+  grok: ["grok-4.7", "grok-4.6", "grok-4.3"],
+  perplexity: ["sonar-pro-search", "sonar-reasoning-pro", "sonar"],
   kimi: ["k3.1-pro", "k3"],
-  mistral: ["5-flash", "large-4"],
+  mistral: ["large-4", "5-flash"],
   ergo: ["ergo-1.0"],
 };
 
@@ -1030,11 +1100,22 @@ function sanitizeCustomSubmodels(raw) {
   const clean = {};
   for (const [provider, table] of Object.entries(raw)) {
     if (!table || typeof table !== "object") continue;
+    const builtinOrIds = new Set(
+      Object.values(SUBMODELS[provider] || {})
+        .map((m) => String(m?.openrouterId || "").trim().toLowerCase())
+        .filter(Boolean)
+    );
     const kept = {};
     for (const [k, v] of Object.entries(table)) {
       if (!v || typeof v !== "object") continue;
+      const orIdLower = String(v.openrouterId || "").trim().toLowerCase();
+      if (orIdLower && builtinOrIds.has(orIdLower)) continue;
+      if (SUBMODELS[provider] && SUBMODELS[provider][k]) continue;
       if (isDisallowedModelIdOrLabel(v.openrouterId || k, v.label || "")) continue;
-      kept[k] = v;
+      const strippedLabel = String(v.label || "")
+        .replace(/^(?:Gemini|ChatGPT|GPT|Claude|Mistral|DeepSeek|Grok|Perplexity|Kimi|Amazon\s+Ergo|Ergo)\s+/i, "")
+        .trim() || String(v.label || k);
+      kept[k] = { ...v, label: strippedLabel };
     }
     if (Object.keys(kept).length > 0) clean[provider] = kept;
   }
@@ -1044,13 +1125,21 @@ function sanitizeCustomSubmodels(raw) {
 function sanitizeDefaultSubmodels(rawDefaults, rawCustom) {
   if (!rawDefaults || typeof rawDefaults !== "object") return {};
   const cleanCustom = sanitizeCustomSubmodels(rawCustom);
+  const legacyKeyMap = {
+    "deepseek-v4-pro-0813": "v4-pro-0813",
+    "claude-opus-5.6": "opus-5-6",
+    "claude-sonnet-5.6": "sonnet-5-6",
+  };
   const out = {};
-  for (const [provider, key] of Object.entries(rawDefaults)) {
-    if (typeof key !== "string") continue;
+  for (const [provider, rawKey] of Object.entries(rawDefaults)) {
+    if (typeof rawKey !== "string") continue;
+    const key = legacyKeyMap[rawKey] || rawKey;
     const builtin = SUBMODELS[provider]?.[key];
     const custom = cleanCustom[provider]?.[key];
     if (builtin || (custom && !isDisallowedModelIdOrLabel(custom.openrouterId || key, custom.label || ""))) {
-      out[provider] = key;
+      if (key !== DEFAULT_SUBMODELS[provider]) {
+        out[provider] = key;
+      }
     }
   }
   return out;
@@ -7810,7 +7899,85 @@ function modelMentionedInBody(bodyText, shortName) {
   return new RegExp(`\\b${escaped}\\b`, "i").test(body);
 }
 
-function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = [], tierSets = {}) {
+function scorePeerRedTeamRelevanceForPrompt(modelKey, promptText = "", tierSets = {}, customMetaMap = {}) {
+  const txt = String(promptText || "").toLowerCase();
+  const secSet = tierSets.tier2Set instanceof Set ? tierSets.tier2Set : new Set();
+  const tertSet = tierSets.tier3Set instanceof Set ? tierSets.tier3Set : new Set();
+  // Base tier weight: Secondary gets slight presumptive advantage over Tertiary
+  let score = secSet.has(modelKey) ? 1.30 : (tertSet.has(modelKey) ? 1.00 : 1.15);
+
+  const countHits = (re) => {
+    const matches = txt.match(re);
+    return matches ? Math.min(4, matches.length) : 0;
+  };
+
+  // Domain 1: Humanities, European intellectual history, literature, philosophy, theology, classics, language, political & legal theory
+  const humanitiesHits = countHits(/\b(?:histor\w*|philosoph\w*|literat\w*|novel\w*|poem\w*|poet\w*|theolog\w*|religio\w*|church|catholic\w*|protestant\w*|classic\w*|latin|greek|french|german|europ\w*|renaissance|enlightenment|ethic\w*|moral\w*|politic\w*|jurisprudence|constitutional|esthetic\w*|aesthetic\w*|art|music\w*|mozart\w*|shakespeare\w*|cultur\w*|tradition\w*|metaphysic\w*)\b/g);
+  if (humanitiesHits > 0) {
+    if (modelKey === "mistral") score += 1.65 + humanitiesHits * 0.45;
+    if (modelKey === "claude") score += 1.20 + humanitiesHits * 0.35;
+    if (modelKey === "custom_muse") score += 0.70 + humanitiesHits * 0.22;
+  }
+
+  // Domain 2: Formal logic, mathematics, physics, proofs, economics, statistics, game theory, analytical paradoxes
+  const formalStemHits = countHits(/\b(?:math\w*|theorem\w*|proof\w*|logic\w*|paradox\w*|physic\w*|quantum|relativit\w*|statist\w*|probabilit\w*|econom\w*|financ\w*|market\w*|valuation|game\s+theory|optimiz\w*|equation\w*|calcul\w*|formal\w*|axiom\w*|deduct\w*|epistemolog\w*|scientific|biolog\w*|chemist\w*|medicin\w*|clinical)\b/g);
+  if (formalStemHits > 0) {
+    if (modelKey === "deepseek") score += 1.65 + formalStemHits * 0.45;
+    if (modelKey === "custom_qwen") score += 1.40 + formalStemHits * 0.38;
+    if (modelKey === "custom_glm") score += 1.15 + formalStemHits * 0.32;
+    if (modelKey === "codex") score += 1.10 + formalStemHits * 0.30;
+    if (modelKey === "custom_nemotron") score += 1.10 + formalStemHits * 0.30;
+  }
+
+  // Domain 3: Software engineering, coding, architecture, systems, debugging, long manuscripts, full books, archival PDFs
+  const codeAndDocHits = countHits(/\b(?:code|coding|program\w*|software|app\b|api\b|architect\w*|system\w*|database\w*|sql|javascript|typescript|python|rust|server\w*|debug\w*|bug\w*|manuscript\w*|chapter\w*|book\b|pdf\b|folio\w*|document\w*|contract\w*|bill\b|statute\w*|transcript\w*|attached\s+workspace\s+file)\b/g);
+  if (codeAndDocHits > 0) {
+    if (modelKey === "kimi") score += 1.65 + codeAndDocHits * 0.45;
+    if (modelKey === "codex") score += 1.35 + codeAndDocHits * 0.36;
+    if (modelKey === "ergo") score += 1.30 + codeAndDocHits * 0.35;
+    if (modelKey === "custom_minimax") score += 1.05 + codeAndDocHits * 0.28;
+    if (modelKey === "custom_qwen") score += 0.95 + codeAndDocHits * 0.25;
+  }
+
+  // Domain 4: Empirical fact-checking, live/current events, dates, citations, bibliography, scholarship verification
+  const empiricalHits = countHits(/\b(?:cit(?:e|ation\w*)|source\w*|bibliograph\w*|verif\w*|fact[- ]?check\w*|evidence|stud(?:y|ies)|data|statistic\w*|202[4-9]|recent\w*|current\w*|news|today|latest|election\w*|policy|court|ruling|edition\w*|attribut\w*|primary\s+source\w*|url\w*)\b/g);
+  if (empiricalHits > 0) {
+    if (modelKey === "perplexity") score += 1.85 + empiricalHits * 0.50;
+    else if (modelKey === "gemini") score += 0.95 + empiricalHits * 0.25;
+  } else if (modelKey === "perplexity") {
+    // Keep Perplexity focused primarily as constructive citation scout when prompt isn't an empirical dispute
+    score -= 0.35;
+  }
+
+  // Domain 5: Creative strategy, design, psychology, social/cultural critique, broad lateral framing
+  const lateralHits = countHits(/\b(?:creativ\w*|design\w*|strateg\w*|psycholog\w*|societ\w*|social\w*|media|film\w*|narrativ\w*|story\w*|future|predict\w*|trend\w*|ai\b|artificial\s+intelligence|ethos|rhetoric\w*|persua\w*|debate|contrarian|critique)\b/g);
+  if (lateralHits > 0) {
+    if (modelKey === "custom_muse") score += 1.45 + lateralHits * 0.38;
+    if (modelKey === "custom_minimax") score += 1.25 + lateralHits * 0.34;
+    if (modelKey === "gemini") score += 1.15 + lateralHits * 0.30;
+    if (modelKey === "claude") score += 1.05 + lateralHits * 0.28;
+  }
+
+  // Dynamic specialty-note matching for any custom OpenRouter model
+  const customMeta = customMetaMap[modelKey];
+  if (customMeta && customMeta.note && txt) {
+    const tokens = String(customMeta.note)
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4 && !/^(model|family|context|open|weight|weights|reasoning|frontier|specialist|default)$/.test(w));
+    let noteHits = 0;
+    for (const tk of tokens) {
+      if (txt.includes(tk)) noteHits++;
+    }
+    if (noteHits > 0) score += Math.min(2.2, noteHits * 0.65);
+  }
+
+  // Subtle tie-break jitter (0..0.22) so clear domain matches always win while near-ties vary naturally
+  score += Math.random() * 0.22;
+  return score;
+}
+
+function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = [], tierSets = {}, promptText = "", customSecList = []) {
   const peers = Array.isArray(candidatePeers) ? candidatePeers.filter(Boolean) : [];
   // Bare-minimum Synthesis rule: at least 2 models total (the Director + at least 1 constructive peer) must build the synthesis.
   // Therefore if peers.length <= 1 (only 1 or 2 models active total), maxRedTeam is 0.
@@ -7827,33 +7994,47 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
     }
     if (validManual.length > 0) return validManual;
   }
-  // Auto Red Team selection: silent backend affinity gives Grok higher draw weight when active without making it automatic,
-  // while Secondary specialists carry slightly higher base draw weight (1.15) than general Tertiary specialists (0.82).
-  const secSet = tierSets.tier2Set instanceof Set ? tierSets.tier2Set : new Set();
-  const tertSet = tierSets.tier3Set instanceof Set ? tierSets.tier3Set : new Set();
-  const targetCount = Math.min(maxRedTeam, peers.length >= 7 ? 2 : 1);
-  const pool = peers.map((k) => {
-    let w = 1.0;
-    if (k === "grok") w = 2.35;
-    else if (k === "perplexity") w = 0.25;
-    else if (secSet.has(k)) w = 1.15;
-    else if (tertSet.has(k)) w = 0.82;
-    return { key: k, weight: w };
-  });
+
+  // Auto Red Team selection:
+  // 1. Grok defaults into the Red Team whenever active in peers (honoring its contrarian lineage).
+  // 2. Pair Grok with 1 or 2 additional models chosen specifically for their relevance to the prompt
+  //    (always respecting maxRedTeam so at least 2 models remain building the Synthesis).
+  const customMetaMap = {};
+  for (const c of (Array.isArray(customSecList) ? customSecList : [])) {
+    if (c && c.key) customMetaMap[c.key] = c;
+  }
   const chosen = [];
-  while (chosen.length < targetCount && pool.length > 0) {
-    const totalW = pool.reduce((sum, item) => sum + item.weight, 0);
-    let roll = Math.random() * totalW;
-    let pickedIdx = pool.length - 1;
-    for (let i = 0; i < pool.length; i++) {
-      roll -= pool[i].weight;
-      if (roll <= 0) {
-        pickedIdx = i;
-        break;
-      }
+  if (peers.includes("grok") && chosen.length < maxRedTeam) {
+    chosen.push("grok");
+  }
+  const remainingSlots = maxRedTeam - chosen.length;
+  if (remainingSlots <= 0) return chosen;
+
+  const scoredPool = peers
+    .filter((k) => !chosen.includes(k))
+    .map((k) => ({
+      key: k,
+      score: scorePeerRedTeamRelevanceForPrompt(k, promptText, tierSets, customMetaMap),
+    }))
+    .sort((a, b) => b.score - a.score);
+
+  if (!scoredPool.length) return chosen;
+
+  // Pick 1 or 2 prompt-relevant companions alongside Grok (or 1–2 total if Grok is turned off):
+  // Choose 2 companions when enough active models are in the ensemble (leaving a rich constructive Synthesis panel)
+  // and the #2 contender also shows solid prompt relevance (or panel is large).
+  let extraTarget = 1;
+  if (chosen.length > 0) {
+    const secondStrong = scoredPool.length >= 2 && (scoredPool[1].score >= 2.25 || peers.length >= 8);
+    if (peers.length >= 6 && remainingSlots >= 2 && secondStrong) {
+      extraTarget = 2;
     }
-    chosen.push(pool[pickedIdx].key);
-    pool.splice(pickedIdx, 1);
+  } else {
+    extraTarget = (peers.length >= 6 && remainingSlots >= 2) ? 2 : 1;
+  }
+  const takeCount = Math.min(remainingSlots, extraTarget, scoredPool.length);
+  for (let i = 0; i < takeCount; i++) {
+    chosen.push(scoredPool[i].key);
   }
   return chosen;
 }
@@ -7925,10 +8106,11 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const peers = [...corePeers, ...secondaryKeys.filter((k) => k !== effectiveDirector)];
 
   const maxAllowedRedTeam = Math.max(0, peers.length - 1);
+  const redTeamPromptSignal = `${userPrompt || ""}${fileContext ? `\nattached workspace file ${fileContext.slice(0, 1200)}` : ""}`;
   const activeRedTeamKeys = (mode === "ask" && maxAllowedRedTeam > 0)
     ? (Array.isArray(resolvedRedTeamModels)
         ? resolvedRedTeamModels.filter((k) => peers.includes(k)).slice(0, maxAllowedRedTeam)
-        : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels, { tier2Set, tier3Set }))
+        : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels, { tier2Set, tier3Set }, redTeamPromptSignal, customSecList))
     : [];
   const redTeamSet = new Set(activeRedTeamKeys);
   const activeRedTeamNames = activeRedTeamKeys.map((k) => primaryNameMap[k] || k);
@@ -8484,17 +8666,112 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     Connection: "keep-alive",
   });
 
+  const persistTaskSnapshotToPending = (snap) => {
+    if (!snap) return;
+    try {
+      saveChatPending(chatId, (c) => {
+        if (c && c.pendingRun) {
+          c.pendingRun.taskSnapshot = JSON.parse(JSON.stringify(snap));
+          if (!c.pendingRun.startedAt) c.pendingRun.startedAt = runStartedAt;
+        }
+      }, user);
+    } catch {}
+  };
+
   const emit = (event, data) => {
     const meta = activeRunMeta.get(chatId);
     if (meta) {
       meta.lastActivityAt = Date.now();
-      if (event === "status" && data && data.step) meta.stage = String(data.step);
-      else if (event === "peer_start" && data && Array.isArray(data.peers)) meta.totalPeers = data.peers.length;
-      else if (event === "peer_done") {
+      if (event === "plan" && data) {
+        meta.taskSnapshot = {
+          mode: data.mode || "ask",
+          depth: data.depth || "auto",
+          fileCount: Number(data.fileCount || 0),
+          director: data.director ? { ...data.director, phase: data.director.phase || "coordinator" } : null,
+          models: Array.isArray(data.models) ? data.models.map((m) => ({ ...m })) : [],
+          step: meta.stage || "Analyzing your prompt…",
+        };
+        meta.totalPeers = meta.taskSnapshot.models.length;
+        meta.completedPeers = meta.taskSnapshot.models.filter((m) => m.status === "done").length;
+        persistTaskSnapshotToPending(meta.taskSnapshot);
+      } else if (event === "status" && data && data.step) {
+        meta.stage = String(data.step);
+        if (meta.taskSnapshot) meta.taskSnapshot.step = meta.stage;
+      } else if (event === "model_fallback" && data && data.model && meta.taskSnapshot) {
+        if ((data.role === "director" || data.role === "solo") && meta.taskSnapshot.director && meta.taskSnapshot.director.key === data.model) {
+          if (data.label) meta.taskSnapshot.director.label = data.label;
+        } else {
+          const found = meta.taskSnapshot.models.find((m) => m.key === data.model);
+          if (found) {
+            if (data.label) found.label = data.label;
+            found.status = "waiting";
+          }
+        }
+        if (data.step) {
+          meta.stage = String(data.step);
+          meta.taskSnapshot.step = meta.stage;
+        }
+      } else if (event === "peer" && data && data.model) {
+        if (meta.taskSnapshot) {
+          const found = meta.taskSnapshot.models.find((m) => m.key === data.model);
+          if (found) {
+            if (data.label) found.label = data.label;
+            found.status = data.droppedByUser
+              ? "dropped"
+              : (data.bootedForTimeout ? "booted" : (data.ok === false ? "error" : "done"));
+            found.partial = Boolean(data.partial);
+            found.bootLimitSec = Number(data.bootLimitSec || 0);
+            found.elapsedMs = Number(data.elapsedMs || 0);
+          }
+          const activeM = meta.taskSnapshot.models.filter((m) => m.status !== "dropped");
+          meta.totalPeers = activeM.length;
+          meta.completedPeers = activeM.filter((m) => m.status === "done").length;
+          if (data.label) {
+            meta.stage = data.ok === false
+              ? (data.droppedByUser ? `${data.label} dropped — continuing…` : `${data.label} returned an error.`)
+              : `${data.label} finished (${Math.round((data.elapsedMs || 0) / 1000)}s) — done and saved.`;
+            meta.taskSnapshot.step = meta.stage;
+          }
+          persistTaskSnapshotToPending(meta.taskSnapshot);
+        }
+      } else if (event === "model_dropped" && data && data.model && meta.taskSnapshot) {
+        const foundPeer = meta.taskSnapshot.models.find((m) => m.key === data.model);
+        if (foundPeer) foundPeer.status = "dropped";
+        if (data.nextDirector && meta.taskSnapshot.director && meta.taskSnapshot.director.key === data.model) {
+          meta.taskSnapshot.director.key = data.nextDirector.key;
+          meta.taskSnapshot.director.label = data.nextDirector.label;
+          meta.taskSnapshot.models = meta.taskSnapshot.models.filter((m) => m.key !== data.nextDirector.key);
+        }
+        if (data.step) {
+          meta.stage = String(data.step);
+          meta.taskSnapshot.step = meta.stage;
+        }
+        persistTaskSnapshotToPending(meta.taskSnapshot);
+      } else if (event === "synth_start" && data) {
+        const stepTxt = data.step || `${data.directorLabel || "Director"} is synthesizing…`;
+        meta.stage = stepTxt;
+        if (meta.taskSnapshot) {
+          if (data.directorKey) {
+            meta.taskSnapshot.models = meta.taskSnapshot.models.filter((m) => m.key !== data.directorKey);
+          }
+          if (meta.taskSnapshot.director) {
+            if (data.directorKey) meta.taskSnapshot.director.key = data.directorKey;
+            if (data.directorLabel) meta.taskSnapshot.director.label = data.directorLabel;
+            meta.taskSnapshot.director.phase = "synthesizing";
+          }
+          meta.taskSnapshot.step = stepTxt;
+          persistTaskSnapshotToPending(meta.taskSnapshot);
+        }
+      } else if (event === "peer_start" && data && Array.isArray(data.peers)) {
+        meta.totalPeers = data.peers.length;
+      } else if (event === "peer_done") {
         meta.completedPeers = (meta.completedPeers || 0) + 1;
         if (data && data.label) meta.stage = `${data.label} finished`;
-      } else if (event === "director_start") meta.stage = "Director synthesizing final reply…";
-      else if (event === "media_start") meta.stage = "Generating media…";
+      } else if (event === "director_start") {
+        meta.stage = "Director synthesizing final reply…";
+      } else if (event === "media_start") {
+        meta.stage = "Generating media…";
+      }
     }
     if (res.writableEnded || res.destroyed) return;
     try {
@@ -8513,6 +8790,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     stage: "Starting team run…",
     completedPeers: 0,
     totalPeers: 0,
+    taskSnapshot: null,
   });
   activeRuns += 1;
   try {
@@ -9238,7 +9516,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             return {
               key: pKey,
               label: r4Map[pKey]?.label || r2Map[pKey]?.label || prettyProviderName(pKey),
-              role: secSet.has(pKey) ? "secondary" : "primary",
+              role: getSophistTier(pKey),
               status: droppedNow
                 ? "dropped"
                 : rec
@@ -9820,7 +10098,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             return {
               key: k,
               label: formatSpeakerHeading(k, (r4 && r4.ok) ? r4 : r2),
-              role: secSet.has(k) ? "secondary" : "primary",
+              role: getSophistTier(k),
               status: wasDropped ? "dropped" : (r2?.bootedForTimeout ? "booted" : (!okAny ? "error" : "done")),
               partial: Boolean(r2?.partial || r4?.partial),
               bootLimitSec: Number(r2?.bootLimitSec || 0),
@@ -10112,6 +10390,10 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
 
       const gameTitleNames = { masquerade: "Masquerade", parody: "Parody", ventriloquist: "Ventriloquist" };
       const hideTimingsForSpoilers = gameType === "masquerade" || gameType === "ventriloquist";
+      const gamesTierCfg = getUserSecondaryConfig(user);
+      const gamesSecSet = new Set(gamesTierCfg.secondaryOrder || DEFAULT_SECONDARY_ORDER);
+      const gamesTertSet = new Set((gamesTierCfg.tertiaryOrder || DEFAULT_TERTIARY_ORDER).filter((k) => !gamesSecSet.has(k)));
+      const getGamePlayerTier = (mKey) => (!secSet.has(mKey) ? "primary" : (gamesTertSet.has(mKey) ? "tertiary" : "secondary"));
       emit("plan", {
         chatId: chat.id,
         mode,
@@ -10125,7 +10407,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           return {
             key: pKey,
             label: rec?.label || prettyProviderName(pKey),
-            role: secSet.has(pKey) ? "secondary" : "primary",
+            role: getGamePlayerTier(pKey),
             status: droppedNow ? "dropped" : rec ? (rec.bootedForTimeout ? "booted" : (rec.ok ? "done" : "error")) : "waiting",
             elapsedMs: hideTimingsForSpoilers ? 0 : (rec?.elapsedMs || 0),
           };
@@ -10669,11 +10951,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             return {
               key: k,
               label: formatPlayerLabel(k, r),
-              role: secSet.has(k) ? "secondary" : "primary",
+              role: getGamePlayerTier(k),
               status: wasDropped ? "dropped" : (r?.bootedForTimeout ? "booted" : (!r?.ok ? "error" : "done")),
               partial: Boolean(r?.partial),
               bootLimitSec: Number(r?.bootLimitSec || 0),
-              elapsedMs: hideTimingsForSpoilers ? 0 : ((r?.elapsedMs || 0) + (k === parodyTarget ? Number(parodyCritiqueRes?.elapsedMs || 0) : 0)),
+              elapsedMs: (r?.elapsedMs || 0) + (k === parodyTarget ? Number(parodyCritiqueRes?.elapsedMs || 0) : 0),
               ...(!r?.ok && r?.text ? { error: String(r.text).slice(0, 260) } : {}),
             };
           }),
@@ -10737,6 +11019,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       };
       const directorLabelInit = formatDirectorLabel(activeDirector);
       const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+      const planTier3Set = new Set(plan.tier3Keys || []);
       emit("plan", {
         chatId: chat.id,
         mode,
@@ -10747,7 +11030,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         models: plan.peers.map((pKey) => ({
           key: pKey,
           label: completedMap[pKey]?.label || prettyProviderName(pKey),
-          role: secSet.has(pKey) ? "secondary" : "primary",
+          role: planTier3Set.has(pKey) ? "tertiary" : (secSet.has(pKey) ? "secondary" : "primary"),
+          ...(mode === "ask" && activeRedTeamSet.has(pKey) ? { isRedTeam: true } : {}),
           status: completedMap[pKey]
             ? (completedMap[pKey].bootedForTimeout ? "booted" : (completedMap[pKey].ok ? "done" : "error"))
             : "waiting",
@@ -11144,11 +11428,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           depth,
           fileCount: (files || []).length,
           totalElapsedMs: teamElapsed,
-          director: { key: activeDirector, label: directorLabel, role: "director", phase: "done", elapsedMs: teamElapsed },
+          director: { key: activeDirector, label: directorLabel, role: "director", phase: "done", elapsedMs: Number(finalResult?.elapsedMs || teamElapsed) },
           models: allPeerResults.filter((r) => r.model !== activeDirector).map((r) => ({
             key: r.model,
             label: r.label,
-            role: secSet.has(r.model) ? "secondary" : "primary",
+            role: activeTier3Set.has(r.model) ? "tertiary" : (activeTier2Set.has(r.model) ? "secondary" : "primary"),
+            ...(mode === "ask" && activeRedTeamSet.has(r.model) ? { isRedTeam: true } : {}),
             status: r.droppedByUser ? "dropped" : (r.bootedForTimeout ? "booted" : (r.ok === false ? "error" : "done")),
             partial: Boolean(r.partial),
             bootLimitSec: Number(r.bootLimitSec || 0),
@@ -14656,13 +14941,14 @@ const server = http.createServer(async (req, res) => {
       const meta = activeRunMeta.get(chat.id) || null;
       const runHealth = {
         isActiveOnServer: activeRunningChats.has(chat.id),
-        startedAt: meta ? meta.startedAt : null,
+        startedAt: meta ? meta.startedAt : ((chat.pendingRun && chat.pendingRun.startedAt) || null),
         lastActivityAt: meta ? meta.lastActivityAt : null,
-        elapsedMs: meta ? Math.max(0, Date.now() - meta.startedAt) : 0,
+        elapsedMs: meta ? Math.max(0, Date.now() - meta.startedAt) : ((chat.pendingRun && chat.pendingRun.startedAt) ? Math.max(0, Date.now() - chat.pendingRun.startedAt) : 0),
         idleMs: meta ? Math.max(0, Date.now() - meta.lastActivityAt) : 0,
-        stage: meta ? meta.stage : "",
+        stage: meta ? meta.stage : ((chat.pendingRun && chat.pendingRun.taskSnapshot && chat.pendingRun.taskSnapshot.step) || ""),
         completedPeers: meta ? meta.completedPeers : Object.keys((chat.pendingRun && chat.pendingRun.completedPeers) || {}).length,
-        totalPeers: meta ? meta.totalPeers : 0,
+        totalPeers: meta ? meta.totalPeers : ((chat.pendingRun && chat.pendingRun.taskSnapshot && Array.isArray(chat.pendingRun.taskSnapshot.models)) ? chat.pendingRun.taskSnapshot.models.length : 0),
+        taskSnapshot: (meta && meta.taskSnapshot) || (chat.pendingRun && chat.pendingRun.taskSnapshot) || null,
         serverNow: Date.now(),
       };
       sendJson(res, 200, { chat, runHealth });
@@ -15533,6 +15819,23 @@ const server = http.createServer(async (req, res) => {
       const chat = store.chats.find((c) => c.id === chatId);
       if (!chat || !chat.pendingRun) {
         sendJson(res, 404, { error: "No paused question found to resume." });
+        return;
+      }
+      if (activeRunningChats.has(chat.id)) {
+        const meta = activeRunMeta.get(chat.id) || null;
+        const runHealth = {
+          isActiveOnServer: true,
+          startedAt: meta ? meta.startedAt : ((chat.pendingRun && chat.pendingRun.startedAt) || null),
+          lastActivityAt: meta ? meta.lastActivityAt : null,
+          elapsedMs: meta ? Math.max(0, Date.now() - meta.startedAt) : 0,
+          idleMs: meta ? Math.max(0, Date.now() - meta.lastActivityAt) : 0,
+          stage: meta ? meta.stage : "",
+          completedPeers: meta ? meta.completedPeers : Object.keys((chat.pendingRun && chat.pendingRun.completedPeers) || {}).length,
+          totalPeers: meta ? meta.totalPeers : ((meta && meta.taskSnapshot && Array.isArray(meta.taskSnapshot.models)) ? meta.taskSnapshot.models.length : 0),
+          taskSnapshot: (meta && meta.taskSnapshot) || (chat.pendingRun && chat.pendingRun.taskSnapshot) || null,
+          serverNow: Date.now(),
+        };
+        sendJson(res, 200, { alreadyRunning: true, chat, runHealth });
         return;
       }
       const disabledSet = resolveEffectiveDisabledSet(reqUser, loadSettings(), body);

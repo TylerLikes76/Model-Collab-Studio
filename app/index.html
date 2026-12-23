@@ -162,7 +162,7 @@
     html[data-theme="midnight"] .bubble.assistant,
     html[data-theme="obsidian"] .bubble.assistant { background: var(--card); color: var(--text); border-color: var(--border); }
     html[data-theme="midnight"] .composer,
-    html[data-theme="obsidian"] .composer { background: var(--sidebar); border-color: var(--border); }
+    html[data-theme="obsidian"] .composer { background: transparent; border-color: var(--border); }
     html[data-theme="midnight"] textarea,
     html[data-theme="obsidian"] textarea,
     html[data-theme="midnight"] .auth-input,
@@ -1838,6 +1838,18 @@
       flex-shrink: 0;
     }
     .task-history.show { display: flex; }
+    .task-history.inline-answer-task-history {
+      width: 100%;
+      max-width: 100%;
+      margin: 10px 0 2px;
+      box-sizing: border-box;
+    }
+    .task-history.inline-answer-task-history.hidden { display: none !important; }
+    .task-history-toggle-btn.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
     .task-history.minimized {
       flex-direction: row;
       align-items: center;
@@ -1983,6 +1995,10 @@
       flex-shrink: 0;
     }
     .task-role-tag.director { background: var(--accent-soft); color: var(--accent); }
+    .task-role-tag.tertiary { background: var(--muted-bg); color: var(--muted); border: 1px solid var(--border); }
+    .task-role-tag.red-team { background: rgba(180, 62, 52, 0.11); color: #a33228; }
+    html[data-theme="midnight"] .task-role-tag.red-team,
+    html[data-theme="obsidian"] .task-role-tag.red-team { background: rgba(235, 118, 108, 0.16); color: #f0958d; }
     .task-dot {
       width: 8px;
       height: 8px;
@@ -6011,6 +6027,38 @@
       flex-shrink: 0;
     }
 
+    /* Maximized / Wide Desktop (>= 1141px): Show Synthesis … + File in full on one line, center 780px prompt bar underneath */
+    @media (min-width: 1141px) {
+      .composer {
+        max-width: 100%;
+        align-items: center;
+      }
+      .composer > .mode-pills {
+        width: max-content;
+        max-width: 100%;
+        margin: 0 auto;
+        justify-content: center;
+        gap: 12px;
+        padding: 2px 4px;
+      }
+      .composer > .mode-pills .mode-pills-group,
+      .composer > .mode-pills .mode-pills-tools {
+        gap: 7px;
+      }
+      .composer > .input-row,
+      .composer > .red-team-bar,
+      .composer > .games-bar,
+      .composer > .streamline-bar,
+      .composer > .followup-banner,
+      .composer > .attached-chips-row {
+        width: 100%;
+        max-width: 780px;
+        margin-left: auto;
+        margin-right: auto;
+        box-sizing: border-box;
+      }
+    }
+
     /* Non-maximized Desktop (1361px – 1680px): Two-tier axial symmetry, full breathing room */
     @media (max-width: 1680px) and (min-width: 1361px) {
       .topbar {
@@ -7348,7 +7396,7 @@
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Fluid Three-Tier Relevance Hierarchy · 300+ OpenRouter Models</span>
             <h3 class="welcome-diptych-title">Favored Secondary &amp; Unlimited High-Scrutiny Tertiary Models</h3>
-            <p class="welcome-diptych-desc">Shown by default in the sidebar, <strong>Secondary Models</strong> (such as <strong>Qwen</strong>, <strong>Kimi</strong>, and <strong>Perplexity</strong>) enter every consultation with a presumptive relevance advantage whenever they add a unique angle. Compressed behind a clean <strong>+</strong> icon, an <strong>unlimited lineup of Tertiary Models</strong> (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, <strong>GLM</strong>, and any additions from 300+ OpenRouter models) is scanned under heightened scrutiny — earning inclusion when a reply rises to Secondary-caliber relevance or serves on the Red Team.</p>
+            <p class="welcome-diptych-desc">Shown by default in the sidebar, <strong>Secondary Models</strong> (such as <strong>Qwen</strong>, <strong>Kimi</strong>, and <strong>Perplexity</strong>) enter every consultation with a presumptive relevance advantage whenever they add a unique angle. Also shown by default with a clean <strong>&minus;</strong> minimize toggle, an <strong>unlimited lineup of Tertiary Models</strong> (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, <strong>GLM</strong>, and any additions from 300+ OpenRouter models) defaults to each family&rsquo;s most powerful version and is scanned under heightened scrutiny — earning inclusion when a reply rises to Secondary-caliber relevance or serves on the Red Team.</p>
             <div class="welcome-chip-cloud" aria-label="Secondary, Tertiary, and Reserve Pool Models">
               <span class="welcome-chip-pill">Qwen</span>
               <span class="welcome-chip-pill">Kimi</span>
@@ -8024,8 +8072,9 @@
           <option value="orchestrator-carbon" selected>Carbon (default)</option>
           <option value="orchestrator-neon">Neon</option>
           <option value="orchestrator-argon">Argon</option>
-          <option value="gemini-4-neon">Gemini 4 Neon</option>
+          <option value="gemini-helium">Helium</option>
           <option value="gemini-4-carbon">Gemini 4 Carbon</option>
+          <option value="gemini-4-neon">Gemini 4 Neon</option>
           <option value="gemini-4-hydrogen">Gemini 4 Hydrogen</option>
           <option value="disabled">Gemini off</option>
         </select>
@@ -8045,7 +8094,9 @@
         <span class="model-label" id="dockClaudeHead"><span class="dot"></span>Claude</span>
         <select id="claudeSubmodel" class="submodel-select" title="Choose Claude model">
           <option value="fable-5-2" selected>Fable 5.2 (default)</option>
+          <option value="opus-5-6">Opus 5.6</option>
           <option value="opus-5-5">Opus 5.5</option>
+          <option value="sonnet-5-6">Sonnet 5.6</option>
           <option value="sonnet-5-5">Sonnet 5.5</option>
           <option value="haiku-5-5">Haiku 5.5</option>
           <option value="disabled">Claude off</option>
@@ -8057,23 +8108,24 @@
       </div>
       <div id="secondaryModelsDockRows"></div>
       <div class="models-heading-row tertiary-heading-row" id="tertiaryModelsHeadingRow" style="margin-top:6px;">
-        <div class="models-heading" id="tertiaryModelsHeadingLabel" style="margin-top:0; cursor:pointer;" title="Click + to show or hide chosen Tertiary Models">Tertiary Models</div>
-        <button type="button" class="tertiary-expand-btn" id="tertiaryModelsToggleBtn" aria-expanded="false" aria-controls="tertiaryModelsDockRows" aria-label="Expand Tertiary Models" title="Show all chosen Tertiary Models">+</button>
+        <div class="models-heading" id="tertiaryModelsHeadingLabel" style="margin-top:0; cursor:pointer;" title="Click − or + to hide or show chosen Tertiary Models">Tertiary Models</div>
+        <button type="button" class="tertiary-expand-btn open" id="tertiaryModelsToggleBtn" aria-expanded="true" aria-controls="tertiaryModelsDockRows" aria-label="Collapse Tertiary Models" title="Hide chosen Tertiary Models">&#8722;</button>
       </div>
-      <div id="tertiaryModelsDockRows" class="hidden"></div>
+      <div id="tertiaryModelsDockRows"></div>
       <div id="builtinSecondaryStash" class="hidden">
         <div class="model-row" data-builtin-sec="mistral">
           <span class="model-label" id="dockMistralHead" title="Mistral (Continental European historical, literary, and philosophical lens)"><span class="dot"></span>Mistral</span>
           <select id="mistralSubmodel" class="submodel-select" title="Choose Mistral model">
-            <option value="5-flash" selected>5 Flash (default)</option>
-            <option value="large-4">Large 4</option>
+            <option value="large-4" selected>Large 4 (default)</option>
+            <option value="5-flash">5 Flash</option>
             <option value="disabled">Mistral off</option>
           </select>
         </div>
         <div class="model-row" data-builtin-sec="deepseek">
           <span class="model-label" id="dockDeepSeekHead" title="DeepSeek (independent deep-reasoning &amp; analytical perspective)"><span class="dot"></span>DeepSeek</span>
           <select id="deepseekSubmodel" class="submodel-select" title="Choose DeepSeek model">
-            <option value="v4-pro" selected>V4 Pro (default)</option>
+            <option value="v4-pro-0813" selected>V4 Pro 0813 (default)</option>
+            <option value="v4-pro">V4 Pro</option>
             <option value="v4-flash">V4.1 Flash</option>
             <option value="disabled">DeepSeek off</option>
           </select>
@@ -8083,6 +8135,7 @@
           <span class="model-label" id="dockGrokHead" title="Grok (unvarnished analytical judgment &amp; public-discourse lens)"><span class="dot"></span>Grok</span>
           <select id="grokSubmodel" class="submodel-select" title="Choose Grok model">
             <option value="grok-4.7" selected>4.7 (default)</option>
+            <option value="grok-4.6">4.6</option>
             <option value="grok-4.3">4.3</option>
             <option value="disabled">Grok off</option>
           </select>
@@ -8092,6 +8145,7 @@
           <span class="model-label" id="dockPerplexityHead" title="Perplexity (multi-step live web fact-checker &amp; citations)"><span class="dot"></span>Perplexity</span>
           <select id="perplexitySubmodel" class="submodel-select" title="Choose Perplexity model">
             <option value="sonar-pro-search" selected>Sonar Pro Search (default)</option>
+            <option value="sonar-reasoning-pro">Sonar Reasoning Pro</option>
             <option value="sonar">Sonar</option>
             <option value="disabled">Perplexity off</option>
           </select>
@@ -8454,7 +8508,7 @@
       grokHasKey: false,
       redTeamMode: "auto",
       redTeamModels: [],
-      tertiarySectionOpen: false,
+      tertiarySectionOpen: true,
       includePerplexity: false,
       perplexityHasKey: false,
       includeKimi: false,
@@ -8465,8 +8519,8 @@
         gemini: "orchestrator-carbon",
         claude: "fable-5-2",
         codex: "gpt-6.3-astra",
-        mistral: "5-flash",
-        deepseek: "v4-pro",
+        mistral: "large-4",
+        deepseek: "v4-pro-0813",
         grok: "grok-4.7",
         perplexity: "sonar-pro-search",
         kimi: "k3.1-pro",
@@ -9254,7 +9308,7 @@
 
       chipsWrap.appendChild(makeChip("Auto", state.redTeamMode === "auto", "", activePeers.length <= 1
         ? "Only 2 models are active — both stay in Synthesis unless you draft an on-demand model into Red Team"
-        : "Automatically assign 1–2 active peers as Legalized Scoffer while the rest build the Synthesis", () => {
+        : "Defaults Grok onto Red Team (when active) plus 1–2 active models selected specifically for their relevance to your prompt", () => {
         state.redTeamMode = "auto";
         state.redTeamModels = [];
         syncRedTeamUi();
@@ -9350,8 +9404,24 @@
         } else if (activePeers.length === 1) {
           hintEl.textContent = `2 Synthesizing (${directorObj.name} + ${activePeers[0].name}) · draft +on-demand for Red Team`;
         } else {
-          const autoRt = activePeers.length >= 7 ? 2 : 1;
-          hintEl.textContent = `${1 + activePeers.length - autoRt} Synthesizing · ${autoRt} Red Team (Auto)`;
+          const hasGrokActive = activePeers.some((p) => p.key === "grok");
+          const maxAutoRt = Math.max(0, activePeers.length - 1);
+          if (hasGrokActive) {
+            if (maxAutoRt <= 1) {
+              hintEl.textContent = `${1 + activePeers.length - 1} Synthesizing · 1 Red Team (Auto: Grok)`;
+            } else if (activePeers.length >= 8) {
+              const rtCount = Math.min(maxAutoRt, 3);
+              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: Grok + 2 prompt-fit)`;
+            } else if (activePeers.length >= 6) {
+              hintEl.textContent = `Auto Red Team: Grok + 1–2 prompt-fit`;
+            } else {
+              const rtCount = Math.min(maxAutoRt, 2);
+              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: Grok + 1 prompt-fit)`;
+            }
+          } else {
+            const autoRt = Math.min(maxAutoRt, activePeers.length >= 6 ? 2 : 1);
+            hintEl.textContent = `${1 + activePeers.length - autoRt} Synthesizing · ${autoRt} Red Team (Auto: prompt-fit)`;
+          }
         }
       }
     }
@@ -11047,49 +11117,15 @@
         : serverCompletedPeers;
       state.showPartialResults = false;
       if (isRunningTarget) {
-        hidePauseBanner(false);
-        taskState.visible = true;
-        taskState.minimized = false;
-        if (taskState.status === "idle" || taskState.status === "complete") taskState.status = "running";
-        if (taskState.status === "running" && !taskTimerInterval) startTaskTimer();
-        renderTaskHistory();
+        hidePauseBanner(false, { keepReconnectTimer: true });
+        hydrateFullTaskHistoryFromServer(data.chat, data.runHealth || null, { status: "running" });
       } else if (data.chat.pendingRun && data.chat.pendingRun.status === "paused") {
+        hydrateFullTaskHistoryFromServer(data.chat, data.runHealth || null, { status: "paused" });
         showPauseBanner(data.chat.pendingRun.pauseReason || "Paused — reconnect Wi-Fi to finish where we left off.");
-        renderTaskHistory();
       } else if (hasServerRunning) {
-        hidePauseBanner(false);
-        const pr = data.chat.pendingRun;
-        taskState.visible = true;
-        taskState.minimized = false;
-        taskState.status = "running";
-        taskState.startedAt = pr.startedAt || Date.now();
-        taskState.finishedAt = 0;
-        taskState.mode = pr.mode || "ask";
-        taskState.depth = pr.depth || "auto";
-        taskState.fileCount = Array.isArray(pr.files) ? pr.files.length : 0;
-        const dirKey = pr.director || state.director || "gemini";
-        const dirLabel = PROVIDER_DISPLAY_NAMES[dirKey] || dirKey;
-        taskState.director = pr.mode === "games" ? null : { key: dirKey, label: dirLabel, role: (pr.scope && pr.scope !== "all3") ? "solo" : "director", phase: "coordinator" };
-        const completedMap = pr.completedPeers || {};
-        const peerKeys = Object.keys(completedMap);
-        if (peerKeys.length) {
-          taskState.models = peerKeys.map((k) => {
-            const cp = completedMap[k];
-            return {
-              key: k,
-              label: (cp && cp.label) || PROVIDER_DISPLAY_NAMES[k] || k,
-              role: ["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo"].includes(k) ? "secondary" : "primary",
-              status: cp && cp.bootedForTimeout ? "booted" : (cp && cp.ok === false ? "error" : "done"),
-              partial: Boolean(cp && cp.partial),
-              bootLimitSec: Number((cp && cp.bootLimitSec) || 0),
-              elapsedMs: (cp && cp.elapsedMs) || 0,
-            };
-          });
-        }
-        taskState.step = pr.step || "Analyzing your prompt…";
-        if (!taskTimerInterval) startTaskTimer();
+        hidePauseBanner(false, { keepReconnectTimer: true });
+        hydrateFullTaskHistoryFromServer(data.chat, data.runHealth || null, { status: "running" });
         if (!state.busy) startReconnectWatch(data.chat.id, state.messages.length);
-        renderTaskHistory();
       } else {
         hidePauseBanner();
         if (state.busy && isRunningTarget) renderTaskHistory();
@@ -14352,6 +14388,253 @@
       return wrap;
     }
 
+    const openAnswerTaskHistoryKeys = new Set();
+
+    function inferClientTierForModelKey(modelKey) {
+      const k = String(modelKey || "").trim();
+      if (!k) return "primary";
+      if (k === "gemini" || k === "codex" || k === "claude") return "primary";
+      const { tertOrder } = resolveClientTierOrders(state.secondaryModels || { hiddenBuiltin: [], custom: [] });
+      if (Array.isArray(tertOrder) && tertOrder.includes(k)) return "tertiary";
+      return "secondary";
+    }
+
+    function resolveMessageTaskHistoryData(m) {
+      if (!m || m.role !== "assistant") return null;
+      const msgMode = m.mode || "ask";
+      const msgGameType = m.gameType || (m.gameData && m.gameData.gameType) || "";
+      const msgDepth = m.depth || "auto";
+      if (m.taskHistory && typeof m.taskHistory === "object" && (m.taskHistory.director || (Array.isArray(m.taskHistory.models) && m.taskHistory.models.length > 0))) {
+        return {
+          mode: m.taskHistory.mode || msgMode,
+          gameType: m.taskHistory.gameType || msgGameType,
+          depth: m.taskHistory.depth || msgDepth,
+          fileCount: Number(m.taskHistory.fileCount || 0),
+          totalElapsedMs: Number(m.taskHistory.totalElapsedMs || 0),
+          step: m.taskHistory.step || "",
+          director: m.taskHistory.director || null,
+          models: Array.isArray(m.taskHistory.models) ? m.taskHistory.models : [],
+        };
+      }
+      // Fallback reconstruction for legacy answers saved before taskHistory was persisted
+      if (msgMode === "games" && m.gameData && Array.isArray(m.gameData.entries) && m.gameData.entries.length) {
+        const seen = new Map();
+        for (const e of m.gameData.entries) {
+          const k = e.authorKey || e.model || e.label || "";
+          const lbl = e.authorLabel || e.authorName || e.label || k;
+          if (lbl && !seen.has(lbl)) {
+            seen.set(lbl, {
+              key: k,
+              label: lbl,
+              role: inferClientTierForModelKey(k),
+              status: "done",
+              elapsedMs: Number(e.elapsedMs || 0),
+            });
+          }
+        }
+        const sortedPlayers = Array.from(seen.values()).sort((a, b) => String(a.label).localeCompare(String(b.label)));
+        if (sortedPlayers.length) {
+          return {
+            mode: "games",
+            gameType: msgGameType,
+            depth: msgDepth,
+            fileCount: 0,
+            totalElapsedMs: 0,
+            step: "",
+            director: null,
+            models: sortedPlayers,
+          };
+        }
+      }
+      const panelists = Array.isArray(m.panelists) ? m.panelists : [];
+      const rawDir = String(m.directorLabel || "").trim();
+      const isSolo = panelists.length === 0 || msgMode === "streamline";
+      const directorObj = rawDir
+        ? {
+            key: "",
+            label: rawDir,
+            role: isSolo ? "solo" : (msgMode === "sophist" ? "first_speaker" : "director"),
+            phase: "done",
+            elapsedMs: 0,
+          }
+        : null;
+      const fallbackModels = panelists.map((p) => {
+        const pKey = p.model || "";
+        return {
+          key: pKey,
+          label: p.label || pKey || "Model",
+          role: p.tierRole || inferClientTierForModelKey(pKey),
+          isRedTeam: Boolean(p.isRedTeam),
+          status: p.ok === false ? "error" : "done",
+          partial: Boolean(p.partial),
+          elapsedMs: Number(p.elapsedMs || 0),
+        };
+      });
+      if (!directorObj && !fallbackModels.length) return null;
+      return {
+        mode: msgMode,
+        gameType: msgGameType,
+        depth: msgDepth,
+        fileCount: 0,
+        totalElapsedMs: 0,
+        step: "",
+        director: directorObj,
+        models: fallbackModels,
+      };
+    }
+
+    function buildCompletedTaskHistoryBarEl(th, onMinimize) {
+      const wrap = document.createElement("div");
+      wrap.className = "task-history inline-answer-task-history show complete";
+      wrap.setAttribute("role", "region");
+      wrap.setAttribute("aria-label", "Completed task history");
+
+      const modeNames = {
+        ask: "Synthesis",
+        synthesis: "Synthesis",
+        debate: "Debate",
+        brainstorm: "Brainstorm",
+        sophist: "Sophist",
+        games: "Games",
+        review: "Review",
+        streamline: "Streamline",
+      };
+      const gameNames = {
+        masquerade: "Masquerade",
+        parody: "Parody",
+        ventriloquist: "Ventriloquist",
+      };
+      const depthNames = { auto: "Auto", brief: "Brief", exhaustive: "Exhaustive" };
+      const metaParts = [modeNames[th.mode] || "Synthesis"];
+      if (th.mode === "games" && th.gameType && gameNames[th.gameType]) {
+        metaParts.push(gameNames[th.gameType]);
+      }
+      metaParts.push(depthNames[th.depth] || "Auto");
+      if (th.fileCount > 0) metaParts.push(`${th.fileCount} file${th.fileCount === 1 ? "" : "s"}`);
+      const modePillText = metaParts.join(" · ");
+      const hasTotalTime = Number(th.totalElapsedMs) > 0;
+      const timerText = hasTotalTime ? formatElapsed(th.totalElapsedMs) : "";
+
+      const head = document.createElement("div");
+      head.className = "task-history-head";
+      head.innerHTML = `
+        <span class="task-history-title" title="Click to minimize back into Task history button" style="cursor:pointer;">
+          <span class="task-spinner"></span>
+          <span>Task history</span>
+        </span>
+        <span class="task-meta-pills">
+          <span class="task-meta-pill">${escapeHtml(modePillText)}</span>
+          ${timerText ? `<span class="task-meta-pill timer">${escapeHtml(timerText)}</span>` : ""}
+          <button type="button" class="task-close-x" title="Minimize back into Task history button" aria-label="Minimize task history">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block;"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          </button>
+        </span>`;
+      const titleClickEl = head.querySelector(".task-history-title");
+      const minXBtn = head.querySelector(".task-close-x");
+      if (titleClickEl && typeof onMinimize === "function") titleClickEl.onclick = () => onMinimize();
+      if (minXBtn && typeof onMinimize === "function") minXBtn.onclick = () => onMinimize();
+      wrap.appendChild(head);
+
+      const activeModels = (Array.isArray(th.models) ? th.models : []).filter((x) => x && x.status !== "dropped");
+      const donePeers = activeModels.filter((x) => x.status === "done" || !x.status).length;
+      const hasDir = Boolean(th.director && th.director.phase !== "dropped");
+      const totalResponded = donePeers + (hasDir ? 1 : 0);
+      const totalScheduled = activeModels.length + (hasDir ? 1 : 0);
+
+      const list = document.createElement("div");
+      list.className = "task-models";
+
+      if (th.director) {
+        const d = th.director;
+        const isSophistTask = th.mode === "sophist";
+        const isDroppedDir = d.phase === "dropped";
+        const row = document.createElement("div");
+        row.className = "task-model-row" + (isDroppedDir ? " is-dropped" : "");
+        const roleTag = d.role === "solo"
+          ? "Solo"
+          : (d.role === "first_speaker" || isSophistTask ? "First Speaker" : "Director");
+        const directorName = String(d.label || "").replace(/\s*\((?:Director|First Speaker)[^)]*\)\s*$/i, "").trim() || "Director";
+        const badgeClass = isDroppedDir ? "dropped" : "done";
+        const dirSecs = d.elapsedMs ? ` (${Math.round(d.elapsedMs / 1000)}s)` : "";
+        const badgeText = isDroppedDir ? "dropped" : `done${dirSecs}`;
+        row.innerHTML = `
+          <span class="task-model-left">
+            <span class="task-dot ${badgeClass}"></span>
+            <span class="task-model-name">${escapeHtml(directorName)}</span>
+            <span class="task-role-tag director">${escapeHtml(roleTag)}</span>
+          </span>
+          <span class="task-model-right">
+            <span class="task-status-badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+          </span>`;
+        list.appendChild(row);
+      }
+
+      for (const pm of (Array.isArray(th.models) ? th.models : [])) {
+        if (!pm) continue;
+        const row = document.createElement("div");
+        const isDropped = pm.status === "dropped";
+        row.className = "task-model-row" + (isDropped ? " is-dropped" : "");
+        const cls = (!pm.status || pm.status === "done")
+          ? "done"
+          : isDropped
+          ? "dropped"
+          : "error";
+        const secs = pm.elapsedMs ? ` (${Math.round(pm.elapsedMs / 1000)}s)` : "";
+        const bootWindowLbl = (() => {
+          const bSec = Number(pm.bootLimitSec || 0) || (pm.elapsedMs ? Math.round(pm.elapsedMs / 1000) : 0);
+          if (!bSec) return "zero reply";
+          if (bSec < 60) return `>${bSec}s zero reply`;
+          const mins = Math.round((bSec / 60) * 10) / 10;
+          return `>${mins}m zero reply`;
+        })();
+        const statusText = (!pm.status || pm.status === "done")
+          ? (pm.partial ? `partial reply kept${secs}` : `done${secs}`)
+          : isDropped
+          ? "dropped"
+          : pm.status === "stopped"
+          ? `stopped early${secs}`
+          : pm.status === "booted"
+          ? `booted (${bootWindowLbl})`
+          : "returned error";
+        const resolvedRole = pm.role || inferClientTierForModelKey(pm.key);
+        const baseRoleLabel = resolvedRole === "tertiary"
+          ? "Tertiary"
+          : (resolvedRole === "secondary" ? "Secondary" : "Primary");
+        const roleLabel = pm.isRedTeam ? `${baseRoleLabel} · Red Team` : baseRoleLabel;
+        const roleCls = pm.isRedTeam ? " red-team" : (resolvedRole === "tertiary" ? " tertiary" : "");
+        row.innerHTML = `
+          <span class="task-model-left">
+            <span class="task-dot ${cls}"></span>
+            <span class="task-model-name">${escapeHtml(pm.label || pm.key || "Model")}</span>
+            <span class="task-role-tag${roleCls}">${escapeHtml(roleLabel)}</span>
+          </span>
+          <span class="task-model-right">
+            <span class="task-status-badge ${cls}">${escapeHtml(statusText)}</span>
+          </span>`;
+        list.appendChild(row);
+      }
+      wrap.appendChild(list);
+
+      const foot = document.createElement("div");
+      foot.className = "task-history-foot";
+      const countSummary = totalResponded === totalScheduled
+        ? `${totalResponded} model${totalResponded === 1 ? "" : "s"} responded`
+        : `${totalResponded} of ${totalScheduled} models responded`;
+      const summaryLine = hasTotalTime
+        ? `Completed in ${timerText} · ${countSummary}`
+        : countSummary;
+      foot.innerHTML = `
+        <span class="task-summary-text">${escapeHtml(summaryLine)}</span>
+        <span class="task-foot-btns">
+          <button type="button" class="task-action-btn close-mode" title="Minimize Task history back into button">Minimize</button>
+        </span>`;
+      const minFootBtn = foot.querySelector("button");
+      if (minFootBtn && typeof onMinimize === "function") minFootBtn.onclick = () => onMinimize();
+      wrap.appendChild(foot);
+
+      return wrap;
+    }
+
     function renderMessages(opts = {}) {
       const scroller = document.getElementById("messagesScroll");
       const prevScrollTop = scroller ? scroller.scrollTop : 0;
@@ -14794,6 +15077,48 @@
 
           const footActions = document.createElement("div");
           footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
+          const thDataForMsg = resolveMessageTaskHistoryData(m);
+          const thKey = `${state.chatId || "chat"}:${m.id || msgIndex}`;
+          let inlineThEl = null;
+          let thToggleBtn = null;
+          if (thDataForMsg) {
+            const syncInlineThVisibility = (shouldOpen) => {
+              if (shouldOpen) {
+                openAnswerTaskHistoryKeys.add(thKey);
+                if (!inlineThEl) {
+                  inlineThEl = buildCompletedTaskHistoryBarEl(thDataForMsg, () => syncInlineThVisibility(false));
+                  bubble.appendChild(inlineThEl);
+                }
+                inlineThEl.classList.remove("hidden");
+                inlineThEl.classList.add("show", "complete");
+              } else {
+                openAnswerTaskHistoryKeys.delete(thKey);
+                if (inlineThEl) {
+                  inlineThEl.classList.remove("show");
+                  inlineThEl.classList.add("hidden");
+                }
+              }
+              if (thToggleBtn) {
+                thToggleBtn.classList.toggle("active", shouldOpen);
+                thToggleBtn.setAttribute("aria-expanded", shouldOpen ? "true" : "false");
+                thToggleBtn.title = shouldOpen
+                  ? "Minimize Task history bar back into this button"
+                  : "Show which models responded, roles, status, and timing";
+              }
+            };
+            thToggleBtn = document.createElement("button");
+            thToggleBtn.type = "button";
+            thToggleBtn.className = "share-btn task-history-toggle-btn";
+            thToggleBtn.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg><span>Task history</span>`;
+            const startOpen = openAnswerTaskHistoryKeys.has(thKey);
+            thToggleBtn.classList.toggle("active", startOpen);
+            thToggleBtn.setAttribute("aria-expanded", startOpen ? "true" : "false");
+            thToggleBtn.title = startOpen
+              ? "Minimize Task history bar back into this button"
+              : "Show which models responded, roles, status, and timing";
+            thToggleBtn.onclick = () => syncInlineThVisibility(!openAnswerTaskHistoryKeys.has(thKey));
+            footActions.appendChild(thToggleBtn);
+          }
           if (m.text && m.text.trim()) {
             footActions.appendChild(makeAnswerListenBtn());
           }
@@ -14853,6 +15178,21 @@
             footActions.appendChild(closeChatBtn);
           }
           bubble.appendChild(footActions);
+          if (thDataForMsg && openAnswerTaskHistoryKeys.has(thKey)) {
+            inlineThEl = buildCompletedTaskHistoryBarEl(thDataForMsg, () => {
+              openAnswerTaskHistoryKeys.delete(thKey);
+              if (inlineThEl) {
+                inlineThEl.classList.remove("show");
+                inlineThEl.classList.add("hidden");
+              }
+              if (thToggleBtn) {
+                thToggleBtn.classList.remove("active");
+                thToggleBtn.setAttribute("aria-expanded", "false");
+                thToggleBtn.title = "Show which models responded, roles, status, and timing";
+              }
+            });
+            bubble.appendChild(inlineThEl);
+          }
         }
 
         row.appendChild(bubble);
@@ -15412,7 +15752,8 @@
     }
 
     async function pollActiveRunCompletionOnce() {
-      if (activeRunPollInFlight || !state.busy || taskState.streamlineRouting) return;
+      const watchingBgServerRun = Boolean(!state.viewDetachedFromRun && state.chatId && ((state.pendingRun && state.pendingRun.status === "running") || reconnectTimer));
+      if (activeRunPollInFlight || (!state.busy && !watchingBgServerRun) || taskState.streamlineRouting) return;
       const pollChatId = (state.runningChatId && state.runningChatId !== "__pending__")
         ? state.runningChatId
         : (!state.viewDetachedFromRun ? state.chatId : null);
@@ -15473,12 +15814,152 @@
             const doneTitle = chat.title ? `“${chat.title.slice(0, 42)}”` : "your chat";
             showInteractiveToast(`Response ready in ${doneTitle}`, "View Answer", () => openChat(chat.id), 14000);
           }
+        } else if (chat.pendingRun && data.runHealth && data.runHealth.isActiveOnServer && !state.viewDetachedFromRun) {
+          hydrateFullTaskHistoryFromServer(chat, data.runHealth, { status: "running", preserveMinimizedIfActiveSse: Boolean(state.busy && activeFetchController) });
         }
       } catch {
         // Ignore transient poll errors while SSE or reconnect handles stream
       } finally {
         activeRunPollInFlight = false;
       }
+    }
+
+    function hydrateFullTaskHistoryFromServer(chat, runHealth, opts = {}) {
+      const pr = (chat && chat.pendingRun) || state.pendingRun || null;
+      if (chat && chat.pendingRun) state.pendingRun = chat.pendingRun;
+      const snap = (runHealth && runHealth.taskSnapshot) || (pr && pr.taskSnapshot) || null;
+      const completedMap = (pr && pr.completedPeers) ? pr.completedPeers : {};
+      if (Object.keys(completedMap).length) {
+        state.partialPeers = { ...(state.partialPeers || {}), ...completedMap };
+        updatePartialButton();
+      }
+      taskState.visible = true;
+      if (!opts.preserveMinimizedIfActiveSse) {
+        taskState.minimized = false;
+      }
+      const nextStatus = opts.status || ((pr && pr.status === "paused") ? "paused" : "running");
+      taskState.status = nextStatus;
+      const serverStart = Number((runHealth && runHealth.startedAt) || (pr && pr.startedAt) || 0);
+      if (serverStart > 0) {
+        taskState.startedAt = serverStart;
+      } else if (!taskState.startedAt) {
+        taskState.startedAt = Date.now();
+      }
+      taskState.finishedAt = 0;
+      taskState.mode = (snap && snap.mode) || (pr && pr.mode) || taskState.mode || state.mode || "ask";
+      taskState.depth = (snap && snap.depth) || (pr && pr.depth) || taskState.depth || state.depth || "auto";
+      taskState.fileCount = snap && Number.isFinite(Number(snap.fileCount))
+        ? Number(snap.fileCount)
+        : (pr && Array.isArray(pr.files) ? pr.files.length : (taskState.fileCount || 0));
+
+      if (snap && (snap.director || (Array.isArray(snap.models) && snap.models.length))) {
+        taskState.director = snap.director ? { ...snap.director } : null;
+        taskState.models = Array.isArray(snap.models) ? snap.models.map((m) => {
+          const cp = m && m.key ? completedMap[m.key] : null;
+          if (cp && m.status === "waiting") {
+            return {
+              ...m,
+              label: cp.label || m.label,
+              status: cp.bootedForTimeout ? "booted" : (cp.ok === false ? "error" : "done"),
+              partial: Boolean(cp.partial),
+              bootLimitSec: Number(cp.bootLimitSec || m.bootLimitSec || 0),
+              elapsedMs: Number(cp.elapsedMs || m.elapsedMs || 0),
+            };
+          }
+          return { ...m };
+        }) : [];
+      } else if (pr) {
+        const prMode = pr.mode || taskState.mode || "ask";
+        const prScope = pr.scope || "all3";
+        const dirKey = prScope !== "all3" ? prScope : (pr.director || state.director || "gemini");
+        if (prMode === "games") {
+          if (!taskState.director) taskState.director = null;
+        } else if (!taskState.director) {
+          const subId = (pr.submodels && pr.submodels[dirKey]) || (state.submodels && state.submodels[dirKey]) || "";
+          const catName = (state.submodelsCatalog && state.submodelsCatalog[dirKey] && subId) ? state.submodelsCatalog[dirKey][subId] : "";
+          const dirBase = PROVIDER_DISPLAY_NAMES[dirKey] || dirKey;
+          taskState.director = {
+            key: dirKey,
+            label: catName ? `${dirBase} (${catName})` : dirBase,
+            role: prScope !== "all3" ? "solo" : (prMode === "sophist" ? "first_speaker" : "director"),
+            phase: "coordinator",
+          };
+        }
+        if (!Array.isArray(taskState.models) || taskState.models.length === 0) {
+          const scheduledKeys = [];
+          if (prMode === "games" && Array.isArray(pr.gamePlayers) && pr.gamePlayers.length) {
+            for (const gk of pr.gamePlayers) if (gk && !scheduledKeys.includes(gk)) scheduledKeys.push(gk);
+          } else if (prScope === "all3") {
+            const flagPairs = [
+              ["gemini", pr.includeGemini !== false],
+              ["codex", pr.includeCodex !== false],
+              ["claude", pr.includeClaude !== false],
+              ["grok", Boolean(pr.includeGrok)],
+              ["deepseek", Boolean(pr.includeDeepSeek)],
+              ["perplexity", Boolean(pr.includePerplexity)],
+              ["mistral", Boolean(pr.includeMistral)],
+              ["kimi", Boolean(pr.includeKimi)],
+              ["ergo", Boolean(pr.includeErgo)],
+            ];
+            for (const [fk, inc] of flagPairs) {
+              if (inc && fk !== dirKey) scheduledKeys.push(fk);
+            }
+            if (Array.isArray(pr.customSecondaries)) {
+              for (const cs of pr.customSecondaries) {
+                if (cs && cs.key && cs.key !== dirKey && !scheduledKeys.includes(cs.key)) scheduledKeys.push(cs.key);
+              }
+            }
+          }
+          for (const ck of Object.keys(completedMap)) {
+            if (ck && ck !== dirKey && !scheduledKeys.includes(ck)) scheduledKeys.push(ck);
+          }
+          const custNameMap = {};
+          if (Array.isArray(pr.customSecondaries)) {
+            for (const cs of pr.customSecondaries) if (cs && cs.key) custNameMap[cs.key] = cs.label || cs.name || cs.key;
+          }
+          taskState.models = scheduledKeys.map((k) => {
+            const cp = completedMap[k];
+            const subId = (pr.submodels && pr.submodels[k]) || (state.submodels && state.submodels[k]) || "";
+            const catName = (state.submodelsCatalog && state.submodelsCatalog[k] && subId) ? state.submodelsCatalog[k][subId] : "";
+            const baseLbl = custNameMap[k] || PROVIDER_DISPLAY_NAMES[k] || k;
+            return {
+              key: k,
+              label: (cp && cp.label) || (catName ? `${baseLbl} (${catName})` : baseLbl),
+              role: inferClientTierForModelKey(k),
+              isRedTeam: Boolean(Array.isArray(pr.redTeamModels) && pr.redTeamMode === "manual" && pr.redTeamModels.includes(k)),
+              status: cp ? (cp.bootedForTimeout ? "booted" : (cp.ok === false ? "error" : "done")) : "waiting",
+              partial: Boolean(cp && cp.partial),
+              bootLimitSec: Number((cp && cp.bootLimitSec) || 0),
+              elapsedMs: Number((cp && cp.elapsedMs) || 0),
+            };
+          });
+        } else {
+          for (const m of taskState.models) {
+            const cp = m && m.key ? completedMap[m.key] : null;
+            if (cp && (m.status === "waiting" || !m.elapsedMs)) {
+              if (cp.label) m.label = cp.label;
+              m.status = cp.bootedForTimeout ? "booted" : (cp.ok === false ? "error" : "done");
+              m.partial = Boolean(cp.partial);
+              m.bootLimitSec = Number(cp.bootLimitSec || m.bootLimitSec || 0);
+              m.elapsedMs = Number(cp.elapsedMs || m.elapsedMs || 0);
+            }
+          }
+        }
+      }
+
+      const liveStage = (runHealth && runHealth.stage) || (snap && snap.step) || (pr && pr.step) || "";
+      if (opts.stepPrefix && liveStage) {
+        taskState.step = liveStage.startsWith(opts.stepPrefix) ? liveStage : `${opts.stepPrefix} · ${liveStage}`;
+      } else if (opts.stepOverride) {
+        taskState.step = opts.stepOverride;
+      } else if (liveStage) {
+        taskState.step = liveStage;
+      } else if (!taskState.step) {
+        taskState.step = nextStatus === "paused" ? "Connection lost — progress saved. Waiting to resume." : "Working on your prompt…";
+      }
+
+      if (nextStatus === "running" && !taskTimerInterval) startTaskTimer();
+      renderTaskHistory();
     }
 
     function stopTaskTimer() {
@@ -15502,7 +15983,8 @@
           if (pill && taskState.startedAt) pill.textContent = formatElapsed(Date.now() - taskState.startedAt);
         }
         activeRunPollTicks += 1;
-        if (activeRunPollTicks % 3 === 0 && state.busy && !taskState.streamlineRouting) {
+        const watchingServerRun = Boolean(state.busy || (state.pendingRun && state.pendingRun.status === "running"));
+        if (activeRunPollTicks % 3 === 0 && watchingServerRun && !taskState.streamlineRouting) {
           pollActiveRunCompletionOnce();
         }
       }, 1000);
@@ -15636,13 +16118,15 @@
           : taskState.status === "paused"
           ? "waiting (paused)"
           : "waiting…";
-        const roleLabel = m.role === "secondary" ? "Secondary" : "Primary";
+        const baseRoleLabel = m.role === "tertiary" ? "Tertiary" : (m.role === "secondary" ? "Secondary" : "Primary");
+        const roleLabel = m.isRedTeam ? `${baseRoleLabel} · Red Team` : baseRoleLabel;
+        const roleCls = m.isRedTeam ? " red-team" : (m.role === "tertiary" ? " tertiary" : "");
         const canDropPeer = taskState.status !== "complete" && m.status === "waiting" && Boolean(m.key);
         row.innerHTML = `
           <span class="task-model-left">
             <span class="task-dot ${cls}"></span>
             <span class="task-model-name">${escapeHtml(m.label)}</span>
-            <span class="task-role-tag">${roleLabel}</span>
+            <span class="task-role-tag${roleCls}">${escapeHtml(roleLabel)}</span>
           </span>
           <span class="task-model-right">
             <span class="task-status-badge ${cls}">${escapeHtml(statusText)}</span>
@@ -15855,12 +16339,8 @@
             return;
           }
           if (health.isActiveOnServer) {
-            hidePauseBanner(false);
-            if (taskState.visible) {
-              taskState.status = "running";
-              taskState.step = "Still working in the background — syncing automatically…";
-              renderTaskHistory();
-            }
+            hidePauseBanner(false, { keepReconnectTimer: true });
+            hydrateFullTaskHistoryFromServer(chat, health, { status: "running" });
             startReconnectWatch(watchId, prevCount);
             return;
           }
@@ -15874,6 +16354,7 @@
       document.getElementById("pauseBannerText").textContent = text;
       document.getElementById("pauseBanner").classList.add("show");
       if (taskState.visible && taskState.status !== "complete") {
+        taskState.minimized = false;
         taskState.status = "paused";
         taskState.step = "Connection lost — progress saved. Waiting to resume.";
         stopTaskTimer();
@@ -15882,11 +16363,11 @@
       updatePartialButton();
     }
 
-    function hidePauseBanner(resetPartial = true) {
+    function hidePauseBanner(resetPartial = true, opts = {}) {
       document.getElementById("pauseBanner").classList.remove("show");
       if (resetPartial) state.showPartialResults = false;
       updatePartialButton();
-      if (reconnectTimer) {
+      if (!opts.keepReconnectTimer && reconnectTimer) {
         clearInterval(reconnectTimer);
         reconnectTimer = null;
       }
@@ -16127,16 +16608,13 @@
           if (!res.ok) return;
           const data = await res.json();
           const chat = data.chat;
+          const health = data.runHealth || null;
           if (!chat) return;
+          if (chat.pendingRun) state.pendingRun = chat.pendingRun;
           if (chat.pendingRun && chat.pendingRun.completedPeers) {
             state.partialPeers = { ...state.partialPeers, ...chat.pendingRun.completedPeers };
-            for (const m of taskState.models) {
-              const saved = state.partialPeers[m.key];
-              if (saved && saved.ok) { m.status = "done"; m.elapsedMs = saved.elapsedMs || m.elapsedMs; }
-            }
             updatePartialButton();
-            if (taskState.visible) renderTaskHistory();
-            if (state.showPartialResults) renderMessages();
+            if (state.showPartialResults) renderMessages({ preserveScroll: true });
           }
           const chatMsgs = Array.isArray(chat.messages) ? chat.messages : [];
           const lastWatchedMsg = chatMsgs.length ? chatMsgs[chatMsgs.length - 1] : null;
@@ -16155,25 +16633,26 @@
             renderSidebar();
             renderMessages();
           } else if (chat.pendingRun && chat.pendingRun.status === "paused") {
+            hydrateFullTaskHistoryFromServer(chat, health, { status: "paused" });
             // Only auto-resume if the device actually went offline and just came back online;
             // otherwise keep the banner steady so the user can choose Resume / Partial / Restart / Cancel.
             if (sawOffline && navigator.onLine) {
               sawOffline = false;
               resumePendingRun(chat.id);
             }
-          } else if (chat.pendingRun && chat.pendingRun.status === "running") {
-            hidePauseBanner(false);
-            if (taskState.visible) {
-              taskState.status = "running";
-              taskState.step = "Reconnected! Pulling in your Local Version progress…";
-              startTaskTimer();
-              renderTaskHistory();
-            }
+          } else if (chat.pendingRun && chat.pendingRun.status === "running" && (!health || health.isActiveOnServer !== false)) {
+            const wasPausedUi = document.getElementById("pauseBanner")?.classList.contains("show") || taskState.status === "paused" || sawOffline;
+            sawOffline = false;
+            hidePauseBanner(false, { keepReconnectTimer: true });
+            hydrateFullTaskHistoryFromServer(chat, health, {
+              status: "running",
+              stepPrefix: wasPausedUi ? "Connection restored" : "",
+            });
           }
         } catch {
           sawOffline = true;
         }
-      }, 4500);
+      }, 3500);
     }
 
     async function consumeSseStream(res, prevMessageCount) {
@@ -16437,10 +16916,12 @@
 
     // Universal tab/menu/focus/DOM watchdog: whenever a finished answer renders or the user switches tabs, menus, modes, or returns to the app, immediately dismiss Task History
     const enforceAnsweredTaskHistoryCleanup = () => {
+      const hasUnansweredUserTail = Boolean(!state.messages.length || state.messages[state.messages.length - 1]?.role === "user");
       const hasServerRunningOnViewed = Boolean(
-        state.pendingRun &&
-        state.pendingRun.status === "running" &&
-        (!state.messages.length || state.messages[state.messages.length - 1]?.role === "user")
+        hasUnansweredUserTail && (
+          (state.pendingRun && state.pendingRun.status === "running") ||
+          Boolean(reconnectTimer)
+        )
       );
       if (isViewedPromptAlreadyAnswered()) {
         const wasBusy = state.busy;
@@ -16460,7 +16941,7 @@
           closeTaskHistory({ force: true });
         }
       }
-      if (state.busy && !taskState.streamlineRouting) {
+      if ((state.busy || hasServerRunningOnViewed) && !taskState.streamlineRouting) {
         pollActiveRunCompletionOnce();
       }
     };
@@ -16494,15 +16975,16 @@
       document.getElementById("sendBtn").disabled = true;
       activeFetchController = new AbortController();
       renderMessages({ preserveScroll: true });
-      if (!taskState.visible) {
-        openTaskHistory({ mode: state.mode, depth: state.depth, fileCount: 0, step: "Resuming connection…" });
+      if (state.pendingRun || (Array.isArray(taskState.models) && taskState.models.length > 0) || taskState.director) {
+        hydrateFullTaskHistoryFromServer({ pendingRun: state.pendingRun }, null, {
+          status: "running",
+          stepOverride: "Connection restored — resuming where we left off…",
+        });
       } else {
-        taskState.status = "running";
-        taskState.step = "Resuming where we left off…";
-        startTaskTimer();
-        renderTaskHistory();
+        openTaskHistory({ mode: state.mode, depth: state.depth, fileCount: 0, step: "Connection restored — resuming prompt…" });
       }
 
+      let attachToBackgroundPoll = false;
       try {
         const res = await fetch("/api/resume", {
           method: "POST",
@@ -16515,11 +16997,24 @@
           closeTaskHistory({ force: true });
           return;
         }
+        const ct = String(res.headers.get("content-type") || "").toLowerCase();
+        if (ct.includes("application/json")) {
+          const jsonPayload = await res.json();
+          if (jsonPayload && jsonPayload.alreadyRunning && jsonPayload.chat) {
+            attachToBackgroundPoll = true;
+            hidePauseBanner(false, { keepReconnectTimer: true });
+            hydrateFullTaskHistoryFromServer(jsonPayload.chat, jsonPayload.runHealth || null, {
+              status: "running",
+              stepPrefix: "Connection restored",
+            });
+            startReconnectWatch(chatId, prevCount);
+            return;
+          }
+        }
         hidePauseBanner(false);
         const { receivedDone, receivedPaused } = await consumeSseStream(res, prevCount);
         if (!receivedDone && !receivedPaused) {
-          showPauseBanner("Connection paused — reconnect Wi-Fi to finish where we left off.");
-          startReconnectWatch(chatId, prevCount);
+          await handleSoftStreamDisconnect(chatId, prevCount);
         }
       } catch (err) {
         if (err && err.name === "AbortError") return;
@@ -17989,6 +18484,10 @@
               if (!chatData.chat.pendingRun && lastSyncMsg && lastSyncMsg.role === "assistant" && !taskState.manualInspect) {
                 hidePauseBanner(true);
                 closeTaskHistory({ force: true });
+              } else if (chatData.chat.pendingRun && chatData.runHealth && chatData.runHealth.isActiveOnServer) {
+                hidePauseBanner(false, { keepReconnectTimer: true });
+                hydrateFullTaskHistoryFromServer(chatData.chat, chatData.runHealth, { status: "running" });
+                startReconnectWatch(chatData.chat.id, state.messages.length);
               }
               needMessagesRender = true;
             }
@@ -20066,13 +20565,13 @@
         ctx.beginPath(); ctx.roundRect(120, 420, 1040, 224, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.ink;
         ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TIER III  ·  UNLIMITED COLLAPSIBLE TERTIARY MODELS   (+ TO EXPAND · SCANNED UNDER HEIGHTENED SCRUTINY)", cx, 446);
+        ctx.fillText("TIER III  ·  UNLIMITED TERTIARY MODELS   (SHOWN BY DEFAULT · \u2212 TO MINIMIZE · SCANNED UNDER HEIGHTENED SCRUTINY)", cx, 446);
         const tertiaries = [
           { name: "Grok", sub: "4.7" },
-          { name: "Mistral", sub: "5 Flash" },
+          { name: "Mistral", sub: "Large 4" },
           { name: "Muse", sub: "Wonder" },
           { name: "MiniMax", sub: "M4" },
-          { name: "DeepSeek", sub: "V4 Pro" },
+          { name: "DeepSeek", sub: "V4 Pro 0813" },
           { name: "GLM", sub: "5.3" },
         ];
         tertiaries.forEach((tm, idx) => {
@@ -20092,7 +20591,7 @@
         ctx.fillStyle = pal.accent;
         ctx.font = "italic 500 15.5px 'Newsreader', Georgia, serif";
         ctx.fillText("OpenRouter Reserve Pool — Promote or Swap Into Secondary or Tertiary Anytime:", cx, 558);
-        const reserveModels = ["+ Gemma 4", "+ Nemotron 3.5", "+ Cohere A+", "+ Nova 2", "+ Llama 4", "+ Ergo 1.0"];
+        const reserveModels = ["+ Gemma 4 31B", "+ Nemotron 3 Ultra", "+ Cohere A+", "+ Nova 2", "+ Llama 4", "+ Ergo 1.0"];
         reserveModels.forEach((cm, idx) => {
           const mx = 144 + idx * 168;
           ctx.save();
@@ -23567,14 +24066,14 @@
     state.secondaryModels = { hiddenBuiltin: [], custom: [], familyVariants: {}, builtinMeta: {}, approvedCatalog: [] };
 
     const CLIENT_SECONDARY_FAMILY_DEFAULTS = {
-      qwen: { familyLabel: "Qwen", variants: [{ modelId: "qwen/qwen4-max", variantLabel: "4 Max" }, { modelId: "qwen/qwen4-35b-a3b", variantLabel: "4 35B A3B" }, { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" }, { modelId: "qwen/qwen3.7-plus", variantLabel: "3.7 Plus" }] },
+      qwen: { familyLabel: "Qwen", variants: [{ modelId: "qwen/qwen4-max", variantLabel: "4 Max" }, { modelId: "qwen/qwen4-35b-a3b", variantLabel: "4 35B A3B" }, { modelId: "qwen/qwen3.7-plus", variantLabel: "3.7 Plus" }, { modelId: "qwen/qwen3.6-plus", variantLabel: "3.6 Plus" }, { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" }] },
       muse: { familyLabel: "Muse", variants: [{ modelId: "meta/muse-wonder", variantLabel: "Wonder" }, { modelId: "meta/muse-glimmer-1.5", variantLabel: "Glimmer 1.5" }, { modelId: "meta/muse-spark-open", variantLabel: "Spark Open" }, { modelId: "meta/muse-ember-1.1", variantLabel: "Ember 1.1" }] },
       gemma: { familyLabel: "Gemma", variants: [{ modelId: "google/gemma-4-31b-it", variantLabel: "4 31B" }, { modelId: "google/gemma-4-26b-a4b-it", variantLabel: "4 26B A4B" }] },
-      nemotron: { familyLabel: "Nemotron", variants: [{ modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" }, { modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" }, { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" }] },
+      nemotron: { familyLabel: "Nemotron", variants: [{ modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" }, { modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" }, { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" }] },
       cohere: { familyLabel: "Cohere", variants: [{ modelId: "cohere/command-a-plus", variantLabel: "Command A+" }, { modelId: "cohere/command-a", variantLabel: "Command A" }] },
       glm: { familyLabel: "GLM", variants: [{ modelId: "z-ai/glm-5.3", variantLabel: "5.3" }, { modelId: "z-ai/glm-5.3-flash", variantLabel: "5.3 Flash" }] },
-      minimax: { familyLabel: "MiniMax", variants: [{ modelId: "minimax/minimax-m4", variantLabel: "M4" }, { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" }, { modelId: "minimax/minimax-m3", variantLabel: "M3" }] },
-      nova: { familyLabel: "Nova", variants: [{ modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" }] },
+      minimax: { familyLabel: "MiniMax", variants: [{ modelId: "minimax/minimax-m4", variantLabel: "M4" }, { modelId: "minimax/minimax-m3", variantLabel: "M3" }, { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" }] },
+      nova: { familyLabel: "Nova", variants: [{ modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" }, { modelId: "amazon/nova-premier-v1", variantLabel: "Premier 1.0" }, { modelId: "amazon/nova-pro-v1", variantLabel: "Pro 1.0" }] },
       llama: { familyLabel: "Llama", variants: [{ modelId: "meta-llama/llama-4-maverick", variantLabel: "4 Maverick" }, { modelId: "meta-llama/llama-4-scout", variantLabel: "4 Scout" }] },
     };
 
@@ -23867,7 +24366,7 @@
             const cat = state.submodelsCatalog?.[pKey];
             if (selVal === "disabled" || !cat || cat[selVal]) {
               state.submodels[pKey] = selVal;
-              state.userManuallyPickedSubmodel[pKey] = true;
+              state.userManuallyPickedSubmodel[pKey] = selVal !== state.defaults?.[pKey];
             }
           }
         }
@@ -23878,6 +24377,10 @@
           } else if (incomingPrefsMs > 0 && state.submodels[pKey] === "disabled" && selSubs[pKey] !== "disabled") {
             const fallbackKey = (selSubs[pKey] && (!state.submodelsCatalog?.[pKey] || state.submodelsCatalog[pKey][selSubs[pKey]])) ? selSubs[pKey] : (state.defaults?.[pKey] || Object.keys(state.submodelsCatalog?.[pKey] || {})[0]);
             if (fallbackKey) state.submodels[pKey] = fallbackKey;
+          }
+          const selEl = document.getElementById(SUBMODEL_SELECT_IDS[pKey]);
+          if (selEl && state.submodels[pKey] && Array.from(selEl.options).some((o) => o.value === state.submodels[pKey])) {
+            selEl.value = state.submodels[pKey];
           }
         }
         const nextDisabledCustom = {};
@@ -24032,7 +24535,7 @@
             <div class="host-invite-title" style="margin:0;">Three-Tier Model Hierarchy (Secondary &amp; Unlimited Tertiary)</div>
             <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset Default Hierarchy</button>
           </div>
-          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed.</strong> Promote or demote any specialist fluidly between <strong>Secondary Models</strong> (shown by default with a presumptive relevance advantage) and <strong>Tertiary Models</strong> (compressed behind <strong>+</strong> in the sidebar, unlimited in count, and scanned on prompts under heightened relevance scrutiny &mdash; or always included when chosen as Red Team), or park models in the <strong>Reserve Pool</strong> below.</div>
+          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed, and every model defaults to its most powerful version.</strong> Promote or demote any specialist fluidly between <strong>Secondary Models</strong> (shown by default with a presumptive relevance advantage) and <strong>Tertiary Models</strong> (also shown by default with a <strong>&minus;</strong> minimize toggle, unlimited in count, and scanned on prompts under heightened relevance scrutiny &mdash; or always included when chosen as Red Team), or park models in the <strong>Reserve Pool</strong> below.</div>
           <div class="archive-section-title" style="margin-top:10px;">Secondary Models (${secOrder.length}) &mdash; Favored Specialist Tier</div>
           <div class="sec-model-list">${secListHtml}</div>
           <div class="archive-section-title" style="margin-top:16px;">Tertiary Models (${tertOrder.length}) &mdash; Unlimited High-Scrutiny Tier</div>
