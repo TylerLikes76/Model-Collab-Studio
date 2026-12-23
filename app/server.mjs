@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.5";
+const APP_VERSION = "4.3.6";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -292,36 +292,204 @@ const BUILTIN_SECONDARY_META = {
   ergo: { key: "ergo", label: "Amazon Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
 };
 
+const SECONDARY_FAMILY_SPECS = {
+  qwen: {
+    familyId: "qwen",
+    familyLabel: "Qwen",
+    matchRe: /^qwen\//i,
+    variantScanRe: /^qwen\/qwen(?:4|3\.[6-9]|[5-9])[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "qwen/qwen4-max", variantLabel: "4 Max" },
+      { modelId: "qwen/qwen4-35b-a3b", variantLabel: "4 35B A3B" },
+      { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" },
+      { modelId: "qwen/qwen3.7-plus", variantLabel: "3.7 Plus" },
+      { modelId: "qwen/qwen3.6-plus", variantLabel: "3.6 Plus" },
+    ],
+  },
+  muse: {
+    familyId: "muse",
+    familyLabel: "Muse",
+    matchRe: /^meta\/muse-/i,
+    variantScanRe: /^meta\/muse-(?:wonder|glimmer|spark|ember)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "meta/muse-wonder", variantLabel: "Wonder" },
+      { modelId: "meta/muse-glimmer-1.5", variantLabel: "Glimmer 1.5" },
+      { modelId: "meta/muse-spark-open", variantLabel: "Spark Open" },
+      { modelId: "meta/muse-ember-1.1", variantLabel: "Ember 1.1" },
+    ],
+  },
+  gemma: {
+    familyId: "gemma",
+    familyLabel: "Gemma",
+    matchRe: /^google\/gemma-/i,
+    variantScanRe: /^google\/gemma-(?:[4-9]|\d{2,})-[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "google/gemma-4-31b-it", variantLabel: "4 31B" },
+      { modelId: "google/gemma-4-26b-a4b-it", variantLabel: "4 26B A4B" },
+    ],
+  },
+  nemotron: {
+    familyId: "nemotron",
+    familyLabel: "Nemotron",
+    matchRe: /^nvidia\/.*nemotron/i,
+    variantScanRe: /^nvidia\/nemotron-(?:3(?:\.\d+)?|[4-9](?:\.\d+)?)-(?:super|ultra|lightning)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" },
+      { modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" },
+      { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" },
+    ],
+  },
+  cohere: {
+    familyId: "cohere",
+    familyLabel: "Cohere",
+    matchRe: /^cohere\/command/i,
+    variantScanRe: /^cohere\/command-(?:a|b|c)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "cohere/command-a-plus", variantLabel: "Command A+" },
+      { modelId: "cohere/command-a", variantLabel: "Command A" },
+    ],
+  },
+  glm: {
+    familyId: "glm",
+    familyLabel: "GLM",
+    matchRe: /^z-ai\/glm/i,
+    variantScanRe: /^z-ai\/glm-(?:[5-9](?:\.\d+)?)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "z-ai/glm-5.3", variantLabel: "5.3" },
+      { modelId: "z-ai/glm-5.3-flash", variantLabel: "5.3 Flash" },
+    ],
+  },
+  minimax: {
+    familyId: "minimax",
+    familyLabel: "MiniMax",
+    matchRe: /^minimax\//i,
+    variantScanRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "minimax/minimax-m3", variantLabel: "M3" },
+      { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" },
+    ],
+  },
+  nova: {
+    familyId: "nova",
+    familyLabel: "Nova",
+    matchRe: /^amazon\/nova/i,
+    variantScanRe: /^amazon\/nova-(?:[2-9]|premier)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" },
+    ],
+  },
+  llama: {
+    familyId: "llama",
+    familyLabel: "Llama",
+    matchRe: /^meta-llama\/llama/i,
+    variantScanRe: /^meta-llama\/llama-(?:[4-9]|3\.3)[a-z0-9._-]*$/i,
+    variants: [
+      { modelId: "meta-llama/llama-4-maverick", variantLabel: "4 Maverick" },
+      { modelId: "meta-llama/llama-4-scout", variantLabel: "4 Scout" },
+    ],
+  },
+};
+
+function parseSecondaryModelParts(modelIdRaw, rawLabel = "") {
+  const modelId = String(modelIdRaw || "").trim().toLowerCase();
+  const slug = modelId.split("/")[1] || modelId;
+  for (const spec of Object.values(SECONDARY_FAMILY_SPECS)) {
+    if (spec.matchRe.test(modelId)) {
+      const known = spec.variants.find((v) => v.modelId.toLowerCase() === modelId);
+      if (known) {
+        return {
+          familyId: spec.familyId,
+          familyLabel: spec.familyLabel,
+          variantLabel: known.variantLabel,
+          fullLabel: `${spec.familyLabel} · ${known.variantLabel}`,
+        };
+      }
+      let rest = String(rawLabel || "").trim();
+      rest = rest
+        .replace(/^(?:Alibaba|Meta|Google|NVIDIA|Nvidia|Cohere|Z\.ai|MiniMax|Amazon|Microsoft|AI21)\s*:?\s*/i, "")
+        .replace(new RegExp(`^${spec.familyLabel}\\s*[-·:]?\\s*`, "i"), "")
+        .trim();
+      if (!rest || rest.toLowerCase() === spec.familyLabel.toLowerCase()) {
+        rest = slug
+          .replace(new RegExp(`^(?:meta-)?${spec.familyId}[-_.]?`, "i"), "")
+          .replace(/-(?:it|vl|v1)$/i, "")
+          .replace(/[-_]+/g, " ")
+          .replace(/\b([a-z])/g, (m) => m.toUpperCase())
+          .replace(/\b(\d+)b\b/gi, "$1B")
+          .replace(/\ba(\d+)b\b/gi, "A$1B")
+          .trim();
+      }
+      const variantLabel = (rest || "Default").slice(0, 34);
+      return {
+        familyId: spec.familyId,
+        familyLabel: spec.familyLabel,
+        variantLabel,
+        fullLabel: `${spec.familyLabel} · ${variantLabel}`,
+      };
+    }
+  }
+  const cleaned = String(rawLabel || "")
+    .replace(/^[^:]+:\s*/, "")
+    .replace(/^(?:Alibaba|Meta|Google|NVIDIA|Nvidia|Z\.ai|Microsoft|AI21|Amazon|Nous|NousResearch|AllenAI)\s+/i, "")
+    .trim();
+  const slugParts = slug.replace(/[-_]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  const rawWords = (cleaned || slugParts.join(" ")).split(/\s+/).filter(Boolean);
+  let baseWord = (rawWords[0] || slugParts[0] || "Model").replace(/[0-9.]+$/g, "").replace(/[^A-Za-z]/g, "");
+  if (!baseWord || baseWord.length < 2) {
+    baseWord = (modelId.split("/")[0] || "Model").replace(/[^A-Za-z]/g, "");
+  }
+  const familyLabel = (baseWord.length <= 3 ? baseWord.toUpperCase() : (baseWord.charAt(0).toUpperCase() + baseWord.slice(1))).slice(0, 18);
+  const familyId = familyLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_") || "model";
+  let remainder = (cleaned || slug.replace(/[-_]+/g, " "))
+    .replace(new RegExp(`^${baseWord}\\s*[-·:]?\\s*`, "i"), "")
+    .replace(/-(?:it|vl|v1)$/i, "")
+    .trim();
+  if (!remainder) remainder = slug.replace(/[-_]+/g, " ").trim();
+  const variantLabel = (remainder || "Default").slice(0, 34);
+  return {
+    familyId,
+    familyLabel,
+    variantLabel,
+    fullLabel: `${familyLabel} · ${variantLabel}`,
+  };
+}
+
 const APPROVED_SECONDARY_CATALOG = [
-  { modelId: "qwen/qwen4-max", label: "Qwen 4 Max", note: "Alibaba's 1M-context Qwen 4 reasoning flagship for multilingual synthesis and deep analysis", familyRe: /^qwen\/qwen\d+(?:\.\d+)?-max$/i, minCreatedSec: 1794787200 },
-  { modelId: "meta/muse-wonder", label: "Meta Muse Wonder", note: "Meta's 1M-context frontier reasoning flagship (current generation succeeding Llama)", familyRe: /^meta\/muse-(?:wonder|apex|ultra|pro)(?:-[0-9.]+)?$/i, minCreatedSec: 1791763200 },
-  { modelId: "google/gemma-4-31b-it", label: "Gemma 4 31B", note: "Google DeepMind's current open-weight multimodal and reasoning flagship", familyRe: /^google\/gemma-(?:[4-9]|\d{2,})-(?:27b|3[0-9]b|[4-9][0-9]b)-it$/i, minCreatedSec: 1775088000 },
-  { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron 3.5 Super", note: "NVIDIA's 1M-context hybrid Mamba-Transformer reasoning and scientific rigor flagship", familyRe: /^nvidia\/nemotron-(?:3\.[5-9]|[4-9](?:\.\d+)?)-(?:super|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1792022400 },
-  { modelId: "cohere/command-a-plus", label: "Cohere Command A+", note: "Cohere's current enterprise reasoning, editorial clarity, and grounded research flagship", familyRe: /^cohere\/command-(?:a-plus|[b-z](?:-plus|-pro)?)$/i, minCreatedSec: 1790035200 },
-  { modelId: "z-ai/glm-5.3", label: "Z.ai GLM 5.3", note: "1M-context deep-reasoning flagship for analytical stress-testing and technical depth", familyRe: /^z-ai\/glm-(?:5\.[3-9]|[6-9](?:\.\d+)?)$/i, minCreatedSec: 1787011200 },
-  { modelId: "minimax/minimax-m3", label: "MiniMax M3", note: "1M-context native multimodal model built for sustained multi-turn reasoning and collaboration", familyRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)$/i, minCreatedSec: 1780185600 },
-  { modelId: "meta/muse-glimmer-1.5", label: "Meta Muse Glimmer 1.5", note: "Meta's open-weight 1M-context multimodal model for crisp synthesis and verification", familyRe: /^meta\/muse-glimmer-(?:1\.[5-9]|[2-9](?:\.\d+)?)$/i, minCreatedSec: 1797552000 },
+  { familyId: "qwen", familyLabel: "Qwen", variantLabel: "4 Max", modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)", familyRe: /^qwen\/qwen\d+(?:\.\d+)?-max$/i, minCreatedSec: 1794787200 },
+  { familyId: "muse", familyLabel: "Muse", variantLabel: "Wonder", modelId: "meta/muse-wonder", label: "Muse", note: "Meta's 1M-context frontier reasoning family (Wonder, Glimmer 1.5, Spark Open)", familyRe: /^meta\/muse-(?:wonder|apex|ultra|pro)(?:-[0-9.]+)?$/i, minCreatedSec: 1791763200 },
+  { familyId: "gemma", familyLabel: "Gemma", variantLabel: "4 31B", modelId: "google/gemma-4-31b-it", label: "Gemma", note: "Google DeepMind's open-weight multimodal & reasoning family (4 31B, 4 26B A4B)", familyRe: /^google\/gemma-(?:[4-9]|\d{2,})-(?:27b|3[0-9]b|[4-9][0-9]b)-it$/i, minCreatedSec: 1775088000 },
+  { familyId: "nemotron", familyLabel: "Nemotron", variantLabel: "3.5 Super", modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)", familyRe: /^nvidia\/nemotron-(?:3\.[5-9]|[4-9](?:\.\d+)?)-(?:super|ultra)[a-z0-9._-]*$/i, minCreatedSec: 1792022400 },
+  { familyId: "cohere", familyLabel: "Cohere", variantLabel: "Command A+", modelId: "cohere/command-a-plus", label: "Cohere", note: "Enterprise reasoning, editorial clarity & grounded research (Command A+, Command A)", familyRe: /^cohere\/command-(?:a-plus|[b-z](?:-plus|-pro)?)$/i, minCreatedSec: 1790035200 },
+  { familyId: "glm", familyLabel: "GLM", variantLabel: "5.3", modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)", familyRe: /^z-ai\/glm-(?:5\.[3-9]|[6-9](?:\.\d+)?)$/i, minCreatedSec: 1787011200 },
+  { familyId: "minimax", familyLabel: "MiniMax", variantLabel: "M3", modelId: "minimax/minimax-m3", label: "MiniMax", note: "1M-context native multimodal collaboration family (M3, M3.1 Flash)", familyRe: /^minimax\/minimax-m(?:[3-9](?:\.\d+)?)$/i, minCreatedSec: 1780185600 },
+  { familyId: "nova", familyLabel: "Nova", variantLabel: "2 Lite", modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family", familyRe: /^amazon\/nova-(?:[2-9]|premier)[a-z0-9._-]*$/i, minCreatedSec: 1770000000 },
+  { familyId: "llama", familyLabel: "Llama", variantLabel: "4 Maverick", modelId: "meta-llama/llama-4-maverick", label: "Llama", note: "Meta's open-weights Llama family (4 Maverick, 4 Scout)", familyRe: /^meta-llama\/llama-[4-9][a-z0-9._-]*$/i, minCreatedSec: 1743811200 },
 ];
 
 const LEGACY_QUICK_ADD_UPGRADES = {
-  "qwen/qwen3-235b-a22b": { modelId: "qwen/qwen4-max", label: "Qwen 4 Max", note: "Alibaba's 1M-context Qwen 4 reasoning flagship for multilingual synthesis and deep analysis" },
-  "meta-llama/llama-4-maverick": { modelId: "meta/muse-wonder", label: "Meta Muse Wonder", note: "Meta's 1M-context frontier reasoning flagship (current generation succeeding Llama)" },
-  "google/gemma-3-27b-it": { modelId: "google/gemma-4-31b-it", label: "Gemma 4 31B", note: "Google DeepMind's current open-weight multimodal and reasoning flagship" },
-  "cohere/command-a": { modelId: "cohere/command-a-plus", label: "Cohere Command A+", note: "Cohere's current enterprise reasoning, editorial clarity, and grounded research flagship" },
-  "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron 3.5 Super", note: "NVIDIA's 1M-context hybrid Mamba-Transformer reasoning and scientific rigor flagship" },
-  "amazon/nova-pro-v1": { modelId: "meta/muse-glimmer-1.5", label: "Meta Muse Glimmer 1.5", note: "Meta's open-weight 1M-context multimodal model for crisp synthesis and verification" },
-  "ai21/jamba-large-1.7": { modelId: "z-ai/glm-5.3", label: "Z.ai GLM 5.3", note: "1M-context deep-reasoning flagship for analytical stress-testing and technical depth" },
-  "microsoft/phi-4": { modelId: "minimax/minimax-m3", label: "MiniMax M3", note: "1M-context native multimodal model built for sustained multi-turn reasoning and collaboration" },
+  "qwen/qwen3-235b-a22b": { modelId: "qwen/qwen4-max", label: "Qwen", note: "Alibaba's 1M-context reasoning family (4 Max, 4 35B A3B, 3.8 Flash)" },
+  "google/gemma-3-27b-it": { modelId: "google/gemma-4-31b-it", label: "Gemma", note: "Google DeepMind's open-weight multimodal & reasoning family (4 31B, 4 26B A4B)" },
+  "cohere/command-a": { modelId: "cohere/command-a-plus", label: "Cohere", note: "Enterprise reasoning, editorial clarity & grounded research (Command A+, Command A)" },
+  "nvidia/llama-3.1-nemotron-ultra-253b-v1": { modelId: "nvidia/nemotron-3.5-super-vl", label: "Nemotron", note: "NVIDIA's 1M-context Mamba-Transformer reasoning family (3.5 Super, 3 Ultra, Lightning)" },
+  "amazon/nova-pro-v1": { modelId: "amazon/nova-2-lite-v1", label: "Nova", note: "Amazon's 1M-context multimodal reasoning & comparative analysis family" },
+  "ai21/jamba-large-1.7": { modelId: "z-ai/glm-5.3", label: "GLM", note: "Z.ai's 1M-context deep-reasoning family (5.3, 5.3 Flash)" },
+  "microsoft/phi-4": { modelId: "minimax/minimax-m3", label: "MiniMax", note: "1M-context native multimodal collaboration family (M3, M3.1 Flash)" },
 };
 
 let dynamicSecondaryCatalogOverrides = {};
+let dynamicSecondaryFamilyVariants = {};
 
 function getDynamicApprovedSecondaryCatalog() {
   return APPROVED_SECONDARY_CATALOG.map((slot) => {
     const ov = dynamicSecondaryCatalogOverrides[slot.modelId];
+    const activeId = (ov && ov.modelId) || slot.modelId;
+    const parts = parseSecondaryModelParts(activeId, (ov && ov.label) || slot.variantLabel);
     return {
-      modelId: (ov && ov.modelId) || slot.modelId,
-      label: (ov && ov.label) || slot.label,
+      familyId: slot.familyId,
+      familyLabel: slot.familyLabel,
+      variantLabel: parts.variantLabel || slot.variantLabel,
+      modelId: activeId,
+      label: slot.familyLabel,
       note: slot.note,
     };
   });
@@ -347,17 +515,41 @@ function updateDynamicSecondaryCatalogFromOpenRouter(catalog) {
       }
     }
     if (best && best.id.trim().toLowerCase() !== slot.modelId) {
-      const cleanLbl = String(best.name || "").replace(/^[^:]+:\s*/, "").trim().slice(0, 40) || slot.label;
+      const cleanLbl = String(best.name || "").replace(/^[^:]+:\s*/, "").trim().slice(0, 40) || slot.variantLabel;
       nextOverrides[slot.modelId] = { modelId: best.id.trim().toLowerCase(), label: cleanLbl };
     }
   }
+  const nextFamVars = {};
+  for (const [famId, spec] of Object.entries(SECONDARY_FAMILY_SPECS)) {
+    if (!spec.variantScanRe) continue;
+    const found = [];
+    for (const m of catalog) {
+      if (!m || typeof m.id !== "string") continue;
+      const id = m.id.trim().toLowerCase();
+      if (id.includes(":")) continue;
+      if (!spec.variantScanRe.test(id)) continue;
+      if (/(?:embed|rerank|transcribe|tts|asr|voice|audio|image|video|guard|decider|moderation)/i.test(id)) continue;
+      if (typeof isEligibleChatModel === "function" && !isEligibleChatModel(m)) continue;
+      const parts = parseSecondaryModelParts(id, m.name || "");
+      found.push({ modelId: id, variantLabel: parts.variantLabel, created: Number(m.created || 0) });
+    }
+    found.sort((a, b) => b.created - a.created);
+    if (found.length) nextFamVars[famId] = found.slice(0, 8).map(({ modelId, variantLabel }) => ({ modelId, variantLabel }));
+  }
   dynamicSecondaryCatalogOverrides = nextOverrides;
+  dynamicSecondaryFamilyVariants = nextFamVars;
 }
 
 const OPENROUTER_MODEL_ID_RE = /^[a-z0-9][a-z0-9._-]{1,40}\/[a-z0-9][a-z0-9._:-]{1,80}$/i;
 
-function makeCustomSecondaryKey(modelId) {
-  const slug = String(modelId || "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
+function makeCustomSecondaryKey(modelIdOrFamily) {
+  const raw = String(modelIdOrFamily || "").trim().toLowerCase();
+  if (raw.includes("/")) {
+    const parts = parseSecondaryModelParts(raw);
+    const fSlug = String(parts.familyId || "").replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 40);
+    if (fSlug) return `custom_${fSlug}`;
+  }
+  const slug = raw.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 48);
   return `custom_${slug || "model"}`;
 }
 
@@ -373,9 +565,8 @@ function sanitizeUserSecondaryConfig(raw) {
     }
   }
   const keyUpgradeMap = {};
-  const custom = [];
-  const seenKeys = new Set();
-  const seenIds = new Set();
+  const extraCollapsedVariants = [];
+  const byFamilyKey = new Map();
   if (Array.isArray(raw?.custom)) {
     for (const item of raw.custom) {
       if (!item || typeof item !== "object") continue;
@@ -383,24 +574,36 @@ function sanitizeUserSecondaryConfig(raw) {
       if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
       const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
       const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
-      if (seenIds.has(modelId)) continue;
-      const oldKey = typeof item.key === "string" ? item.key : makeCustomSecondaryKey(rawModelId);
-      const key = legacyUpgrade
-        ? makeCustomSecondaryKey(modelId)
-        : (typeof item.key === "string" && /^custom_[a-z0-9_]{1,52}$/.test(item.key) ? item.key : makeCustomSecondaryKey(modelId));
-      if (legacyUpgrade && oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
-      if (seenKeys.has(key)) continue;
-      const rawLabel = legacyUpgrade ? legacyUpgrade.label : String(item.label || "").trim();
-      const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
-      const label = (rawLabel || fallbackLabel).slice(0, 40);
-      const note = (legacyUpgrade ? legacyUpgrade.note : String(item.note || "").trim()).slice(0, 160);
+      const parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
+      const key = `custom_${String(parts.familyId || "model").replace(/[^a-z0-9_]+/g, "_").slice(0, 44)}`;
+      const oldKey = typeof item.key === "string" ? item.key.trim() : "";
+      if (oldKey && oldKey !== key) keyUpgradeMap[oldKey] = key;
+      const catSlot = APPROVED_SECONDARY_CATALOG.find((s) => s.familyId === parts.familyId);
+      const note = (legacyUpgrade ? legacyUpgrade.note : (String(item.note || "").trim() || (catSlot ? catSlot.note : ""))).slice(0, 160);
       const addedAt = typeof item.addedAt === "string" ? item.addedAt.trim() : "";
-      seenKeys.add(key);
-      seenIds.add(modelId);
-      custom.push(addedAt ? { key, label, modelId, note, addedAt } : { key, label, modelId, note });
-      if (custom.length >= 12) break;
+      const entry = {
+        key,
+        familyId: parts.familyId,
+        familyLabel: parts.familyLabel,
+        variantLabel: parts.variantLabel,
+        label: parts.fullLabel,
+        modelId,
+        note,
+        ...(addedAt ? { addedAt } : {}),
+      };
+      if (!byFamilyKey.has(key)) {
+        if (byFamilyKey.size < 12) byFamilyKey.set(key, entry);
+      } else {
+        const prev = byFamilyKey.get(key);
+        extraCollapsedVariants.push({ modelId: prev.modelId, label: prev.label, note: prev.note });
+        extraCollapsedVariants.push({ modelId: entry.modelId, label: entry.label, note: entry.note });
+        const prevMs = Date.parse(prev.addedAt || "") || 0;
+        const nextMs = Date.parse(entry.addedAt || "") || 0;
+        if (nextMs > prevMs) byFamilyKey.set(key, entry);
+      }
     }
   }
+  const custom = Array.from(byFamilyKey.values());
   const activeBuiltinCatalog = getDynamicApprovedSecondaryCatalog();
   const builtinCatalogIds = new Set([
     ...APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()),
@@ -413,16 +616,24 @@ function sanitizeUserSecondaryConfig(raw) {
     if (!item || typeof item !== "object") return;
     const modelId = String(item.modelId || "").trim().toLowerCase();
     if (!OPENROUTER_MODEL_ID_RE.test(modelId) || seenCatalogIds.has(modelId)) return;
-    const rawLabel = String(item.label || "").trim();
-    const fallbackLabel = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").slice(0, 40);
-    const label = (rawLabel || fallbackLabel).slice(0, 40);
+    const parts = parseSecondaryModelParts(modelId, item.label || "");
     const note = String(item.note || "").trim().slice(0, 160);
     seenCatalogIds.add(modelId);
-    if (savedCatalog.length < 80) savedCatalog.push({ modelId, label, note });
+    if (savedCatalog.length < 80) {
+      savedCatalog.push({
+        familyId: parts.familyId,
+        familyLabel: parts.familyLabel,
+        variantLabel: parts.variantLabel,
+        modelId,
+        label: parts.familyLabel,
+        note,
+      });
+    }
   };
   if (Array.isArray(raw?.savedCatalog)) {
     for (const item of raw.savedCatalog) pushCatalogCandidate(item);
   }
+  for (const item of extraCollapsedVariants) pushCatalogCandidate(item);
   for (const item of custom) pushCatalogCandidate(item);
 
   const removedCustomAt = {};
@@ -430,7 +641,7 @@ function sanitizeUserSecondaryConfig(raw) {
     for (const [mId, ts] of Object.entries(raw.removedCustomAt)) {
       const rawId = String(mId || "").trim().toLowerCase();
       const cleanId = LEGACY_QUICK_ADD_UPGRADES[rawId] ? LEGACY_QUICK_ADD_UPGRADES[rawId].modelId : rawId;
-      if (OPENROUTER_MODEL_ID_RE.test(cleanId) && typeof ts === "string" && ts.trim()) {
+      if ((OPENROUTER_MODEL_ID_RE.test(cleanId) || /^family:[a-z0-9_]+$/.test(cleanId)) && typeof ts === "string" && ts.trim()) {
         removedCustomAt[cleanId] = ts.trim();
       }
     }
@@ -470,9 +681,22 @@ function validateCustomSecondaryInput(modelIdRaw, labelRaw, noteRaw) {
   }
   const upgraded = LEGACY_QUICK_ADD_UPGRADES[modelId] || null;
   const finalId = upgraded ? upgraded.modelId : modelId;
-  const label = (String(labelRaw || "").trim() || (upgraded ? upgraded.label : (finalId.split("/")[1] || finalId).replace(/[-_]+/g, " "))).slice(0, 40);
-  const note = (String(noteRaw || "").trim() || (upgraded ? upgraded.note : "")).slice(0, 160);
-  return { ok: true, item: { key: makeCustomSecondaryKey(finalId), label, modelId: finalId, note, addedAt: new Date().toISOString() } };
+  const parts = parseSecondaryModelParts(finalId, upgraded ? "" : labelRaw);
+  const catSlot = APPROVED_SECONDARY_CATALOG.find((s) => s.familyId === parts.familyId);
+  const note = (String(noteRaw || "").trim() || (upgraded ? upgraded.note : (catSlot ? catSlot.note : ""))).slice(0, 160);
+  return {
+    ok: true,
+    item: {
+      key: `custom_${String(parts.familyId || "model").replace(/[^a-z0-9_]+/g, "_").slice(0, 44)}`,
+      familyId: parts.familyId,
+      familyLabel: parts.familyLabel,
+      variantLabel: parts.variantLabel,
+      label: parts.fullLabel,
+      modelId: finalId,
+      note,
+      addedAt: new Date().toISOString(),
+    },
+  };
 }
 
 function loadSettings() {
@@ -2344,10 +2568,37 @@ function saveUserSecondaryConfig(reqUser, config, opts = {}) {
   return clean;
 }
 
+function buildSecondaryFamilyVariantsMap(cfg) {
+  const out = {};
+  const addVariant = (familyId, modelId, rawVariantLabel = "") => {
+    if (!familyId || !modelId) return;
+    const cleanId = String(modelId).trim().toLowerCase();
+    if (!OPENROUTER_MODEL_ID_RE.test(cleanId)) return;
+    if (!out[familyId]) out[familyId] = [];
+    if (out[familyId].some((v) => v.modelId === cleanId)) return;
+    const parts = parseSecondaryModelParts(cleanId, rawVariantLabel);
+    out[familyId].push({ modelId: cleanId, variantLabel: parts.variantLabel });
+  };
+  for (const [famId, spec] of Object.entries(SECONDARY_FAMILY_SPECS)) {
+    const dynSlot = APPROVED_SECONDARY_CATALOG.find((s) => s.familyId === famId);
+    const ov = dynSlot && dynamicSecondaryCatalogOverrides[dynSlot.modelId];
+    if (ov && ov.modelId) addVariant(famId, ov.modelId, ov.label);
+    for (const v of (spec.variants || [])) addVariant(famId, v.modelId, v.variantLabel);
+    for (const dv of (dynamicSecondaryFamilyVariants[famId] || [])) addVariant(famId, dv.modelId, dv.variantLabel);
+  }
+  for (const item of [...(cfg?.custom || []), ...(cfg?.savedCatalog || [])]) {
+    if (!item || !item.modelId) continue;
+    const parts = parseSecondaryModelParts(item.modelId, item.variantLabel || item.label || "");
+    addVariant(parts.familyId, item.modelId, parts.variantLabel);
+  }
+  return out;
+}
+
 function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
   const cfg = getUserSecondaryConfig(reqUser, settings);
   const liveCatalog = getDynamicApprovedSecondaryCatalog();
   const mergedCatalog = [...liveCatalog];
+  const seenFamilies = new Set(liveCatalog.map((x) => x.familyId));
   const seenCatalogIds = new Set([
     ...liveCatalog.map((x) => String(x.modelId || "").toLowerCase()),
     ...APPROVED_SECONDARY_CATALOG.map((x) => String(x.modelId || "").toLowerCase()),
@@ -2356,14 +2607,24 @@ function buildUserSecondaryPayload(reqUser, settings = loadSettings()) {
   for (const extra of [...(cfg.savedCatalog || []), ...(cfg.custom || [])]) {
     if (!extra || !extra.modelId) continue;
     const idLower = String(extra.modelId).toLowerCase();
-    if (seenCatalogIds.has(idLower)) continue;
+    const parts = parseSecondaryModelParts(idLower, extra.variantLabel || extra.label || "");
+    if (seenCatalogIds.has(idLower) || seenFamilies.has(parts.familyId)) continue;
     seenCatalogIds.add(idLower);
-    mergedCatalog.push({ modelId: idLower, label: extra.label || idLower, note: extra.note || "Custom OpenRouter addition" });
+    seenFamilies.add(parts.familyId);
+    mergedCatalog.push({
+      familyId: parts.familyId,
+      familyLabel: parts.familyLabel,
+      variantLabel: parts.variantLabel,
+      modelId: idLower,
+      label: parts.familyLabel,
+      note: extra.note || "Custom OpenRouter model family",
+    });
   }
   return {
     hiddenBuiltin: cfg.hiddenBuiltin,
     custom: cfg.custom,
     savedCatalog: cfg.savedCatalog || [],
+    familyVariants: buildSecondaryFamilyVariantsMap(cfg),
     disabledModels: Array.isArray(cfg.disabledModels) ? cfg.disabledModels : [],
     selectedSubmodels: cfg.selectedSubmodels || {},
     prefsUpdatedAt: cfg.prefsUpdatedAt || "",
@@ -3034,19 +3295,21 @@ function mergeSecondaryConfigsForSync(curRaw, incRaw) {
     }
   }
 
-  const byId = new Map();
+  const byFam = new Map();
   const ingestCustom = (list, isInc) => {
     for (const item of (list || [])) {
       if (!item || !item.modelId) continue;
       const id = String(item.modelId).toLowerCase();
-      const prev = byId.get(id);
+      const parts = parseSecondaryModelParts(id, item.variantLabel || item.label || "");
+      const famKey = parts.familyId || id;
+      const prev = byFam.get(famKey);
       if (!prev) {
-        byId.set(id, { ...item, modelId: id });
+        byFam.set(famKey, { ...item, familyId: parts.familyId, modelId: id });
       } else {
         const prevMs = toSyncEpochMs(prev.addedAt) || 1;
         const nextMs = toSyncEpochMs(item.addedAt) || 1;
         if (nextMs > prevMs || (isInc && nextMs === prevMs && (item.note || "").length > (prev.note || "").length)) {
-          byId.set(id, { ...prev, ...item, modelId: id, addedAt: nextMs >= prevMs ? (item.addedAt || prev.addedAt) : prev.addedAt });
+          byFam.set(famKey, { ...prev, ...item, familyId: parts.familyId, modelId: id, addedAt: nextMs >= prevMs ? (item.addedAt || prev.addedAt) : prev.addedAt });
         }
       }
     }
@@ -3055,9 +3318,12 @@ function mergeSecondaryConfigsForSync(curRaw, incRaw) {
   ingestCustom(inc.custom, true);
 
   const mergedCustom = [];
-  for (const [id, item] of byId.entries()) {
+  for (const [famKey, item] of byFam.entries()) {
     const addedMs = toSyncEpochMs(item.addedAt) || 1;
-    const removedMs = toSyncEpochMs(mergedRemoved[id]) || 0;
+    const removedMs = Math.max(
+      toSyncEpochMs(mergedRemoved[`family:${famKey}`]) || 0,
+      toSyncEpochMs(mergedRemoved[item.modelId]) || 0
+    );
     if (removedMs > addedMs) continue;
     mergedCustom.push(item);
     if (mergedCustom.length >= 12) break;
@@ -8006,7 +8272,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const timeoutSec = isExhaustive ? 0 : isBrief ? 90 : 900;
 
     const prettyProviderName = (p) => {
-      if (customSecMap[p]) return customSecMap[p].label || customSecMap[p].modelId;
+      if (customSecMap[p]) {
+        const c = customSecMap[p];
+        if (c.familyLabel && c.variantLabel) return `${c.familyLabel} · ${c.variantLabel}`;
+        return parseSecondaryModelParts(c.modelId, c.label || "").fullLabel;
+      }
       const names = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Amazon Ergo" };
       const sub = resolveSubmodel(p, submodels[p]);
       return `${names[p] || p} · ${sub.label}`;
@@ -8503,7 +8773,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ergo: "Amazon Ergo",
       };
       for (const [ck, cObj] of Object.entries(customSecMap)) {
-        shortNames[ck] = cObj.label || cObj.modelId || ck;
+        shortNames[ck] = cObj.familyLabel || parseSecondaryModelParts(cObj.modelId, cObj.label || "").familyLabel || cObj.label || cObj.modelId || ck;
       }
       const shortModelName = (k) => shortNames[k] || k;
 
@@ -9263,7 +9533,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ergo: "Amazon Ergo",
       };
       for (const [ck, cObj] of Object.entries(customSecMap)) {
-        shortNames[ck] = cObj.label || cObj.modelId || ck;
+        shortNames[ck] = cObj.familyLabel || parseSecondaryModelParts(cObj.modelId, cObj.label || "").familyLabel || cObj.label || cObj.modelId || ck;
       }
       const shortModelName = (k) => shortNames[k] || k;
       const toRomanNum = (num) => {
@@ -13328,27 +13598,67 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         if (action === "add_custom") {
-          if (cfg.custom.length >= 12) {
-            sendJson(res, 400, { error: "You can add up to 12 custom secondary models. Remove one before adding another." });
-            return;
-          }
           const check = validateCustomSecondaryInput(body.modelId, body.label, body.note);
           if (!check.ok) {
             sendJson(res, 400, { error: check.error });
             return;
           }
-          if (cfg.custom.some((c) => c.modelId === check.item.modelId || c.key === check.item.key)) {
-            sendJson(res, 400, { error: "That secondary model is already in your lineup." });
+          const existingIdx = cfg.custom.findIndex((c) => c.key === check.item.key || c.familyId === check.item.familyId);
+          if (existingIdx < 0 && cfg.custom.length >= 12) {
+            sendJson(res, 400, { error: "You can add up to 12 custom secondary model families. Remove one before adding another." });
             return;
+          }
+          if (existingIdx >= 0 && cfg.custom[existingIdx].modelId === check.item.modelId) {
+            sendJson(res, 400, { error: `${check.item.familyLabel} (${check.item.variantLabel}) is already active in your lineup.` });
+            return;
+          }
+          const nextCustom = [...cfg.custom];
+          if (existingIdx >= 0) {
+            nextCustom[existingIdx] = { ...nextCustom[existingIdx], ...check.item, addedAt: nowIso };
+          } else {
+            nextCustom.push({ ...check.item, addedAt: nowIso });
           }
           const nextRemoved = { ...(cfg.removedCustomAt || {}) };
           delete nextRemoved[check.item.modelId];
+          delete nextRemoved[`family:${check.item.familyId}`];
           const nextSavedCatalog = [...(cfg.savedCatalog || []), { modelId: check.item.modelId, label: check.item.label, note: check.item.note }];
           saveUserSecondaryConfig(reqUser, {
             ...cfg,
-            custom: [...cfg.custom, { ...check.item, addedAt: nowIso }],
+            custom: nextCustom,
             savedCatalog: nextSavedCatalog,
             removedCustomAt: nextRemoved,
+          });
+          sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
+          return;
+        }
+        if (action === "set_custom_variant") {
+          const key = String(body.key || "").trim();
+          const idx = cfg.custom.findIndex((c) => c.key === key);
+          if (idx < 0) {
+            sendJson(res, 404, { error: "Secondary model not found in your active lineup." });
+            return;
+          }
+          const check = validateCustomSecondaryInput(body.modelId, "", cfg.custom[idx].note || "");
+          if (!check.ok) {
+            sendJson(res, 400, { error: check.error });
+            return;
+          }
+          const nextCustom = [...cfg.custom];
+          nextCustom[idx] = {
+            ...nextCustom[idx],
+            variantLabel: check.item.variantLabel,
+            label: check.item.label,
+            modelId: check.item.modelId,
+            addedAt: nowIso,
+          };
+          const nextDisabled = (cfg.disabledModels || []).filter((k) => k !== key);
+          const nextSavedCatalog = [...(cfg.savedCatalog || []), { modelId: check.item.modelId, label: check.item.label, note: nextCustom[idx].note || "" }];
+          saveUserSecondaryConfig(reqUser, {
+            ...cfg,
+            custom: nextCustom,
+            savedCatalog: nextSavedCatalog,
+            disabledModels: nextDisabled,
+            prefsUpdatedAt: nowIso,
           });
           sendJson(res, 200, { ok: true, secondaryModels: buildUserSecondaryPayload(reqUser, loadSettings()) });
           return;
@@ -13360,6 +13670,7 @@ const server = http.createServer(async (req, res) => {
           const nextSavedCatalog = [...(cfg.savedCatalog || [])];
           if (removedItem && removedItem.modelId) {
             nextRemoved[removedItem.modelId] = nowIso;
+            if (removedItem.familyId) nextRemoved[`family:${removedItem.familyId}`] = nowIso;
             nextSavedCatalog.push({ modelId: removedItem.modelId, label: removedItem.label, note: removedItem.note });
           }
           saveUserSecondaryConfig(reqUser, {

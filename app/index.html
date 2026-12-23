@@ -9208,7 +9208,8 @@
       if (state.openrouterHasKey) {
         for (const c of custom) {
           if (c && c.key && !isModelDisabledInMenu(c.key)) {
-            list.push({ key: c.key, name: c.label || c.modelId || c.key, role: "custom" });
+            const disp = typeof getSecondaryModelDisplayParts === "function" ? getSecondaryModelDisplayParts(c) : { familyLabel: c.familyLabel || c.label || c.key };
+            list.push({ key: c.key, name: disp.familyLabel, role: "custom" });
           }
         }
       }
@@ -9396,7 +9397,8 @@
       if (state.openrouterHasKey) {
         for (const c of custom) {
           if (c && c.key && !isModelDisabledInMenu(c.key)) {
-            list.push({ key: c.key, label: `${c.label || c.modelId || c.key} (Custom)` });
+            const disp = typeof getSecondaryModelDisplayParts === "function" ? getSecondaryModelDisplayParts(c) : { familyLabel: c.familyLabel || c.label || c.key };
+            list.push({ key: c.key, label: `${disp.familyLabel} (Custom)` });
           }
         }
       }
@@ -23378,7 +23380,80 @@
     document.getElementById("hostCloseBtn").onclick = closeHostModal;
 
     // ---- Per-User Customizable Secondary Models (Primary Models Fixed) ----
-    state.secondaryModels = { hiddenBuiltin: [], custom: [], builtinMeta: {}, approvedCatalog: [] };
+    state.secondaryModels = { hiddenBuiltin: [], custom: [], familyVariants: {}, builtinMeta: {}, approvedCatalog: [] };
+
+    const CLIENT_SECONDARY_FAMILY_DEFAULTS = {
+      qwen: { familyLabel: "Qwen", variants: [{ modelId: "qwen/qwen4-max", variantLabel: "4 Max" }, { modelId: "qwen/qwen4-35b-a3b", variantLabel: "4 35B A3B" }, { modelId: "qwen/qwen3.8-flash-next", variantLabel: "3.8 Flash Next" }, { modelId: "qwen/qwen3.7-plus", variantLabel: "3.7 Plus" }] },
+      muse: { familyLabel: "Muse", variants: [{ modelId: "meta/muse-wonder", variantLabel: "Wonder" }, { modelId: "meta/muse-glimmer-1.5", variantLabel: "Glimmer 1.5" }, { modelId: "meta/muse-spark-open", variantLabel: "Spark Open" }, { modelId: "meta/muse-ember-1.1", variantLabel: "Ember 1.1" }] },
+      gemma: { familyLabel: "Gemma", variants: [{ modelId: "google/gemma-4-31b-it", variantLabel: "4 31B" }, { modelId: "google/gemma-4-26b-a4b-it", variantLabel: "4 26B A4B" }] },
+      nemotron: { familyLabel: "Nemotron", variants: [{ modelId: "nvidia/nemotron-3.5-super-vl", variantLabel: "3.5 Super" }, { modelId: "nvidia/nemotron-3-ultra-550b-a55b", variantLabel: "3 Ultra 550B" }, { modelId: "nvidia/nemotron-3.5-lightning", variantLabel: "3.5 Lightning" }] },
+      cohere: { familyLabel: "Cohere", variants: [{ modelId: "cohere/command-a-plus", variantLabel: "Command A+" }, { modelId: "cohere/command-a", variantLabel: "Command A" }] },
+      glm: { familyLabel: "GLM", variants: [{ modelId: "z-ai/glm-5.3", variantLabel: "5.3" }, { modelId: "z-ai/glm-5.3-flash", variantLabel: "5.3 Flash" }] },
+      minimax: { familyLabel: "MiniMax", variants: [{ modelId: "minimax/minimax-m3", variantLabel: "M3" }, { modelId: "minimax/minimax-m3.1-flash", variantLabel: "M3.1 Flash" }] },
+      nova: { familyLabel: "Nova", variants: [{ modelId: "amazon/nova-2-lite-v1", variantLabel: "2 Lite" }] },
+      llama: { familyLabel: "Llama", variants: [{ modelId: "meta-llama/llama-4-maverick", variantLabel: "4 Maverick" }, { modelId: "meta-llama/llama-4-scout", variantLabel: "4 Scout" }] },
+    };
+
+    function getSecondaryModelDisplayParts(item) {
+      if (!item) return { familyId: "model", familyLabel: "Model", variantLabel: "Default" };
+      const modelId = String(item.modelId || "").trim().toLowerCase();
+      if (item.familyId && item.familyLabel && item.variantLabel) {
+        return { familyId: item.familyId, familyLabel: item.familyLabel, variantLabel: item.variantLabel };
+      }
+      let famId = item.familyId || "";
+      if (!famId) {
+        if (modelId.startsWith("qwen/")) famId = "qwen";
+        else if (modelId.startsWith("meta/muse-")) famId = "muse";
+        else if (modelId.startsWith("google/gemma-")) famId = "gemma";
+        else if (/^nvidia\/.*nemotron/i.test(modelId)) famId = "nemotron";
+        else if (modelId.startsWith("cohere/")) famId = "cohere";
+        else if (modelId.startsWith("z-ai/glm")) famId = "glm";
+        else if (modelId.startsWith("minimax/")) famId = "minimax";
+        else if (modelId.startsWith("amazon/nova")) famId = "nova";
+        else if (modelId.startsWith("meta-llama/llama")) famId = "llama";
+      }
+      if (famId && CLIENT_SECONDARY_FAMILY_DEFAULTS[famId]) {
+        const def = CLIENT_SECONDARY_FAMILY_DEFAULTS[famId];
+        const known = def.variants.find((v) => v.modelId === modelId);
+        if (known) return { familyId: famId, familyLabel: def.familyLabel, variantLabel: known.variantLabel };
+        const slug = modelId.split("/")[1] || modelId;
+        const rest = slug
+          .replace(new RegExp(`^(?:meta-)?${famId}[-_.]?`, "i"), "")
+          .replace(/-(?:it|vl|v1)$/i, "")
+          .replace(/[-_]+/g, " ")
+          .replace(/\b([a-z])/g, (m) => m.toUpperCase())
+          .trim() || "Default";
+        return { familyId: famId, familyLabel: def.familyLabel, variantLabel: rest };
+      }
+      const rawLbl = String(item.label || "").replace(/^[^:]+:\s*/, "").replace(/^(?:Alibaba|Meta|Google|NVIDIA|Nvidia|Z\.ai|Microsoft|AI21|Amazon)\s+/i, "").trim();
+      const slug = (modelId.split("/")[1] || modelId).replace(/[-_]+/g, " ").trim();
+      const words = (rawLbl.includes("·") ? rawLbl.split("·")[0].trim() : (rawLbl || slug)).split(/\s+/).filter(Boolean);
+      let base = (words[0] || "Model").replace(/[0-9.]+$/g, "").replace(/[^A-Za-z]/g, "");
+      if (!base || base.length < 2) base = (modelId.split("/")[0] || "Model").replace(/[^A-Za-z]/g, "");
+      const familyLabel = base.length <= 3 ? base.toUpperCase() : (base.charAt(0).toUpperCase() + base.slice(1));
+      const variantLabel = rawLbl.includes("·")
+        ? rawLbl.split("·").slice(1).join("·").trim()
+        : ((rawLbl || slug).replace(new RegExp(`^${base}\\s*[-·:]?\\s*`, "i"), "").trim() || slug || "Default");
+      return { familyId: familyLabel.toLowerCase(), familyLabel, variantLabel };
+    }
+
+    function getVariantsForSecondaryItem(item) {
+      const parts = getSecondaryModelDisplayParts(item);
+      const serverVars = state.secondaryModels?.familyVariants?.[parts.familyId];
+      const clientVars = CLIENT_SECONDARY_FAMILY_DEFAULTS[parts.familyId]?.variants;
+      const list = [];
+      const seen = new Set();
+      const pushVar = (modelId, variantLabel) => {
+        const id = String(modelId || "").trim().toLowerCase();
+        if (!id || seen.has(id)) return;
+        seen.add(id);
+        list.push({ modelId: id, variantLabel: variantLabel || id.split("/")[1] || id });
+      };
+      for (const v of (Array.isArray(serverVars) ? serverVars : [])) pushVar(v.modelId, v.variantLabel);
+      for (const v of (Array.isArray(clientVars) ? clientVars : [])) pushVar(v.modelId, v.variantLabel);
+      if (item && item.modelId) pushVar(item.modelId, parts.variantLabel);
+      return list;
+    }
 
     function syncSecondaryModelsUi() {
       const cfg = state.secondaryModels || { hiddenBuiltin: [], custom: [] };
@@ -23406,27 +23481,51 @@
           row.className = "model-row";
           const isDis = isModelDisabledInMenu(item.key);
           const okCls = isDis ? "disabled" : (state.openrouterHasKey ? "ok" : "off");
-          const shortModel = item.modelId.split("/")[1] || item.modelId;
-          const lblText = item.label || shortModel;
+          const parts = getSecondaryModelDisplayParts(item);
+          const variants = getVariantsForSecondaryItem(item);
+          const activeId = String(item.modelId || "").trim().toLowerCase();
+          const optionsHtml = variants.map((v, idx) => {
+            const isSel = !isDis && v.modelId === activeId;
+            const optText = idx === 0 && variants.length > 1 ? `${v.variantLabel} (default)` : v.variantLabel;
+            return `<option value="${escapeHtml(v.modelId)}" ${isSel ? "selected" : ""}>${escapeHtml(optText)}</option>`;
+          }).join("") + `<option value="disabled" ${isDis ? "selected" : ""}>${escapeHtml(parts.familyLabel)} off</option>`;
           row.innerHTML = `
-            <span class="model-label ${okCls}" title="${escapeHtml(item.note || item.modelId)}"><span class="dot"></span>${escapeHtml(lblText)}</span>
-            <select class="submodel-select" data-custom-sec-key="${escapeHtml(item.key)}" title="Enable or turn off ${escapeHtml(lblText)}">
-              <option value="enabled" ${!isDis ? "selected" : ""}>${escapeHtml(shortModel)}</option>
-              <option value="disabled" ${isDis ? "selected" : ""}>${escapeHtml(lblText)} off</option>
+            <span class="model-label ${okCls}" title="${escapeHtml(item.note || `${parts.familyLabel} (${parts.variantLabel})`)}"><span class="dot"></span>${escapeHtml(parts.familyLabel)}</span>
+            <select class="submodel-select" data-custom-sec-key="${escapeHtml(item.key)}" title="Choose ${escapeHtml(parts.familyLabel)} model">
+              ${optionsHtml}
             </select>
           `;
           const selEl = row.querySelector("select");
           if (selEl) {
-            selEl.onchange = (e) => {
+            selEl.onchange = async (e) => {
+              const val = e.target.value;
               if (!state.disabledCustomSecondaries) state.disabledCustomSecondaries = {};
-              if (e.target.value === "disabled") {
+              if (val === "disabled") {
                 state.disabledCustomSecondaries[item.key] = true;
-              } else {
-                delete state.disabledCustomSecondaries[item.key];
+                savePersistedModelMenuState(true);
+                syncSecondaryModelsUi();
+                syncDisabledModelsUi();
+                return;
               }
-              savePersistedModelMenuState(true);
-              syncSecondaryModelsUi();
-              syncDisabledModelsUi();
+              delete state.disabledCustomSecondaries[item.key];
+              if (val && val !== activeId) {
+                item.modelId = val;
+                const nextParts = getSecondaryModelDisplayParts({ ...item, familyId: parts.familyId, familyLabel: "", variantLabel: "", modelId: val });
+                item.variantLabel = nextParts.variantLabel;
+                item.label = `${parts.familyLabel} · ${nextParts.variantLabel}`;
+                savePersistedModelMenuState(false);
+                syncSecondaryModelsUi();
+                syncDisabledModelsUi();
+                try {
+                  await postSecondaryModelAction({ action: "set_custom_variant", key: item.key, modelId: val });
+                } catch (err) {
+                  if (typeof showToast === "function") showToast(err.message, 3200);
+                }
+              } else {
+                savePersistedModelMenuState(true);
+                syncSecondaryModelsUi();
+                syncDisabledModelsUi();
+              }
             };
           }
           customDock.appendChild(row);
@@ -23445,9 +23544,10 @@
           soloSel.appendChild(opt);
         }
         for (const item of (cfg.custom || [])) {
+          const parts = getSecondaryModelDisplayParts(item);
           const opt = document.createElement("option");
           opt.value = item.key;
-          opt.textContent = `${item.label || item.modelId} (solo)`;
+          opt.textContent = `${parts.familyLabel} (solo)`;
           if (isModelDisabledInMenu(item.key)) opt.disabled = true;
           soloSel.appendChild(opt);
         }
@@ -23476,6 +23576,7 @@
         hiddenBuiltin: Array.isArray(payload.hiddenBuiltin) ? payload.hiddenBuiltin : [],
         custom: Array.isArray(payload.custom) ? payload.custom : [],
         savedCatalog: Array.isArray(payload.savedCatalog) ? payload.savedCatalog : [],
+        familyVariants: (payload.familyVariants && typeof payload.familyVariants === "object") ? payload.familyVariants : (state.secondaryModels.familyVariants || {}),
         disabledModels: Array.isArray(payload.disabledModels) ? payload.disabledModels : [],
         selectedSubmodels: (payload.selectedSubmodels && typeof payload.selectedSubmodels === "object") ? payload.selectedSubmodels : {},
         prefsUpdatedAt: typeof payload.prefsUpdatedAt === "string" ? payload.prefsUpdatedAt : "",
@@ -23585,27 +23686,32 @@
         `;
       }).join("");
 
+      const customFamilies = new Set(customList.map((c) => getSecondaryModelDisplayParts(c).familyId));
       const customHtml = customList.length
-        ? customList.map((item) => `
+        ? customList.map((item) => {
+            const parts = getSecondaryModelDisplayParts(item);
+            return `
             <div class="sec-model-item">
               <div class="sec-model-meta">
-                <div class="sec-model-name">${escapeHtml(item.label)} <span class="host-badge ok" style="margin-left:6px;">Custom</span></div>
+                <div class="sec-model-name">${escapeHtml(parts.familyLabel)} <span class="host-badge ok" style="margin-left:6px;">${escapeHtml(parts.variantLabel)}</span></div>
                 <div class="sec-model-desc"><code>${escapeHtml(item.modelId)}</code>${item.note ? ` · ${escapeHtml(item.note)}` : ""}</div>
               </div>
               <button type="button" class="cancel-btn" data-sec-remove-custom="${escapeHtml(item.key)}" title="Remove from active lineup (returns to Quick-Add models below)">Remove</button>
             </div>
-          `).join("")
+          `;
+          }).join("")
         : `<div class="host-muted" style="font-size:12.5px; margin-top:6px;">No custom secondary models active right now. Pick from the Quick-Add models below or add any OpenRouter model ID.</div>`;
 
       const catalogHtml = (cfg.approvedCatalog || []).map((item) => {
-        const added = customIds.has(item.modelId);
+        const parts = getSecondaryModelDisplayParts(item);
+        const added = customIds.has(item.modelId) || customFamilies.has(parts.familyId);
         return `
           <div class="sec-catalog-card">
             <div class="sec-model-meta">
-              <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(item.label)}</div>
+              <div class="sec-model-name" style="font-size:12.5px;">${escapeHtml(parts.familyLabel)}</div>
               <div class="sec-model-desc" style="font-size:11px;">${escapeHtml(item.note || item.modelId)}</div>
             </div>
-            <button type="button" class="${added ? "archive-tab-btn" : "share-btn"}" style="flex-shrink:0; height:28px; padding:0 9px; font-size:11.5px;" ${added ? "disabled" : `data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(item.label)}" data-sec-quick-note="${escapeHtml(item.note || "")}"`}>${added ? 'Added <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : "+ Add"}</button>
+            <button type="button" class="${added ? "archive-tab-btn" : "share-btn"}" style="flex-shrink:0; height:28px; padding:0 9px; font-size:11.5px;" ${added ? "disabled" : `data-sec-quick-add="${escapeHtml(item.modelId)}" data-sec-quick-label="${escapeHtml(parts.familyLabel)}" data-sec-quick-note="${escapeHtml(item.note || "")}"`}>${added ? 'Added <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-1px;"><polyline points="20 6 9 17 4 12"/></svg>' : "+ Add"}</button>
           </div>
         `;
       }).join("");
