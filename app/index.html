@@ -403,7 +403,8 @@
     .opt-reset-btn { appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; padding: 7px 13px; border-radius: 8px; cursor: pointer; }
     .opt-reset-btn:hover { color: var(--danger); border-color: var(--danger); }
     .mode-pill-ico { width: 12px; height: 12px; margin-right: 4px; vertical-align: -1.5px; display: inline-block; flex-shrink: 0; }
-    .red-team-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
+    @keyframes redTeamReveal { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+    .red-team-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); animation: redTeamReveal 0.14s ease-out; }
     .red-team-bar.hidden { display: none !important; }
     .red-team-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 11.5px; color: var(--muted); letter-spacing: 0.02em; text-transform: uppercase; flex-shrink: 0; }
     .red-team-chips { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; flex: 1; }
@@ -8309,7 +8310,7 @@
         </div>
         </div>
 
-        <div class="red-team-bar" id="redTeamBar" title="Innate Synthesis Red Team ('Legalized Scoffer'): at least 2 models build the Synthesis while any or all other available models can act as Red Team">
+        <div class="red-team-bar hidden" id="redTeamBar" title="Innate Synthesis Red Team ('Legalized Scoffer'): at least 2 models build the Synthesis while any or all other available models can act as Red Team">
           <span class="red-team-left">Red Team</span>
           <div class="red-team-chips" id="redTeamChips"></div>
           <span class="red-team-hint" id="redTeamHint">Legalized scoffer</span>
@@ -9198,12 +9199,17 @@
       return { directorObj, activePeers, benchPeers, allPeers: [...activePeers, ...benchPeers] };
     }
 
+    let lastPromptHadRedTeamText = false;
+
     function syncRedTeamUi() {
       const bar = document.getElementById("redTeamBar");
       const chipsWrap = document.getElementById("redTeamChips");
       const hintEl = document.getElementById("redTeamHint");
       if (!bar || !chipsWrap) return;
-      const show = state.mode === "ask" && state.scope === "all3";
+      const promptBox = document.getElementById("promptInput");
+      const hasPromptTyping = Boolean(promptBox && promptBox.value.trim().length > 0);
+      lastPromptHadRedTeamText = hasPromptTyping;
+      const show = state.mode === "ask" && state.scope === "all3" && hasPromptTyping;
       bar.classList.toggle("hidden", !show);
       if (!show) return;
       const { directorObj, activePeers, benchPeers, allPeers } = getRedTeamCandidateRoster();
@@ -9635,6 +9641,7 @@
         closeStreamlineModal();
         const input = document.getElementById("promptInput");
         if (input) input.value = "";
+        syncRedTeamUi();
         sendMessage({
           directPrompt: plan.prompt,
           directFiles: plan.files,
@@ -11152,17 +11159,17 @@
       state.redTeamModels = [];
       document.querySelectorAll(".mode-pill").forEach((b) => b.classList.toggle("active", b.dataset.mode === "ask"));
       document.querySelectorAll("#depthToggle button").forEach((b) => b.classList.toggle("active", b.dataset.depth === "auto"));
-      syncDirectorToggleRoleLabels();
-      syncRedTeamUi();
-      syncGamesUi();
-      syncMobileChrome();
-      syncStreamlineUi();
       const inp = document.getElementById("promptInput");
       if (inp) {
         inp.value = "";
         inp.placeholder = placeholders.ask || "Enter prompt";
         inp.style.height = "auto";
       }
+      syncDirectorToggleRoleLabels();
+      syncRedTeamUi();
+      syncGamesUi();
+      syncMobileChrome();
+      syncStreamlineUi();
       ["archiveModal", "archiveReaderModal", "pdfModal", "shortcutModal"].forEach((mid) => {
         const el = document.getElementById(mid);
         if (el) el.classList.remove("open");
@@ -17637,6 +17644,7 @@
       const filesToSend = [...activeFiles];
       if (!hasDirectPrompt) input.value = "";
       input.style.height = "auto";
+      syncRedTeamUi();
       state.attachedFiles = [];
       renderAttachedChips();
 
@@ -17832,6 +17840,10 @@
     promptEl.addEventListener("input", () => {
       promptEl.style.height = "auto";
       promptEl.style.height = Math.min(180, promptEl.scrollHeight) + "px";
+      const hasTextNow = promptEl.value.trim().length > 0;
+      if (hasTextNow !== lastPromptHadRedTeamText) {
+        syncRedTeamUi();
+      }
     });
     promptEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.shiftKey) {
