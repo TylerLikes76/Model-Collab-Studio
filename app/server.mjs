@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.7";
+const APP_VERSION = "4.3.8";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -2772,7 +2772,7 @@ function resolveEffectiveDisabledSet(reqUser, settings = loadSettings(), body = 
       }
     }
   }
-  if (hasExplicitList) {
+  if (hasExplicitList && !(body && body.skipPersist)) {
     const prevArr = Array.isArray(cfg.disabledModels) ? cfg.disabledModels : [];
     const nextArr = Array.from(set);
     if (prevArr.length !== nextArr.length || prevArr.some((k, i) => k !== nextArr[i])) {
@@ -7775,9 +7775,19 @@ function depthInstruction(depth) {
   return "\n\nDEPTH & COMPLETENESS GUIDANCE — AUTO: Err generously on the side of flexibility, clarity, and completeness rather than rushing or cutting corners. Give the question the full, well-structured treatment it naturally deserves.";
 }
 
+function formatNaturalNameList(items) {
+  const arr = (Array.isArray(items) ? items : []).filter(Boolean);
+  if (arr.length <= 1) return arr[0] || "";
+  if (arr.length === 2) return `${arr[0]} and ${arr[1]}`;
+  return `${arr.slice(0, -1).join(", ")}, and ${arr[arr.length - 1]}`;
+}
+
 function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = []) {
   const peers = Array.isArray(candidatePeers) ? candidatePeers.filter(Boolean) : [];
-  if (!peers.length) return [];
+  // Bare-minimum Synthesis rule: at least 2 models total (the Director + at least 1 constructive peer) must build the synthesis.
+  // Therefore if peers.length <= 1 (only 1 or 2 models active total), maxRedTeam is 0.
+  const maxRedTeam = Math.max(0, peers.length - 1);
+  if (maxRedTeam === 0) return [];
   const cleanMode = String(redTeamMode || "auto").toLowerCase();
   if (cleanMode === "none") return [];
   if (cleanMode === "manual" && Array.isArray(redTeamModels) && redTeamModels.length) {
@@ -7785,12 +7795,12 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
     for (const k of redTeamModels) {
       const ck = String(k || "").trim();
       if (ck && peers.includes(ck) && !validManual.includes(ck)) validManual.push(ck);
-      if (validManual.length >= 2) break;
+      if (validManual.length >= maxRedTeam) break;
     }
     if (validManual.length > 0) return validManual;
   }
   // Auto Red Team selection: silent backend affinity gives Grok higher draw weight when active without making it automatic
-  const targetCount = peers.length >= 7 ? 2 : 1;
+  const targetCount = Math.min(maxRedTeam, peers.length >= 7 ? 2 : 1);
   const pool = peers.map((k) => ({
     key: k,
     weight: k === "grok" ? 2.35 : (k === "perplexity" ? 0.25 : 1.0),
@@ -7844,13 +7854,16 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const corePeers = enabledCore.filter((k) => k !== effectiveDirector);
   const peers = [...corePeers, ...secondaryKeys.filter((k) => k !== effectiveDirector)];
 
-  const activeRedTeamKeys = (mode === "ask" && peers.length > 0)
+  const maxAllowedRedTeam = Math.max(0, peers.length - 1);
+  const activeRedTeamKeys = (mode === "ask" && maxAllowedRedTeam > 0)
     ? (Array.isArray(resolvedRedTeamModels)
-        ? resolvedRedTeamModels.filter((k) => peers.includes(k)).slice(0, 2)
+        ? resolvedRedTeamModels.filter((k) => peers.includes(k)).slice(0, maxAllowedRedTeam)
         : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels))
     : [];
   const redTeamSet = new Set(activeRedTeamKeys);
   const activeRedTeamNames = activeRedTeamKeys.map((k) => primaryNameMap[k] || k);
+  const constructivePeers = peers.filter((k) => !redTeamSet.has(k));
+  const constructiveBuilderNames = [effectiveDirector, ...constructivePeers].map((k) => primaryNameMap[k] || k);
 
   const enabledPrimaryNames = enabledCore.map((k) => primaryNameMap[k] || k);
   const primaryLabel =
@@ -7897,7 +7910,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   };
 
   const redTeamDirectorRule = activeRedTeamNames.length
-    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${activeRedTeamNames.join(" and ")} served as the designated Red Team ("legalized scoffer") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Directly engage and answer their sharpest Red Team objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
+    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${formatNaturalNameList(constructiveBuilderNames)} built the constructive synthesis while ${formatNaturalNameList(activeRedTeamNames)} served as the designated Red Team ("legalized ${activeRedTeamNames.length === 1 ? "scoffer" : "scoffers"}") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Directly engage and answer their sharpest Red Team objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
     : "";
 
   const secondaryRule = hasSecondary
@@ -7985,15 +7998,25 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     gemini: `${contribStyle} focused on structure, big-picture framing, and creative angles for:${lengthNote}\n\n${fullTask}`,
     ...secondaryPrompts,
   };
+  // If all Primary peers were placed onto Red Team so a Secondary/Tertiary peer is serving as the required constructive co-builder alongside the Director, give it a full constructive co-builder prompt
+  const hasConstructivePrimaryPeer = constructivePeers.some((k) => !secondarySet.has(k));
+  if (!hasConstructivePrimaryPeer) {
+    for (const cpKey of constructivePeers) {
+      if (secondarySet.has(cpKey)) {
+        const cpName = primaryNameMap[cpKey] || cpKey;
+        askPeerPrompts[cpKey] = `${contribStyle} as ${cpName}, serving alongside ${directorName} as a core constructive Synthesis co-builder on this prompt (while the rest of the panel acts as Red Team). Build a rigorous, well-structured, comprehensive positive analysis:${lengthNote}\n\n${fullTask}`;
+      }
+    }
+  }
   for (const rtKey of activeRedTeamKeys) {
     const rtName = primaryNameMap[rtKey] || rtKey;
     if (!secondarySet.has(rtKey)) {
-      askPeerPrompts[rtKey] = `${contribStyle} as ${rtName}, while ALSO serving for this Synthesis consultation as the designated RED TEAM ("Legalized Scoffer"). Alongside your substantive primary analysis, explicitly challenge polite consensus: expose fragile assumptions, unexamined sacred cows, steelmanned counterarguments, overlooked historical or empirical counter-evidence, and real-world failure modes so the Director cannot settle for a complacent answer:${lengthNote}\n\n${fullTask}`;
+      askPeerPrompts[rtKey] = `${contribStyle} as ${rtName}, while ALSO serving for this Synthesis consultation as a designated RED TEAM ("Legalized Scoffer"). Alongside your substantive primary analysis, explicitly challenge polite consensus: expose fragile assumptions, unexamined sacred cows, steelmanned counterarguments, overlooked historical or empirical counter-evidence, and real-world failure modes so the Director cannot settle for a complacent answer:${lengthNote}\n\n${fullTask}`;
     } else {
       const rtStyle = isExhaustive
         ? "Develop your Red Team stress-test thoroughly and rigorously at full length"
         : "Keep it sharp, incisive, and high-signal (around 180-340 words)";
-      askPeerPrompts[rtKey] = `For this Synthesis consultation, you (${rtName}) have been designated as the panel's RED TEAM ("Legalized Scoffer"). Your job is NOT to write a generic overview or nod along with conventional wisdom—it is to pressure-test what a polite consensus is most likely to get wrong, gloss over, or take for granted. Strike straight at hidden assumptions, sacred cows, fragile inferences, overlooked counter-evidence, and the strongest public or scholarly counterarguments (without manufacturing theatrical contrarianism where a fact is indisputable—aim for the sharpest honest dissent and stress-test). ${rtStyle}:${lengthNote}\n\n${fullTask}`;
+      askPeerPrompts[rtKey] = `For this Synthesis consultation, you (${rtName}) have been designated as part of the panel's RED TEAM ("Legalized Scoffer"). Your job is NOT to write a generic overview or nod along with conventional wisdom—it is to pressure-test what a polite consensus is most likely to get wrong, gloss over, or take for granted. Strike straight at hidden assumptions, sacred cows, fragile inferences, overlooked counter-evidence, and the strongest public or scholarly counterarguments (without manufacturing theatrical contrarianism where a fact is indisputable—aim for the sharpest honest dissent and stress-test). ${rtStyle}:${lengthNote}\n\n${fullTask}`;
     }
   }
 
@@ -8003,7 +8026,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     redTeamModels: activeRedTeamKeys,
     peerPrompts: askPeerPrompts,
     synthPrompt: (results) =>
-      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis and consensus across the Primary Models, directly tests that thesis against the strongest Red Team counterarguments${activeRedTeamNames.length ? ` raised by ${activeRedTeamNames.join(" and ")}` : ""}, and then explicitly gives ${directorName}'s own particular take alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle.${directorVoiceRule}${lengthNote}`,
+      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis built by ${formatNaturalNameList(constructiveBuilderNames)}, directly tests that thesis against the strongest Red Team counterarguments${activeRedTeamNames.length ? ` raised by ${formatNaturalNameList(activeRedTeamNames)}` : ""}, and then explicitly gives ${directorName}'s own particular take alongside where the other participating AIs diverge or add distinct angles.${directorVoiceRule}${lengthNote}`,
   };
 }
 
@@ -8398,6 +8421,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
     const disabledSet = resolveEffectiveDisabledSet(user, loadSettings(), {
       disabledModels: Array.isArray(run.disabledModels) ? run.disabledModels : undefined,
       submodels: run.submodels,
+      skipPersist: true,
     });
     runAuthCtx.disabledModels = disabledSet;
     const { mode, depth, submodels, prompt, files, redTeamMode = "auto", redTeamModels = [], disableAutoMedia = false } = run;
@@ -15055,8 +15079,7 @@ const server = http.createServer(async (req, res) => {
         : null;
       const depth = ["auto", "brief", "exhaustive"].includes(body.depth) ? body.depth : "auto";
       const settings = loadSettings();
-      const disabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
-      authCtx.disabledModels = disabledSet;
+      const baseDisabledSet = resolveEffectiveDisabledSet(reqUser, settings, body);
       const incomingScopeRaw = String(lockedEns ? lockedEns.scope : (body.scope || "all3"));
       const rawDirector = (mode === "sophist" && incomingScopeRaw !== "all3" && !body.director)
         ? incomingScopeRaw
@@ -15066,8 +15089,8 @@ const server = http.createServer(async (req, res) => {
       const preferredDirector = (mode === "sophist" && (BUILTIN_MODEL_KEYS.has(rawDirector) || /^custom_[a-z0-9_]{1,52}$/.test(rawDirector)))
         ? rawDirector
         : (["gemini", "codex", "claude"].includes(rawDirector) ? rawDirector : "gemini");
-      const director = disabledSet.has(preferredDirector)
-        ? (["gemini", "codex", "claude"].find((k) => !disabledSet.has(k)) || preferredDirector)
+      const director = baseDisabledSet.has(preferredDirector)
+        ? (["gemini", "codex", "claude"].find((k) => !baseDisabledSet.has(k)) || preferredDirector)
         : preferredDirector;
       let scope = (mode === "sophist" || mode === "games") ? "all3" : incomingScopeRaw;
       const attachedFiles = Array.isArray(body.files) ? body.files : [];
@@ -15079,6 +15102,19 @@ const server = http.createServer(async (req, res) => {
       const userSecCfg = getUserSecondaryConfig(reqUser, settings);
       const hiddenSec = new Set(userSecCfg.hiddenBuiltin || []);
 
+      const reqRedTeamMode = ["auto", "manual", "none"].includes(String(body.redTeamMode || "").toLowerCase())
+        ? String(body.redTeamMode).toLowerCase()
+        : "auto";
+      const reqRedTeamModels = Array.isArray(body.redTeamModels)
+        ? Array.from(new Set(body.redTeamModels.map((k) => String(k || "").trim()).filter((k) => k && k !== director))).slice(0, 24)
+        : [];
+      const draftedRedTeamSet = (mode === "ask" && scope === "all3" && reqRedTeamMode === "manual")
+        ? new Set(reqRedTeamModels)
+        : new Set();
+      const disabledSet = new Set(baseDisabledSet);
+      for (const dk of draftedRedTeamSet) disabledSet.delete(dk);
+      authCtx.disabledModels = disabledSet;
+
       if (scope !== "all3" && disabledSet.has(scope)) {
         if (!lockedEns) {
           sendJson(res, 400, { error: "That model is currently turned off in your bottom-left model menu." });
@@ -15089,36 +15125,36 @@ const server = http.createServer(async (req, res) => {
 
       let includeGemini, includeClaude, includeCodex, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo;
       if (lockedEns && lockedEns.scope === "all3") {
-        includeGemini = !disabledSet.has("gemini") && Boolean(lockedEns.includeGemini);
-        includeClaude = !disabledSet.has("claude") && Boolean(lockedEns.includeClaude);
-        includeCodex = !disabledSet.has("codex") && Boolean(lockedEns.includeCodex);
-        includeMistral = !disabledSet.has("mistral") && Boolean(lockedEns.includeMistral && hasOR);
-        includeDeepSeek = !disabledSet.has("deepseek") && Boolean(lockedEns.includeDeepSeek && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)));
-        includeGrok = !disabledSet.has("grok") && Boolean(lockedEns.includeGrok && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)));
-        includePerplexity = !disabledSet.has("perplexity") && Boolean(lockedEns.includePerplexity && hasOR);
-        includeKimi = !disabledSet.has("kimi") && Boolean(lockedEns.includeKimi && hasOR);
-        includeErgo = !disabledSet.has("ergo") && Boolean(lockedEns.includeErgo && hasOR);
+        includeGemini = !disabledSet.has("gemini") && Boolean(lockedEns.includeGemini || draftedRedTeamSet.has("gemini"));
+        includeClaude = !disabledSet.has("claude") && Boolean(lockedEns.includeClaude || draftedRedTeamSet.has("claude"));
+        includeCodex = !disabledSet.has("codex") && Boolean(lockedEns.includeCodex || draftedRedTeamSet.has("codex"));
+        includeMistral = !disabledSet.has("mistral") && Boolean((lockedEns.includeMistral || draftedRedTeamSet.has("mistral")) && hasOR);
+        includeDeepSeek = !disabledSet.has("deepseek") && Boolean((lockedEns.includeDeepSeek || draftedRedTeamSet.has("deepseek")) && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)));
+        includeGrok = !disabledSet.has("grok") && Boolean((lockedEns.includeGrok || draftedRedTeamSet.has("grok")) && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)));
+        includePerplexity = !disabledSet.has("perplexity") && Boolean((lockedEns.includePerplexity || draftedRedTeamSet.has("perplexity")) && hasOR);
+        includeKimi = !disabledSet.has("kimi") && Boolean((lockedEns.includeKimi || draftedRedTeamSet.has("kimi")) && hasOR);
+        includeErgo = !disabledSet.has("ergo") && Boolean((lockedEns.includeErgo || draftedRedTeamSet.has("ergo")) && hasOR);
       } else {
-        includeGemini = !disabledSet.has("gemini") && body.includeGemini !== false;
-        includeClaude = !disabledSet.has("claude") && body.includeClaude !== false;
-        includeCodex = !disabledSet.has("codex") && body.includeCodex !== false;
+        includeGemini = !disabledSet.has("gemini") && (body.includeGemini !== false || draftedRedTeamSet.has("gemini"));
+        includeClaude = !disabledSet.has("claude") && (body.includeClaude !== false || draftedRedTeamSet.has("claude"));
+        includeCodex = !disabledSet.has("codex") && (body.includeCodex !== false || draftedRedTeamSet.has("codex"));
         includeMistral = Boolean(
-          !disabledSet.has("mistral") && !hiddenSec.has("mistral") && hasOR && (typeof body.includeMistral === "boolean" ? body.includeMistral : true)
+          !disabledSet.has("mistral") && (!hiddenSec.has("mistral") || draftedRedTeamSet.has("mistral")) && hasOR && (draftedRedTeamSet.has("mistral") || (typeof body.includeMistral === "boolean" ? body.includeMistral : true))
         );
         includeDeepSeek = Boolean(
-          !disabledSet.has("deepseek") && !hiddenSec.has("deepseek") && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : true)
+          !disabledSet.has("deepseek") && (!hiddenSec.has("deepseek") || draftedRedTeamSet.has("deepseek")) && (hasOR || (!CLOUD_MODE && !isGuest && settings.deepseekApiKey)) && (draftedRedTeamSet.has("deepseek") || (typeof body.includeDeepSeek === "boolean" ? body.includeDeepSeek : true))
         );
         includeGrok = Boolean(
-          !disabledSet.has("grok") && !hiddenSec.has("grok") && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (typeof body.includeGrok === "boolean" ? body.includeGrok : true)
+          !disabledSet.has("grok") && (!hiddenSec.has("grok") || draftedRedTeamSet.has("grok")) && (hasOR || (!CLOUD_MODE && !isGuest && settings.grokApiKey)) && (draftedRedTeamSet.has("grok") || (typeof body.includeGrok === "boolean" ? body.includeGrok : true))
         );
         includePerplexity = Boolean(
-          !disabledSet.has("perplexity") && !hiddenSec.has("perplexity") && hasOR && (typeof body.includePerplexity === "boolean" ? body.includePerplexity : true)
+          !disabledSet.has("perplexity") && (!hiddenSec.has("perplexity") || draftedRedTeamSet.has("perplexity")) && hasOR && (draftedRedTeamSet.has("perplexity") || (typeof body.includePerplexity === "boolean" ? body.includePerplexity : true))
         );
         includeKimi = Boolean(
-          !disabledSet.has("kimi") && !hiddenSec.has("kimi") && hasOR && (typeof body.includeKimi === "boolean" ? body.includeKimi : true)
+          !disabledSet.has("kimi") && (!hiddenSec.has("kimi") || draftedRedTeamSet.has("kimi")) && hasOR && (draftedRedTeamSet.has("kimi") || (typeof body.includeKimi === "boolean" ? body.includeKimi : true))
         );
         includeErgo = Boolean(
-          !disabledSet.has("ergo") && !hiddenSec.has("ergo") && hasOR && (typeof body.includeErgo === "boolean" ? body.includeErgo : true)
+          !disabledSet.has("ergo") && (!hiddenSec.has("ergo") || draftedRedTeamSet.has("ergo")) && hasOR && (draftedRedTeamSet.has("ergo") || (typeof body.includeErgo === "boolean" ? body.includeErgo : true))
         );
       }
 
@@ -15128,6 +15164,7 @@ const server = http.createServer(async (req, res) => {
           const lockedCustKeys = new Set([
             ...(Array.isArray(lockedEns.customSecondaryKeys) ? lockedEns.customSecondaryKeys : []),
             ...(!BUILTIN_MODEL_KEYS.has(scope) && scope !== "all3" ? [scope] : []),
+            ...draftedRedTeamSet,
           ]);
           const byKey = new Map();
           for (const c of (Array.isArray(lockedEns.customSecondaries) ? lockedEns.customSecondaries : [])) {
@@ -15139,7 +15176,7 @@ const server = http.createServer(async (req, res) => {
           customSecondaries = [...byKey.values()];
         } else {
           const reqCustomSecKeys = Array.isArray(body.customSecondaryKeys) ? new Set(body.customSecondaryKeys.map((k) => String(k))) : null;
-          customSecondaries = (userSecCfg.custom || []).filter((c) => c && c.key && !disabledSet.has(c.key) && (!reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key));
+          customSecondaries = (userSecCfg.custom || []).filter((c) => c && c.key && !disabledSet.has(c.key) && (draftedRedTeamSet.has(c.key) || !reqCustomSecKeys || reqCustomSecKeys.has(c.key) || scope === c.key));
         }
       }
 
@@ -15264,12 +15301,8 @@ const server = http.createServer(async (req, res) => {
           return;
         }
       }
-      const redTeamMode = ["auto", "manual", "none"].includes(String(body.redTeamMode || "").toLowerCase())
-        ? String(body.redTeamMode).toLowerCase()
-        : "auto";
-      const redTeamModels = Array.isArray(body.redTeamModels)
-        ? body.redTeamModels.map((k) => String(k || "").trim()).filter(Boolean).slice(0, 2)
-        : [];
+      const redTeamMode = reqRedTeamMode;
+      const redTeamModels = reqRedTeamModels;
       chat.pendingRun = {
         clientRunId: clientRunId || "",
         startedAt: Date.now(),
@@ -16607,7 +16640,7 @@ function getWelcomeSampleEssayPayload() {
 const WELCOME_FILM_NARRATION_SCRIPTS = [
   "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
   "Three fixed Primary Models, Gemini, ChatGPT, and Claude, anchor every prompt while one serves as Director. Three active Secondary specialists — Qwen, Kimi, and Perplexity — join by default, backed by six on-demand Tertiary specialists including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, plus an expandable OpenRouter reserve pool.",
-  "In Synthesis mode, an innate Red Team role designates one or two models — whether Grok, DeepSeek, Mistral, or another peer — as a legalized scoffer to challenge polite consensus and blind spots. Meanwhile, Perplexity grounds empirical claims in live web sources, and rival architectures expose unsupported claims immediately.",
+  "In Synthesis mode, an innate Red Team role designates any chosen peers — whether Grok, DeepSeek, Mistral, or other available models — as legalized scoffers to challenge polite consensus and blind spots. Meanwhile, Perplexity grounds empirical claims in live web sources, and rival architectures expose unsupported claims immediately.",
   "Inside the workspace, a finished response is presented as a structured scholarly essay rather than a brief chat reply. At the top stands an essayistic title, subtitle, and framing thesis, followed by Part One's unified core synthesis under numbered headings, Part Two's comparison of where the Primary models diverge, and Secondary specialist critiques — with clickable cards at the bottom revealing each model's complete individual response.",
   "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among six collaboration modes: Synthesis, Debate, Brainstorm, Sophist for a four-round rhetorical clash, Games featuring Masquerade, Parody, and Ventriloquist, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
   "Model Collab Studio is available in two editions. The Cloud Version runs in any browser on phone, tablet, Mac, or PC through one OpenRouter key, hosting isolated private workspaces for invited Guests. The Local Version runs directly on a personal computer, uniting Gemini, ChatGPT, and Claude subscriptions with OpenRouter specialists, and Cloud Sync keeps both editions consolidated under the same email.",
