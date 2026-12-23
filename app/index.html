@@ -415,12 +415,12 @@
     .red-team-chip.is-locked { opacity: 0.45; cursor: not-allowed; }
     .red-team-chip.is-expander { background: transparent; color: var(--accent); border-color: var(--accent); }
     .red-team-hint { font-size: 11px; color: var(--muted); font-style: italic; white-space: nowrap; }
-    .tertiary-heading-toggle { appearance: none; border: none; background: transparent; padding: 0; margin: 0; display: inline-flex; align-items: center; gap: 5px; cursor: pointer; color: inherit; font: inherit; }
-    .tertiary-heading-toggle:hover .models-heading { color: var(--text); }
-    .tertiary-chev { font-size: 10px; color: var(--muted); transition: transform 0.15s ease; display: inline-block; }
-    .tertiary-heading-toggle.open .tertiary-chev { transform: rotate(90deg); }
-    .tertiary-count-pill { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg); color: var(--muted); }
-    .tertiary-count-pill.has-active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+    .tertiary-heading-row { justify-content: flex-start; gap: 7px; }
+    .tertiary-expand-btn { appearance: none; width: 19px; height: 19px; border-radius: 5px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-size: 13.5px; font-weight: 700; line-height: 1; padding: 0; margin: 0; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease; }
+    .tertiary-expand-btn:hover { background: var(--muted-bg); color: var(--text); border-color: var(--accent); }
+    .tertiary-scrutiny-drawer { margin-top: 8px; border: 1px dashed var(--border); border-radius: 9px; padding: 5px 10px; background: transparent; }
+    .tertiary-scrutiny-drawer > summary { font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; user-select: none; padding: 2px 0; }
+    .tertiary-scrutiny-drawer > summary:hover { color: var(--text); }
     .streamline-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 10px; margin-bottom: 7px; border-radius: 9px; background: var(--accent-soft); border: 1px solid var(--border); font-size: 12px; color: var(--text); }
     .streamline-bar.hidden { display: none; }
     .streamline-bar-left { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
@@ -7332,8 +7332,8 @@
         </div>
       </section>
 
-      <section class="welcome-folio-section" aria-label="Primary Directors versus Customizable Secondary Models">
-        <div class="welcome-section-divider"><span>✦ &nbsp; 3 Primary Directors · 3 Active Secondaries · 6 On-Demand Tertiaries &nbsp; ✦</span></div>
+      <section class="welcome-folio-section" aria-label="Primary Directors versus Customizable Secondary and Unlimited Tertiary Models">
+        <div class="welcome-section-divider"><span>✦ &nbsp; 3 Primary Directors · Favored Secondary Specialists · Unlimited Tertiary Scans &nbsp; ✦</span></div>
         <div class="welcome-diptych-grid">
           <article class="welcome-diptych-card">
             <span class="welcome-diptych-kicker">Fixed Ensemble Core · The Only Directors</span>
@@ -7346,9 +7346,9 @@
             </div>
           </article>
           <article class="welcome-diptych-card">
-            <span class="welcome-diptych-kicker">Fluid 3 + 6 Specialist Hierarchy · 300+ OpenRouter Models</span>
-            <h3 class="welcome-diptych-title">Three Secondary &amp; Six Tertiary Specialists — Plus Reserve Pool</h3>
-            <p class="welcome-diptych-desc">Three top-value <strong>Secondary Models</strong> (<strong>Qwen</strong>, <strong>Kimi</strong>, and <strong>Perplexity</strong>) join every prompt by default, while six collapsible <strong>Tertiary Models</strong> (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, and <strong>GLM</strong>) stand ready on demand with identical specialist behavior when switched on. Promote, demote, or swap any model from the Reserve Pool (<strong>Gemma</strong>, <strong>Nemotron</strong>, <strong>Cohere</strong>, <strong>Nova</strong>, <strong>Llama</strong>, <strong>Ergo</strong>, or any OpenRouter slug) inside <strong>Host Control Panel</strong> and <strong>Guest Control Panel</strong>.</p>
+            <span class="welcome-diptych-kicker">Fluid Three-Tier Relevance Hierarchy · 300+ OpenRouter Models</span>
+            <h3 class="welcome-diptych-title">Favored Secondary &amp; Unlimited High-Scrutiny Tertiary Models</h3>
+            <p class="welcome-diptych-desc">Shown by default in the sidebar, <strong>Secondary Models</strong> (such as <strong>Qwen</strong>, <strong>Kimi</strong>, and <strong>Perplexity</strong>) enter every consultation with a presumptive relevance advantage whenever they add a unique angle. Compressed behind a clean <strong>+</strong> icon, an <strong>unlimited lineup of Tertiary Models</strong> (<strong>Grok</strong>, <strong>Mistral</strong>, <strong>Muse</strong>, <strong>MiniMax</strong>, <strong>DeepSeek</strong>, <strong>GLM</strong>, and any additions from 300+ OpenRouter models) is scanned under heightened scrutiny — earning inclusion when a reply rises to Secondary-caliber relevance or serves on the Red Team.</p>
             <div class="welcome-chip-cloud" aria-label="Secondary, Tertiary, and Reserve Pool Models">
               <span class="welcome-chip-pill">Qwen</span>
               <span class="welcome-chip-pill">Kimi</span>
@@ -7359,7 +7359,7 @@
               <span class="welcome-chip-pill">MiniMax</span>
               <span class="welcome-chip-pill">DeepSeek</span>
               <span class="welcome-chip-pill">GLM</span>
-              <span class="welcome-chip-pill custom-pill">+ Gemma · Nemotron · Cohere · Nova · Llama · Ergo · 300+ More</span>
+              <span class="welcome-chip-pill custom-pill">+ Gemma · Nemotron · Cohere · Nova · Llama · Ergo · Unlimited OpenRouter</span>
             </div>
           </article>
         </div>
@@ -8056,12 +8056,9 @@
         <button type="button" class="models-customize-link" id="sidebarCustomizeSecBtn" title="Promote, demote, add, or swap Secondary &amp; Tertiary Models in your Control Panel">Customize</button>
       </div>
       <div id="secondaryModelsDockRows"></div>
-      <div class="models-heading-row" id="tertiaryModelsHeadingRow" style="margin-top:6px;">
-        <button type="button" class="tertiary-heading-toggle" id="tertiaryModelsToggleBtn" aria-expanded="false" aria-controls="tertiaryModelsDockRows" title="Show or hide Tertiary Models (behave identically to Secondary Models when turned on)">
-          <span class="tertiary-chev" aria-hidden="true">&#9656;</span>
-          <span class="models-heading" style="margin-top:0;">Tertiary Models</span>
-          <span class="tertiary-count-pill" id="tertiaryActiveCountPill">0/6</span>
-        </button>
+      <div class="models-heading-row tertiary-heading-row" id="tertiaryModelsHeadingRow" style="margin-top:6px;">
+        <div class="models-heading" id="tertiaryModelsHeadingLabel" style="margin-top:0; cursor:pointer;" title="Click + to show or hide chosen Tertiary Models">Tertiary Models</div>
+        <button type="button" class="tertiary-expand-btn" id="tertiaryModelsToggleBtn" aria-expanded="false" aria-controls="tertiaryModelsDockRows" aria-label="Expand Tertiary Models" title="Show all chosen Tertiary Models">+</button>
       </div>
       <div id="tertiaryModelsDockRows" class="hidden"></div>
       <div id="builtinSecondaryStash" class="hidden">
@@ -8457,7 +8454,7 @@
       grokHasKey: false,
       redTeamMode: "auto",
       redTeamModels: [],
-      tertiarySectionOpen: (() => { try { return localStorage.getItem("mcs_tertiary_open") === "1"; } catch { return false; } })(),
+      tertiarySectionOpen: false,
       includePerplexity: false,
       perplexityHasKey: false,
       includeKimi: false,
@@ -8662,16 +8659,22 @@
       if (typeof syncGamesUi === "function") syncGamesUi();
     }
 
-    const tertiaryToggleBtnEl = document.getElementById("tertiaryModelsToggleBtn");
-    if (tertiaryToggleBtnEl) {
-      tertiaryToggleBtnEl.onclick = () => {
-        state.tertiarySectionOpen = !state.tertiarySectionOpen;
-        try { localStorage.setItem("mcs_tertiary_open", state.tertiarySectionOpen ? "1" : "0"); } catch {}
+    const toggleTertiaryDockSection = () => {
+      state.tertiarySectionOpen = !state.tertiarySectionOpen;
+      if (typeof syncTertiaryHeaderCount === "function") {
+        syncTertiaryHeaderCount();
+      } else {
         const rowsWrap = document.getElementById("tertiaryModelsDockRows");
         if (rowsWrap) rowsWrap.classList.toggle("hidden", !state.tertiarySectionOpen);
-        tertiaryToggleBtnEl.classList.toggle("open", Boolean(state.tertiarySectionOpen));
-        tertiaryToggleBtnEl.setAttribute("aria-expanded", state.tertiarySectionOpen ? "true" : "false");
-      };
+      }
+    };
+    const tertiaryToggleBtnEl = document.getElementById("tertiaryModelsToggleBtn");
+    if (tertiaryToggleBtnEl) {
+      tertiaryToggleBtnEl.onclick = toggleTertiaryDockSection;
+    }
+    const tertiaryHeadingLblEl = document.getElementById("tertiaryModelsHeadingLabel");
+    if (tertiaryHeadingLblEl) {
+      tertiaryHeadingLblEl.onclick = toggleTertiaryDockSection;
     }
 
     for (const [provider, selId] of Object.entries(SUBMODEL_SELECT_IDS)) {
@@ -9357,12 +9360,16 @@
       const avail = getAvailableGameModels();
       const availKeys = avail.map((m) => m.key);
       const availSet = new Set(availKeys);
+      const { tertOrder } = resolveClientTierOrders(state.secondaryModels || { hiddenBuiltin: [], custom: [] });
+      const tertSet = new Set(tertOrder);
+      const defaultCoreAndSec = availKeys.filter((k) => !tertSet.has(k));
+      const defaultRoster = defaultCoreAndSec.length >= 2 ? defaultCoreAndSec : [...availKeys];
       let selected;
       if (Array.isArray(state.gamePlayers)) {
         const filtered = state.gamePlayers.filter((k) => availSet.has(k));
-        selected = filtered.length >= 2 ? filtered : [...availKeys];
+        selected = filtered.length >= 2 ? filtered : [...defaultRoster];
       } else {
-        selected = [...availKeys];
+        selected = [...defaultRoster];
       }
       if (state.gameType === "parody" && state.parodyTarget && availSet.has(state.parodyTarget) && !selected.includes(state.parodyTarget)) {
         selected.push(state.parodyTarget);
@@ -14695,7 +14702,7 @@
             bubble.appendChild(body);
           }
 
-          (m.panelists || []).forEach((p, peerIdx) => {
+          const buildPanelistDetailsEl = (p, peerIdx) => {
             const det = document.createElement("details");
             const peerDomKey = `${state.chatId || "chat"}:${msgIndex}:${peerIdx}`;
             det.dataset.peerKey = peerDomKey;
@@ -14755,8 +14762,35 @@
             peerBody.className = "peer-body md-body";
             peerBody.innerHTML = renderMarkdown(p.text || "");
             det.appendChild(peerBody);
-            bubble.appendChild(det);
+            return det;
+          };
+
+          const belowThresholdTertiary = [];
+          (m.panelists || []).forEach((p, peerIdx) => {
+            if (!p) return;
+            const isBelowThresholdTert = (p.tier === "tertiary" && !p.isRedTeam && p.tertiaryQualified === false);
+            if (isBelowThresholdTert) {
+              belowThresholdTertiary.push({ p, peerIdx });
+            } else {
+              bubble.appendChild(buildPanelistDetailsEl(p, peerIdx));
+            }
           });
+
+          if (belowThresholdTertiary.length > 0) {
+            const tertDrawer = document.createElement("details");
+            tertDrawer.className = "tertiary-scrutiny-drawer";
+            const drawerDomKey = `${state.chatId || "chat"}:${msgIndex}:tert-scrutiny`;
+            tertDrawer.dataset.peerKey = drawerDomKey;
+            if (openPeerKeys.has(drawerDomKey)) tertDrawer.open = true;
+            const drawerSum = document.createElement("summary");
+            const cnt = belowThresholdTertiary.length;
+            drawerSum.textContent = `+ Show ${cnt} scanned Tertiary ${cnt === 1 ? "reply" : "replies"} below relevance threshold`;
+            tertDrawer.appendChild(drawerSum);
+            belowThresholdTertiary.forEach(({ p, peerIdx }) => {
+              tertDrawer.appendChild(buildPanelistDetailsEl(p, peerIdx));
+            });
+            bubble.appendChild(tertDrawer);
+          }
 
           const footActions = document.createElement("div");
           footActions.style.cssText = "display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; margin-top:12px; padding-top:8px; border-top:1px solid var(--border);";
@@ -18763,14 +18797,14 @@
         end: 18,
         roman: "I",
         title: "I. Beyond the Single Oracle",
-        caption: "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
+        caption: "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a three-tier ensemble of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
       },
       {
         start: 18,
         end: 36,
         roman: "II",
-        title: "II. The 3 · 3 · 6 Model Hierarchy & OpenRouter Pool",
-        caption: "Three fixed Primary Models — Gemini, ChatGPT, and Claude — anchor every prompt while one serves as Director. Three active Secondary specialists — Qwen, Kimi, and Perplexity — join by default, backed by six on-demand Tertiary specialists including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, plus an expandable OpenRouter reserve pool.",
+        title: "II. The Three-Tier Model Hierarchy & OpenRouter Pool",
+        caption: "Three fixed Primary Models — Gemini, ChatGPT, and Claude — anchor every prompt while one serves as Director. Three favored Secondary specialists — Qwen, Kimi, and Perplexity — carry presumptive editorial weight, while unlimited collapsible Tertiary models, including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, are scanned under higher relevance scrutiny.",
       },
       {
         start: 36,
@@ -19998,14 +20032,14 @@
           ctx.fillText(pm.sub, px + 156, 224);
         });
 
-        // Tier 2: 3 Active Secondary Specialists
+        // Tier 2: Favored Secondary Specialists
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.ok;
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.roundRect(120, 276, 1040, 128, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.ok;
         ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TIER II  ·  THREE ACTIVE SECONDARY SPECIALISTS   (ON BY DEFAULT · FLUID & PROMOTABLE)", cx, 302);
+        ctx.fillText("TIER II  ·  FAVORED SECONDARY SPECIALISTS   (SHOWN BY DEFAULT · PRESUMPTIVE RELEVANCE ADVANTAGE)", cx, 302);
         const secondaries = [
           { name: "Qwen", sub: "4 Max · 1M-Context Reasoning" },
           { name: "Kimi", sub: "K3.1 Pro · Long-Manuscript & Code" },
@@ -20025,14 +20059,14 @@
           ctx.fillText(sm.sub, sx + 156, 370);
         });
 
-        // Tier 3: 6 Collapsible On-Demand Tertiary Specialists + Reserve Pool
+        // Tier 3: Unlimited Collapsible High-Scrutiny Tertiary Specialists + Reserve Pool
         ctx.fillStyle = pal.card;
         ctx.strokeStyle = pal.ink;
         ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.roundRect(120, 420, 1040, 224, 14); ctx.fill(); ctx.stroke();
         ctx.fillStyle = pal.ink;
         ctx.font = "700 11.5px 'Plus Jakarta Sans', sans-serif";
-        ctx.fillText("TIER III  ·  SIX ON-DEMAND TERTIARY MODELS   (COLLAPSIBLE · IDENTICAL PROMPT BEHAVIOR WHEN ENABLED)", cx, 446);
+        ctx.fillText("TIER III  ·  UNLIMITED COLLAPSIBLE TERTIARY MODELS   (+ TO EXPAND · SCANNED UNDER HEIGHTENED SCRUTINY)", cx, 446);
         const tertiaries = [
           { name: "Grok", sub: "4.7" },
           { name: "Mistral", sub: "5 Flash" },
@@ -23694,30 +23728,17 @@
       const headingRow = document.getElementById("tertiaryModelsHeadingRow");
       const toggleBtn = document.getElementById("tertiaryModelsToggleBtn");
       const rowsWrap = document.getElementById("tertiaryModelsDockRows");
-      const pill = document.getElementById("tertiaryActiveCountPill");
       if (headingRow) headingRow.classList.toggle("hidden", tertOrder.length === 0);
-      const keyReadyMap = {
-        mistral: state.mistralHasKey,
-        deepseek: state.deepseekHasKey,
-        grok: state.grokHasKey,
-        perplexity: state.perplexityHasKey,
-        kimi: state.kimiHasKey,
-        ergo: state.ergoHasKey,
-      };
-      const activeCount = tertOrder.filter((k) => {
-        const hasK = Object.prototype.hasOwnProperty.call(keyReadyMap, k) ? Boolean(keyReadyMap[k]) : Boolean(state.openrouterHasKey);
-        return hasK && !isModelDisabledInMenu(k);
-      }).length;
-      if (pill) {
-        pill.textContent = `${activeCount}/${tertOrder.length}`;
-        pill.classList.toggle("has-active", activeCount > 0);
-      }
+      const isOpen = Boolean(state.tertiarySectionOpen);
       if (toggleBtn) {
-        toggleBtn.classList.toggle("open", Boolean(state.tertiarySectionOpen));
-        toggleBtn.setAttribute("aria-expanded", state.tertiarySectionOpen ? "true" : "false");
+        toggleBtn.textContent = isOpen ? "\u2212" : "+";
+        toggleBtn.classList.toggle("open", isOpen);
+        toggleBtn.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        toggleBtn.setAttribute("aria-label", isOpen ? "Collapse Tertiary Models" : "Expand Tertiary Models");
+        toggleBtn.title = isOpen ? "Hide chosen Tertiary Models" : "Show all chosen Tertiary Models";
       }
       if (rowsWrap) {
-        rowsWrap.classList.toggle("hidden", !state.tertiarySectionOpen || tertOrder.length === 0);
+        rowsWrap.classList.toggle("hidden", !isOpen || tertOrder.length === 0);
       }
     }
 
@@ -24008,13 +24029,13 @@
       containerEl.innerHTML = `
         <div class="host-invite-card">
           <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:4px;">
-            <div class="host-invite-title" style="margin:0;">3 &middot; 3 &middot; 6 Model Hierarchy (Secondary &amp; Tertiary)</div>
-            <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset 3 &middot; 3 &middot; 6 Defaults</button>
+            <div class="host-invite-title" style="margin:0;">Three-Tier Model Hierarchy (Secondary &amp; Unlimited Tertiary)</div>
+            <button type="button" class="archive-tab-btn" data-sec-reset="1" style="height:28px; padding:0 10px; font-size:12px;">Reset Default Hierarchy</button>
           </div>
-          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed.</strong> Promote or demote any specialist fluidly between <strong>Secondary Models</strong> (visible and enabled by default) and <strong>Tertiary Models</strong> (collapsible in the sidebar and identical in prompt behavior when switched on), or park models in the <strong>Reserve Pool</strong> below.</div>
-          <div class="archive-section-title" style="margin-top:10px;">Secondary Models (${secOrder.length}) &mdash; Active Tier</div>
+          <div class="host-invite-sub"><strong>Primary models (Gemini, ChatGPT, and Claude) are fixed.</strong> Promote or demote any specialist fluidly between <strong>Secondary Models</strong> (shown by default with a presumptive relevance advantage) and <strong>Tertiary Models</strong> (compressed behind <strong>+</strong> in the sidebar, unlimited in count, and scanned on prompts under heightened relevance scrutiny &mdash; or always included when chosen as Red Team), or park models in the <strong>Reserve Pool</strong> below.</div>
+          <div class="archive-section-title" style="margin-top:10px;">Secondary Models (${secOrder.length}) &mdash; Favored Specialist Tier</div>
           <div class="sec-model-list">${secListHtml}</div>
-          <div class="archive-section-title" style="margin-top:16px;">Tertiary Models (${tertOrder.length}) &mdash; Collapsible On-Demand Tier</div>
+          <div class="archive-section-title" style="margin-top:16px;">Tertiary Models (${tertOrder.length}) &mdash; Unlimited High-Scrutiny Tier</div>
           <div class="sec-model-list">${tertListHtml}</div>
         </div>
         <div class="host-invite-card">
@@ -24023,7 +24044,7 @@
           <div class="sec-catalog-grid">${catalogHtml}</div>
         </div>
         <form class="host-invite-card" data-sec-add-form="1">
-          <div class="host-invite-title">Add Any OpenRouter Model</div>
+          <div class="host-invite-title">Add Any OpenRouter Model (Unlimited)</div>
           <div class="host-invite-sub">Enter any OpenRouter model slug (e.g. <code>qwen/qwen4-max</code> or <code>minimax/minimax-m4</code>) to add it directly to Secondary or Tertiary.</div>
           <div class="sec-custom-form">
             <input type="text" class="auth-input" name="modelId" placeholder="OpenRouter ID (e.g. google/gemma-4-31b-it)" required />
@@ -24080,10 +24101,10 @@
       const resetBtn = containerEl.querySelector("[data-sec-reset]");
       if (resetBtn) {
         resetBtn.onclick = async () => {
-          if (!confirm("Reset to the default 3 Secondary + 6 Tertiary hierarchy and return extra additions to the Reserve Pool?")) return;
+          if (!confirm("Reset to the default Secondary and Tertiary lineup and return extra additions to the Reserve Pool?")) return;
           try {
             await postSecondaryModelAction({ action: "reset" });
-            showToast("3 · 3 · 6 hierarchy restored — extra models remain available in the Reserve Pool.", 3200);
+            showToast("Default Secondary & Tertiary lineup restored — extra models remain available in the Reserve Pool.", 3200);
           } catch (err) {
             showToast(err.message, 3500);
           }

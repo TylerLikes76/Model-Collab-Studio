@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.3.9";
+const APP_VERSION = "4.4.0";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -292,8 +292,8 @@ const BUILTIN_SECONDARY_META = {
   ergo: { key: "ergo", label: "Ergo", roleTag: "Systems Engineering & Deep Reasoning Specialist", desc: "Systems architecture and formal logical verification" },
 };
 
-const TIER_SCHEMA_VERSION = 2;
-const TIER_SCHEMA_MIGRATION_TS = "2026-12-23T06:00:00.000Z";
+const TIER_SCHEMA_VERSION = 3;
+const TIER_SCHEMA_MIGRATION_TS = "2026-12-23T07:10:00.000Z";
 const DEFAULT_SECONDARY_ORDER = ["custom_qwen", "kimi", "perplexity"];
 const DEFAULT_TERTIARY_ORDER = ["grok", "mistral", "custom_muse", "custom_minimax", "deepseek", "custom_glm"];
 const DEFAULT_SEEDED_CUSTOM_FAMILIES = [
@@ -566,10 +566,12 @@ function makeCustomSecondaryKey(modelIdOrFamily) {
 }
 
 function sanitizeUserSecondaryConfig(raw) {
-  const needsTierMigration = !raw || typeof raw !== "object" || Number(raw.tierSchemaVersion || 0) < TIER_SCHEMA_VERSION;
+  const prevSchemaVer = Number(raw?.tierSchemaVersion || 0);
+  const needsInitialTierSeed = !raw || typeof raw !== "object" || prevSchemaVer < 2;
+  const needsTierMigration = !raw || typeof raw !== "object" || prevSchemaVer < TIER_SCHEMA_VERSION;
   const hiddenBuiltin = [];
   const seenHidden = new Set();
-  const rawHiddenSource = needsTierMigration
+  const rawHiddenSource = needsInitialTierSeed
     ? Array.from(new Set([...(Array.isArray(raw?.hiddenBuiltin) ? raw.hiddenBuiltin : []), "ergo"]))
     : (Array.isArray(raw?.hiddenBuiltin) ? raw.hiddenBuiltin : []);
   for (const k of rawHiddenSource) {
@@ -582,7 +584,7 @@ function sanitizeUserSecondaryConfig(raw) {
   const extraCollapsedVariants = [];
   const byFamilyKey = new Map();
   const rawCustomList = Array.isArray(raw?.custom) ? [...raw.custom] : [];
-  if (needsTierMigration) {
+  if (needsInitialTierSeed) {
     for (const seed of DEFAULT_SEEDED_CUSTOM_FAMILIES) {
       if (!rawCustomList.some((c) => c && (c.key === seed.key || String(c.familyId || "").toLowerCase() === seed.familyId || String(c.modelId || "").toLowerCase().startsWith(seed.modelId.split("/")[0] + "/")))) {
         rawCustomList.push({ ...seed, addedAt: TIER_SCHEMA_MIGRATION_TS });
@@ -593,7 +595,7 @@ function sanitizeUserSecondaryConfig(raw) {
     if (!item || typeof item !== "object") continue;
     let rawModelId = String(item.modelId || "").trim().toLowerCase();
     if (!OPENROUTER_MODEL_ID_RE.test(rawModelId)) continue;
-    if (needsTierMigration && rawModelId === "minimax/minimax-m3") rawModelId = "minimax/minimax-m4";
+    if (needsInitialTierSeed && rawModelId === "minimax/minimax-m3") rawModelId = "minimax/minimax-m4";
     const legacyUpgrade = LEGACY_QUICK_ADD_UPGRADES[rawModelId] || null;
     const modelId = legacyUpgrade ? legacyUpgrade.modelId : rawModelId;
     const parts = parseSecondaryModelParts(modelId, legacyUpgrade ? "" : (item.variantLabel || item.label || ""));
@@ -614,7 +616,7 @@ function sanitizeUserSecondaryConfig(raw) {
       ...(addedAt ? { addedAt } : {}),
     };
     if (!byFamilyKey.has(key)) {
-      if (byFamilyKey.size < 16) byFamilyKey.set(key, entry);
+      if (byFamilyKey.size < 500) byFamilyKey.set(key, entry);
     } else {
       const prev = byFamilyKey.get(key);
       extraCollapsedVariants.push({ modelId: prev.modelId, label: prev.label, note: prev.note });
@@ -640,7 +642,7 @@ function sanitizeUserSecondaryConfig(raw) {
     const parts = parseSecondaryModelParts(modelId, item.label || "");
     const note = String(item.note || "").trim().slice(0, 160);
     seenCatalogIds.add(modelId);
-    if (savedCatalog.length < 80) {
+    if (savedCatalog.length < 600) {
       savedCatalog.push({
         familyId: parts.familyId,
         familyLabel: parts.familyLabel,
@@ -663,7 +665,7 @@ function sanitizeUserSecondaryConfig(raw) {
     for (const [mId, ts] of Object.entries(raw.removedCustomAt)) {
       const rawId = String(mId || "").trim().toLowerCase();
       const cleanId = LEGACY_QUICK_ADD_UPGRADES[rawId] ? LEGACY_QUICK_ADD_UPGRADES[rawId].modelId : rawId;
-      if (needsTierMigration && seededIds.has(cleanId)) continue;
+      if (needsInitialTierSeed && seededIds.has(cleanId)) continue;
       if ((OPENROUTER_MODEL_ID_RE.test(cleanId) || /^family:[a-z0-9_]+$/.test(cleanId)) && typeof ts === "string" && ts.trim()) {
         removedCustomAt[cleanId] = ts.trim();
       }
@@ -677,8 +679,8 @@ function sanitizeUserSecondaryConfig(raw) {
   const secondaryOrder = [];
   const tertiaryOrder = [];
   const placedTierKeys = new Set();
-  const rawSecOrder = needsTierMigration ? DEFAULT_SECONDARY_ORDER : (Array.isArray(raw?.secondaryOrder) ? raw.secondaryOrder : DEFAULT_SECONDARY_ORDER);
-  const rawTertOrder = needsTierMigration ? DEFAULT_TERTIARY_ORDER : (Array.isArray(raw?.tertiaryOrder) ? raw.tertiaryOrder : DEFAULT_TERTIARY_ORDER);
+  const rawSecOrder = needsInitialTierSeed ? DEFAULT_SECONDARY_ORDER : (Array.isArray(raw?.secondaryOrder) ? raw.secondaryOrder : DEFAULT_SECONDARY_ORDER);
+  const rawTertOrder = needsInitialTierSeed ? DEFAULT_TERTIARY_ORDER : (Array.isArray(raw?.tertiaryOrder) ? raw.tertiaryOrder : DEFAULT_TERTIARY_ORDER);
   for (const rk of rawSecOrder) {
     const k = keyUpgradeMap[String(rk || "").trim()] || String(rk || "").trim();
     if (k && activeNonPrimarySet.has(k) && !placedTierKeys.has(k)) {
@@ -707,10 +709,7 @@ function sanitizeUserSecondaryConfig(raw) {
   const disabledModels = [];
   const seenDisabled = new Set();
   const rawDisabledList = needsTierMigration
-    ? [
-        ...(Array.isArray(raw?.disabledModels) ? raw.disabledModels.filter((k) => PRIMARY_MODEL_KEYS.has(String(k || "").trim())) : []),
-        ...tertiaryOrder,
-      ]
+    ? (Array.isArray(raw?.disabledModels) ? raw.disabledModels.filter((k) => PRIMARY_MODEL_KEYS.has(String(k || "").trim())) : [])
     : (Array.isArray(raw?.disabledModels) ? raw.disabledModels : []);
   for (const k of rawDisabledList) {
     if (typeof k !== "string") continue;
@@ -729,11 +728,6 @@ function sanitizeUserSecondaryConfig(raw) {
         if (needsTierMigration && (subVal.trim() === "disabled" && !PRIMARY_MODEL_KEYS.has(pKey))) continue;
         selectedSubmodels[pKey] = subVal.trim().slice(0, 80);
       }
-    }
-  }
-  if (needsTierMigration) {
-    for (const tKey of tertiaryOrder) {
-      if (BUILTIN_MODEL_KEYS.has(tKey)) selectedSubmodels[tKey] = "disabled";
     }
   }
   let prefsUpdatedAt = typeof raw?.prefsUpdatedAt === "string" ? raw.prefsUpdatedAt.trim() : "";
@@ -3417,7 +3411,7 @@ function mergeSecondaryConfigsForSync(curRaw, incRaw) {
     );
     if (removedMs > addedMs) continue;
     mergedCustom.push(item);
-    if (mergedCustom.length >= 16) break;
+    if (mergedCustom.length >= 500) break;
   }
 
   const mergedSavedCatalog = [
@@ -7782,7 +7776,41 @@ function formatNaturalNameList(items) {
   return `${arr.slice(0, -1).join(", ")}, and ${arr[arr.length - 1]}`;
 }
 
-function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = []) {
+function parseQualifiedTertiaryTag(rawText, candidateTertiaryKeys = []) {
+  const src = String(rawText || "");
+  const validMap = new Map();
+  for (const k of (Array.isArray(candidateTertiaryKeys) ? candidateTertiaryKeys : [])) {
+    const ck = String(k || "").trim();
+    if (ck) validMap.set(ck.toLowerCase(), ck);
+  }
+  const cleanText = src.replace(/\n*\[\[QUALIFIED_TERTIARY:[^\]]*\]\]\s*/gi, "").trim();
+  if (validMap.size === 0) {
+    return { cleanText, qualifiedSet: new Set() };
+  }
+  const tagMatches = [...src.matchAll(/\[\[QUALIFIED_TERTIARY:\s*([^\]]*)\]\]/gi)];
+  if (!tagMatches.length) {
+    return { cleanText, qualifiedSet: null };
+  }
+  const lastRaw = String(tagMatches[tagMatches.length - 1][1] || "").trim();
+  const qualifiedSet = new Set();
+  if (lastRaw && !/^(none|nil|empty|-|n\/a)$/i.test(lastRaw)) {
+    for (const token of lastRaw.split(/[,;|]+/)) {
+      const low = token.trim().toLowerCase().replace(/^key\s*=\s*/, "");
+      if (validMap.has(low)) qualifiedSet.add(validMap.get(low));
+    }
+  }
+  return { cleanText, qualifiedSet };
+}
+
+function modelMentionedInBody(bodyText, shortName) {
+  const body = String(bodyText || "");
+  const name = String(shortName || "").trim();
+  if (!body || !name || name.length < 2) return false;
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(body);
+}
+
+function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTeamModels = [], tierSets = {}) {
   const peers = Array.isArray(candidatePeers) ? candidatePeers.filter(Boolean) : [];
   // Bare-minimum Synthesis rule: at least 2 models total (the Director + at least 1 constructive peer) must build the synthesis.
   // Therefore if peers.length <= 1 (only 1 or 2 models active total), maxRedTeam is 0.
@@ -7799,12 +7827,19 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
     }
     if (validManual.length > 0) return validManual;
   }
-  // Auto Red Team selection: silent backend affinity gives Grok higher draw weight when active without making it automatic
+  // Auto Red Team selection: silent backend affinity gives Grok higher draw weight when active without making it automatic,
+  // while Secondary specialists carry slightly higher base draw weight (1.15) than general Tertiary specialists (0.82).
+  const secSet = tierSets.tier2Set instanceof Set ? tierSets.tier2Set : new Set();
+  const tertSet = tierSets.tier3Set instanceof Set ? tierSets.tier3Set : new Set();
   const targetCount = Math.min(maxRedTeam, peers.length >= 7 ? 2 : 1);
-  const pool = peers.map((k) => ({
-    key: k,
-    weight: k === "grok" ? 2.35 : (k === "perplexity" ? 0.25 : 1.0),
-  }));
+  const pool = peers.map((k) => {
+    let w = 1.0;
+    if (k === "grok") w = 2.35;
+    else if (k === "perplexity") w = 0.25;
+    else if (secSet.has(k)) w = 1.15;
+    else if (tertSet.has(k)) w = 0.82;
+    return { key: k, weight: w };
+  });
   const chosen = [];
   while (chosen.length < targetCount && pool.length > 0) {
     const totalW = pool.reduce((sum, item) => sum + item.weight, 0);
@@ -7824,7 +7859,7 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
 }
 
 function buildPrompts(mode, userPrompt, fileContext, historyContext, director, depth = "auto", teamFlags = {}) {
-  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, redTeamMode = "auto", redTeamModels = [], resolvedRedTeamModels = null, customSecondaries = [] } = teamFlags || {};
+  const { includeGemini = true, includeClaude = true, includeCodex = true, includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo, redTeamMode = "auto", redTeamModels = [], resolvedRedTeamModels = null, secondaryOrder = DEFAULT_SECONDARY_ORDER, tertiaryOrder = DEFAULT_TERTIARY_ORDER, customSecondaries = [] } = teamFlags || {};
   const contextBlock = fileContext ? `\n\nAttached workspace file(s):\n${fileContext}` : "";
   const fullTask = `${historyContext}Current user message:\n${userPrompt}${contextBlock}`;
   const lengthNote = depthInstruction(depth);
@@ -7835,15 +7870,50 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   if (includeCodex !== false) enabledCore.push("codex");
   if (includeClaude !== false) enabledCore.push("claude");
 
-  const secondaryKeys = [];
-  if (includeMistral) secondaryKeys.push("mistral");
-  if (includeDeepSeek) secondaryKeys.push("deepseek");
-  if (includeGrok) secondaryKeys.push("grok");
-  if (includePerplexity) secondaryKeys.push("perplexity");
-  if (includeKimi) secondaryKeys.push("kimi");
-  if (includeErgo) secondaryKeys.push("ergo");
+  const rawSecondaryKeys = [];
+  if (includeMistral) rawSecondaryKeys.push("mistral");
+  if (includeDeepSeek) rawSecondaryKeys.push("deepseek");
+  if (includeGrok) rawSecondaryKeys.push("grok");
+  if (includePerplexity) rawSecondaryKeys.push("perplexity");
+  if (includeKimi) rawSecondaryKeys.push("kimi");
+  if (includeErgo) rawSecondaryKeys.push("ergo");
   const customSecList = Array.isArray(customSecondaries) ? customSecondaries.filter((c) => c && c.key && c.modelId) : [];
-  for (const c of customSecList) secondaryKeys.push(c.key);
+  for (const c of customSecList) rawSecondaryKeys.push(c.key);
+
+  const rawSecOrderList = Array.isArray(secondaryOrder) && secondaryOrder.length ? secondaryOrder : DEFAULT_SECONDARY_ORDER;
+  const rawTertOrderList = Array.isArray(tertiaryOrder) && tertiaryOrder.length ? tertiaryOrder : DEFAULT_TERTIARY_ORDER;
+  const cfgSecSet = new Set(rawSecOrderList);
+  const cfgTertSet = new Set(rawTertOrderList.filter((k) => !cfgSecSet.has(k)));
+  const activeNonPrimarySet = new Set(rawSecondaryKeys);
+
+  const tier2Keys = [];
+  const tier3Keys = [];
+  const placedNonPrimary = new Set();
+  for (const k of rawSecOrderList) {
+    if (activeNonPrimarySet.has(k) && !placedNonPrimary.has(k)) {
+      placedNonPrimary.add(k);
+      tier2Keys.push(k);
+    }
+  }
+  for (const k of rawTertOrderList) {
+    if (activeNonPrimarySet.has(k) && !placedNonPrimary.has(k)) {
+      placedNonPrimary.add(k);
+      tier3Keys.push(k);
+    }
+  }
+  for (const k of rawSecondaryKeys) {
+    if (!placedNonPrimary.has(k)) {
+      placedNonPrimary.add(k);
+      if (cfgTertSet.has(k) || (DEFAULT_TERTIARY_ORDER.includes(k) && !DEFAULT_SECONDARY_ORDER.includes(k))) {
+        tier3Keys.push(k);
+      } else {
+        tier2Keys.push(k);
+      }
+    }
+  }
+  const secondaryKeys = [...tier2Keys, ...tier3Keys];
+  const tier2Set = new Set(tier2Keys);
+  const tier3Set = new Set(tier3Keys);
 
   const primaryNameMap = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
   for (const c of customSecList) primaryNameMap[c.key] = c.familyLabel || c.label || c.modelId;
@@ -7858,7 +7928,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   const activeRedTeamKeys = (mode === "ask" && maxAllowedRedTeam > 0)
     ? (Array.isArray(resolvedRedTeamModels)
         ? resolvedRedTeamModels.filter((k) => peers.includes(k)).slice(0, maxAllowedRedTeam)
-        : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels))
+        : pickSynthesisRedTeamModels(peers, redTeamMode, redTeamModels, { tier2Set, tier3Set }))
     : [];
   const redTeamSet = new Set(activeRedTeamKeys);
   const activeRedTeamNames = activeRedTeamKeys.map((k) => primaryNameMap[k] || k);
@@ -7881,40 +7951,64 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     secNameMap[c.key] = c.familyLabel || c.label || c.modelId;
     customRoleTags[c.key] = c.note || "Specialist";
   }
+  const tier2Names = tier2Keys.map((k) => secNameMap[k] || k);
+  const tier3Names = tier3Keys.map((k) => secNameMap[k] || k);
   const secondaryNames = secondaryKeys.map((k) => secNameMap[k] || k);
   const secondarySet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...customSecList.map((c) => c.key)]);
 
+  const roleTags = {
+    mistral: "Continental European Historical, Literary & Philosophical Specialist",
+    deepseek: "Independent Deep-Reasoning & Analytical Specialist",
+    grok: "Candid Analytical & Public-Discourse Specialist",
+    perplexity: "Live Web Fact-Check & Citation Scout",
+    kimi: "Long-Manuscript & Coding Specialist",
+    ergo: "Systems Engineering & Deep Reasoning Specialist",
+    ...customRoleTags,
+  };
+
   const formatPanelBlock = (results) => {
     const coreResults = results.filter((r) => !secondarySet.has(r.model));
-    const secResults = results.filter((r) => secondarySet.has(r.model));
+    const t2Results = results.filter((r) => tier2Set.has(r.model));
+    const t3Results = results.filter((r) => tier3Set.has(r.model));
     let block = coreResults
-      .map((r) => `=== PRIMARY MODEL: ${r.label}${redTeamSet.has(r.model) ? " [DESIGNATED RED TEAM / LEGALIZED SCOFFER]" : ""} ===\n${r.text}`)
+      .map((r) => `=== TIER I · PRIMARY MODEL: ${r.label}${redTeamSet.has(r.model) ? " [DESIGNATED RED TEAM / LEGALIZED SCOFFER]" : ""} ===\n${r.text}`)
       .join("\n\n");
-    if (secResults.length) {
-      const roleTags = {
-        mistral: "Continental European Historical, Literary & Philosophical Specialist",
-        deepseek: "Independent Deep-Reasoning & Analytical Specialist",
-        grok: "Candid Analytical & Public-Discourse Specialist",
-        perplexity: "Live Web Fact-Check & Citation Scout",
-        kimi: "Long-Manuscript & Coding Specialist",
-        ergo: "Systems Engineering & Deep Reasoning Specialist",
-        ...customRoleTags,
-      };
+    if (t2Results.length) {
       block +=
-        "\n\n--- SECONDARY & TERTIARY MODELS (SPECIALIST APPENDIX) ---\n\n" +
-        secResults
-          .map((r) => `=== SPECIALIST APPENDIX: ${r.label} (${redTeamSet.has(r.model) ? `RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : (roleTags[r.model] || "Specialist")}) ===\n${r.text}`)
+        "\n\n--- TIER II · SECONDARY MODELS (FAVORED SPECIALISTS — PRESUMPTIVE RELEVANCE ADVANTAGE) ---\n\n" +
+        t2Results
+          .map((r) => `=== TIER II · SECONDARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? `MANDATORY RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : `FAVORED SPECIALIST · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
+          .join("\n\n");
+    }
+    if (t3Results.length) {
+      block +=
+        "\n\n--- TIER III · TERTIARY MODELS (SCANNED UNDER HEIGHTENED RELEVANCE SCRUTINY) ---\n\n" +
+        t3Results
+          .map((r) => `=== TIER III · TERTIARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? `MANDATORY RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : `HEIGHTENED SCRUTINY · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
           .join("\n\n");
     }
     return block;
   };
 
   const redTeamDirectorRule = activeRedTeamNames.length
-    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${formatNaturalNameList(constructiveBuilderNames)} built the constructive synthesis while ${formatNaturalNameList(activeRedTeamNames)} served as the designated Red Team ("legalized ${activeRedTeamNames.length === 1 ? "scoffer" : "scoffers"}") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Directly engage and answer their sharpest Red Team objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
+    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${formatNaturalNameList(constructiveBuilderNames)} built the constructive synthesis while ${formatNaturalNameList(activeRedTeamNames)} served as the designated Red Team ("legalized ${activeRedTeamNames.length === 1 ? "scoffer" : "scoffers"}") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Regardless of whether a Red Team model comes from Tier I, Tier II, or Tier III, its Red Team stress-test is MANDATORY: directly engage and answer its sharpest objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
+    : "";
+
+  const scrutinizedTertiaryKeys = tier3Keys.filter((k) => !(mode === "ask" && redTeamSet.has(k)));
+  const scrutinizedTertiaryDescriptors = scrutinizedTertiaryKeys.map((k) => `${secNameMap[k] || k} [key=${k}]`);
+
+  const tier2Clause = tier2Names.length
+    ? `\n- TIER II — SECONDARY MODELS (${tier2Names.join(", ")}): Consulted with a PRESUMPTIVE RELEVANCE ADVANTAGE (slightly higher editorial weight). Whenever a Secondary Model adds something unique—a distinct angle, domain nuance, primary citation, or constructive counterpoint—include and credit its contribution.`
+    : "";
+  const tier3Clause = tier3Names.length
+    ? `\n- TIER III — TERTIARY MODELS (${tier3Names.join(", ")}): Scanned as well, but under HEIGHTENED EDITORIAL SCRUTINY (no presumptive advantage). Aside from any Tertiary model explicitly serving as Red Team (which is mandatory), ONLY include or mention a Tertiary Model if its contribution rises to the SAME high level of relevance as a strong Secondary Model—for instance, surfacing a genuinely novel insight, decisive counterargument, missed flaw, or verifiable primary source not already covered by the Primary or Secondary models. If a Tertiary reply merely repeats points already covered, offers minor color, or returned an error, IGNORE it completely without any placeholder mention.`
+    : "";
+  const tertAuditInstruction = scrutinizedTertiaryKeys.length
+    ? `\n- TERTIARY GATEKEEPER TAG (INTERNAL — MANDATORY FINAL LINE): On the very last line of your response, output an internal audit tag listing ONLY the exact key(s) from [${scrutinizedTertiaryKeys.join(", ")}] (${scrutinizedTertiaryDescriptors.join(", ")}) whose contributions cleared heightened scrutiny and earned inclusion in your synthesis (or "none" if none cleared the bar), formatted verbatim as: [[QUALIFIED_TERTIARY: key1, key2]] or [[QUALIFIED_TERTIARY: none]]. Do not add any prose after this tag.`
     : "";
 
   const secondaryRule = hasSecondary
-    ? `\n\nSECONDARY & TERTIARY SPECIALISTS RULE (${secondaryNames.join(", ")}): ${primaryLabel} MUST do all the heavy lifting in your response. Treat ${secondaryNames.join(", ")} strictly as optional specialist consultants for their distinct perspective or domain lens (except where one is explicitly designated above as Red Team, whose strongest substantive challenge you should address). ONLY include or mention a Secondary/Tertiary Model in your final answer if it made a genuinely substantive, non-redundant contribution that adds real value to this specific question. If a specialist's reply adds little or nothing, merely repeats the Primary Models, or returned an error, IGNORE it completely—do NOT mention it, do NOT add a placeholder note for it, and omit any specialist appendix altogether if none of them made a real contribution.`
+    ? `\n\nTHREE-TIER RELEVANCE & SCRUTINY HIERARCHY:\n- TIER I — PRIMARY MODELS (${enabledPrimaryNames.join(", ") || directorName}): Literally primary—${primaryLabel} anchor the core response and have their individual stances represented.${tier2Clause}${tier3Clause}${tertAuditInstruction}`
     : "";
 
   const directorVoiceRule = `\n\nIMPORTANT DIRECTOR ROLE: You are ${directorName}, acting as BOTH an independent thinker and the Director of ${primaryLabel}. Do NOT act as a faceless neutral moderator who only summarizes the ${otherPrimaryCount} primary AIs. Structure your reply so that:\n1. First, ${primaryLabel} do the heavy lifting: deliver the substantive synthesis and consensus points shared across them.\n2. Then, in a clearly labeled section (e.g., "Where Each Primary AI Stands"), explicitly give ${directorName}'s OWN particular read, original emphasis, or independent argument alongside where each of the ${otherPrimaryCount} primary AIs diverges or adds a distinct angle—so the user can clearly see ${directorName}'s own voice as well as the others.${redTeamDirectorRule}${secondaryRule}`;
@@ -7938,11 +8032,18 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     secondaryPrompts[c.key] = `You are being consulted as a specialist appendix (${c.familyLabel || c.label || c.modelId}) for ${lens}. Do NOT duplicate a generic summary—focus strictly on what adds genuine value beyond a standard answer. ${secNoteStyle}:${lengthNote}\n\n${fullTask}`;
   }
 
+  const specialistHeaderSummary = [
+    tier2Names.length ? `favored Secondary specialists (${tier2Names.join(", ")})` : "",
+    tier3Names.length ? `high-scrutiny Tertiary scans (${tier3Names.join(", ")})` : "",
+  ].filter(Boolean).join(" and ");
+
   if (mode === "debate") {
     const style = isExhaustive ? "Develop every argument thoroughly and at full length" : "Be crisp and direct";
     return {
       director: effectiveDirector,
       peers,
+      tier2Keys,
+      tier3Keys,
       peerPrompts: {
         codex: `You are part of the Primary AI debate team. Argue the strongest counterpoints, hidden risks, logic gaps, and practical edge cases on the following. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `You are part of the Primary AI debate team. Offer a sharp, nuanced perspective highlighting editorial, philosophical, strategic, or human trade-offs on the following. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -7950,7 +8051,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
-        `You are ${directorName} (Director) synthesizing a Debate led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a clear synthesis with:\n1. Consensus points where the Primary Models agree\n2. Where each Primary AI stands—explicitly giving ${directorName}'s own particular position alongside the ${otherPrimaryCount} primary AIs' distinct arguments and disagreements\n3. Your recommended verdict and what would change your mind${hasSecondary ? "\n4. Optional Secondary Model Notes—include ONLY any secondary model that made a genuinely valuable, non-redundant contribution (omit completely if none did)" : ""}${directorVoiceRule}${lengthNote}`,
+        `You are ${directorName} (Director) synthesizing a Debate led by ${primaryLabel}${hasSecondary ? ` with ${specialistHeaderSummary}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a clear synthesis with:\n1. Consensus points where the Primary Models agree\n2. Where each Primary AI stands—explicitly giving ${directorName}'s own particular position alongside the ${otherPrimaryCount} primary AIs' distinct arguments and disagreements\n3. Your recommended verdict and what would change your mind${hasSecondary ? "\n4. Specialist Notes—give Secondary Models presumptive relevance weight when they add something unique, and include a Tertiary Model ONLY if it clears heightened scrutiny with a Secondary-caliber insight (omit completely if none qualify)" : ""}${directorVoiceRule}${lengthNote}`,
     };
   }
 
@@ -7959,6 +8060,8 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     return {
       director: effectiveDirector,
       peers,
+      tier2Keys,
+      tier3Keys,
       peerPrompts: {
         codex: `Review the following for logic gaps, factual or internal inconsistencies, weak arguments, and edge cases. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `Review the following for prose quality, voice, pacing, and editorial polish. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -7966,7 +8069,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
-        `You are ${directorName} (Director) combining a Review led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nCombine the Primary Models' perspectives into ONE prioritized revision list from highest impact to lowest, then clearly note where each Primary AI—explicitly including ${directorName}'s own editorial read—diverged or pushed harder.${directorVoiceRule}${lengthNote}`,
+        `You are ${directorName} (Director) combining a Review led by ${primaryLabel}${hasSecondary ? ` with ${specialistHeaderSummary}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nCombine the Primary Models' perspectives into ONE prioritized revision list from highest impact to lowest, then clearly note where each Primary AI—explicitly including ${directorName}'s own editorial read—diverged or pushed harder, weaving in unique Secondary notes and any Tertiary note that clears heightened scrutiny.${directorVoiceRule}${lengthNote}`,
     };
   }
 
@@ -7975,6 +8078,8 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     return {
       director: effectiveDirector,
       peers,
+      tier2Keys,
+      tier3Keys,
       peerPrompts: {
         codex: `Generate 5 sharp, practical, or unconventional ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
         claude: `Generate 5 witty, resonant, or finely crafted ideas for the following. ${style}:${lengthNote}\n\n${fullTask}`,
@@ -7982,7 +8087,7 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
         ...secondaryPrompts,
       },
       synthPrompt: (results) =>
-        `You are ${directorName} (Director) synthesizing a Brainstorm led by ${primaryLabel}${hasSecondary ? ` with secondary specialist input from ${secondaryNames.join(", ")}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nSynthesize the best shared themes from the Primary Models, explicitly highlight ${directorName}'s own original ideas alongside the ${otherPrimaryCount} primary AIs' standouts, and pick the Top 3 overall with why each works.${directorVoiceRule}${lengthNote}`,
+        `You are ${directorName} (Director) synthesizing a Brainstorm led by ${primaryLabel}${hasSecondary ? ` with ${specialistHeaderSummary}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nSynthesize the best shared themes from the Primary Models, explicitly highlight ${directorName}'s own original ideas alongside the ${otherPrimaryCount} primary AIs' standouts, weave in unique Secondary pitches and any Tertiary pitch that clears heightened scrutiny, and pick the Top 3 overall with why each works.${directorVoiceRule}${lengthNote}`,
     };
   }
 
@@ -8023,10 +8128,12 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   return {
     director: effectiveDirector,
     peers,
+    tier2Keys,
+    tier3Keys,
     redTeamModels: activeRedTeamKeys,
     peerPrompts: askPeerPrompts,
     synthPrompt: (results) =>
-      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} doing the heavy lifting${hasSecondary ? ` and ${secondaryNames.join(", ")} consulted as specialists` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis built by ${formatNaturalNameList(constructiveBuilderNames)}, directly tests that thesis against the strongest Red Team counterarguments${activeRedTeamNames.length ? ` raised by ${formatNaturalNameList(activeRedTeamNames)}` : ""}, and then explicitly gives ${directorName}'s own particular take alongside where the other participating AIs diverge or add distinct angles.${directorVoiceRule}${lengthNote}`,
+      `You are ${directorName} (Director) answering the user's message with ${primaryLabel} as the primary core${hasSecondary ? ` alongside ${specialistHeaderSummary}` : ""}.\n\n${fullTask}\n\n${formatPanelBlock(results)}\n\nDeliver a cohesive response that first lays out the core synthesis built by ${formatNaturalNameList(constructiveBuilderNames)}, directly tests that thesis against the strongest Red Team counterarguments${activeRedTeamNames.length ? ` raised by ${formatNaturalNameList(activeRedTeamNames)}` : ""}, and then explicitly gives ${directorName}'s own particular take alongside where the other participating AIs diverge or add distinct angles.${directorVoiceRule}${lengthNote}`,
   };
 }
 
@@ -8945,6 +9052,13 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       for (const ck of Object.keys(customSecMap)) secondaryKeys.push(ck);
 
       const secSet = new Set(["mistral", "deepseek", "grok", "perplexity", "kimi", "ergo", ...Object.keys(customSecMap)]);
+      const sophistTierCfg = getUserSecondaryConfig(user);
+      const sophistSecOrderSet = new Set(sophistTierCfg.secondaryOrder || DEFAULT_SECONDARY_ORDER);
+      const sophistTertOrderSet = new Set((sophistTierCfg.tertiaryOrder || DEFAULT_TERTIARY_ORDER).filter((k) => !sophistSecOrderSet.has(k)));
+      const getSophistTier = (mKey) => {
+        if (!secSet.has(mKey)) return "primary";
+        return sophistTertOrderSet.has(mKey) ? "tertiary" : "secondary";
+      };
       const shortNames = {
         gemini: "Gemini",
         codex: "ChatGPT",
@@ -9021,6 +9135,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       };
       const sanitizeSophistSpeechBody = (rawText) => {
         let s = mediaReq.needed ? stripMediaTags(String(rawText || "")) : String(rawText || "");
+        s = s.replace(/\n*\[\[QUALIFIED_TERTIARY:[^\]]*\]\]\s*/gi, "");
         s = s.trim();
         // Strip accidental echoed top-level round/speaker heading on line 1
         s = s.replace(/^\s*#{1,3}\s+(?:Round\s+[I1-4V]+\b[^\n]*|(?:Opening Case|Rejoinder|Counter-Rebuttal|Disproof)[^\n]*)\n+/i, "").trim();
@@ -9339,14 +9454,22 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       // ── ROUND III: FIRST SPEAKER'S REJOINDER ───────────────────────────────
       if (r1Result && r1Result.ok && survivingChallengers.length > 0 && !liveDroppedAfterR2.has(activeOpener)) {
         if (!r3Result) {
-          const r3TargetNames = survivingChallengers.map(shortModelName).join(", ");
+          const r3CoreSecChallengers = survivingChallengers.filter((k) => getSophistTier(k) !== "tertiary");
+          const r3TertiaryChallengers = survivingChallengers.filter((k) => getSophistTier(k) === "tertiary");
+          const r3PrimaryTargetNames = (r3CoreSecChallengers.length ? r3CoreSecChallengers : survivingChallengers).map(shortModelName).join(", ");
           const openerLblNow = formatOpenerLabel(activeOpener, r1Result?.fellBackFrom || "");
-          const r3Step = `Round III of IV · ${formatSpeakerHeading(activeOpener, r1Result)} is delivering a rejoinder against ${r3TargetNames}...`;
+          const r3Step = `Round III of IV · ${formatSpeakerHeading(activeOpener, r1Result)} is delivering a rejoinder against ${r3PrimaryTargetNames}${r3TertiaryChallengers.length && r3CoreSecChallengers.length ? ` (+ scanning ${r3TertiaryChallengers.length} tertiary)` : ""}...`;
           emit("synth_start", { directorKey: activeOpener, directorLabel: openerLblNow, step: r3Step });
           emit("status", { step: r3Step });
 
+          const describeSophistChallengerTier = (k) => {
+            const t = getSophistTier(k);
+            if (t === "primary") return "TIER I · PRIMARY CHALLENGER";
+            if (t === "secondary") return "TIER II · SECONDARY CHALLENGER — FAVORED SPECIALIST";
+            return `TIER III · TERTIARY CHALLENGER — HIGH SCRUTINY [key=${k}]`;
+          };
           const r2AttacksBlock = survivingChallengers
-            .map((k) => `=== ROUND II CHALLENGER: ${formatSpeakerHeading(k, r2Map[k])} ===\n${sanitizeSophistSpeechBody(r2Map[k].text)}`)
+            .map((k) => `=== ROUND II CHALLENGER (${describeSophistChallengerTier(k)}): ${formatSpeakerHeading(k, r2Map[k])} ===\n${sanitizeSophistSpeechBody(r2Map[k].text)}`)
             .join("\n\n");
           const r3LengthGuide = isBrief
             ? "Keep your rejoinder razor-sharp and compact (around 130–220 words)."
@@ -9354,6 +9477,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             ? "Deliver a full-dress, point-by-point rhetorical refutation and counter-offensive."
             : "Keep your rejoinder taut, high-impact, and decisive (around 320–600 words).";
           const oShort = shortModelName(activeOpener);
+          const r3TierRule = r3TertiaryChallengers.length
+            ? `2. THREE-TIER ENGAGEMENT RULE: Directly address and dismantle every Primary and Secondary challenger (${r3PrimaryTargetNames}) by name—Secondary challengers carry favored specialist weight. Scan the Tier III Tertiary challengers (${r3TertiaryChallengers.map((k) => `${shortModelName(k)} [key=${k}]`).join(", ")}) under HEIGHTENED SCRUTINY: engage a Tertiary challenger by name ONLY if its contrary brief lands a Secondary-caliber blow or introduces a genuinely distinct argument not already pressed by Primary or Secondary challengers (ignore redundant Tertiary attacks).\n`
+            : `2. DISMANTLE EVERY CONTRARY APPROACH BY NAME: Address ${r3PrimaryTargetNames} directly and show why each of their rival proposals collapses under scrutiny or creates worse problems than it solves.\n`;
+          const r3TertAuditLine = r3TertiaryChallengers.length
+            ? `\nAt the very end on its own final line, output an internal audit tag listing ONLY the exact key(s) from [${r3TertiaryChallengers.join(", ")}] whose contrary brief cleared heightened scrutiny and earned direct engagement (or "none"), formatted verbatim as: [[QUALIFIED_TERTIARY: key1, key2]] or [[QUALIFIED_TERTIARY: none]].`
+            : "";
           const r3Prompt =
             `You are ${oShort}, returning to the podium as FIRST SPEAKER for ROUND III of IV (The Rejoinder) in this SOPHIST rhetorical clash ("each model for itself" — zero synthesis).\n\n` +
             `${fullTask}\n\n` +
@@ -9361,9 +9490,9 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
             `=== ROUND II ATTACKS & CONTRARY APPROACHES FROM ALL CHALLENGERS ===\n${r2AttacksBlock}\n=== END OF ROUND II ATTACKS ===\n\n` +
             `YOUR ROUND III REJOINDER BRIEF:\n` +
             `1. DEFEND & COUNTER-PUNCH: Answer the sharpest blows aimed at your Opening Case, exposing where the challengers misread the stakes, relied on flawed premises, or walked into contradictions.\n` +
-            `2. DISMANTLE EVERY CONTRARY APPROACH BY NAME: Address ${r3TargetNames} directly and show why each of their rival proposals collapses under scrutiny or creates worse problems than it solves.\n` +
+            r3TierRule +
             `3. NO COMPROMISE, NO SYNTHESIS: Do NOT split the difference or adopt a moderator voice. Fight rhetorically to hold the floor knowing the challengers get one final, shorter counter-rebuttal next.\n` +
-            `${r3LengthGuide} Do NOT output a level-1 (\`# \`) title or \`## Round\` header.${dirMediaHint}`;
+            `${r3LengthGuide} Do NOT output a level-1 (\`# \`) title or \`## Round\` header.${dirMediaHint}${r3TertAuditLine}`;
 
           if (activeRunLiveState.get(chatId)) {
             activeRunLiveState.get(chatId).liveDirector = null;
@@ -9524,29 +9653,41 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const finalOpenerLabel = formatOpenerLabel(activeOpener, r3Result?.fellBackFrom || r1Result?.fellBackFrom || "");
       const finalOpenerHeading = formatSpeakerHeading(activeOpener, r3Result?.ok ? r3Result : r1Result);
       const finalChallengerKeys = challengers.filter((k) => r2Map[k] && r2Map[k].ok && !r2Map[k].droppedByUser);
+      const finalTertiaryChallengers = finalChallengerKeys.filter((k) => getSophistTier(k) === "tertiary");
+      const r3RawForAudit = (r3Result && r3Result.ok && r3Result.text) ? String(r3Result.text) : "";
+      const sophistTertAudit = parseQualifiedTertiaryTag(r3RawForAudit, finalTertiaryChallengers);
+      const r3SpeechCleaned = (r3Result && r3Result.ok && r3Result.text) ? sanitizeSophistSpeechBody(sophistTertAudit.cleanText) : "";
+      const isSophistChallengerQualified = (k) => {
+        if (getSophistTier(k) !== "tertiary") return true;
+        const cited = modelMentionedInBody(r3SpeechCleaned, shortModelName(k));
+        return Boolean((sophistTertAudit.qualifiedSet && sophistTertAudit.qualifiedSet.has(k)) || cited);
+      };
+      const rawFeaturedChallengers = finalChallengerKeys.filter(isSophistChallengerQualified);
+      const featuredChallengerKeys = rawFeaturedChallengers.length > 0 ? rawFeaturedChallengers : finalChallengerKeys;
+      const featuredChallengerSet = new Set(featuredChallengerKeys);
 
       let arenaBodyText = "";
       if (!r1Result || !r1Result.ok) {
         arenaBodyText = String(r1Result?.text || "Sophist clash could not start because no active model responded.");
       } else {
-        const challengerBanner = finalChallengerKeys.length
-          ? `; challenged by **${finalChallengerKeys.map((k) => formatSpeakerHeading(k, r4Map[k]?.ok ? r4Map[k] : r2Map[k])).join("**, **")}**`
+        const challengerBanner = featuredChallengerKeys.length
+          ? `; challenged by **${featuredChallengerKeys.map((k) => formatSpeakerHeading(k, r4Map[k]?.ok ? r4Map[k] : r2Map[k])).join("**, **")}**`
           : "";
         const sections = [
           `*Sophist Arena — Four-round rhetorical clash (“each model for itself,” zero synthesis). **${finalOpenerHeading}** took the podium first${challengerBanner}.*`,
           `## Round I — Opening Case\n\n### ${finalOpenerHeading} *(First Speaker)*\n\n${r1Speech}`,
         ];
-        if (finalChallengerKeys.length > 0) {
-          const r2Blocks = finalChallengerKeys.map((k) => {
+        if (featuredChallengerKeys.length > 0) {
+          const r2Blocks = featuredChallengerKeys.map((k) => {
             const h = formatSpeakerHeading(k, r2Map[k]);
             return `### ${h}\n\n${sanitizeSophistSpeechBody(r2Map[k].text)}`;
           });
           sections.push(`## Round II — Disproof & Contrary Cases\n\n${r2Blocks.join("\n\n")}`);
         }
-        if (r3Result && r3Result.ok && r3Result.text) {
-          sections.push(`## Round III — First Speaker’s Rejoinder\n\n### ${finalOpenerHeading} *(First Speaker)*\n\n${sanitizeSophistSpeechBody(r3Result.text)}`);
+        if (r3SpeechCleaned) {
+          sections.push(`## Round III — First Speaker’s Rejoinder\n\n### ${finalOpenerHeading} *(First Speaker)*\n\n${r3SpeechCleaned}`);
         }
-        const r4ActiveKeys = finalChallengerKeys.filter((k) => r4Map[k] && r4Map[k].ok && r4Map[k].text);
+        const r4ActiveKeys = featuredChallengerKeys.filter((k) => r4Map[k] && r4Map[k].ok && r4Map[k].text);
         if (r4ActiveKeys.length > 0) {
           const r4Blocks = r4ActiveKeys.map((k) => {
             const h = formatSpeakerHeading(k, r4Map[k]);
@@ -9567,13 +9708,15 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       const sophistPanelists = [];
       if (r1Result && r1Result.ok) {
         const openerCombinedParts = [`### Round I — Opening Case\n\n${r1Speech}`];
-        if (r3Result && r3Result.ok && r3Result.text) {
-          openerCombinedParts.push(`### Round III — Rejoinder\n\n${sanitizeSophistSpeechBody(r3Result.text)}`);
+        if (r3SpeechCleaned) {
+          openerCombinedParts.push(`### Round III — Rejoinder\n\n${r3SpeechCleaned}`);
         }
         sophistPanelists.push({
           ok: true,
           partial: Boolean(r1Result.partial || r3Result?.partial),
           model: activeOpener,
+          tier: getSophistTier(activeOpener),
+          tertiaryQualified: true,
           submodel: r3Result?.submodel || r1Result.submodel,
           submodelKey: workingSubmodels[activeOpener],
           label: finalOpenerLabel,
@@ -9592,6 +9735,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
           ok: true,
           partial: Boolean(r2.partial || r4?.partial),
           model: k,
+          tier: getSophistTier(k),
+          tertiaryQualified: featuredChallengerSet.has(k),
           submodel: r4?.submodel || r2.submodel,
           submodelKey: workingSubmodels[k],
           label: formatSpeakerHeading(k, r4 || r2),
@@ -10536,6 +10681,7 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         timestamp: new Date().toISOString(),
       };
     } else {
+      const userTierCfg = getUserSecondaryConfig(user);
       const plan = buildPrompts(mode, prompt, fileContext, historyContext, director, depth, {
         includeGemini: includeGemini !== false,
         includeClaude: includeClaude !== false,
@@ -10549,6 +10695,8 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         redTeamMode,
         redTeamModels,
         resolvedRedTeamModels: Array.isArray(run.resolvedRedTeamModels) ? run.resolvedRedTeamModels : null,
+        secondaryOrder: userTierCfg.secondaryOrder,
+        tertiaryOrder: userTierCfg.tertiaryOrder,
         customSecondaries: Object.values(customSecMap),
       });
       const activeRedTeamList = Array.isArray(plan.redTeamModels) ? plan.redTeamModels : [];
@@ -10776,12 +10924,15 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         redTeamMode,
         redTeamModels,
         resolvedRedTeamModels: activeRedTeamList,
+        secondaryOrder: userTierCfg.secondaryOrder,
+        tertiaryOrder: userTierCfg.tertiaryOrder,
         customSecondaries: Object.values(customSecMap).filter((c) => c && !droppedAllKeys.has(c.key)),
       });
 
       let synthPlan = buildActiveSynthesisPlan(activeDirector);
       let directorLabel = formatDirectorLabel(activeDirector);
-      const secCount = [includeMistral, includeDeepSeek, includeGrok, includePerplexity, includeKimi, includeErgo].filter(Boolean).length + Object.keys(customSecMap).length;
+      const activeTier2Count = (synthPlan.tier2Keys || []).length;
+      const activeTier3Count = (synthPlan.tier3Keys || []).length;
       const computeSurvivingPrimaryCount = () => [
         (includeGemini !== false) && !bootedPrimaryKeys.has("gemini"),
         (includeClaude !== false) && !bootedPrimaryKeys.has("claude"),
@@ -10789,8 +10940,11 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       ].filter(Boolean).length || 1;
       const buildSynthStatusNote = (dLbl) => {
         const pWord = `Primary ${computeSurvivingPrimaryCount()}`;
-        return secCount
-          ? `${dLbl} is synthesizing the ${pWord} (+ ${secCount} secondary ${secCount === 1 ? "note" : "notes"})...`
+        const tierParts = [];
+        if (activeTier2Count) tierParts.push(`${activeTier2Count} secondary`);
+        if (activeTier3Count) tierParts.push(`${activeTier3Count} tertiary scanned`);
+        return tierParts.length
+          ? `${dLbl} is synthesizing the ${pWord} (+ ${tierParts.join(", ")})...`
           : `${dLbl} is synthesizing the ${pWord}...`;
       };
 
@@ -10892,7 +11046,12 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
       } else if (peerMediaBundle) {
         curatedMedia = peerMediaBundle;
       }
-      const finalCleanRaw = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
+      const rawAfterMedia = mediaReq.needed ? stripMediaTags(finalResult.text) : finalResult.text;
+      const activeTier2Set = new Set(synthPlan.tier2Keys || []);
+      const activeTier3Set = new Set(synthPlan.tier3Keys || []);
+      const scrutinizedTertKeys = (synthPlan.tier3Keys || []).filter((k) => !(mode === "ask" && activeRedTeamSet.has(k)));
+      const tertAudit = parseQualifiedTertiaryTag(rawAfterMedia, scrutinizedTertKeys);
+      const finalCleanRaw = tertAudit.cleanText;
       const finalParsed = isBrief ? { essayTitle: "", essaySubtitle: "", bodyText: finalCleanRaw } : extractEssayTitleAndBody(finalCleanRaw);
       if (!answerMediaStarted && finalResult.ok && finalParsed.bodyText) {
         emit("media_start", {});
@@ -10918,16 +11077,33 @@ async function executeRunWithCheckpoints(chatId, res, user = null, authCtx = nul
         ...peerResults.map((r) => r.model).filter(Boolean),
       ])];
       const teamUsedCustomSecs = Object.values(customSecMap).filter((c) => c && teamInvolvedSet.has(c.key)).map((c) => ({ ...c }));
-      const taggedPanelists = peerResults.map((pr) => {
-        if (mode === "ask" && pr && activeRedTeamSet.has(pr.model)) {
-          const baseLbl = String(pr.label || pr.model);
-          return {
-            ...pr,
-            isRedTeam: true,
-            label: /Red Team/i.test(baseLbl) ? baseLbl : `${baseLbl} · Red Team`,
-          };
+      const peerShortNameForCheck = (mKey, fallbackLbl = "") => {
+        const builtinNames = { gemini: "Gemini", claude: "Claude", codex: "ChatGPT", mistral: "Mistral", deepseek: "DeepSeek", grok: "Grok", perplexity: "Perplexity", kimi: "Kimi", ergo: "Ergo" };
+        if (builtinNames[mKey]) return builtinNames[mKey];
+        if (customSecMap[mKey]) {
+          const c = customSecMap[mKey];
+          return c.familyLabel || parseSecondaryModelParts(c.modelId, c.label || "").familyLabel || c.label || mKey;
         }
-        return pr;
+        return String(fallbackLbl || mKey).split("·")[0].trim();
+      };
+      const taggedPanelists = peerResults.map((pr) => {
+        if (!pr) return pr;
+        const mKey = pr.model;
+        const tier = activeTier3Set.has(mKey) ? "tertiary" : (activeTier2Set.has(mKey) ? "secondary" : "primary");
+        const isRt = Boolean(mode === "ask" && activeRedTeamSet.has(mKey));
+        let tertiaryQualified = true;
+        if (tier === "tertiary" && !isRt) {
+          const shortNm = peerShortNameForCheck(mKey, pr.label);
+          const citedInBody = modelMentionedInBody(finalParsed.bodyText, shortNm);
+          tertiaryQualified = Boolean((tertAudit.qualifiedSet && tertAudit.qualifiedSet.has(mKey)) || citedInBody);
+        }
+        const baseLbl = String(pr.label || mKey);
+        return {
+          ...pr,
+          tier,
+          tertiaryQualified,
+          ...(isRt ? { isRedTeam: true, label: /Red Team/i.test(baseLbl) ? baseLbl : `${baseLbl} · Red Team` } : {}),
+        };
       });
       assistantMsg = {
         id: crypto.randomUUID(),
@@ -13815,8 +13991,8 @@ const server = http.createServer(async (req, res) => {
             if (exIdx >= 0) {
               nextCustom[exIdx] = { ...nextCustom[exIdx], ...check.item, addedAt: nowIso };
             } else {
-              if (nextCustom.length >= 16) {
-                sendJson(res, 400, { error: "You can have up to 16 added model families active across Secondary and Tertiary. Move one to the Reserve Pool first." });
+              if (nextCustom.length >= 500) {
+                sendJson(res, 400, { error: "Model lineup limit reached. Move unused models to the Reserve Pool first." });
                 return;
               }
               nextCustom.push({ ...check.item, addedAt: nowIso });
@@ -13854,12 +14030,11 @@ const server = http.createServer(async (req, res) => {
               delete nextSelectedSubs[key];
             }
           } else if (targetTier === "tertiary") {
-            const wasInPool = isBuiltin ? nextHidden.has(key) : !cfg.custom.some((c) => c.key === key);
             if (isBuiltin) nextHidden.delete(key);
             nextTertOrder.push(key);
-            if (wasInPool) {
-              nextDisabled.add(key);
-              if (isBuiltin) nextSelectedSubs[key] = "disabled";
+            nextDisabled.delete(key);
+            if (isBuiltin && nextSelectedSubs[key] === "disabled") {
+              delete nextSelectedSubs[key];
             }
           }
 
@@ -13898,13 +14073,11 @@ const server = http.createServer(async (req, res) => {
             const targetTier = String(body.tier || "secondary").toLowerCase() === "tertiary" ? "tertiary" : "secondary";
             if (targetTier === "tertiary") {
               nextTertOrder.push(key);
-              nextDisabled.add(key);
-              nextSelectedSubs[key] = "disabled";
             } else {
               nextSecOrder.push(key);
-              nextDisabled.delete(key);
-              if (nextSelectedSubs[key] === "disabled") delete nextSelectedSubs[key];
             }
+            nextDisabled.delete(key);
+            if (nextSelectedSubs[key] === "disabled") delete nextSelectedSubs[key];
           }
           saveUserSecondaryConfig(reqUser, {
             ...cfg,
@@ -13926,8 +14099,8 @@ const server = http.createServer(async (req, res) => {
           }
           const targetTier = String(body.tier || "secondary").toLowerCase() === "tertiary" ? "tertiary" : "secondary";
           const existingIdx = cfg.custom.findIndex((c) => c.key === check.item.key || c.familyId === check.item.familyId);
-          if (existingIdx < 0 && cfg.custom.length >= 16) {
-            sendJson(res, 400, { error: "You can have up to 16 added model families across Secondary and Tertiary. Move one to the Reserve Pool first." });
+          if (existingIdx < 0 && cfg.custom.length >= 500) {
+            sendJson(res, 400, { error: "Model lineup limit reached. Move unused models to the Reserve Pool first." });
             return;
           }
           const nextCustom = [...cfg.custom];
@@ -13939,12 +14112,11 @@ const server = http.createServer(async (req, res) => {
           const nextSecOrder = (cfg.secondaryOrder || []).filter((k) => k !== check.item.key);
           const nextTertOrder = (cfg.tertiaryOrder || []).filter((k) => k !== check.item.key);
           const nextDisabled = new Set(cfg.disabledModels || []);
+          nextDisabled.delete(check.item.key);
           if (targetTier === "tertiary") {
             nextTertOrder.push(check.item.key);
-            nextDisabled.add(check.item.key);
           } else {
             nextSecOrder.push(check.item.key);
-            nextDisabled.delete(check.item.key);
           }
           const nextRemoved = { ...(cfg.removedCustomAt || {}) };
           delete nextRemoved[check.item.modelId];
@@ -14061,9 +14233,12 @@ const server = http.createServer(async (req, res) => {
             delete nextRemoved[s.modelId];
             delete nextRemoved[`family:${s.familyId}`];
           }
+          const preservedPrimaryDisabled = (cfg.disabledModels || []).filter((k) => PRIMARY_MODEL_KEYS.has(k));
           const resetSelectedSubs = {};
-          for (const tKey of DEFAULT_TERTIARY_ORDER) {
-            if (BUILTIN_MODEL_KEYS.has(tKey)) resetSelectedSubs[tKey] = "disabled";
+          for (const [pKey, subVal] of Object.entries(cfg.selectedSubmodels || {})) {
+            if (PRIMARY_MODEL_KEYS.has(pKey) && typeof subVal === "string" && subVal.trim()) {
+              resetSelectedSubs[pKey] = subVal.trim();
+            }
           }
           saveUserSecondaryConfig(reqUser, {
             tierSchemaVersion: TIER_SCHEMA_VERSION,
@@ -14073,7 +14248,7 @@ const server = http.createServer(async (req, res) => {
             custom: DEFAULT_SEEDED_CUSTOM_FAMILIES.map((s) => ({ ...s, addedAt: nowIso })),
             savedCatalog: nextSavedCatalog,
             removedCustomAt: nextRemoved,
-            disabledModels: [...DEFAULT_TERTIARY_ORDER],
+            disabledModels: preservedPrimaryDisabled,
             selectedSubmodels: resetSelectedSubs,
             prefsUpdatedAt: nowIso,
           });
@@ -14983,8 +15158,16 @@ const server = http.createServer(async (req, res) => {
       const subKey = (submodels[routerKey] && submodels[routerKey] !== "disabled") ? resolveSubmodel(routerKey, submodels[routerKey]).key : undefined;
       const routerEntry = candidates.find((c) => c.key === routerKey);
       const routerLabel = routerEntry ? routerEntry.label : (customSecObj?.label || routerKey);
-      const listLines = candidates.map((c) => `- key: "${c.key}" (${c.label})`).join("\n");
-      const routingPrompt = `You are a cost-conscious AI model router. Your ONLY job is to pick the single best-suited model from the available list below to answer the user's prompt. Do NOT answer the user's prompt itself.\n\nAvailable models:\n${listLines}\n\nUser prompt:\n${prompt.slice(0, 1200)}\n\nReply with ONLY valid JSON in this exact format:\n{"bestKey":"<one key from the list above>","reason":"<1-2 concise sentences explaining why this model is best suited for this specific prompt>"}`;
+      const userSecCfgForRoute = getUserSecondaryConfig(reqUser);
+      const routeSecSet = new Set(userSecCfgForRoute.secondaryOrder || DEFAULT_SECONDARY_ORDER);
+      const routeTertSet = new Set(userSecCfgForRoute.tertiaryOrder || DEFAULT_TERTIARY_ORDER);
+      const describeRouteTier = (mKey) => {
+        if (PRIMARY_MODEL_KEYS.has(mKey)) return "Tier I · Primary Model (flagship anchor)";
+        if (routeTertSet.has(mKey) && !routeSecSet.has(mKey)) return "Tier III · Tertiary Specialist (high scrutiny — pick ONLY if prompt specifically demands its niche strength)";
+        return "Tier II · Secondary Specialist (favored domain specialist with presumptive relevance advantage)";
+      };
+      const listLines = candidates.map((c) => `- key: "${c.key}" (${c.label}) [${describeRouteTier(c.key)}]`).join("\n");
+      const routingPrompt = `You are an editorial and cost-conscious AI model router applying a strict three-tier hierarchy:\n- Tier I (Primary Models) are the flagship generalist anchors.\n- Tier II (Secondary Specialists) carry a favored specialist advantage whenever their domain lens fits the prompt.\n- Tier III (Tertiary Specialists) are subject to heightened scrutiny: select a Tier III model over Tier I and Tier II ONLY when the prompt specifically demands a niche capability, live-discourse angle, or architectural strength where that Tier III model holds a decisive edge.\n\nYour ONLY job is to pick the single best-suited model from the available list below to answer the user's prompt. Do NOT answer the user's prompt itself.\n\nAvailable models:\n${listLines}\n\nUser prompt:\n${prompt.slice(0, 1200)}\n\nReply with ONLY valid JSON in this exact format:\n{"bestKey":"<one key from the list above>","reason":"<1-2 concise sentences explaining why this model clears its tier threshold for this specific prompt>"}`;
       const started = Date.now();
       const result = await runModel(routerKey, routingPrompt, subKey, 45, authCtx, [], customSecObj, { maxTokens: 450, role: "router", disabledModels: disabledSet });
       if ((authCtx.role === "guest" || authCtx.role === "subguest") && authCtx.guestId) {
@@ -16638,8 +16821,8 @@ function getWelcomeSampleEssayPayload() {
 }
 
 const WELCOME_FILM_NARRATION_SCRIPTS = [
-  "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a twelve-model hierarchy of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
-  "Three fixed Primary Models, Gemini, ChatGPT, and Claude, anchor every prompt while one serves as Director. Three active Secondary specialists — Qwen, Kimi, and Perplexity — join by default, backed by six on-demand Tertiary specialists including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, plus an expandable OpenRouter reserve pool.",
+  "Many Voices, One Score. When a single AI answers a hard question alone, it tends to smooth uncertainty into polite conventional wisdom. Model Collab Studio convenes a three-tier ensemble of frontier AI architectures on the same question, archival packet, or book manuscript — presenting one unified Director synthesis above, with every raw dissent preserved below.",
+  "Three fixed Primary Models, Gemini, ChatGPT, and Claude, anchor every prompt while one serves as Director. Three favored Secondary specialists — Qwen, Kimi, and Perplexity — carry presumptive editorial weight, while unlimited collapsible Tertiary models, including Grok, Mistral, Muse, MiniMax, DeepSeek, and GLM, are scanned under higher relevance scrutiny.",
   "In Synthesis mode, an innate Red Team role designates any chosen peers — whether Grok, DeepSeek, Mistral, or other available models — as legalized scoffers to challenge polite consensus and blind spots. Meanwhile, Perplexity grounds empirical claims in live web sources, and rival architectures expose unsupported claims immediately.",
   "Inside the workspace, a finished response is presented as a structured scholarly essay rather than a brief chat reply. At the top stands an essayistic title, subtitle, and framing thesis, followed by Part One's unified core synthesis under numbered headings, Part Two's comparison of where the Primary models diverge, and Secondary specialist critiques — with clickable cards at the bottom revealing each model's complete individual response.",
   "The workspace accepts two-hundred-plus page policy bills, archival packets, and typeset book manuscripts without silent mid-document truncation. Researchers can move fluidly among six collaboration modes: Synthesis, Debate, Brainstorm, Sophist for a four-round rhetorical clash, Games featuring Masquerade, Parody, and Ventriloquist, and Streamline — across Brief, Auto, and Exhaustive depth, with formatted print PDFs, direct email delivery, and studio read-aloud built in.",
