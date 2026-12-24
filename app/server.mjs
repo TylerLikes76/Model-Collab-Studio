@@ -36,7 +36,7 @@ const HOST_EMAIL = (process.env.HOST_EMAIL || "").trim().toLowerCase();
 const DEFAULT_HOST_API_DAILY_LIMIT = Number.isFinite(Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT))
   ? Number(process.env.DEFAULT_HOST_API_DAILY_LIMIT)
   : 25;
-const APP_VERSION = "4.4.2";
+const APP_VERSION = "4.4.3";
 
 const IS_WIN = process.platform === "win32";
 const IS_MAC = process.platform === "darwin";
@@ -8053,10 +8053,11 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
     if (validManual.length > 0) return validManual;
   }
 
-  // Auto Red Team selection:
-  // 1. Grok defaults into the Red Team whenever active in peers (honoring its contrarian lineage).
-  // 2. Pair Grok with 1 or 2 additional models chosen specifically for their relevance to the prompt
-  //    (always respecting maxRedTeam so at least 2 models remain building the Synthesis).
+  // Two-Pronged Auto Red Team selection:
+  // 1. Prong 1 — Grok defaults into Red Team whenever active in peers (Conceptual Contrarian / "Legalized Scoffer").
+  // 2. Prong 2 — Perplexity defaults into Red Team whenever active in peers (Live-Source & Evidentiary Fact-Check Auditor).
+  // 3. Prong 3 — Pair with 1 prompt-relevant domain specialist (or 1–2 when one/both default anchors are turned off),
+  //    always respecting maxRedTeam so at least 2 models remain building the constructive Synthesis.
   const customMetaMap = {};
   for (const c of (Array.isArray(customSecList) ? customSecList : [])) {
     if (c && c.key) customMetaMap[c.key] = c;
@@ -8064,6 +8065,9 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
   const chosen = [];
   if (peers.includes("grok") && chosen.length < maxRedTeam) {
     chosen.push("grok");
+  }
+  if (peers.includes("perplexity") && chosen.length < maxRedTeam) {
+    chosen.push("perplexity");
   }
   const remainingSlots = maxRedTeam - chosen.length;
   if (remainingSlots <= 0) return chosen;
@@ -8078,16 +8082,17 @@ function pickSynthesisRedTeamModels(candidatePeers, redTeamMode = "auto", redTea
 
   if (!scoredPool.length) return chosen;
 
-  // Pick 1 or 2 prompt-relevant companions alongside Grok (or 1–2 total if Grok is turned off):
-  // Choose 2 companions when enough active models are in the ensemble (leaving a rich constructive Synthesis panel)
-  // and the #2 contender also shows solid prompt relevance (or panel is large).
-  let extraTarget = 1;
-  if (chosen.length > 0) {
+  let extraTarget = 0;
+  if (chosen.length >= 2) {
+    // Both Grok and Perplexity are active: add 1 prompt-fit domain specialist whenever 4+ peers (5+ total models) are active
+    // so at least 2–3+ models still build the constructive Synthesis.
+    extraTarget = peers.length >= 4 ? 1 : 0;
+  } else if (chosen.length === 1) {
+    // Only one default anchor is active: add 1–2 prompt-fit specialists.
     const secondStrong = scoredPool.length >= 2 && (scoredPool[1].score >= 2.25 || peers.length >= 8);
-    if (peers.length >= 6 && remainingSlots >= 2 && secondStrong) {
-      extraTarget = 2;
-    }
+    extraTarget = (peers.length >= 6 && remainingSlots >= 2 && secondStrong) ? 2 : 1;
   } else {
+    // Both Grok and Perplexity are turned off: select 1–2 prompt-fit specialists.
     extraTarget = (peers.length >= 6 && remainingSlots >= 2) ? 2 : 1;
   }
   const takeCount = Math.min(remainingSlots, extraTarget, scoredPool.length);
@@ -8213,25 +8218,30 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
     let block = coreResults
       .map((r) => `=== TIER I · PRIMARY MODEL: ${r.label}${redTeamSet.has(r.model) ? " [DESIGNATED RED TEAM / LEGALIZED SCOFFER]" : ""} ===\n${r.text}`)
       .join("\n\n");
+    const redTeamRoleBadge = (mKey) => mKey === "perplexity"
+      ? `MANDATORY EVIDENTIARY RED TEAM / LIVE-SOURCE AUDITOR · ${roleTags[mKey] || "Specialist"}`
+      : `MANDATORY RED TEAM / LEGALIZED SCOFFER · ${roleTags[mKey] || "Specialist"}`;
     if (t2Results.length) {
       block +=
         "\n\n--- TIER II · SECONDARY MODELS (FAVORED SPECIALISTS — PRESUMPTIVE RELEVANCE ADVANTAGE) ---\n\n" +
         t2Results
-          .map((r) => `=== TIER II · SECONDARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? `MANDATORY RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : `FAVORED SPECIALIST · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
+          .map((r) => `=== TIER II · SECONDARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? redTeamRoleBadge(r.model) : `FAVORED SPECIALIST · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
           .join("\n\n");
     }
     if (t3Results.length) {
       block +=
         "\n\n--- TIER III · TERTIARY MODELS (SCANNED UNDER HEIGHTENED RELEVANCE SCRUTINY) ---\n\n" +
         t3Results
-          .map((r) => `=== TIER III · TERTIARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? `MANDATORY RED TEAM / LEGALIZED SCOFFER · ${roleTags[r.model] || "Specialist"}` : `HEIGHTENED SCRUTINY · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
+          .map((r) => `=== TIER III · TERTIARY MODEL [key=${r.model}]: ${r.label} (${redTeamSet.has(r.model) ? redTeamRoleBadge(r.model) : `HEIGHTENED SCRUTINY · ${roleTags[r.model] || "Specialist"}`}) ===\n${r.text}`)
           .join("\n\n");
     }
     return block;
   };
 
+  const hasPerplexityOnRedTeam = redTeamSet.has("perplexity");
+  const conceptualRedTeamNames = activeRedTeamKeys.filter((k) => k !== "perplexity").map((k) => primaryNameMap[k] || k);
   const redTeamDirectorRule = activeRedTeamNames.length
-    ? `\n\nINNATE RED TEAM ("LEGALIZED SCOFFER") RULE: For this Synthesis consultation, ${formatNaturalNameList(constructiveBuilderNames)} built the constructive synthesis while ${formatNaturalNameList(activeRedTeamNames)} served as the designated Red Team ("legalized ${activeRedTeamNames.length === 1 ? "scoffer" : "scoffers"}") charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments. Regardless of whether a Red Team model comes from Tier I, Tier II, or Tier III, its Red Team stress-test is MANDATORY: directly engage and answer its sharpest objections in your synthesis—adopting any critique that genuinely holds up and explaining clearly why the core thesis survives (or must be qualified by) the rest.`
+    ? `\n\nINNATE TWO-PRONGED RED TEAM RULE: For this Synthesis consultation, ${formatNaturalNameList(constructiveBuilderNames)} built the constructive synthesis while ${formatNaturalNameList(activeRedTeamNames)} served as the designated Red Team${hasPerplexityOnRedTeam && conceptualRedTeamNames.length ? ` (${formatNaturalNameList(conceptualRedTeamNames)} as conceptual "legalized ${conceptualRedTeamNames.length === 1 ? "scoffer" : "scoffers"}" stress-testing framing and hidden assumptions, paired with Perplexity as Live-Source & Evidentiary Fact-Check Auditor checking external reality, dates, attributions, and citations)` : (hasPerplexityOnRedTeam ? " (Perplexity serving as Live-Source & Evidentiary Fact-Check Auditor checking external reality, dates, attributions, and citations)" : ` ("legalized ${activeRedTeamNames.length === 1 ? "scoffer" : "scoffers"}" charged with stress-testing polite consensus, exposing hidden assumptions, and pressing the strongest counterarguments)`)}. Regardless of whether a Red Team model comes from Tier I, Tier II, or Tier III, engaging its Red Team audit is MANDATORY: directly confront and answer the sharpest conceptual objections${hasPerplexityOnRedTeam ? ", verify all factual claims, dates, editions, quotes, and scholarship against Perplexity's live-source evidentiary audit (correcting any shared LLM memory error and integrating verified citations)," : ""} and explain clearly where the core thesis holds up or must be qualified.`
     : "";
 
   const scrutinizedTertiaryKeys = tier3Keys.filter((k) => !(mode === "ask" && redTeamSet.has(k)));
@@ -8355,7 +8365,12 @@ function buildPrompts(mode, userPrompt, fileContext, historyContext, director, d
   }
   for (const rtKey of activeRedTeamKeys) {
     const rtName = primaryNameMap[rtKey] || rtKey;
-    if (!secondarySet.has(rtKey)) {
+    if (rtKey === "perplexity") {
+      const pxRtStyle = isExhaustive
+        ? "Conduct a thorough, exhaustive evidentiary audit with complete citations and primary-source verification"
+        : "Keep it tight, surgical, and source-backed (around 160-320 words)";
+      askPeerPrompts[rtKey] = `For this Synthesis consultation, you (Perplexity) have been designated as the panel's EVIDENTIARY RED TEAM ("Live-Source & Fact-Check Auditor"). Unlike the parametric LLMs building the synthesis from training memory, your job is to audit the question and conventional LLM wisdom against live web retrieval, primary sources, verifiable dates, editions, attributions, empirical statistics, and recent scholarship. Focus strictly on: (1) catching shared LLM myths, misattributed quotes, wrong dates/editions, outdated figures, or superseded claims that a panel of LLMs is likely to repeat uncritically, (2) surfacing hard empirical counter-evidence, disputed scholarship, or recent real-world developments that complicate or overturn a neat consensus, and (3) supplying concrete, verifiable citations and URLs that the Director MUST reckon with. Do NOT manufacture theatrical contrarianism on purely fictional, creative, or abstract prompts—if there are no external facts to debunk, state that cleanly in 2-3 crisp sentences and note only any real-world historical, technical, or bibliographical anchor the synthesis must get right. ${pxRtStyle}:${lengthNote}\n\n${fullTask}`;
+    } else if (!secondarySet.has(rtKey)) {
       askPeerPrompts[rtKey] = `${contribStyle} as ${rtName}, while ALSO serving for this Synthesis consultation as a designated RED TEAM ("Legalized Scoffer"). Alongside your substantive primary analysis, explicitly challenge polite consensus: expose fragile assumptions, unexamined sacred cows, steelmanned counterarguments, overlooked historical or empirical counter-evidence, and real-world failure modes so the Director cannot settle for a complacent answer:${lengthNote}\n\n${fullTask}`;
     } else {
       const rtStyle = isExhaustive

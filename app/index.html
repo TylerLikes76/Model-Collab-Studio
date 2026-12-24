@@ -411,6 +411,9 @@
     .red-team-chip { appearance: none; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; cursor: pointer; transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease; }
     .red-team-chip:hover { color: var(--text); border-color: var(--accent); }
     .red-team-chip.active { background: var(--accent); color: #ffffff; border-color: var(--accent); font-weight: 700; }
+    .red-team-chip.auto-anchor { background: rgba(27, 89, 214, 0.12); color: var(--accent); border-color: var(--accent); font-weight: 700; }
+    html[data-theme="midnight"] .red-team-chip.auto-anchor,
+    html[data-theme="obsidian"] .red-team-chip.auto-anchor { background: rgba(110, 162, 255, 0.16); color: #8ab4ff; border-color: #6ea2ff; }
     .red-team-chip.is-bench { border-style: dashed; }
     .red-team-chip.is-locked { opacity: 0.45; cursor: not-allowed; }
     .red-team-chip.is-expander { background: transparent; color: var(--accent); border-color: var(--accent); }
@@ -9396,20 +9399,54 @@
         return btn;
       };
 
+      const autoAnchorKeys = [];
+      if (maxActivePeersForRedTeam > 0 && activePeerKeySet.has("grok")) autoAnchorKeys.push("grok");
+      if (autoAnchorKeys.length < maxActivePeersForRedTeam && activePeerKeySet.has("perplexity")) autoAnchorKeys.push("perplexity");
+      const autoAnchorSet = new Set(autoAnchorKeys);
+
       chipsWrap.appendChild(makeChip("Auto", state.redTeamMode === "auto", "", activePeers.length <= 1
         ? "Only 2 models are active — both stay in Synthesis unless you draft an on-demand model into Red Team"
-        : "Defaults Grok onto Red Team (when active) plus 1–2 active models selected specifically for their relevance to your prompt", () => {
+        : "Two-Pronged Auto Red Team: defaults Grok (conceptual contrarian) + Perplexity (live-source evidentiary auditor) + 1 prompt-relevant domain model", () => {
         state.redTeamMode = "auto";
         state.redTeamModels = [];
         syncRedTeamUi();
       }));
 
       const togglePeerInRedTeam = (peer, isBench) => {
+        if (state.redTeamMode === "auto") {
+          if (autoAnchorSet.has(peer.key)) {
+            // 1-click removal of a default Auto Red Team anchor (e.g. removing Perplexity or Grok)
+            const remainingAnchors = autoAnchorKeys.filter((k) => k !== peer.key);
+            if (remainingAnchors.length > 0) {
+              state.redTeamMode = "manual";
+              state.redTeamModels = remainingAnchors;
+            } else {
+              state.redTeamMode = "none";
+              state.redTeamModels = [];
+            }
+            syncRedTeamUi();
+            return;
+          }
+          const seed = [...autoAnchorKeys];
+          if (!isBench) {
+            const seedActiveCount = seed.filter((k) => activePeerKeySet.has(k)).length;
+            if (activePeers.length <= 1 || seedActiveCount >= maxActivePeersForRedTeam) {
+              const remainingBuilder = activePeers.find((p) => !seed.includes(p.key));
+              const pairText = remainingBuilder ? `${directorObj.name} + ${remainingBuilder.name}` : `${directorObj.name} + 1 peer`;
+              showToast(`Synthesis requires at least 2 models building the synthesis (${pairText}). Click an existing Red Team model to swap or draft an + on-demand model.`, 4200);
+              return;
+            }
+          }
+          state.redTeamMode = "manual";
+          state.redTeamModels = [...seed, peer.key];
+          syncRedTeamUi();
+          return;
+        }
         const cur = state.redTeamMode === "manual" ? [...state.redTeamModels] : [];
         if (cur.includes(peer.key)) {
           const next = cur.filter((k) => k !== peer.key);
           state.redTeamModels = next;
-          if (!next.length) state.redTeamMode = "auto";
+          if (!next.length) state.redTeamMode = "none";
           syncRedTeamUi();
           return;
         }
@@ -9428,12 +9465,18 @@
       };
 
       for (const peer of activePeers) {
-        const isSel = state.redTeamMode === "manual" && state.redTeamModels.includes(peer.key);
-        const lockedForTwoModelFloor = !isSel && !canPickMoreActivePeers;
-        const tip = lockedForTwoModelFloor
+        const isManualSel = state.redTeamMode === "manual" && state.redTeamModels.includes(peer.key);
+        const isAutoAnchor = state.redTeamMode === "auto" && autoAnchorSet.has(peer.key);
+        const autoActiveUsed = state.redTeamMode === "auto" ? autoAnchorKeys.length : activePickedNow.length;
+        const lockedForTwoModelFloor = !isManualSel && !isAutoAnchor && (activePeers.length < 2 || autoActiveUsed >= maxActivePeersForRedTeam);
+        const roleDesc = peer.key === "perplexity" ? "Live-Source & Fact-Check Auditor" : "Legalized Scoffer";
+        const tip = isAutoAnchor
+          ? `${peer.name} is on Red Team by default in Auto (${roleDesc}) — click to remove ${peer.name} for this prompt`
+          : lockedForTwoModelFloor
           ? `${peer.name} is keeping Synthesis at the 2-model minimum alongside ${directorObj.name} (deselect another Red Team peer or draft an + on-demand model)`
-          : `Toggle ${peer.name} as Red Team ('Legalized Scoffer')`;
-        chipsWrap.appendChild(makeChip(peer.name, isSel, lockedForTwoModelFloor ? "is-locked" : "", tip, () => togglePeerInRedTeam(peer, false)));
+          : `Toggle ${peer.name} as Red Team ('${roleDesc}')`;
+        const extraCls = [isAutoAnchor ? "auto-anchor" : "", lockedForTwoModelFloor ? "is-locked" : ""].filter(Boolean).join(" ");
+        chipsWrap.appendChild(makeChip(peer.name, isManualSel, extraCls, tip, () => togglePeerInRedTeam(peer, false)));
       }
 
       const selectedBench = benchPeers.filter((p) => state.redTeamMode === "manual" && state.redTeamModels.includes(p.key));
@@ -9494,19 +9537,23 @@
         } else if (activePeers.length === 1) {
           hintEl.textContent = `2 Synthesizing (${directorObj.name} + ${activePeers[0].name}) · draft +on-demand for Red Team`;
         } else {
-          const hasGrokActive = activePeers.some((p) => p.key === "grok");
           const maxAutoRt = Math.max(0, activePeers.length - 1);
-          if (hasGrokActive) {
+          const anchorNames = autoAnchorKeys.map((k) => (k === "grok" ? "Grok" : "Perplexity"));
+          if (autoAnchorKeys.length === 2) {
+            const extraFit = (activePeers.length >= 4 && maxAutoRt >= 3) ? 1 : 0;
+            const rtCount = 2 + extraFit;
+            const detail = extraFit > 0 ? "Grok + Perplexity + 1 prompt-fit" : "Grok + Perplexity";
+            hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: ${detail})`;
+          } else if (autoAnchorKeys.length === 1) {
+            const singleAnchor = anchorNames[0];
             if (maxAutoRt <= 1) {
-              hintEl.textContent = `${1 + activePeers.length - 1} Synthesizing · 1 Red Team (Auto: Grok)`;
+              hintEl.textContent = `${1 + activePeers.length - 1} Synthesizing · 1 Red Team (Auto: ${singleAnchor})`;
             } else if (activePeers.length >= 8) {
               const rtCount = Math.min(maxAutoRt, 3);
-              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: Grok + 2 prompt-fit)`;
-            } else if (activePeers.length >= 6) {
-              hintEl.textContent = `Auto Red Team: Grok + 1–2 prompt-fit`;
+              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: ${singleAnchor} + 2 prompt-fit)`;
             } else {
               const rtCount = Math.min(maxAutoRt, 2);
-              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: Grok + 1 prompt-fit)`;
+              hintEl.textContent = `${1 + activePeers.length - rtCount} Synthesizing · ${rtCount} Red Team (Auto: ${singleAnchor} + 1 prompt-fit)`;
             }
           } else {
             const autoRt = Math.min(maxAutoRt, activePeers.length >= 6 ? 2 : 1);
